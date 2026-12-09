@@ -150,6 +150,45 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlaygroundPiecesDevicesAndCrickets_UseMadeShapes()
+        {
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var kinds = new[] { PartKind.Wall, PartKind.Platform, PartKind.Slide, PartKind.AirTunnel, PartKind.Elevator, PartKind.Teleporter };
+            foreach (var kind in kinds)
+            {
+                // The same spots the building test uses for each kind, known to be free.
+                int k = (int)kind;
+                var info = Parts.Info(kind);
+                var p = new PlacedPart { Kind = info.Kind, X = -5f + 1.6f * (k % 6), Z = -3f + 2.5f * (k / 6), Scale = 1f, R = info.R, G = info.G, B = info.B };
+                Assert.IsNotNull(world.Parts.Place(p, world.Terrain, out string why), info.Name + ": " + why);
+            }
+            world.Devices.Add(DeviceKind.Heater, 2f, 1f);
+            world.Devices.Add(DeviceKind.Mister, -2f, 1f);
+            world.Devices.Add(DeviceKind.Feeder, 0f, -2f);
+            world.Devices.Add(DeviceKind.Controller, 1f, -2f);
+            yield return null;
+            yield return null;
+
+            Assert.AreEqual(kinds.Length, boot.PartView.MadeDrawn, "build and playground pieces get their made shapes");
+            // The fan, the elevator car and its pulley, and the teleporter's light (the cable only shows when the car is low).
+            Assert.GreaterOrEqual(boot.PartView.MovingBitsDrawn, 4);
+
+            var devices = boot.GetComponent<DeviceView>();
+            Assert.IsTrue(devices.ShapesReady);
+            // Heater + element, mister, feeder + lid, controller + lights.
+            Assert.GreaterOrEqual(devices.ShapesDrawn, 7);
+
+            var insects = boot.Runner.Insects;
+            Assert.IsNotNull(insects);
+            Assert.IsTrue(insects.Ready, "crickets are painted by the nature shader");
+            insects.Draw(world.Agents, 1f, false);
+            Assert.AreEqual(world.Agents.CountOf(AgentKind.Insect), insects.Drawn, "every cricket gets a body and legs");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator Ground_TellsTheShaderWhichLayerEachCornerIs()
         {
             var boot = Boot();

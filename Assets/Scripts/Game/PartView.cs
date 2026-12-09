@@ -6,10 +6,12 @@ namespace FrogTerrarium.Game
 {
     /// <summary>
     /// Draws the building parts, each in the colour the player picked. Natural parts (rocks, logs,
-    /// plants, ferns, moss and so on) use the shapes from <see cref="NatureShapes"/> and the nature
-    /// shader; built pieces (walls, platforms, playground pieces) still use Unity's built-in cube,
-    /// sphere and cylinder. If the nature materials are missing or the graphics chip cannot draw
-    /// them, natural parts fall back to the simple shapes too. Also draws the "ghost" of a part or blueprint
+    /// plants, ferns, moss and so on) use the shapes from <see cref="NatureShapes"/>; walls, posts,
+    /// decks, ramps and the playground pieces use <see cref="MadeShapes"/>, with their moving bits
+    /// (the air tunnel's fan, the elevator car, cable and pulley, the teleporter's lights) moved
+    /// every frame. All are painted by the nature shader. If its materials are missing or the
+    /// graphics chip cannot draw them, everything falls back to Unity's built-in cube, sphere and
+    /// cylinder. Also draws the "ghost" of a part or blueprint
     /// being placed: tinted green where it fits and red where it does not. Reads the simulation;
     /// never changes it.
     /// </summary>
@@ -40,6 +42,16 @@ namespace FrogTerrarium.Game
         /// <summary>How many natural parts were drawn with the nature shader last frame (for tests).</summary>
         public int NaturalDrawn { get; private set; }
 
+        /// <summary>How many build and playground pieces were drawn with their made shapes last frame (for tests).</summary>
+        public int MadeDrawn { get; private set; }
+
+        /// <summary>How many moving bits (fans, cars, pulleys, lights) were drawn last frame (for tests).</summary>
+        public int MovingBitsDrawn { get; private set; }
+
+        // Made shapes, keyed by a small number (see MadeMesh).
+        private readonly Dictionary<int, Mesh> _madeMeshes = new Dictionary<int, Mesh>();
+        private const int FanMesh = 100, CarMesh = 101, PulleyMesh = 102, CableMesh = 103, GlowMesh = 104, HoverMesh = 105;
+
         /// <summary>True when rocks, logs and plants get their real shapes (the nature materials loaded and work here).</summary>
         public bool NatureReady => _nature != null && _leaves != null && _nature.shader != null && _nature.shader.isSupported;
 
@@ -57,6 +69,8 @@ namespace FrogTerrarium.Game
         {
             foreach (var m in _natureMeshes.Values) if (m != null) Destroy(m);
             _natureMeshes.Clear();
+            foreach (var m in _madeMeshes.Values) if (m != null) Destroy(m);
+            _madeMeshes.Clear();
         }
 
         private void LateUpdate()
@@ -66,6 +80,8 @@ namespace FrogTerrarium.Game
             foreach (var b in _batches.Values) b.Items.Clear();
             ShapesDrawn = 0;
             NaturalDrawn = 0;
+            MadeDrawn = 0;
+            MovingBitsDrawn = 0;
 
             int moving = tools != null && tools.CurrentTool == Tool.MovePart ? tools.SelectedPartId : 0;
             _world = world;
@@ -124,6 +140,7 @@ namespace FrogTerrarium.Game
                     return;
                 }
             }
+            if (NatureReady && MadeShapes.IsMade(p.Kind) && AddMade(p, root, c)) return;
             var dark = Color32.Lerp(c, new Color32(0, 0, 0, 255), 0.55f);
             switch (p.Kind)
             {
@@ -281,6 +298,93 @@ namespace FrogTerrarium.Game
             ShapesDrawn++;
         }
 
+        /// <summary>
+        /// Adds a build or playground piece with its made shape, and its moving bits where it has
+        /// them. Drawn from both sides (the slide's chute and the tunnel are thin shells).
+        /// </summary>
+        private bool AddMade(PlacedPart p, Matrix4x4 root, Color32 c)
+        {
+            var body = MadeMesh((int)p.Kind);
+            if (body == null) return false;
+            var info = p.Info;
+            var scaled = root * Matrix4x4.Scale(Vector3.one * p.Scale);
+            AddWith(body, _leaves, 200 + (int)p.Kind, c, scaled);
+            MadeDrawn++;
+            bool real = _world != null && p.Id != 0; // not a ghost being placed
+            float t = Time.time;
+            switch (p.Kind)
+            {
+                case PartKind.AirTunnel:
+                {
+                    // The fan always turns; it races while a frog is being blown through.
+                    bool busy = real && Playground.RidersOn(_world.Agents, p.Id) > 0;
+                    float angle = t * (busy ? 1440f : 300f) + p.Id * 37f;
+                    var at = MadeShapes.FanCentre(info.SizeX, info.SizeY, info.SizeZ);
+                    AddBit(FanMesh, c, scaled * Matrix4x4.TRS(new Vector3(at.X, at.Y, at.Z), Quaternion.Euler(0f, 0f, angle), Vector3.one));
+                    break;
+                }
+                case PartKind.Elevator:
+                {
+                    // Car heights come in real metres; the shape is at scale 1, so divide by the scale.
+                    float car = real ? Playground.CarHeight(Playground.ElevatorPhase(_world, p), p.Scale) / p.Scale : 0f;
+                    AddBit(CarMesh, c, scaled * Matrix4x4.Translate(new Vector3(0f, car, 0f)));
+                    var pulley = MadeShapes.PulleyCentre(info.SizeY);
+                    // The wheel turns as the cable runs over it.
+                    float turn = car / 0.06f * Mathf.Rad2Deg;
+                    AddBit(PulleyMesh, c, scaled * Matrix4x4.TRS(new Vector3(pulley.X, pulley.Y, pulley.Z), Quaternion.Euler(turn, 0f, 0f), Vector3.one));
+                    float from = car + 0.3f, to = pulley.Y - 0.06f;
+                    if (to > from) AddBit(CableMesh, c, scaled * Matrix4x4.TRS(new Vector3(0f, from, 0f), Quaternion.identity, new Vector3(1f, to - from, 1f)));
+                    break;
+                }
+                case PartKind.Teleporter:
+                {
+                    // The pad's light: bright while a frog is on it, its own colour when paired, dim when it has no partner.
+                    bool busy = real && Playground.RidersOn(_world.Agents, p.Id) > 0;
+                    bool paired = !real || Playground.PartnerOf(_world.Parts, p) != null;
+                    float pulse = 0.85f + 0.15f * Mathf.Sin(t * 3f + p.Id);
+                    Color32 glow = busy ? Color32.Lerp(c, new Color32(255, 255, 255, 255), 0.6f)
+                        : paired ? Color32.Lerp(new Color32(0, 0, 0, 255), c, pulse)
+                        : Color32.Lerp(c, new Color32(0, 0, 0, 255), 0.8f);
+                    AddBit(GlowMesh, glow, scaled);
+                    if (paired)
+                    {
+                        float bob = 0.25f + 0.04f * Mathf.Sin(t * 2f + p.Id);
+                        AddBit(HoverMesh, glow, scaled * Matrix4x4.TRS(new Vector3(0f, bob, 0f), Quaternion.Euler(8f * Mathf.Sin(t + p.Id), t * (busy ? 360f : 60f), 0f), Vector3.one));
+                    }
+                    break;
+                }
+            }
+            return true;
+        }
+
+        private void AddBit(int id, Color32 c, Matrix4x4 matrix)
+        {
+            var mesh = MadeMesh(id);
+            if (mesh == null) return;
+            AddWith(mesh, _leaves, 200 + id, c, matrix);
+            MovingBitsDrawn++;
+        }
+
+        /// <summary>A made shape (a part's body, or a moving bit), made the first time it is needed.</summary>
+        private Mesh MadeMesh(int id)
+        {
+            if (_madeMeshes.TryGetValue(id, out var mesh)) return mesh;
+            MeshData data;
+            switch (id)
+            {
+                case FanMesh: { var i = Parts.Info(PartKind.AirTunnel); data = MadeShapes.FanBlades(i.SizeX * 0.45f); break; }
+                case CarMesh: { var i = Parts.Info(PartKind.Elevator); data = MadeShapes.ElevatorCar(i.SizeX, i.SizeZ); break; }
+                case PulleyMesh: data = MadeShapes.Pulley(); break;
+                case CableMesh: data = MadeShapes.Cable(); break;
+                case GlowMesh: data = MadeShapes.TeleporterGlow(Parts.Info(PartKind.Teleporter).SizeX); break;
+                case HoverMesh: data = MadeShapes.HoverRing(Parts.Info(PartKind.Teleporter).SizeX); break;
+                default: data = MadeShapes.Part((PartKind)id); break;
+            }
+            mesh = data != null ? ToNatureMesh(data, "Made " + id) : null;
+            _madeMeshes[id] = mesh;
+            return mesh;
+        }
+
         /// <summary>The shape of a natural part, made the first time it is needed.</summary>
         private Mesh NatureMesh(PartKind kind, int variant)
         {
@@ -293,9 +397,10 @@ namespace FrogTerrarium.Game
         }
 
         /// <summary>
-        /// Turns a natural shape into a Unity mesh: the colour multipliers go in the vertex colours
-        /// (halved, so values above 1 survive any colour format; the shader doubles them) and the
-        /// surface numbers in the first texture coordinate.
+        /// Turns a natural or made shape into a Unity mesh: the colour multipliers go in the vertex
+        /// colours (halved, so values above 1 survive any colour format; the shader doubles them),
+        /// with alpha saying whether the part's colour applies, and the surface numbers in the first
+        /// texture coordinate.
         /// </summary>
         public static Mesh ToNatureMesh(MeshData data, string name)
         {
@@ -309,7 +414,7 @@ namespace FrogTerrarium.Game
                 v[k] = new Vector3(data.Positions[k].X, data.Positions[k].Y, data.Positions[k].Z);
                 nr[k] = new Vector3(data.Normals[k].X, data.Normals[k].Y, data.Normals[k].Z);
                 var t = data.Tints != null ? data.Tints[k] : new V3(1f, 1f, 1f);
-                col[k] = new Color(t.X * 0.5f, t.Y * 0.5f, t.Z * 0.5f, 1f);
+                col[k] = new Color(t.X * 0.5f, t.Y * 0.5f, t.Z * 0.5f, data.Paint != null ? data.Paint[k] : 1f);
                 extra[k] = data.Extras != null
                     ? new Vector4(data.Extras[k * 4], data.Extras[k * 4 + 1], data.Extras[k * 4 + 2], data.Extras[k * 4 + 3])
                     : Vector4.zero;

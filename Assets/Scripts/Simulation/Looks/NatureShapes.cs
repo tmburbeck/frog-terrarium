@@ -23,6 +23,20 @@ namespace FrogTerrarium.Simulation
         Moss = 5,
         /// <summary>A fern leaflet: like a leaf, but matt with simple veins. w = sway.</summary>
         Fern = 6,
+        /// <summary>Smooth shiny plastic (slides, the air tunnel, gadgets).</summary>
+        Plastic = 7,
+        /// <summary>Brushed metal: rails, posts, grilles. v runs along the brushing.</summary>
+        Metal = 8,
+        /// <summary>Sawn wood with grain along v. w = plank width in metres (0 = one solid board).</summary>
+        Planks = 9,
+        /// <summary>Stone blocks laid in courses with mortar between: u along, v up, in metres.</summary>
+        Blocks = 10,
+        /// <summary>Lights: glows in the colour it is given (heater element, teleporter pads, screens).</summary>
+        Glow = 11,
+        /// <summary>An insect's hard shell: glossy, with darker bands along v (0 tail to 1 head).</summary>
+        Chitin = 12,
+        /// <summary>A thin insect wing: glossy, veined and see-through looking. u across, v along.</summary>
+        Wing = 13,
     }
 
     /// <summary>
@@ -372,10 +386,12 @@ namespace FrogTerrarium.Simulation
         // ---- Building blocks ----
 
         /// <summary>A ball of rows (top to bottom) and columns (around, with the seam repeated), shaped by a function of the unit direction.</summary>
-        private static void Ball(ShapeBuilder b, int rows, int cols, Func<V3, V3> shape, Surface surface, float extraW, int seed)
+        internal static void Ball(ShapeBuilder b, int rows, int cols, Func<V3, V3> shape, Surface surface, float extraW, int seed)
         {
             b.BeginPiece();
             int first = b.Count;
+            // "Out" is away from the middle of the shape (half way between its top and bottom points).
+            var middle = (shape(new V3(0f, 1f, 0f)) + shape(new V3(0f, -1f, 0f))) * 0.5f;
             for (int i = 0; i <= rows; i++)
             {
                 double th = Math.PI * i / rows;
@@ -384,8 +400,7 @@ namespace FrogTerrarium.Simulation
                     double ph = 2 * Math.PI * (j % cols) / cols;
                     var u = new V3((float)(Math.Sin(th) * Math.Sin(ph)), (float)Math.Cos(th), (float)(Math.Sin(th) * Math.Cos(ph)));
                     var p = shape(u);
-                    // The shapes are all round the middle, so "out" is away from it.
-                    b.Add(p, p, new V3(1f, 1f, 1f), surface, 0f, 0f, extraW);
+                    b.Add(p, p - middle, new V3(1f, 1f, 1f), surface, 0f, 0f, extraW);
                 }
             }
             b.Grid(first, rows + 1, cols + 1);
@@ -395,8 +410,9 @@ namespace FrogTerrarium.Simulation
         /// A tube along a line of centre points (bark by default), with ends optionally capped by cut
         /// wood. The seam is repeated so the bark pattern wraps cleanly.
         /// </summary>
-        private static void Tube(ShapeBuilder b, List<V3> centre, List<float> radius, int segs, int seed, float roughness, float moss,
-            bool capStart, bool capEnd, Surface surface = Surface.Bark, V3? tint = null, float sway = 0f)
+        internal static void Tube(ShapeBuilder b, List<V3> centre, List<float> radius, int segs, int seed, float roughness, float moss,
+            bool capStart, bool capEnd, Surface surface = Surface.Bark, V3? tint = null, float sway = 0f,
+            Surface capSurface = Surface.CutWood, float paint = 1f, float extraW = -1f)
         {
             int rows = centre.Count;
             var tangents = new V3[rows];
@@ -431,7 +447,8 @@ namespace FrogTerrarium.Simulation
                     float aroundMetres = (float)(2 * Math.PI) * j / segs * radius[i];
                     // Moss grows on the upper side.
                     float mossHere = moss * Clamp01(dir.Y * 1.5f + 0.2f);
-                    b.Add(p, dir, col, surface, aroundMetres, along, surface == Surface.Bark ? mossHere : swayHere);
+                    float w = extraW >= 0f ? extraW : surface == Surface.Bark ? mossHere : swayHere;
+                    b.Add(p, dir, col, surface, aroundMetres, along, w, paint);
                 }
             }
             b.Grid(first, rows, segs + 1);
@@ -441,10 +458,20 @@ namespace FrogTerrarium.Simulation
                 int i = end == 0 ? 0 : rows - 1;
                 var face = end == 0 ? tangents[0] * -1f : tangents[rows - 1];
                 b.BeginPiece();
-                int mid = b.Add(centre[i], face, new V3(1f, 1f, 1f), Surface.CutWood, 0f, 0f, 0f);
+                var capTint = capSurface == Surface.CutWood ? new V3(1f, 1f, 1f) : col;
+                var e1 = V3.Cross(face, Math.Abs(face.Y) < 0.9f ? new V3(0f, 1f, 0f) : new V3(1f, 0f, 0f)).Normalised;
+                var e2 = V3.Cross(face, e1);
+                float capW = capSurface == Surface.CutWood ? 0f : Math.Max(0f, extraW);
+                int mid = b.Add(centre[i], face, capTint, capSurface, capSurface == Surface.CutWood ? 0f : V3.Dot(centre[i], e1),
+                    capSurface == Surface.CutWood ? 0f : V3.Dot(centre[i], e2), capW, paint);
                 int ring = b.Count;
                 for (int j = 0; j <= segs; j++)
-                    b.Add(rings[i][j], face, new V3(1f, 1f, 1f), Surface.CutWood, 1f, 0f, 0f);
+                {
+                    var r = rings[i][j];
+                    // Cut wood rings use 0..1 from the heart; other caps get flat metres across the face.
+                    if (capSurface == Surface.CutWood) b.Add(r, face, capTint, capSurface, 1f, 0f, capW, paint);
+                    else b.Add(r, face, capTint, capSurface, V3.Dot(r, e1), V3.Dot(r, e2), capW, paint);
+                }
                 for (int j = 0; j < segs; j++) b.Tri(mid, ring + j, ring + j + 1);
             }
         }
@@ -453,7 +480,7 @@ namespace FrogTerrarium.Simulation
         /// One leaf blade from its base: shaped like a long heart (or a narrow leaflet), folded a
         /// little along the midrib and drooping towards the tip.
         /// </summary>
-        private static void Blade(ShapeBuilder b, V3 basePoint, V3 along, V3 across, V3 up, float length, float width, float droop, float fold,
+        internal static void Blade(ShapeBuilder b, V3 basePoint, V3 along, V3 across, V3 up, float length, float width, float droop, float fold,
             V3 tint, Surface surface, float swayBase, float swayTip, bool heart)
         {
             int rows = heart ? 9 : 4, cols = heart ? 5 : 3;
@@ -476,7 +503,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>A point on a smooth curve through four control points.</summary>
-        private static V3 Bezier(V3 a, V3 b, V3 c, V3 d, float t)
+        internal static V3 Bezier(V3 a, V3 b, V3 c, V3 d, float t)
         {
             float u = 1f - t;
             return a * (u * u * u) + b * (3f * u * u * t) + c * (3f * u * t * t) + d * (t * t * t);
@@ -523,7 +550,7 @@ namespace FrogTerrarium.Simulation
 
         // ---- Numbers that look random but are always the same for the same inputs ----
 
-        private static float Hash(int seed, int a, int b)
+        internal static float Hash(int seed, int a, int b)
         {
             unchecked
             {
@@ -537,7 +564,7 @@ namespace FrogTerrarium.Simulation
         private static float Lattice(int x, int y, int z, int seed) => Hash(seed + x * 73856093, y * 19349663, z * 83492791);
 
         /// <summary>Smooth noise in 3D, 0..1.</summary>
-        private static float Noise3(V3 p, int seed)
+        internal static float Noise3(V3 p, int seed)
         {
             int x0 = (int)Math.Floor(p.X), y0 = (int)Math.Floor(p.Y), z0 = (int)Math.Floor(p.Z);
             float fx = p.X - x0, fy = p.Y - y0, fz = p.Z - z0;
@@ -550,88 +577,8 @@ namespace FrogTerrarium.Simulation
             return L(L(c00, c10, fy), L(c01, c11, fy), fz);
         }
 
-        private static float Noise1(float t, int seed) => Noise3(new V3(t, 0.5f, 0.5f), seed) * 2f - 1f;
+        internal static float Noise1(float t, int seed) => Noise3(new V3(t, 0.5f, 0.5f), seed) * 2f - 1f;
 
-        private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
-
-        /// <summary>
-        /// Collects corners and triangles. Each corner carries a rough "which way is out" direction,
-        /// and every triangle is turned to face that way, so no shape can come out inside out.
-        /// Normals are smoothed within each piece, joining corners that sit in the same place (the
-        /// repeated seam of a tube), but not across pieces (a log's cut end keeps a sharp rim).
-        /// </summary>
-        private sealed class ShapeBuilder
-        {
-            private readonly List<V3> _pos = new List<V3>();
-            private readonly List<V3> _hint = new List<V3>();
-            private readonly List<V3> _tint = new List<V3>();
-            private readonly List<float> _extra = new List<float>();
-            private readonly List<int> _piece = new List<int>();
-            private readonly List<int> _tri = new List<int>();
-            private int _currentPiece;
-
-            public int Count => _pos.Count;
-
-            public void BeginPiece() => _currentPiece++;
-
-            public int Add(V3 p, V3 outward, V3 tint, Surface surface, float u, float v, float w)
-            {
-                _pos.Add(p); _hint.Add(outward); _tint.Add(tint); _piece.Add(_currentPiece);
-                _extra.Add((float)(int)surface); _extra.Add(u); _extra.Add(v); _extra.Add(w);
-                return _pos.Count - 1;
-            }
-
-            public void Tri(int a, int b, int c)
-            {
-                var face = V3.Cross(_pos[b] - _pos[a], _pos[c] - _pos[a]);
-                if (face.Length < 1e-12f) return; // squashed flat (the tip of a ball): nothing to draw
-                var hint = _hint[a] + _hint[b] + _hint[c];
-                if (V3.Dot(face, hint) < 0f) { _tri.Add(a); _tri.Add(c); _tri.Add(b); }
-                else { _tri.Add(a); _tri.Add(b); _tri.Add(c); }
-            }
-
-            /// <summary>Triangles for corners laid out in rows, <paramref name="cols"/> to a row, starting at <paramref name="first"/>.</summary>
-            public void Grid(int first, int rows, int cols)
-            {
-                for (int i = 0; i < rows - 1; i++)
-                    for (int j = 0; j < cols - 1; j++)
-                    {
-                        int a = first + i * cols + j, b = a + 1, c = a + cols, d = c + 1;
-                        Tri(a, c, b);
-                        Tri(b, c, d);
-                    }
-            }
-
-            public MeshData Build()
-            {
-                int n = _pos.Count;
-                var pos = _pos.ToArray();
-                var tri = _tri.ToArray();
-                var acc = new V3[n];
-                for (int k = 0; k < tri.Length; k += 3)
-                {
-                    var face = V3.Cross(pos[tri[k + 1]] - pos[tri[k]], pos[tri[k + 2]] - pos[tri[k]]);
-                    acc[tri[k]] += face; acc[tri[k + 1]] += face; acc[tri[k + 2]] += face;
-                }
-                var joined = new Dictionary<(int, long, long, long), V3>();
-                (int, long, long, long) Key(int k) => (_piece[k], (long)Math.Round(pos[k].X * 20000.0), (long)Math.Round(pos[k].Y * 20000.0), (long)Math.Round(pos[k].Z * 20000.0));
-                for (int k = 0; k < n; k++)
-                {
-                    var key = Key(k);
-                    joined[key] = joined.TryGetValue(key, out var sum) ? sum + acc[k] : acc[k];
-                }
-                var normals = new V3[n];
-                for (int k = 0; k < n; k++)
-                {
-                    var s = joined[Key(k)];
-                    normals[k] = s.Length > 1e-12f ? s.Normalised : _hint[k].Normalised;
-                }
-                return new MeshData
-                {
-                    Positions = pos, Normals = normals, Triangles = tri,
-                    Tints = _tint.ToArray(), Extras = _extra.ToArray(),
-                };
-            }
-        }
+        internal static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 }

@@ -31,6 +31,8 @@ namespace FrogTerrarium.Simulation
         /// leaf sways, or how much moss or lichen grows on bark and stone).
         /// </summary>
         public float[] Extras;
+        /// <summary>Optional, one per corner: 1 = the tint multiplies the part's colour, 0 = the tint is the colour.</summary>
+        public float[] Paint;
 
         public int TriangleCount => Triangles.Length / 3;
 

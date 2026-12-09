@@ -1,7 +1,10 @@
-// Natural parts (Universal Render Pipeline): rocks, slabs, logs, branches, the cork hide, plants,
-// ferns and moss pads. The shapes come from Simulation/Looks/NatureShapes.cs; each corner says which
+// Natural and made parts (Universal Render Pipeline): rocks, slabs, logs, branches, the cork hide,
+// plants, ferns and moss pads (graphics part 3), and the walls, posts, decks, playground pieces,
+// devices and crickets (part 4: plastic, brushed metal, wood planks, stone blocks, lights, insect
+// shell and wings). The shapes come from Simulation/Looks/NatureShapes.cs; each corner says which
 // surface it is (first texture coordinate: x surface, y and z coordinates across it, w sway or moss)
-// and carries a colour multiplier (vertex colour, stored at half strength). The part's own colour is _BaseColor.
+// and carries a colour multiplier (vertex colour rgb, stored at half strength; alpha 1 = take the
+// part's colour, 0 = the multiplier is the colour itself). The part's own colour is _BaseColor.
 // All detail is made from maths (no textures), and fades out with distance so it never shimmers:
 //   stone: grain, dark specks, hairline cracks and pale lichen on the upper faces,
 //   bark: furrows running along the wood, with moss on top of old logs,
@@ -149,7 +152,8 @@ Shader "FrogTerrarium/Nature"
                 float fade = saturate(1.5 - footprint * 60.0) * (1.0 - _FrogSimple);
 
                 float3 tint = i.color.rgb * 2.0; // stored halved (see PartView.ToNatureMesh)
-                float height = 0, smooth = 0.15, occlusion = 1, glow = 0;
+                float height = 0, smooth = 0.15, occlusion = 1, glow = 0, metal = 0, emit = 0;
+                float paint = i.color.a;
                 float3 up = nGeo;
 
                 if (surface == 0)
@@ -225,6 +229,78 @@ Shader "FrogTerrarium/Nature"
                     smooth = 0.4;
                     glow = 0.2;
                 }
+                else if (surface == 7)
+                {
+                    // Plastic: smooth and shiny, with the faintest mottling.
+                    tint *= 0.97 + 0.06 * NatureNoise(p * 30.0) * fade;
+                    smooth = 0.78;
+                }
+                else if (surface == 8)
+                {
+                    // Brushed metal: fine streaks along the rail, a little tarnish here and there.
+                    float streak = NatureNoise(float3(u * 400.0, v * 6.0, 0.5)) * fade;
+                    float tarnish = smoothstep(0.55, 0.8, NatureFbm(p * 9.0));
+                    tint *= (0.9 + 0.2 * streak) * (1.0 - tarnish * 0.25);
+                    metal = 0.85;
+                    smooth = 0.55 + 0.15 * streak - tarnish * 0.2;
+                    height = streak * 0.1;
+                }
+                else if (surface == 9)
+                {
+                    // Sawn wood: grain along v, knots now and then, and the gaps between boards (w = board width).
+                    float board = w > 0.001 ? floor(u / w) : 0.0;
+                    float across = w > 0.001 ? frac(u / w) : 0.5;
+                    float grain = NatureNoise(float3(u * 60.0 + board * 7.0, v * 2.5, board));
+                    float rings = frac(grain * 6.0);
+                    float knot = smoothstep(0.08, 0.0, length(frac(float2(u * 4.0 + board * 0.37, v * 1.3)) - 0.5) - 0.03) * step(0.7, NatureHash(float3(floor(u * 4.0 + board * 0.37), floor(v * 1.3), board)));
+                    float seam = w > 0.001 ? smoothstep(0.03, 0.0, min(across, 1.0 - across)) : 0.0;
+                    tint *= (0.85 + 0.2 * smoothstep(0.2, 0.8, rings)) * (0.9 + 0.2 * NatureHash(float3(board, 3.0, 1.0)));
+                    tint *= (1.0 - knot * 0.45) * (1.0 - seam * 0.6);
+                    height = rings * 0.2 * fade - seam * 0.8 - knot * 0.2;
+                    smooth = 0.18;
+                    occlusion = 1.0 - seam * 0.5;
+                }
+                else if (surface == 10)
+                {
+                    // Stone blocks in courses, every other course shifted half a block, with mortar between.
+                    float2 size = float2(0.2, 0.1);
+                    float row = floor(v / size.y);
+                    float2 q = float2(u / size.x + 0.5 * fmod(abs(row), 2.0), v / size.y);
+                    float2 cell = floor(q);
+                    float2 f = frac(q);
+                    float2 edge = min(f, 1.0 - f) * size;
+                    float mortar = smoothstep(0.008, 0.002, min(edge.x, edge.y));
+                    float shade = NatureHash(float3(cell, 4.0));
+                    float grain = NatureFbm(p * 14.0);
+                    tint *= lerp((0.8 + 0.35 * shade) * (0.85 + 0.3 * grain), 0.55, mortar);
+                    float lichen = smoothstep(0.62, 0.7, NatureFbm(p * 7.0 + 5.0)) * (1.0 - mortar);
+                    tint = lerp(tint, tint * float3(1.35, 1.45, 1.1), lichen * 0.6);
+                    height = grain * 0.5 + (1.0 - mortar) * 0.8;
+                    smooth = 0.12;
+                    occlusion = lerp(1.0, 0.5, mortar);
+                }
+                else if (surface == 11)
+                {
+                    // A light: glows in its own colour.
+                    smooth = 0.7;
+                    emit = 2.2 * max(w, 0.2);
+                }
+                else if (surface == 12)
+                {
+                    // An insect's shell: glossy, with darker bands across the body.
+                    float band = smoothstep(0.35, 0.5, frac(v * 9.0));
+                    tint *= (0.8 + 0.25 * band) * (0.92 + 0.16 * NatureNoise(p * 40.0));
+                    smooth = 0.62;
+                    height = band * 0.3;
+                }
+                else if (surface == 13)
+                {
+                    // A wing: thin and see-through looking, with a net of fine dark veins.
+                    float veins = max(smoothstep(0.08, 0.0, abs(frac(u * 3.0) - 0.5) - 0.42), smoothstep(0.08, 0.0, abs(frac(v * 8.0 + u * 0.5) - 0.5) - 0.42)) * fade;
+                    tint *= 1.0 - veins * 0.45;
+                    smooth = 0.8;
+                    glow = 0.35;
+                }
                 else
                 {
                     // Moss: soft cushions of fuzz, darker in the hollows, the strand tips catching the light.
@@ -239,7 +315,8 @@ Shader "FrogTerrarium/Nature"
                     glow = 0.1;
                 }
 
-                half3 albedo = saturate(_BaseColor.rgb * tint);
+                // Painted corners take the part's colour; the rest (metal rails, rubber feet) keep their own.
+                half3 albedo = saturate(lerp(float3(1, 1, 1), _BaseColor.rgb, paint) * tint);
 
                 // Bump mapping from the slopes of the height across the screen.
                 float h = height * 0.004;
@@ -262,9 +339,10 @@ Shader "FrogTerrarium/Nature"
 
                 SurfaceData s = (SurfaceData)0;
                 s.albedo = albedo;
-                s.metallic = 0;
+                s.metallic = metal;
                 s.specular = 0;
                 s.smoothness = smooth;
+                s.emission = albedo * emit;
                 s.occlusion = occlusion;
                 s.alpha = 1;
 
