@@ -28,7 +28,7 @@ namespace FrogTerrarium.Tests
                     foreach (var n in m.Normals) Assert.AreEqual(1f, n.Length, 1e-3f, name + " normals are unit length");
                     foreach (var p in m.Positions) Assert.IsFalse(float.IsNaN(p.X) || float.IsNaN(p.Y) || float.IsNaN(p.Z), name);
                     for (int k = 0; k < m.Extras.Length; k += 4)
-                        Assert.That((int)m.Extras[k], Is.InRange(0, (int)Surface.Fern), name + " surface number");
+                        Assert.That((int)m.Extras[k], Is.InRange(0, (int)Surface.Wing), name + " surface number");
                 }
         }
 

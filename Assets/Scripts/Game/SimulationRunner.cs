@@ -130,8 +130,12 @@ namespace FrogTerrarium.Game
             // Headless runs (automated tests, servers) have no GPU to draw with.
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
             Frogs?.Draw(Sim.World, Time.time, Time.deltaTime * Sim.TimeScale);
-            DrawInsects();
+            if (Insects != null && Insects.Ready) Insects.Draw(Sim.World.Agents, Time.time, true);
+            else DrawInsects();
         }
+
+        /// <summary>The crickets, with moving legs (see InsectRenderer); null or not Ready means plain specks.</summary>
+        public InsectRenderer Insects { get; private set; }
 
         /// <summary>
         /// Tells the simulation where the camera is looking, so animals far out of view can think
@@ -199,7 +203,7 @@ namespace FrogTerrarium.Game
             }
         }
 
-        /// <summary>Frogs built from code-made shapes and painted by the skin and eye shaders (FrogRenderer); insects are still dark specks.</summary>
+        /// <summary>Frogs built from code-made shapes and painted by the skin and eye shaders (FrogRenderer); crickets made the same way (InsectRenderer), with dark specks as the fallback.</summary>
         private void CreateVisuals()
         {
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -208,6 +212,7 @@ namespace FrogTerrarium.Game
             _frogMaterial = GameMaterials.Load("Frog");
             _insectMaterial = GameMaterials.Load("Insect");
             Frogs = new FrogRenderer(_frogMaterial, GameMaterials.Load("FrogSkin"), GameMaterials.Load("FrogEye"));
+            Insects = new InsectRenderer(GameMaterials.Load("Leaves"));
         }
 
         public bool VisualsReady => Frogs != null && Frogs.Ready && _insectMaterial != null && _insectMesh != null;
