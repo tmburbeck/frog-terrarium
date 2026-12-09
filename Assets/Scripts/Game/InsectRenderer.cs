@@ -8,7 +8,8 @@ namespace FrogTerrarium.Game
     /// Draws the crickets: a body (see <see cref="InsectShapes"/>) and six legs each, painted by
     /// the nature shader. The legs swing in the alternating tripod walk real insects use, faster
     /// the faster the cricket goes, and the big back legs kick when it runs from a frog. Young
-    /// crickets are smaller. A cricket that stops keeps facing the way it was going. Everything is
+    /// crickets are smaller. Crickets turn smoothly and a cricket that stops keeps facing the way it
+    /// was going; each is drawn part way between movement steps (see <see cref="SmoothMotion"/>). Everything is
     /// drawn in a handful of instanced batches, so hundreds of crickets stay cheap.
     /// </summary>
     public sealed class InsectRenderer
@@ -57,7 +58,11 @@ namespace FrogTerrarium.Game
 
         public bool Ready => _material != null && _material.shader != null && _material.shader.isSupported;
 
-        public void Draw(AgentStore a, float time, bool gpu)
+        /// <summary>How briskly crickets turn (they are nimbler than frogs).</summary>
+        private const float TurnRate = 14f;
+
+        /// <param name="dt">Simulated seconds since the last frame, for turning; 0 or less turns at once.</param>
+        public void Draw(AgentStore a, float time, bool gpu, float dt = 0f)
         {
             _frame++;
             foreach (var list in _items) list.Clear();
@@ -69,15 +74,20 @@ namespace FrogTerrarium.Game
                 int id = a.Id[i];
                 float vx = a.VelX[i], vz = a.VelZ[i];
                 float speed = Mathf.Sqrt(vx * vx + vz * vz);
-                if (!_yaw.TryGetValue(id, out float yaw)) yaw = (id * 137.5f) % 360f;
-                if (speed > 0.02f) yaw = Mathf.Atan2(vx, vz) * Mathf.Rad2Deg;
+                bool seen = _yaw.TryGetValue(id, out float yaw);
+                if (!seen) yaw = (id * 137.5f) % 360f;
+                if (speed > 0.02f)
+                {
+                    float target = SmoothMotion.Heading(vx, vz);
+                    yaw = seen && dt > 0f ? SmoothMotion.TurnToward(yaw, target, dt, TurnRate) : target;
+                }
                 _yaw[id] = yaw;
 
                 float size = AdultLength * Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(a.Age[i] / adultAge));
                 float stride = Mathf.Clamp01(speed / 0.3f);
                 float phase = time * (5f + speed * 45f) + id * 1.7f;
                 float bob = 0.02f * stride * Mathf.Abs(Mathf.Sin(phase));
-                var root = Matrix4x4.TRS(new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]), Quaternion.Euler(0f, yaw, 0f), Vector3.one * size);
+                var root = Matrix4x4.TRS(RenderClock.PositionOf(a, i), Quaternion.Euler(0f, yaw, 0f), Vector3.one * size);
                 int c = (id & 0x7fffffff) % Browns.Length;
                 _items[c, 0].Add(root * Matrix4x4.Translate(new Vector3(0f, bob, 0f)));
 

@@ -8,6 +8,8 @@ namespace FrogTerrarium.Simulation
     /// bounce off the tank walls, and frogs swim at half speed. Insects turn back at the water's edge,
     /// and tadpoles turn back before leaving the water.
     /// Frogs riding a playground piece follow the piece's route instead (see Playground).
+    /// Before each step it remembers where everyone was, so the game can draw them part way
+    /// between steps (see <see cref="SmoothMotion"/>).
     /// </summary>
     public sealed class MovementSystem : ISimSystem
     {
@@ -22,6 +24,7 @@ namespace FrogTerrarium.Simulation
         {
             var a = world.Agents;
             var terrain = world.Terrain;
+            a.RememberPositions(); // so the game can draw each agent smoothly between this step and the last
             for (int i = 0; i < a.Count; i++)
             {
                 if (a.RidePart[i] != 0)

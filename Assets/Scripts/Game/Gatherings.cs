@@ -7,12 +7,14 @@ namespace FrogTerrarium.Game
     /// <summary>
     /// Shared by the part drawing, the frog drawing, the sound and the inspector: how each band and
     /// rec room game is doing this frame (worked out once per frame, see
-    /// <see cref="Playground.SessionOf"/>), each band's song and each match's moves. Reads the
+    /// <see cref="Playground.SessionOf"/>, with the time since the last movement step added so it
+    /// runs smoothly between steps), each band's song and each match's moves. Reads the
     /// simulation; never changes it.
     /// </summary>
     public static class Gatherings
     {
         private static int _frame = -1;
+        private static double _simTime = -1.0;
         private static World _world;
         private static readonly Dictionary<int, Playground.SessionState> States = new Dictionary<int, Playground.SessionState>();
         private static readonly Dictionary<int, MatchScript> Matches = new Dictionary<int, MatchScript>();
@@ -20,9 +22,11 @@ namespace FrogTerrarium.Game
 
         private static void Refresh(World world)
         {
-            if (_frame == Time.frameCount && _world == world) return;
+            // Worked out again once the simulation has moved on, even within the same frame.
+            if (_frame == Time.frameCount && _world == world && _simTime == world.SimTime) return;
             if (_world != world) { Matches.Clear(); Songs.Clear(); }
             _frame = Time.frameCount;
+            _simTime = world.SimTime;
             _world = world;
             States.Clear();
         }
@@ -35,6 +39,9 @@ namespace FrogTerrarium.Game
             if (!States.TryGetValue(p.Id, out var s))
             {
                 s = Playground.SessionOf(world, p);
+                // Ride times only move on 30 times a second; add the time since the last step, so
+                // beats, balls and paddles move smoothly every frame instead of in little jumps.
+                if (s.Riders > 0) s.Time += RenderClock.SinceStep;
                 States[p.Id] = s;
             }
             return s;

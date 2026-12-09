@@ -37,13 +37,24 @@ namespace FrogTerrarium.Game
         // The skin numbers for the piece being added (set once per frog, read by Skin()).
         private SkinVectors _current;
 
-        /// <summary>Per-frog animation that the simulation does not keep: where it is in its hop.</summary>
+        /// <summary>
+        /// Per-frog animation that the simulation does not keep: where it is in its hop, which way
+        /// it faces (turned smoothly, kept when it stops), and how far ahead of its simulated spot it
+        /// is drawn while flying through a hop (see <see cref="SmoothMotion.HopLead"/>).
+        /// </summary>
         private sealed class Anim
         {
             public float Phase;
             public bool Swimming;
             public int SeenFrame;
+            public float Heading;
+            public bool HasHeading;
+            /// <summary>How far ahead of its simulated spot the frog is drawn (eased, so a sudden turn never makes it jump).</summary>
+            public float LeadX, LeadZ;
         }
+
+        // How briskly frogs turn to face where they are going (see SmoothMotion.TurnToward).
+        private const float TurnRate = 10f, SwimTurnRate = 6f, RideTurnRate = 25f, TadpoleTurnRate = 8f;
         private readonly Dictionary<int, Anim> _anims = new Dictionary<int, Anim>();
         private int _frame;
 
@@ -156,7 +167,8 @@ namespace FrogTerrarium.Game
                 var sp = SpeciesCatalog.FrogOf(a, i);
                 float size = sp.AdultSize * sp.SizeFraction(a.Growth[i]) * a.Genes[i].Size;
                 var stage = a.Stage[i];
-                var pos = new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]);
+                // Part way between the last two movement steps, so nothing jumps 30 times a second.
+                var pos = RenderClock.PositionOf(a, i);
                 if (stage == LifeStage.Egg)
                 {
                     var egg = Matrix4x4.TRS(pos + Vector3.up * size * 0.5f, Quaternion.identity, Vector3.one * size);
@@ -166,7 +178,7 @@ namespace FrogTerrarium.Game
                 }
                 if (stage == LifeStage.Tadpole)
                 {
-                    DrawTadpole(a, i, pos, size, simSeconds);
+                    DrawTadpole(a, i, pos, size, simSeconds, simDelta);
                     continue;
                 }
                 DrawFrog(world, a, i, sp, pos, size, simSeconds, simDelta);
@@ -197,13 +209,14 @@ namespace FrogTerrarium.Game
             }
         }
 
-        private void DrawTadpole(AgentStore a, int i, Vector3 pos, float size, float t)
+        private void DrawTadpole(AgentStore a, int i, Vector3 pos, float size, float t, float dt)
         {
+            var anim = AnimOf(a.Id[i]);
             var look = FrogSkin.Tadpole(a.Id[i]);
             var colour = ToColor(look.Back);
             _current = Vectors(look);
             float speed = Mathf.Sqrt(a.VelX[i] * a.VelX[i] + a.VelZ[i] * a.VelZ[i]);
-            var root = Matrix4x4.TRS(pos + Vector3.up * size * 0.3f, Facing(a, i), Vector3.one * size);
+            var root = Matrix4x4.TRS(pos + Vector3.up * size * 0.3f, Facing(anim, a, i, dt, TadpoleTurnRate), Vector3.one * size);
             Skin(Part.Ball, SkinTadpole, colour, root * Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(0.7f, 0.55f, 0.9f)));
             // Three pieces of tail, each bending a little more than the one before, so a wave runs down it.
             var joint = new Vector3(0f, 0f, -0.35f);
@@ -230,8 +243,7 @@ namespace FrogTerrarium.Game
             var goal = a.Goal[i];
             bool riding = a.RidePart[i] != 0;
 
-            if (!_anims.TryGetValue(id, out var anim)) { anim = new Anim(); _anims[id] = anim; }
-            anim.SeenFrame = _frame;
+            var anim = AnimOf(id);
             float depth = world.Terrain.WaterDepthAt(pos.x, pos.z);
             anim.Swimming = !riding && depth > size * 0.3f;
 
@@ -247,6 +259,24 @@ namespace FrogTerrarium.Game
             else if (goal == Goal.Sleep) pose = FrogMoves.Sleeping;
             else if (goal == Goal.Escape && speed < 0.01f) pose = new FrogPose { Pitch = -70f, Reach = 1f, Stretch = 0.3f, Lift = 0.25f + 0.1f * Mathf.Abs(Mathf.Sin(t * 5f + id)) };
             else pose = FrogMoves.Hop(anim.Phase);
+            bool hopping = !riding && !anim.Swimming && goal != Goal.Sleep && !(goal == Goal.Escape && speed < 0.01f);
+            if (hopping) pose.Lift *= legScale; // long legs fly further, so they fly higher too
+
+            // Hops travel through the air: the frog surges ahead while airborne and waits in the
+            // crouch, while the simulation moves it at a steady speed. The two meet between hops.
+            float lead = hopping && speed > 0.03f ? SmoothMotion.HopLead(anim.Phase) * hopLength / speed : 0f;
+            float rate = speed > 0.03f ? 30f : 6f;
+            anim.LeadX = riding ? 0f : SmoothMotion.Ease(anim.LeadX, a.VelX[i] * lead, dt, rate);
+            anim.LeadZ = riding ? 0f : SmoothMotion.Ease(anim.LeadZ, a.VelZ[i] * lead, dt, rate);
+            if (anim.LeadX != 0f || anim.LeadZ != 0f)
+            {
+                pos.x += anim.LeadX;
+                pos.z += anim.LeadZ;
+                pos.x = Mathf.Clamp(pos.x, -world.HalfSizeX, world.HalfSizeX);
+                pos.z = Mathf.Clamp(pos.z, -world.HalfSizeZ, world.HalfSizeZ);
+            }
+            if (!riding) pos.y = MovementSystem.SurfaceHeight(world.Terrain, pos.x, pos.z);
+            else if (RiderInLift(world, a.RidePart[i], out float floor)) pos.y = floor;
 
             // In a band that is playing: bob along to the beat (the singer's throat swells with it too).
             float singing = 0f;
@@ -265,7 +295,7 @@ namespace FrogTerrarium.Game
             // The frog's own space: uniform size, turned to face where it is going and tipped about the hips.
             float y = pos.y + pose.Lift * size * 1.3f;
             if (anim.Swimming) y = world.Terrain.WaterLevel - size * 0.12f;
-            var facing = Facing(a, i);
+            var facing = Facing(anim, a, i, dt, riding ? RideTurnRate : anim.Swimming ? SwimTurnRate : TurnRate);
             if (riding && speed > 2.2f) facing *= Quaternion.Euler(t * 720f + id * 37f, 0f, 0f);
             var root = Matrix4x4.TRS(new Vector3(pos.x, y, pos.z), facing, Vector3.one * size)
                 * Matrix4x4.Translate(new Vector3(0f, 0f, -0.35f)) * Matrix4x4.Rotate(Quaternion.Euler(pose.Pitch, 0f, 0f)) * Matrix4x4.Translate(new Vector3(0f, 0f, 0.35f));
@@ -471,10 +501,45 @@ namespace FrogTerrarium.Game
             return new Vector4(c.r, c.g, c.b, w);
         }
 
-        private static Quaternion Facing(AgentStore a, int i)
+        private Anim AnimOf(int id)
         {
-            var facing = new Vector3(a.VelX[i], 0f, a.VelZ[i]);
-            return facing.sqrMagnitude > 1e-12f ? Quaternion.LookRotation(facing) : Quaternion.identity;
+            if (!_anims.TryGetValue(id, out var anim)) { anim = new Anim(); _anims[id] = anim; }
+            anim.SeenFrame = _frame;
+            return anim;
+        }
+
+        /// <summary>
+        /// Turns the frog smoothly towards the way it is going; one that stops keeps facing the way
+        /// it was (a frog that has never moved gets its own direction instead of all facing one way).
+        /// </summary>
+        private static Quaternion Facing(Anim anim, AgentStore a, int i, float dt, float rate)
+        {
+            float vx = a.VelX[i], vz = a.VelZ[i];
+            if (vx * vx + vz * vz > 1e-12f)
+            {
+                float target = SmoothMotion.Heading(vx, vz);
+                anim.Heading = anim.HasHeading ? SmoothMotion.TurnToward(anim.Heading, target, dt, rate) : target;
+                anim.HasHeading = true;
+            }
+            else if (!anim.HasHeading)
+            {
+                anim.Heading = (a.Id[i] * 137.5f) % 360f;
+                anim.HasHeading = true;
+            }
+            return Quaternion.Euler(0f, anim.Heading, 0f);
+        }
+
+        /// <summary>
+        /// A frog in an elevator stands on the car's floor, worked out for this very frame so it rides
+        /// exactly with the car that PartView draws (the simulation only places it 30 times a second).
+        /// </summary>
+        private static bool RiderInLift(World world, int partId, out float floor)
+        {
+            floor = 0f;
+            var p = world.Parts.Find(partId);
+            if (p == null || !Playground.IsPiece(p.Kind) || !Playground.InfoOf(p.Kind).Elevator) return false;
+            floor = world.Parts.BaseHeight(p, world.Terrain) + Playground.CarHeight(Playground.ElevatorPhase(world, p), p.Scale) + 0.05f;
+            return true;
         }
 
         private void Add(Part part, Color c, Matrix4x4 m)

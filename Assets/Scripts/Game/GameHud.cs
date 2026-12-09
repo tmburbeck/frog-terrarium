@@ -678,7 +678,7 @@ namespace FrogTerrarium.Game
             if (orbit != null)
             {
                 orbit.following = GUILayout.Toggle(orbit.following, " Follow", GUILayout.Width(80f));
-                if (orbit.following) orbit.followPoint = new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]);
+                if (orbit.following) orbit.followPoint = RenderClock.PositionOf(a, i);
             }
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Rehome", GUILayout.Width(80f))) tools.RehomeFrog(id);

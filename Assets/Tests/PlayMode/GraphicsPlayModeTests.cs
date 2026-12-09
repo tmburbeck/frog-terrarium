@@ -229,6 +229,24 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Agents_AreDrawnBetweenMovementSteps()
+        {
+            var boot = Boot();
+            for (int k = 0; k < 20; k++) yield return null;
+            float alpha = RenderClock.Alpha;
+            Assert.That(alpha, Is.InRange(0f, 1f));
+            var a = boot.Runner.Sim.World.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                var drawn = RenderClock.PositionOf(a, i);
+                var from = new Vector3(a.PrevX[i], a.PrevY[i], a.PrevZ[i]);
+                var to = new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]);
+                if ((to - from).magnitude > SmoothMotion.SnapDistance) continue;
+                Assert.Less((drawn - Vector3.Lerp(from, to, alpha)).magnitude, 1e-4f, "agent " + i + " should be drawn between its last two steps");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Ground_TellsTheShaderWhichLayerEachCornerIs()
         {
             var boot = Boot();

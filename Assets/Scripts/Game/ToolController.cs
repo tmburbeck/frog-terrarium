@@ -125,7 +125,11 @@ namespace FrogTerrarium.Game
             if (selPart != null && CurrentTool != Tool.MovePart)
                 deviceView.DrawRing(_world.Terrain, selPart.X, selPart.Z, 0.5f * Mathf.Max(selPart.SizeX, selPart.SizeZ) + 0.15f);
             int sel = SelectedAgentId != 0 ? _world.Agents.IndexOf(SelectedAgentId) : -1;
-            if (sel >= 0) deviceView.DrawRing(_world.Terrain, _world.Agents.PosX[sel], _world.Agents.PosZ[sel], 0.3f);
+            if (sel >= 0)
+            {
+                var at = RenderClock.PositionOf(_world.Agents, sel);
+                deviceView.DrawRing(_world.Terrain, at.x, at.z, 0.3f);
+            }
         }
 
 #if ENABLE_LEGACY_INPUT_MANAGER

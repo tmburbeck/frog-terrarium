@@ -123,6 +123,14 @@ namespace FrogTerrarium.Game
             HandleKeys();
             UpdateFocus();
             Sim.Advance(Time.deltaTime);
+            RenderClock.Set(MovementAlpha());
+        }
+
+        /// <summary>How far the movement system is towards its next step (0 to 1), so drawing can blend between steps.</summary>
+        private float MovementAlpha()
+        {
+            foreach (var e in Sim.Systems) if (e.System is MovementSystem) return e.Alpha;
+            return 1f;
         }
 
         private void LateUpdate()
@@ -130,7 +138,7 @@ namespace FrogTerrarium.Game
             // Headless runs (automated tests, servers) have no GPU to draw with.
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
             Frogs?.Draw(Sim.World, Time.time, Time.deltaTime * Sim.TimeScale);
-            if (Insects != null && Insects.Ready) Insects.Draw(Sim.World.Agents, Time.time, true);
+            if (Insects != null && Insects.Ready) Insects.Draw(Sim.World.Agents, Time.time, true, Time.deltaTime * Sim.TimeScale);
             else DrawInsects();
         }
 
@@ -177,7 +185,7 @@ namespace FrogTerrarium.Game
             for (int i = 0; i < a.Count; i++)
             {
                 if (a.Kind[i] != AgentKind.Insect) continue;
-                var pos = new Vector3(a.PosX[i], a.PosY[i] + scale.y * 0.5f, a.PosZ[i]);
+                var pos = RenderClock.PositionOf(a, i) + Vector3.up * (scale.y * 0.5f);
                 _batch[n++] = Matrix4x4.TRS(pos, Facing(a, i), scale);
                 if (n == _batch.Length) { Graphics.RenderMeshInstanced(rp, _insectMesh, 0, _batch, n); n = 0; }
             }
