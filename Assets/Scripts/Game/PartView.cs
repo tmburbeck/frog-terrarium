@@ -5,8 +5,11 @@ using UnityEngine;
 namespace FrogTerrarium.Game
 {
     /// <summary>
-    /// Draws the building parts with placeholder shapes made from Unity's built-in cube, sphere and
-    /// cylinder, each in the colour the player picked. Also draws the "ghost" of a part or blueprint
+    /// Draws the building parts, each in the colour the player picked. Natural parts (rocks, logs,
+    /// plants, ferns, moss and so on) use the shapes from <see cref="NatureShapes"/> and the nature
+    /// shader; built pieces (walls, platforms, playground pieces) still use Unity's built-in cube,
+    /// sphere and cylinder. If the nature materials are missing or the graphics chip cannot draw
+    /// them, natural parts fall back to the simple shapes too. Also draws the "ghost" of a part or blueprint
     /// being placed: tinted green where it fits and red where it does not. Reads the simulation;
     /// never changes it.
     /// </summary>
@@ -17,13 +20,16 @@ namespace FrogTerrarium.Game
 
         private Mesh _cube, _cylinder, _sphere;
         private World _world;
-        private Material _material;
+        private Material _material, _nature, _leaves;
+        // Natural part shapes, made once each: kind * Variants + variant.
+        private readonly Dictionary<int, Mesh> _natureMeshes = new Dictionary<int, Mesh>();
         private readonly Matrix4x4[] _batch = new Matrix4x4[1023];
         private readonly Dictionary<long, Batch> _batches = new Dictionary<long, Batch>();
 
         private sealed class Batch
         {
             public Mesh Mesh;
+            public Material Material;
             public MaterialPropertyBlock Colour;
             public readonly List<Matrix4x4> Items = new List<Matrix4x4>();
         }
@@ -31,12 +37,26 @@ namespace FrogTerrarium.Game
         /// <summary>How many shapes were drawn last frame (for tests).</summary>
         public int ShapesDrawn { get; private set; }
 
+        /// <summary>How many natural parts were drawn with the nature shader last frame (for tests).</summary>
+        public int NaturalDrawn { get; private set; }
+
+        /// <summary>True when rocks, logs and plants get their real shapes (the nature materials loaded and work here).</summary>
+        public bool NatureReady => _nature != null && _leaves != null && _nature.shader != null && _nature.shader.isSupported;
+
         private void Start()
         {
             _cube = DeviceView.PrimitiveMesh(PrimitiveType.Cube);
             _cylinder = DeviceView.PrimitiveMesh(PrimitiveType.Cylinder);
             _sphere = DeviceView.PrimitiveMesh(PrimitiveType.Sphere);
             _material = GameMaterials.Load("Frog");
+            _nature = GameMaterials.Load("Nature");
+            _leaves = GameMaterials.Load("Leaves");
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var m in _natureMeshes.Values) if (m != null) Destroy(m);
+            _natureMeshes.Clear();
         }
 
         private void LateUpdate()
@@ -45,6 +65,7 @@ namespace FrogTerrarium.Game
             var world = runner.Sim.World;
             foreach (var b in _batches.Values) b.Items.Clear();
             ShapesDrawn = 0;
+            NaturalDrawn = 0;
 
             int moving = tools != null && tools.CurrentTool == Tool.MovePart ? tools.SelectedPartId : 0;
             _world = world;
@@ -75,7 +96,7 @@ namespace FrogTerrarium.Game
             foreach (var b in _batches.Values)
             {
                 if (b.Items.Count == 0) continue;
-                var rp = new RenderParams(_material) { matProps = b.Colour };
+                var rp = new RenderParams(b.Material) { matProps = b.Colour };
                 int n = 0;
                 foreach (var m in b.Items)
                 {
@@ -91,6 +112,18 @@ namespace FrogTerrarium.Game
         {
             float sx = p.SizeX, sy = p.SizeY, sz = p.SizeZ;
             var root = Matrix4x4.TRS(new Vector3(p.X, y, p.Z), Quaternion.Euler(0f, p.Rotation, 0f), Vector3.one);
+            if (NatureReady && NatureShapes.IsNatural(p.Kind))
+            {
+                int variant = p.Id == 0 ? 0 : NatureShapes.VariantFor(p.Id);
+                var mesh = NatureMesh(p.Kind, variant);
+                if (mesh != null)
+                {
+                    AddWith(mesh, NatureShapes.HasLeaves(p.Kind) ? _leaves : _nature, 3 + (int)p.Kind * NatureShapes.Variants + variant, c,
+                        root * Matrix4x4.Scale(Vector3.one * p.Scale));
+                    NaturalDrawn++;
+                    return;
+                }
+            }
             var dark = Color32.Lerp(c, new Color32(0, 0, 0, 255), 0.55f);
             switch (p.Kind)
             {
@@ -230,16 +263,69 @@ namespace FrogTerrarium.Game
 
         private void Add(Mesh mesh, Color32 c, Matrix4x4 root, Vector3 at, Quaternion turn, Vector3 size)
         {
-            long key = ((long)c.r << 24) | ((long)c.g << 16) | ((long)c.b << 8) | (mesh == _cube ? 0L : mesh == _sphere ? 1L : 2L);
+            AddWith(mesh, _material, mesh == _cube ? 0 : mesh == _sphere ? 1 : 2, c, root * Matrix4x4.TRS(at, turn, size));
+        }
+
+        /// <summary>Adds one shape to the batch for its mesh, material and colour.</summary>
+        private void AddWith(Mesh mesh, Material material, int meshId, Color32 c, Matrix4x4 matrix)
+        {
+            long key = ((long)c.r << 40) | ((long)c.g << 32) | ((long)c.b << 24) | (uint)meshId;
             if (!_batches.TryGetValue(key, out var batch))
             {
                 if (_batches.Count > 2000) ClearUnused(); // lots of colours tried with the sliders
-                batch = new Batch { Mesh = mesh, Colour = new MaterialPropertyBlock() };
+                batch = new Batch { Mesh = mesh, Material = material, Colour = new MaterialPropertyBlock() };
                 batch.Colour.SetColor(GameMaterials.ColourProperty, (Color)c);
                 _batches[key] = batch;
             }
-            batch.Items.Add(root * Matrix4x4.TRS(at, turn, size));
+            batch.Items.Add(matrix);
             ShapesDrawn++;
+        }
+
+        /// <summary>The shape of a natural part, made the first time it is needed.</summary>
+        private Mesh NatureMesh(PartKind kind, int variant)
+        {
+            int key = (int)kind * NatureShapes.Variants + variant;
+            if (_natureMeshes.TryGetValue(key, out var mesh)) return mesh;
+            var data = NatureShapes.Build(kind, variant);
+            mesh = data != null ? ToNatureMesh(data, kind + " " + variant) : null;
+            _natureMeshes[key] = mesh;
+            return mesh;
+        }
+
+        /// <summary>
+        /// Turns a natural shape into a Unity mesh: the colour multipliers go in the vertex colours
+        /// (halved, so values above 1 survive any colour format; the shader doubles them) and the
+        /// surface numbers in the first texture coordinate.
+        /// </summary>
+        public static Mesh ToNatureMesh(MeshData data, string name)
+        {
+            int n = data.Positions.Length;
+            var v = new Vector3[n];
+            var nr = new Vector3[n];
+            var col = new Color[n];
+            var extra = new Vector4[n];
+            for (int k = 0; k < n; k++)
+            {
+                v[k] = new Vector3(data.Positions[k].X, data.Positions[k].Y, data.Positions[k].Z);
+                nr[k] = new Vector3(data.Normals[k].X, data.Normals[k].Y, data.Normals[k].Z);
+                var t = data.Tints != null ? data.Tints[k] : new V3(1f, 1f, 1f);
+                col[k] = new Color(t.X * 0.5f, t.Y * 0.5f, t.Z * 0.5f, 1f);
+                extra[k] = data.Extras != null
+                    ? new Vector4(data.Extras[k * 4], data.Extras[k * 4 + 1], data.Extras[k * 4 + 2], data.Extras[k * 4 + 3])
+                    : Vector4.zero;
+            }
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(v);
+            mesh.SetNormals(nr);
+            mesh.SetColors(col);
+            mesh.SetUVs(0, extra);
+            mesh.SetTriangles(data.Triangles, 0);
+            mesh.RecalculateBounds();
+            // Leaves sway a little way out of their resting shape.
+            var b = mesh.bounds;
+            b.Expand(0.05f);
+            mesh.bounds = b;
+            return mesh;
         }
     }
 }

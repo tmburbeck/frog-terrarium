@@ -52,6 +52,9 @@ namespace FrogTerrarium.Game
         private Vector3[] _verts;
         private Vector3[] _normals;
         private Color[] _colours;
+        // For the ground shader: how much moss, sand and gravel each corner has (x, y, z; the rest is
+        // soil) and what is drawn (w: 0 ground, 1 a temperature or humidity map, 2 the tank's side).
+        private Vector4[] _layers;
 
         public int ChunkCount => _chunkFilters != null ? _chunkFilters.Length : 0;
 
@@ -111,6 +114,7 @@ namespace FrogTerrarium.Game
             _verts = new Vector3[maxVerts];
             _normals = new Vector3[maxVerts];
             _colours = new Color[maxVerts];
+            _layers = new Vector4[maxVerts];
             for (int c = 0; c < _chunkFilters.Length; c++)
             {
                 _chunkFilters[c] = MakeChild("Chunk " + c, _terrainMaterial, true);
@@ -181,6 +185,7 @@ namespace FrogTerrarium.Game
                     _verts[v] = new Vector3(t.PointX(px), height, t.PointZ(pz));
                     _normals[v] = NormalAt(t, px, pz);
                     _colours[v] = ColourAt(t, px, pz, height);
+                    _layers[v] = LayersAt(t, px, pz);
                 }
             }
 
@@ -191,6 +196,7 @@ namespace FrogTerrarium.Game
                 mesh.SetVertices(_verts, 0, n);
                 mesh.SetNormals(_normals, 0, n);
                 mesh.SetColors(_colours, 0, n);
+                mesh.SetUVs(0, _layers, 0, n);
                 mesh.SetTriangles(GridTriangles(w, h), 0);
             }
             else
@@ -198,6 +204,7 @@ namespace FrogTerrarium.Game
                 mesh.SetVertices(_verts, 0, n);
                 mesh.SetNormals(_normals, 0, n);
                 mesh.SetColors(_colours, 0, n);
+                mesh.SetUVs(0, _layers, 0, n);
             }
             mesh.RecalculateBounds();
         }
@@ -235,6 +242,19 @@ namespace FrogTerrarium.Game
             c = Color.Lerp(c, c * 0.55f, wet);
             c.a = wet;
             return c;
+        }
+
+        /// <summary>Which ground layer a corner is, for the ground shader (see <see cref="_layers"/>).</summary>
+        private Vector4 LayersAt(TerrainGrid t, int px, int pz)
+        {
+            if (mode != TerrainViewMode.Normal) return new Vector4(0f, 0f, 0f, 1f);
+            switch (t.Layer[t.Index(px, pz)])
+            {
+                case GroundLayer.Moss: return new Vector4(1f, 0f, 0f, 0f);
+                case GroundLayer.Sand: return new Vector4(0f, 1f, 0f, 0f);
+                case GroundLayer.Rock: return new Vector4(0f, 0f, 1f, 0f);
+                default: return Vector4.zero;
+            }
         }
 
         /// <summary>15 °C or colder is blue, 25 °C green, 35 °C or hotter red (with colour-blind colours: blue, pale yellow, orange).</summary>
@@ -275,6 +295,8 @@ namespace FrogTerrarium.Game
             var verts = new Vector3[perimeter * 4];
             var normals = new Vector3[verts.Length];
             var colours = new Color[verts.Length];
+            var layers = new Vector4[verts.Length];
+            var sideLayer = new Vector4(0f, 0f, 0f, 2f);
             var tris = new int[perimeter * 6];
             int q = 0;
             Color side = _soil * 0.7f;
@@ -289,7 +311,7 @@ namespace FrogTerrarium.Game
                 verts[v + 1] = a;
                 verts[v + 2] = b;
                 verts[v + 3] = new Vector3(b.x, 0f, b.z);
-                for (int k = 0; k < 4; k++) { normals[v + k] = normal; colours[v + k] = side; }
+                for (int k = 0; k < 4; k++) { normals[v + k] = normal; colours[v + k] = side; layers[v + k] = sideLayer; }
                 int i = q * 6;
                 // Wind the triangles so each wall faces outwards.
                 bool flip = Vector3.Dot(Vector3.Cross(a - verts[v], b - verts[v]), normal) < 0f;
@@ -314,6 +336,7 @@ namespace FrogTerrarium.Game
             mesh.vertices = verts;
             mesh.normals = normals;
             mesh.colors = colours;
+            mesh.SetUVs(0, layers);
             mesh.triangles = tris;
             mesh.RecalculateBounds();
         }

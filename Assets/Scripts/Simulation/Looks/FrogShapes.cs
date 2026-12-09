@@ -23,6 +23,14 @@ namespace FrogTerrarium.Simulation
         public V3[] Positions;
         public V3[] Normals;
         public int[] Triangles;
+        /// <summary>Optional colour multiplier per corner (1,1,1 = the part's own colour). Natural parts use it.</summary>
+        public V3[] Tints;
+        /// <summary>
+        /// Optional, four numbers per corner for the nature shader: what surface it is (see
+        /// <see cref="Surface"/>), two coordinates across that surface, and a last number (how much a
+        /// leaf sways, or how much moss or lichen grows on bark and stone).
+        /// </summary>
+        public float[] Extras;
 
         public int TriangleCount => Triangles.Length / 3;
 
