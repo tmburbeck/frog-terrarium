@@ -1,0 +1,412 @@
+// Natural parts (Universal Render Pipeline): rocks, slabs, logs, branches, the cork hide, plants,
+// ferns and moss pads. The shapes come from Simulation/Looks/NatureShapes.cs; each corner says which
+// surface it is (first texture coordinate: x surface, y and z coordinates across it, w sway or moss)
+// and carries a colour multiplier (vertex colour, stored at half strength). The part's own colour is _BaseColor.
+// All detail is made from maths (no textures), and fades out with distance so it never shimmers:
+//   stone: grain, dark specks, hairline cracks and pale lichen on the upper faces,
+//   bark: furrows running along the wood, with moss on top of old logs,
+//   cut wood: growth rings and a ring of bark,
+//   leaves: a pale midrib and side veins, a waxy shine, and light glowing through from behind,
+//   fern leaflets: matt, with a midrib,
+//   moss: soft cushions of fine fuzz with yellow-green tips.
+// Leaves and stalks sway a little, as if a fan or the mister were stirring the air.
+// Two materials use it: Nature (solid parts, back faces skipped) and Leaves (both sides drawn).
+Shader "FrogTerrarium/Nature"
+{
+    Properties
+    {
+        _BaseColor ("Colour", Color) = (0.5, 0.45, 0.4, 1)
+        _Sway ("Sway", Range(0, 2)) = 1
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+    }
+
+    HLSLINCLUDE
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+    CBUFFER_START(UnityPerMaterial)
+        half4 _BaseColor;
+        half _Sway;
+        half _Cull;
+    CBUFFER_END
+
+    // Set to 1 by the game's Simple graphics (GraphicsSafety): skip the fine detail.
+    float _FrogSimple;
+
+    float NatureHash(float3 p)
+    {
+        p = frac(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+
+    // Smooth value noise, 0..1.
+    float NatureNoise(float3 x)
+    {
+        float3 i = floor(x);
+        float3 f = frac(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(lerp(NatureHash(i), NatureHash(i + float3(1, 0, 0)), f.x),
+                         lerp(NatureHash(i + float3(0, 1, 0)), NatureHash(i + float3(1, 1, 0)), f.x), f.y),
+                    lerp(lerp(NatureHash(i + float3(0, 0, 1)), NatureHash(i + float3(1, 0, 1)), f.x),
+                         lerp(NatureHash(i + float3(0, 1, 1)), NatureHash(i + float3(1, 1, 1)), f.x), f.y), f.z);
+    }
+
+    float NatureFbm(float3 p)
+    {
+        return NatureNoise(p) * 0.5 + NatureNoise(p * 2.03 + 3.1) * 0.3 + NatureNoise(p * 4.1 + 7.7) * 0.2;
+    }
+
+    // How far a corner of a leaf or stalk moves in the breeze, in world space.
+    float3 NatureSway(float3 positionWS, float4 extra)
+    {
+        int surface = (int)(extra.x + 0.5);
+        float amount = (surface == 3 || surface == 4 || surface == 6) ? extra.w : 0.0;
+        float3 origin = TransformObjectToWorld(float3(0, 0, 0));
+        float phase = dot(origin, float3(1.7, 0.0, 2.3)) + extra.y * 0.6;
+        float t = _Time.y;
+        float3 wave = float3(sin(t * 1.3 + phase), 0.35 * sin(t * 2.1 + phase * 1.7), cos(t * 1.1 + phase * 0.8));
+        // A slow drift plus a quicker flutter at the tips.
+        wave += 0.35 * float3(sin(t * 4.7 + phase * 3.1), sin(t * 5.3 + phase), cos(t * 4.1 + phase * 2.3)) * extra.z;
+        return wave * amount * 0.012 * _Sway;
+    }
+    ENDHLSL
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+        LOD 300
+        Cull [_Cull]
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fog
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float4 color : COLOR;
+                float4 extra : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                float3 positionOS : TEXCOORD2;
+                float4 extra : TEXCOORD3;
+                float4 color : COLOR;
+                float fogFactor : TEXCOORD4;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                ws += NatureSway(ws, v.extra);
+                o.positionWS = ws;
+                o.positionCS = TransformWorldToHClip(ws);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.positionOS = v.positionOS.xyz;
+                o.extra = v.extra;
+                o.color = v.color;
+                o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                return o;
+            }
+
+            half4 Frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                float3 nGeo = normalize(i.normalWS);
+                // Leaves are drawn from both sides: light the back with the back's own normal.
+                nGeo = IS_FRONT_VFACE(face, nGeo, -nGeo);
+                float3 p = i.positionOS;
+                int surface = (int)(i.extra.x + 0.5);
+                float u = i.extra.y, v = i.extra.z, w = i.extra.w;
+
+                // How big one pixel is on the part: fine detail fades out when it would shimmer.
+                float footprint = length(fwidth(i.positionWS));
+                float fade = saturate(1.5 - footprint * 60.0) * (1.0 - _FrogSimple);
+
+                float3 tint = i.color.rgb * 2.0; // stored halved (see PartView.ToNatureMesh)
+                float height = 0, smooth = 0.15, occlusion = 1, glow = 0;
+                float3 up = nGeo;
+
+                if (surface == 0)
+                {
+                    // Stone.
+                    float grain = NatureFbm(p * 14.0);
+                    float speck = step(0.9, NatureHash(floor(p * 160.0))) * fade;
+                    float crack = smoothstep(0.03, 0.0, abs(NatureNoise(p * 6.0) - 0.5)) * step(0.45, NatureNoise(p * 2.0 + 4.0)) * fade;
+                    tint *= (0.85 + 0.3 * grain) * (1.0 - speck * 0.45) * (1.0 - crack * 0.5);
+                    // Lichen: pale grey-green crusts on faces turned to the sky, now and then a rusty one.
+                    float lichenSpot = smoothstep(0.55, 0.62, NatureFbm(p * 9.0 + 11.0));
+                    float lichen = w * lichenSpot * smoothstep(0.2, 0.7, up.y);
+                    float3 lichenColour = NatureHash(floor(p * 4.0) + 3.0) > 0.85 ? float3(1.6, 1.05, 0.45) : float3(1.45, 1.5, 1.2);
+                    tint = lerp(tint, tint * lichenColour, lichen * 0.8);
+                    height = grain * 0.6 - crack * 0.5 + lichen * 0.15;
+                    smooth = 0.12 + 0.12 * (1.0 - grain);
+                    occlusion = lerp(0.75, 1.0, grain) * (1.0 - crack * 0.4);
+                }
+                else if (surface == 1)
+                {
+                    // Bark: furrows running along the wood (v), broken up across it (u).
+                    float2 q = float2(u * 38.0, v * 7.0);
+                    float ridges = NatureNoise(float3(q.x + NatureNoise(float3(0, v * 3.0, 0)) * 3.0, q.y, 0.5));
+                    float furrow = smoothstep(0.25, 0.65, ridges);
+                    float fine = NatureNoise(float3(u * 160.0, v * 40.0, 1.5)) * fade;
+                    tint *= lerp(0.45, 1.1, furrow) * (0.9 + 0.2 * fine);
+                    // Moss on the upper side of old wood.
+                    float mossy = w * smoothstep(0.45, 0.6, NatureFbm(float3(u * 6.0, v * 3.0, 2.0)));
+                    float fuzz = lerp(0.5, NatureNoise(p * 220.0), fade);
+                    float3 mossColour = float3(0.28, 0.42, 0.12) / max(_BaseColor.rgb, 0.05) * (0.75 + 0.5 * fuzz);
+                    tint = lerp(tint, mossColour, mossy);
+                    height = furrow * 0.8 + fine * 0.2 + mossy * 0.6;
+                    smooth = lerp(0.08, 0.05, mossy);
+                    occlusion = lerp(0.6, 1.0, furrow);
+                }
+                else if (surface == 2)
+                {
+                    // Cut wood: pale growth rings, a darker heart, and the bark around the edge.
+                    float wobble = NatureNoise(p * 9.0) * 0.6;
+                    float rings = frac(u * 13.0 + wobble);
+                    float ring = smoothstep(0.75, 0.95, rings) * fade;
+                    float3 wood = float3(1.75, 1.5, 1.2) * (1.0 - ring * 0.3) * lerp(0.75, 1.0, saturate(u * 3.0));
+                    float barkRim = smoothstep(0.86, 0.93, u);
+                    tint *= lerp(wood, float3(0.5, 0.45, 0.42), barkRim);
+                    height = (1.0 - ring) * 0.3 + barkRim * 0.4;
+                    smooth = 0.1;
+                }
+                else if (surface == 3 || surface == 6)
+                {
+                    // A leaf: u across (-1..1), v along (0 at the stalk, 1 at the tip).
+                    float ur = u / 0.07;
+                    float midrib = exp(-ur * ur);
+                    float veins = 0;
+                    if (surface == 3)
+                    {
+                        // Side veins sweep out from the midrib towards the tip.
+                        float s = frac(v * 7.0 - abs(u) * 1.4);
+                        veins = smoothstep(0.08, 0.0, abs(s - 0.5) - 0.42) * (1.0 - midrib) * fade;
+                    }
+                    float edge = smoothstep(0.7, 1.0, abs(u));
+                    float blotch = NatureNoise(p * 40.0) * fade;
+                    tint *= (1.0 + midrib * 0.35 + veins * 0.15) * (1.0 - edge * 0.15) * (0.93 + 0.14 * blotch);
+                    tint = lerp(tint, tint * float3(1.1, 1.15, 0.75), midrib * 0.5);
+                    height = -midrib * 0.3 - veins * 0.2;
+                    smooth = surface == 3 ? 0.55 : 0.3;
+                    glow = surface == 3 ? 0.45 : 0.35;
+                }
+                else if (surface == 4)
+                {
+                    // A green stalk: fine lines along it and a soft shine.
+                    float streak = NatureNoise(float3(u * 300.0, v * 8.0, 0.5)) * fade;
+                    tint *= 0.92 + 0.16 * streak;
+                    smooth = 0.4;
+                    glow = 0.2;
+                }
+                else
+                {
+                    // Moss: soft cushions of fuzz, darker in the hollows, the strand tips catching the light.
+                    float2 xz = float2(u, v);
+                    float cushion = NatureFbm(float3(xz * 18.0, 0.5));
+                    float fuzz = lerp(0.5, NatureNoise(float3(xz * 260.0, 1.5)) * 0.6 + NatureNoise(float3(xz * 90.0, 2.5)) * 0.4, fade);
+                    tint *= (0.7 + 0.5 * cushion) * (0.8 + 0.4 * fuzz);
+                    tint *= lerp(float3(1, 1, 1), float3(1.2, 1.15, 0.7), saturate((fuzz - 0.55) * 3.0) * cushion);
+                    height = cushion * 1.2 + fuzz * 0.5;
+                    smooth = 0.1;
+                    occlusion = lerp(0.6, 1.0, cushion);
+                    glow = 0.1;
+                }
+
+                half3 albedo = saturate(_BaseColor.rgb * tint);
+
+                // Bump mapping from the slopes of the height across the screen.
+                float h = height * 0.004;
+                float3 dpdx = ddx(i.positionWS), dpdy = ddy(i.positionWS);
+                float dhx = ddx(h), dhy = ddy(h);
+                float3 r1 = cross(dpdy, nGeo), r2 = cross(nGeo, dpdx);
+                float det = dot(dpdx, r1);
+                float3 n = normalize(abs(det) * nGeo - sign(det) * (dhx * r1 + dhy * r2));
+                if (any(isnan(n))) n = nGeo;
+
+                InputData input = (InputData)0;
+                input.positionWS = i.positionWS;
+                input.normalWS = n;
+                input.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS);
+                input.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
+                input.fogCoord = i.fogFactor;
+                input.bakedGI = SampleSH(n);
+                input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                input.shadowMask = half4(1, 1, 1, 1);
+
+                SurfaceData s = (SurfaceData)0;
+                s.albedo = albedo;
+                s.metallic = 0;
+                s.specular = 0;
+                s.smoothness = smooth;
+                s.occlusion = occlusion;
+                s.alpha = 1;
+
+                half4 c = UniversalFragmentPBR(input, s);
+                // Light shining through thin leaves from behind (the lamp above lights their undersides green).
+                if (glow > 0)
+                {
+                    Light light = GetMainLight(input.shadowCoord);
+                    float through = saturate(dot(-nGeo, light.direction));
+                    c.rgb += albedo * light.color * light.shadowAttenuation * through * glow;
+                }
+                c.rgb = MixFog(c.rgb, i.fogFactor);
+                return c;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            float3 _LightDirection;
+            float3 _LightPosition;
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float4 extra : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            float4 ShadowVert(Attributes v) : SV_POSITION
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 p = TransformObjectToWorld(v.positionOS.xyz);
+                p += NatureSway(p, v.extra);
+                float3 n = TransformObjectToWorldNormal(v.normalOS);
+                #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                float3 l = normalize(_LightPosition - p);
+                #else
+                float3 l = _LightDirection;
+                #endif
+                float4 cs = TransformWorldToHClip(ApplyShadowBias(p, n, l));
+                #if UNITY_REVERSED_Z
+                cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                return cs;
+            }
+
+            half4 ShadowFrag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex DepthVert
+            #pragma fragment DepthFrag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float4 extra : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            float4 DepthVert(Attributes v) : SV_POSITION
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 p = TransformObjectToWorld(v.positionOS.xyz);
+                return TransformWorldToHClip(p + NatureSway(p, v.extra));
+            }
+            half DepthFrag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex NormalsVert
+            #pragma fragment NormalsFrag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float4 extra : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 normalWS : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings NormalsVert(Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                float3 p = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(p + NatureSway(p, v.extra));
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                return o;
+            }
+
+            half4 NormalsFrag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
+            {
+                float3 n = NormalizeNormalPerPixel(i.normalWS);
+                return half4(IS_FRONT_VFACE(face, n, -n), 0);
+            }
+            ENDHLSL
+        }
+    }
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}

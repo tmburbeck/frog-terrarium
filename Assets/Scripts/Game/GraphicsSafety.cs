@@ -18,7 +18,8 @@ namespace FrogTerrarium.Game
     ///   0 Full: everything on.
     ///   1 No edge smoothing (MSAA): the most common thing to fail.
     ///   2 Also no HDR (the extra-bright colours that bloom uses).
-    ///   3 Simple: also no camera effects, ambient shadows or water refraction.
+    ///   3 Simple: also no camera effects, ambient shadows or water refraction, and the ground,
+    ///     rocks and plants leave out their finest detail (leaf litter, grain, specks).
     /// The Settings window can also switch Simple graphics on or back to Full.
     /// </summary>
     public static class GraphicsSafety
@@ -27,6 +28,7 @@ namespace FrogTerrarium.Game
         private const string Key = "FrogTerrarium.Settings.GraphicsLevel";
 
         private static int _level = -1;
+        private static readonly int SimpleDetailId = Shader.PropertyToID("_FrogSimple");
         private static int _lastStepFrame = -1000;
         private static bool _listening;
 
@@ -103,6 +105,8 @@ namespace FrogTerrarium.Game
         public static void Apply(Camera cam)
         {
             int level = Level;
+            // The ground and nature shaders skip their finest detail (leaf litter, grain) in Simple.
+            Shader.SetGlobalFloat(SimpleDetailId, level >= Simple ? 1f : 0f);
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.msaaSampleCount = level >= NoMsaa ? 1 : 4;

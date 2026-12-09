@@ -1,5 +1,6 @@
 using System.Collections;
 using FrogTerrarium.Game;
+using FrogTerrarium.Simulation;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -118,6 +119,60 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator NaturalParts_UseRealShapesAndTheNatureShader()
+        {
+            foreach (var name in new[] { "Nature", "Leaves" })
+            {
+                var mat = GameMaterials.Load(name);
+                Assert.AreEqual("FrogTerrarium/Nature", mat.shader.name, name);
+                Assert.IsTrue(mat.enableInstancing, name + " needs instancing");
+                Assert.IsTrue(mat.shader.isSupported, name);
+            }
+            Assert.AreEqual(0f, GameMaterials.Load("Leaves").GetFloat("_Cull"), "leaves are drawn from both sides");
+
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var kinds = new[] { PartKind.Rock, PartKind.Slab, PartKind.Log, PartKind.Branch, PartKind.Hide, PartKind.Plant, PartKind.Fern, PartKind.MossPad, PartKind.Wall };
+            foreach (var kind in kinds)
+            {
+                // The same spots the building test uses for each kind, known to be free.
+                int k = (int)kind;
+                var info = Parts.Info(kind);
+                var p = new PlacedPart { Kind = info.Kind, X = -5f + 1.6f * (k % 6), Z = -3f + 2.5f * (k / 6), Scale = 1f, R = info.R, G = info.G, B = info.B };
+                Assert.IsNotNull(world.Parts.Place(p, world.Terrain, out string why), info.Name + ": " + why);
+            }
+            yield return null;
+            yield return null;
+            Assert.IsTrue(boot.PartView.NatureReady);
+            Assert.AreEqual(8, boot.PartView.NaturalDrawn, "the 8 natural parts get real shapes; the wall stays a built piece");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
+        public IEnumerator Ground_TellsTheShaderWhichLayerEachCornerIs()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var chunk = boot.Terrain.transform.Find("Chunk 0").GetComponent<MeshFilter>().sharedMesh;
+            var layers = new System.Collections.Generic.List<Vector4>();
+            chunk.GetUVs(0, layers);
+            Assert.AreEqual(chunk.vertexCount, layers.Count, "every ground corner has its layer");
+            foreach (var l in layers) Assert.AreEqual(0f, l.w, "w = 0 means ground (not a map or the tank side)");
+
+            boot.Terrain.mode = TerrainViewMode.Temperature;
+            yield return null;
+            chunk.GetUVs(0, layers);
+            Assert.AreEqual(1f, layers[0].w, "maps keep their colours readable");
+            boot.Terrain.mode = TerrainViewMode.Normal;
+
+            var sides = boot.Terrain.transform.Find("Tank Sides").GetComponent<MeshFilter>().sharedMesh;
+            sides.GetUVs(0, layers);
+            Assert.AreEqual(2f, layers[0].w, "the tank's sides show the soil layers");
+        }
+
+        [UnityTest]
         public IEnumerator SimpleGraphics_TurnsTheHeavyEffectsOff_AndFullTurnsThemBack()
         {
             Boot();
@@ -131,7 +186,9 @@ namespace FrogTerrarium.Tests
             Assert.IsFalse(cam.GetUniversalAdditionalCameraData().renderPostProcessing);
             Assert.IsFalse(urp.supportsHDR);
             Assert.IsFalse(cam.allowMSAA);
+            Assert.AreEqual(1f, Shader.GetGlobalFloat("_FrogSimple"), "the ground and plants leave out their finest detail");
             GraphicsSafety.Level = GraphicsSafety.Full;
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_FrogSimple"));
             Assert.IsTrue(cam.GetUniversalAdditionalCameraData().renderPostProcessing);
             Assert.AreEqual(4, urp.msaaSampleCount);
             Assert.IsTrue(urp.supportsHDR && cam.allowHDR && cam.allowMSAA);
