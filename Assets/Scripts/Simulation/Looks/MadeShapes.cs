@@ -12,7 +12,7 @@ namespace FrogTerrarium.Simulation
     /// stands on y = 0, centred on the part's middle, the same as the old placeholder shapes, so
     /// the frogs' ride paths still line up.
     /// </summary>
-    public static class MadeShapes
+    public static partial class MadeShapes
     {
         private static readonly V3 White = new V3(1f, 1f, 1f);
         private static readonly V3 Steel = new V3(0.62f, 0.63f, 0.65f);
@@ -25,6 +25,8 @@ namespace FrogTerrarium.Simulation
             {
                 case PartKind.Wall: case PartKind.Pillar: case PartKind.Platform: case PartKind.Ramp:
                 case PartKind.Slide: case PartKind.SpiralStairs: case PartKind.AirTunnel: case PartKind.Elevator: case PartKind.Teleporter:
+                case PartKind.Stage: case PartKind.Microphone: case PartKind.Guitar: case PartKind.BassGuitar: case PartKind.DrumKit:
+                case PartKind.AirHockey: case PartKind.Foosball: case PartKind.PingPong: case PartKind.CupPong: case PartKind.SkeeBall:
                     return true;
                 default:
                     return false;
@@ -46,7 +48,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.AirTunnel: return AirTunnel(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Elevator: return Elevator(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Teleporter: return TeleporterBase(i.SizeX);
-                default: return null;
+                default: return FunPart(kind);
             }
         }
 

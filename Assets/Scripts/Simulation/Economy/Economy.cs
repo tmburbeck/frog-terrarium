@@ -18,6 +18,8 @@ namespace FrogTerrarium.Simulation
         SmartController = 9,
         Playground = 10,
         Teleporters = 11,
+        FrogBand = 12,
+        RecRoom = 13,
     }
 
     public sealed class ResearchInfo
@@ -198,6 +200,10 @@ namespace FrogTerrarium.Simulation
                 Description = "Slides, spiral staircases, air tunnels and elevators. Frogs play on them by themselves, and visitors love to watch." },
             new ResearchInfo { Id = Research.Teleporters, Name = "Teleporters", Points = 5, Money = 300f,
                 Description = "Teleporter pads: frogs step on one and pop out of its partner anywhere in the tank." },
+            new ResearchInfo { Id = Research.FrogBand, Name = "Frog band", Points = 3, Money = 150f,
+                Description = "A stage, a microphone, guitars and drums. When every instrument has a frog, the band plays a song, and frogs nearby gather to listen." },
+            new ResearchInfo { Id = Research.RecRoom, Name = "Rec room", Points = 3, Money = 150f,
+                Description = "Air hockey, foosball, ping pong, cup pong and skee-ball. Frogs pair up and play; others stop to watch." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -240,6 +246,18 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Elevator:
                     return Has(Research.Playground);
                 case PartKind.Teleporter: return Has(Research.Teleporters);
+                case PartKind.Stage:
+                case PartKind.Microphone:
+                case PartKind.Guitar:
+                case PartKind.BassGuitar:
+                case PartKind.DrumKit:
+                    return Has(Research.FrogBand);
+                case PartKind.AirHockey:
+                case PartKind.Foosball:
+                case PartKind.PingPong:
+                case PartKind.CupPong:
+                case PartKind.SkeeBall:
+                    return Has(Research.RecRoom);
                 default: return true;
             }
         }
@@ -282,6 +300,18 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Elevator:
                     return InfoOf(Research.Playground).Name;
                 case PartKind.Teleporter: return InfoOf(Research.Teleporters).Name;
+                case PartKind.Stage:
+                case PartKind.Microphone:
+                case PartKind.Guitar:
+                case PartKind.BassGuitar:
+                case PartKind.DrumKit:
+                    return InfoOf(Research.FrogBand).Name;
+                case PartKind.AirHockey:
+                case PartKind.Foosball:
+                case PartKind.PingPong:
+                case PartKind.CupPong:
+                case PartKind.SkeeBall:
+                    return InfoOf(Research.RecRoom).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

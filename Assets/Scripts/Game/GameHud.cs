@@ -765,6 +765,18 @@ namespace FrogTerrarium.Game
             var p = world.Parts.Find(a.RidePart[i] != 0 ? a.RidePart[i] : a.TargetId[i]);
             var info = p != null ? Playground.InfoOf(p.Kind) : null;
             if (info == null) return "Bored: looking for something to play on";
+            if (a.RidePart[i] != 0 && info.Gathering)
+            {
+                var session = Gatherings.State(world, p);
+                if (!session.Playing)
+                {
+                    string waiting = info.Waiting;
+                    if (session.Spots > 1) waiting += " (" + session.Riders + " of " + session.Spots + " here)";
+                    return waiting;
+                }
+                if (info.Band) return info.Doing + ": \"" + Gatherings.SongFor(session.Seed).Title + "\"!";
+                return info.Doing + ": " + Gatherings.MatchFor(p, session).ScoreText(session.Time) + "!";
+            }
             if (a.RidePart[i] != 0)
             {
                 var style = Playground.StyleFor(a, i, p);
@@ -772,6 +784,7 @@ namespace FrogTerrarium.Game
                 if (style == RideStyle.Sticky && info.StickyRoute != null) return info.Doing + ", then climbing back up the wrong way on sticky toes!";
                 return info.Doing + "!";
             }
+            if (info.Gathering) return (info.Band ? "Off to join the band: " : "Off to play ") + p.Info.Name.ToLowerInvariant();
             return "Bored: off to play on the " + p.Info.Name.ToLowerInvariant();
         }
 

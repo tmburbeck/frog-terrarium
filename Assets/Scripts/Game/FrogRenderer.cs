@@ -248,6 +248,20 @@ namespace FrogTerrarium.Game
             else if (goal == Goal.Escape && speed < 0.01f) pose = new FrogPose { Pitch = -70f, Reach = 1f, Stretch = 0.3f, Lift = 0.25f + 0.1f * Mathf.Abs(Mathf.Sin(t * 5f + id)) };
             else pose = FrogMoves.Hop(anim.Phase);
 
+            // In a band that is playing: bob along to the beat (the singer's throat swells with it too).
+            float singing = 0f;
+            if (riding && Gatherings.PlayingAt(world, i, out var gig, out var gigState) && gigState.Playing)
+            {
+                if (Playground.InfoOf(gig.Kind).Band)
+                {
+                    float pulse = Gatherings.Pulse(gigState, out _, out _);
+                    pose.Lift += 0.05f * pulse;
+                    pose.Pitch -= 10f * pulse;
+                    if (gig.Kind == PartKind.Microphone) singing = 0.35f + 0.65f * pulse;
+                }
+                else pose.Pitch -= 4f * Mathf.Abs(Mathf.Sin(t * 6f + id)); // keen, watching the ball
+            }
+
             // The frog's own space: uniform size, turned to face where it is going and tipped about the hips.
             float y = pos.y + pose.Lift * size * 1.3f;
             if (anim.Swimming) y = world.Terrain.WaterLevel - size * 0.12f;
@@ -339,8 +353,8 @@ namespace FrogTerrarium.Game
 
             // The throat sac: swells with each note while a male calls (much bigger with the Loud call mutation).
             bool loud = Mutations.Shows(muts, Mutation.LoudCall);
-            float throat = Audio != null ? Audio.ThroatOf(id) : 0f;
-            if (a.Sex[i] == Sex.Male && (throat > 0.02f || loud))
+            float throat = Mathf.Max(Audio != null ? Audio.ThroatOf(id) : 0f, singing);
+            if ((a.Sex[i] == Sex.Male || singing > 0f) && (throat > 0.02f || loud))
             {
                 float s = loud ? 0.3f + 0.45f * throat : 0.12f + 0.3f * throat;
                 var sac = Color.Lerp(belly, Color.white, 0.35f);

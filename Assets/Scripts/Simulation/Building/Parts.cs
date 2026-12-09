@@ -27,6 +27,17 @@ namespace FrogTerrarium.Simulation
         AirTunnel = 14,
         Elevator = 15,
         Teleporter = 16,
+        // Frog band (a stage and instruments) and rec room games. Frogs gather at them: see Playground.
+        Stage = 17,
+        Microphone = 18,
+        Guitar = 19,
+        BassGuitar = 20,
+        DrumKit = 21,
+        AirHockey = 22,
+        Foosball = 23,
+        PingPong = 24,
+        CupPong = 25,
+        SkeeBall = 26,
     }
 
     /// <summary>
@@ -160,6 +171,26 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.7f, SizeY = 1.6f, SizeZ = 0.7f, R = 200, G = 170, B = 70, Shade = 0.4f, Cover = true, Sockets = Ends(0.35f) },
             new PartInfo { Kind = PartKind.Teleporter, Cost = 80f, Name = "Teleporter pad", Description = "Playground. Place two: a frog that steps on one pops out of the other, anywhere in the tank. Pads pair up in the order you place them. Uses power per trip.",
                 SizeX = 0.7f, SizeY = 0.1f, SizeZ = 0.7f, R = 150, G = 90, B = 220, Sockets = Ends(0.35f) },
+            new PartInfo { Kind = PartKind.Stage, Cost = 50f, Name = "Stage", Description = "Frog band. A wooden stage with speakers and lights. Put a microphone, guitar, bass and drums on it: when every instrument has a frog, the band plays a song. Front is the audience side.",
+                SizeX = 2.6f, SizeY = 0.12f, SizeZ = 1.6f, R = 60, G = 50, B = 48, Shade = 0.6f, Cover = true, Stackable = true, Sockets = Sides(1.3f, 0.8f) },
+            new PartInfo { Kind = PartKind.Microphone, Cost = 20f, Name = "Microphone", Description = "Frog band. A frog sings into it. Its voice is its species' own call.",
+                SizeX = 0.3f, SizeY = 0.15f, SizeZ = 0.45f, R = 40, G = 40, B = 44, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Guitar, Cost = 30f, Name = "Guitar", Description = "Frog band. An electric guitar and a little amp.",
+                SizeX = 0.45f, SizeY = 0.25f, SizeZ = 0.5f, R = 200, G = 40, B = 40, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.BassGuitar, Cost = 30f, Name = "Bass guitar", Description = "Frog band. A bass guitar (four strings, long neck) and a little amp.",
+                SizeX = 0.45f, SizeY = 0.25f, SizeZ = 0.5f, R = 40, G = 90, B = 200, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.DrumKit, Cost = 40f, Name = "Drum kit", Description = "Frog band. Bass drum, snare, toms and cymbals, with a stool.",
+                SizeX = 0.75f, SizeY = 0.3f, SizeZ = 0.7f, R = 185, G = 30, B = 45, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.AirHockey, Cost = 45f, Name = "Air hockey", Description = "Rec room. Two frogs, one at each end, knock a puck about on a cushion of air. Uses power while they play.",
+                SizeX = 0.7f, SizeY = 0.2f, SizeZ = 1.5f, R = 40, G = 110, B = 210, Shade = 0.3f, Sockets = Ends(0.75f) },
+            new PartInfo { Kind = PartKind.Foosball, Cost = 40f, Name = "Foosball", Description = "Rec room. Two frogs spin the rods and kick the little ball about.",
+                SizeX = 0.7f, SizeY = 0.24f, SizeZ = 1.4f, R = 150, G = 100, B = 60, Shade = 0.3f, Sockets = Ends(0.7f) },
+            new PartInfo { Kind = PartKind.PingPong, Cost = 40f, Name = "Ping pong", Description = "Rec room. Two frogs knock a ball back and forth over the net.",
+                SizeX = 0.8f, SizeY = 0.2f, SizeZ = 1.8f, R = 30, G = 110, B = 70, Shade = 0.4f, Sockets = Ends(0.9f) },
+            new PartInfo { Kind = PartKind.CupPong, Cost = 30f, Name = "Cup pong", Description = "Rec room. Six red cups at each end. Two frogs take turns tossing a ball into the other's cups.",
+                SizeX = 0.6f, SizeY = 0.2f, SizeZ = 1.6f, R = 120, G = 90, B = 60, Shade = 0.3f, Sockets = Ends(0.8f) },
+            new PartInfo { Kind = PartKind.SkeeBall, Cost = 45f, Name = "Skee-ball", Description = "Rec room. A frog presses the big button, a ball rolls up the lane and flies at the hoops. One frog at a time. Uses power while it plays.",
+                SizeX = 0.5f, SizeY = 0.5f, SizeZ = 1.6f, R = 220, G = 120, B = 30, Shade = 0.3f, Sockets = Ends(0.8f) },
         };
 
         public static PartInfo Info(PartKind kind) => All[(int)kind < All.Length ? (int)kind : 0];

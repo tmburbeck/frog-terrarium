@@ -122,6 +122,8 @@ namespace FrogTerrarium.Simulation
         public int PlayChains { get; set; }
         /// <summary>Squabbles over space in a crowded elevator. Not saved.</summary>
         public int PlaySquabbles { get; set; }
+        /// <summary>Songs played by frog bands and matches finished at rec room games. Not saved.</summary>
+        public int PlaySessions { get; set; }
 
         /// <summary>Hard cap on agents so a population boom can never stall the game.</summary>
         public const int MaxAgents = 1500;

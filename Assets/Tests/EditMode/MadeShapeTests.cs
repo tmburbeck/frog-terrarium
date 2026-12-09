@@ -13,6 +13,13 @@ namespace FrogTerrarium.Tests
             PartKind.SpiralStairs, PartKind.AirTunnel, PartKind.Elevator, PartKind.Teleporter,
         };
 
+        /// <summary>The frog band and rec room pieces.</summary>
+        private static readonly PartKind[] Fun =
+        {
+            PartKind.Stage, PartKind.Microphone, PartKind.Guitar, PartKind.BassGuitar, PartKind.DrumKit,
+            PartKind.AirHockey, PartKind.Foosball, PartKind.PingPong, PartKind.CupPong, PartKind.SkeeBall,
+        };
+
         private static void AssertSound(MeshData m, string name)
         {
             Assert.IsNotNull(m, name);
@@ -37,6 +44,21 @@ namespace FrogTerrarium.Tests
             yield return ("cable", MadeShapes.Cable());
             yield return ("teleporter light", MadeShapes.TeleporterGlow(0.7f));
             yield return ("hover ring", MadeShapes.HoverRing(0.7f));
+            foreach (var kind in Fun) yield return (kind.ToString(), MadeShapes.Part(kind));
+            yield return ("speaker cone", MadeShapes.SpeakerCone());
+            yield return ("lamp lens", MadeShapes.LampLens());
+            yield return ("guitar", MadeShapes.Guitar(false));
+            yield return ("bass", MadeShapes.Guitar(true));
+            yield return ("cymbal", MadeShapes.Cymbal());
+            yield return ("puck", MadeShapes.Puck());
+            yield return ("mallet", MadeShapes.Mallet());
+            yield return ("foosball rod 1", MadeShapes.FoosballRod(1));
+            yield return ("foosball rod 3", MadeShapes.FoosballRod(3));
+            yield return ("ball", MadeShapes.Ball(new V3(1f, 1f, 1f)));
+            yield return ("paddle", MadeShapes.Paddle());
+            yield return ("cup", MadeShapes.Cup());
+            yield return ("skee button", MadeShapes.SkeeButton());
+            yield return ("skee light", MadeShapes.SkeeLight());
             yield return ("heater", MadeShapes.Heater());
             yield return ("heater element", MadeShapes.HeaterGlow());
             yield return ("mister", MadeShapes.Mister());
@@ -86,6 +108,32 @@ namespace FrogTerrarium.Tests
                 Assert.That(min.Y, Is.GreaterThanOrEqualTo(-0.035f), name + " stands on the ground (a ramp's low end may dip into it)");
                 Assert.That(max.Y, Is.LessThanOrEqualTo(info.SizeY * 1.25f + 0.25f), name);
                 Assert.That(max.Y, Is.GreaterThanOrEqualTo(info.SizeY * 0.8f), name + " is about as tall as its size");
+            }
+        }
+
+        [Test]
+        public void BandAndRecRoomPieces_FitTheirFootprints()
+        {
+            foreach (var kind in Fun)
+            {
+                var info = Parts.Info(kind);
+                MadeShapes.Part(kind).Bounds(out var min, out var max);
+                string name = kind.ToString();
+                Assert.That(min.X, Is.GreaterThanOrEqualTo(-info.SizeX * 0.5f - 0.02f), name);
+                Assert.That(max.X, Is.LessThanOrEqualTo(info.SizeX * 0.5f + 0.02f), name);
+                Assert.That(min.Z, Is.GreaterThanOrEqualTo(-info.SizeZ * 0.5f - 0.02f), name);
+                Assert.That(max.Z, Is.LessThanOrEqualTo(info.SizeZ * 0.5f + 0.02f), name);
+                Assert.That(min.Y, Is.GreaterThanOrEqualTo(-0.015f), name + " stands on the ground (rod feet may dip in a little)");
+                if (kind != PartKind.Stage) Assert.That(max.Y, Is.InRange(info.SizeY * 0.8f, info.SizeY * 1.25f + 0.02f), name + " is about as tall as its size");
+            }
+            // Where frogs stand: on the piece, clear of the moving bits' paths.
+            foreach (var info in Playground.All)
+                if (info.Gathering) Assert.IsTrue(MadeShapes.IsMade(info.Kind), info.Kind + " has a made shape");
+            for (int k = 0; k < 6; k++)
+            {
+                var far = MadeShapes.CupAt(1, k);
+                Assert.That(far.Z, Is.InRange(0.4f, 0.6f), "cups stand at the far end of the table");
+                Assert.AreEqual(-far.Z, MadeShapes.CupAt(-1, k).Z, 1e-5f, "and the same at the near end");
             }
         }
 

@@ -51,6 +51,22 @@ namespace FrogTerrarium.Simulation
         /// <summary>Words for the frog inspector ("sliding down the slide").</summary>
         public string Doing;
 
+        /// <summary>
+        /// Gathering pieces (band instruments and rec room games): where each frog stands (or sits)
+        /// and which way it faces, in the piece's own space. Null for rides. Frogs on a gathering
+        /// piece stay put and wait until every spot of the group is filled, then play together
+        /// for <see cref="Session"/> seconds (see <see cref="Playground.SessionOf"/>).
+        /// </summary>
+        public Socket[] Spots;
+        /// <summary>How long a song or a match lasts once everyone is there, in seconds.</summary>
+        public float Session;
+        /// <summary>A band instrument: it plays together with every other instrument on the same stage.</summary>
+        public bool Band;
+        /// <summary>Words for the frog inspector while it waits for the others.</summary>
+        public string Waiting;
+
+        public bool Gathering => Spots != null;
+
         public RidePoint[] RouteFor(RideStyle style) =>
             style == RideStyle.BigJump && JumpRoute != null ? JumpRoute
             : style == RideStyle.Sticky && StickyRoute != null ? StickyRoute
@@ -77,6 +93,13 @@ namespace FrogTerrarium.Simulation
     ///
     /// No upkeep: pieces never break or need refilling. Powered pieces (tunnels, elevators and
     /// teleporters) use a little power while a frog rides, and their whirring bothers shy frogs close by.
+    ///
+    /// Gathering pieces (the frog band's instruments and the rec room games) work differently: a frog
+    /// stays at its spot and waits for the others (every instrument on the same stage, or an
+    /// opponent at the other end of the table). Once everyone is there the band plays a song or the
+    /// match runs for the piece's session time, then they all finish together; frogs nearby enjoy the
+    /// show. A frog left waiting too long gives up. A forming band or a waiting player draws in frogs
+    /// that are only a little bored. See <see cref="SessionOf"/>.
     /// </summary>
     public static class Playground
     {
@@ -105,6 +128,22 @@ namespace FrogTerrarium.Simulation
         public const float NoisePenalty = 0.1f;
         /// <summary>Stress every rider gets when a third frog squeezes into a lift.</summary>
         public const float SquabbleStress = 0.02f;
+
+        /// <summary>Seconds a frog on a gathering piece waits for bandmates or an opponent before it gives up.</summary>
+        public const float Patience = 40f;
+        /// <summary>
+        /// A frog only this bored (well below <see cref="PlayAbove"/>) still joins a band that is
+        /// forming or a game where someone is waiting for an opponent nearby.
+        /// </summary>
+        public const float JoinAbove = 0.12f;
+        /// <summary>A forming band or a waiting player pulls frogs in: it counts as this many metres closer per frog waiting.</summary>
+        public const float FormingPull = 3f;
+        /// <summary>Frogs within this distance of a band playing or a match going on enjoy watching, in metres.</summary>
+        public const float AudienceRadius = 2.5f;
+        /// <summary>How much fun watching gives (it adds comfort, like a ride) and how fast it takes boredom away, per second.</summary>
+        public const float AudienceFun = 0.5f, AudienceRelief = 1f / 120f;
+        /// <summary>Part of the usual boredom relief a frog gets when it gives up waiting.</summary>
+        public const float GaveUpShare = 0.3f;
 
         /// <summary>The elevator's timetable, in seconds: doors open at the bottom, going up, at the top, coming down.</summary>
         public const float LiftBottom = 3f, LiftUp = 3.5f, LiftTop = 4f, LiftDown = 3.5f;
@@ -194,7 +233,38 @@ namespace FrogTerrarium.Simulation
                     new RidePoint(0f, 0f, 0.75f, 1.5f),
                 },
             },
+
+            // The frog band: each instrument has one frog. Instruments on the same stage play together.
+            Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
+                new Socket(0f, 0f, -0.1f, 0f, 1f)),
+            Gather(PartKind.Guitar, 0.5f, 36f, true, true, "Playing guitar in the band", "Tuning the guitar while the band gathers",
+                new Socket(-0.04f, 0f, -0.06f, 0f, 1f)),
+            Gather(PartKind.BassGuitar, 0.5f, 36f, true, true, "Playing bass in the band", "Tuning the bass while the band gathers",
+                new Socket(-0.04f, 0f, -0.06f, 0f, 1f)),
+            Gather(PartKind.DrumKit, 0.5f, 36f, true, false, "Playing the drums in the band", "Tapping the drumsticks, waiting for the band",
+                new Socket(0f, 0.1f, -0.24f, 0f, 1f)),
+
+            // Rec room games: two frogs face each other (skee-ball is for one).
+            Gather(PartKind.AirHockey, 0.4f, 30f, false, true, "Playing air hockey", "Waiting at the air hockey table for someone to play",
+                new Socket(0f, 0.08f, -0.68f, 0f, 1f), new Socket(0f, 0.08f, 0.68f, 0f, -1f)),
+            Gather(PartKind.Foosball, 0.4f, 30f, false, false, "Playing foosball", "Waiting at the foosball table for someone to play",
+                new Socket(0f, 0.12f, -0.62f, 0f, 1f), new Socket(0f, 0.12f, 0.62f, 0f, -1f)),
+            Gather(PartKind.PingPong, 0.4f, 30f, false, false, "Playing ping pong", "Waiting at the ping pong table for someone to play",
+                new Socket(0f, 0.06f, -0.82f, 0f, 1f), new Socket(0f, 0.06f, 0.82f, 0f, -1f)),
+            Gather(PartKind.CupPong, 0.4f, 30f, false, false, "Playing cup pong", "Waiting at the cup pong table for someone to play",
+                new Socket(0f, 0.06f, -0.72f, 0f, 1f), new Socket(0f, 0.06f, 0.72f, 0f, -1f)),
+            Gather(PartKind.SkeeBall, 0.3f, 15f, false, true, "Playing skee-ball", "Playing skee-ball",
+                new Socket(0f, 0.04f, -0.72f, 0f, 1f)),
         };
+
+        private static PlayInfo Gather(PartKind kind, float relief, float session, bool band, bool powered, string doing, string waiting, params Socket[] spots) =>
+            new PlayInfo
+            {
+                Kind = kind, Capacity = spots.Length, Relief = relief, Session = session, Band = band, Powered = powered,
+                Doing = doing, Waiting = waiting, Spots = spots,
+                // The route is only where the frog gets on (its first spot); it stays at its spot, see RideSpot.
+                Route = new[] { new RidePoint(spots[0].X, 0f, spots[0].Z, 0f) },
+            };
 
         /// <summary>One and a half turns round the post, slowly, then a leap off the front.</summary>
         private static RidePoint[] Spiral()
@@ -216,6 +286,9 @@ namespace FrogTerrarium.Simulation
         }
 
         public static bool IsPiece(PartKind kind) => InfoOf(kind) != null;
+
+        /// <summary>True for band instruments and rec room games, where frogs gather and play together.</summary>
+        public static bool IsGathering(PartKind kind) => InfoOf(kind)?.Spots != null;
 
         /// <summary>The playground details of a kind of part, or null if it is not a playground piece.</summary>
         public static PlayInfo InfoOf(PartKind kind)
@@ -377,6 +450,7 @@ namespace FrogTerrarium.Simulation
                 a.GoalTime[i] = 0f;
             }
             a.VelX[i] = 0f; a.VelZ[i] = 0f;
+            if (InfoOf(p.Kind).Spots != null) SpotOf(world, i, p);
         }
 
         /// <summary>
@@ -398,6 +472,11 @@ namespace FrogTerrarium.Simulation
             if (info.Elevator)
             {
                 RideElevator(world, i, p);
+                return;
+            }
+            if (info.Spots != null)
+            {
+                RideSpot(world, i, p, dt);
                 return;
             }
             path.Build(world, p, StyleFor(a, i, p));
@@ -448,15 +527,16 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>The end of a ride: less bored, a glow of fun, and maybe straight on to the next piece.</summary>
-        private static void Land(World world, int i, PlacedPart p)
+        /// <param name="share">1 for a whole ride; less for a frog that gave up waiting for its band or opponent.</param>
+        private static void Land(World world, int i, PlacedPart p, float share = 1f)
         {
             var a = world.Agents;
             var info = InfoOf(p.Kind);
-            a.Play[i] = Math.Max(0f, a.Play[i] - info.Relief);
-            a.Fun[i] = 1f;
+            a.Play[i] = Math.Max(0f, a.Play[i] - info.Relief * share);
+            a.Fun[i] = Math.Max(a.Fun[i], share);
             world.PlayRides[(int)p.Kind]++;
             StopRiding(world, i);
-            if (a.Play[i] <= 0f) return;
+            if (a.Play[i] <= 0f || info.Spots != null) return;
 
             // Chains: landing at the entry of another piece carries straight on.
             float reach = ChainRadius * p.Scale;
@@ -464,7 +544,7 @@ namespace FrogTerrarium.Simulation
             float best = reach * reach;
             foreach (var q in world.Parts.PlayPieces)
             {
-                if (q.Id == p.Id || !Usable(world.Parts, q)) continue;
+                if (q.Id == p.Id || !Usable(world.Parts, q) || InfoOf(q.Kind).Spots != null) continue;
                 if (InfoOf(q.Kind).Elevator && !DoorsOpen(ElevatorPhase(world, q))) continue;
                 Entry(q, out float ex, out float ez);
                 float d2 = (ex - a.PosX[i]) * (ex - a.PosX[i]) + (ez - a.PosZ[i]) * (ez - a.PosZ[i]);
@@ -486,6 +566,235 @@ namespace FrogTerrarium.Simulation
             a.TargetId[i] = 0;
             a.VelX[i] = 0f; a.VelZ[i] = 0f;
             a.PosY[i] = MovementSystem.SurfaceHeight(world.Terrain, a.PosX[i], a.PosZ[i]);
+        }
+
+        // ------------------------------------------------------------------ gathering (band and rec room)
+
+        /// <summary>How a gathering piece's group is doing right now.</summary>
+        public struct SessionState
+        {
+            /// <summary>Every spot in the group has a frog: the band is playing or the match is on.</summary>
+            public bool Playing;
+            /// <summary>Seconds since the last frog arrived (while playing: how far into the song or match).</summary>
+            public float Time;
+            /// <summary>Frogs at the group's spots, and how many spots it has.</summary>
+            public int Riders, Spots;
+            /// <summary>The stage the band stands on, or the piece itself.</summary>
+            public int GroupId;
+            /// <summary>Made from the frogs in it: the same band always plays its own song, and the same two frogs have their own style of match.</summary>
+            public uint Seed;
+        }
+
+        /// <summary>The stage a band instrument stands on, or 0 (a lone instrument, or not an instrument).</summary>
+        public static int StageOf(PartStore parts, PlacedPart p)
+        {
+            var info = InfoOf(p.Kind);
+            if (info == null || !info.Band || p.OnPartId == 0) return 0;
+            var below = parts.Find(p.OnPartId);
+            return below != null && below.Kind == PartKind.Stage ? below.Id : 0;
+        }
+
+        /// <summary>True if q plays together with p: the same piece, or instruments on the same stage (stage = StageOf p).</summary>
+        private static bool SameGroup(PlacedPart p, int stage, PlacedPart q) =>
+            q.Id == p.Id || (stage != 0 && q.OnPartId == stage && (InfoOf(q.Kind)?.Band ?? false));
+
+        /// <summary>
+        /// Whether a gathering piece's group is playing: a band plays once every instrument on its
+        /// stage has a frog (a lone instrument plays on its own), a game once both ends are taken.
+        /// Worked out from the riders alone (their ride times are saved), so nothing extra is stored.
+        /// </summary>
+        public static SessionState SessionOf(World world, PlacedPart p)
+        {
+            var parts = world.Parts;
+            var a = world.Agents;
+            int stage = StageOf(parts, p);
+            var s = new SessionState { GroupId = stage != 0 ? stage : p.Id, Time = float.MaxValue };
+            foreach (var q in parts.PlayPieces)
+                if (SameGroup(p, stage, q)) s.Spots += InfoOf(q.Kind).Spots?.Length ?? 0;
+            uint seed = (uint)s.GroupId * 2654435761u + 17u;
+            for (int i = 0; i < a.Count; i++)
+            {
+                int ride = a.RidePart[i];
+                if (ride == 0) continue;
+                if (ride != p.Id)
+                {
+                    if (stage == 0) continue;
+                    var q = parts.Find(ride);
+                    if (q == null || !SameGroup(p, stage, q)) continue;
+                }
+                s.Riders++;
+                if (a.RideTime[i] < s.Time) s.Time = a.RideTime[i];
+                uint h = (uint)a.Id[i] * 0x9E3779B1u;
+                h ^= h >> 16; h *= 0x85EBCA6Bu; h ^= h >> 13;
+                seed ^= h;
+            }
+            if (s.Riders == 0) s.Time = 0f;
+            s.Playing = s.Riders > 0 && s.Riders >= s.Spots;
+            s.Seed = seed;
+            return s;
+        }
+
+        /// <summary>Where a gathering piece's group is centred (the stage, or the piece): where the audience gathers.</summary>
+        public static void GroupCentre(PartStore parts, PlacedPart p, out float x, out float z)
+        {
+            int stage = StageOf(parts, p);
+            var g = stage != 0 ? parts.Find(stage) : p;
+            x = g.X; z = g.Z;
+        }
+
+        /// <summary>
+        /// True if a frog here can get on a piece: close to its entry, or, for an instrument on a
+        /// stage, anywhere on the stage (it hops up at the edge and crosses to its instrument).
+        /// </summary>
+        public static bool CanBoard(PartStore parts, PlacedPart p, float entryX, float entryZ, float x, float z)
+        {
+            float dx = entryX - x, dz = entryZ - z;
+            if (dx * dx + dz * dz <= BoardDistance * BoardDistance) return true;
+            int stage = StageOf(parts, p);
+            return stage != 0 && Parts.Contains(parts.Find(stage), x, z, 0.05f);
+        }
+
+        /// <summary>Where a spot is in the tank, on the ground.</summary>
+        public static void SpotPosition(PlacedPart p, int k, out float x, out float z)
+        {
+            var spot = InfoOf(p.Kind).Spots[k];
+            Parts.ToWorld(p, spot.X, spot.Z, out x, out z);
+        }
+
+        private const float SameSpot = 0.03f;
+
+        /// <summary>True if another frog on the piece stands at spot k.</summary>
+        private static bool SpotTaken(World world, PlacedPart p, int k, int except)
+        {
+            var a = world.Agents;
+            SpotPosition(p, k, out float x, out float z);
+            for (int j = 0; j < a.Count; j++)
+            {
+                if (j == except || a.RidePart[j] != p.Id) continue;
+                if (Math.Abs(a.TargetX[j] - x) < SameSpot && Math.Abs(a.TargetZ[j] - z) < SameSpot) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Where a frog should go to get on a piece: for a game, the free end nearest to it; for
+        /// anything else, the entry.
+        /// </summary>
+        public static void EntryFor(World world, PlacedPart p, float fromX, float fromZ, out float x, out float z)
+        {
+            var info = InfoOf(p.Kind);
+            if (info.Spots == null || info.Spots.Length == 1) { Entry(p, out x, out z); return; }
+            int best = NearestFreeSpot(world, p, fromX, fromZ, -1);
+            SpotPosition(p, best < 0 ? 0 : best, out x, out z);
+        }
+
+        private static int NearestFreeSpot(World world, PlacedPart p, float fromX, float fromZ, int except)
+        {
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int k = 0; k < InfoOf(p.Kind).Spots.Length; k++)
+            {
+                if (SpotTaken(world, p, k, except)) continue;
+                SpotPosition(p, k, out float x, out float z);
+                float d = (x - fromX) * (x - fromX) + (z - fromZ) * (z - fromZ);
+                if (d < bestD) { bestD = d; best = k; }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// The spot a frog on a gathering piece stands at. The frog's target position (saved, and
+        /// unused while riding) remembers it; a frog without one (or whose piece moved) takes the
+        /// free spot nearest to it.
+        /// </summary>
+        public static int SpotOf(World world, int i, PlacedPart p)
+        {
+            var a = world.Agents;
+            var spots = InfoOf(p.Kind).Spots;
+            for (int k = 0; k < spots.Length; k++)
+            {
+                SpotPosition(p, k, out float x, out float z);
+                if (Math.Abs(a.TargetX[i] - x) < SameSpot && Math.Abs(a.TargetZ[i] - z) < SameSpot && !SpotTaken(world, p, k, i)) return k;
+            }
+            int best = NearestFreeSpot(world, p, a.PosX[i], a.PosZ[i], i);
+            if (best < 0) best = 0;
+            SpotPosition(p, best, out float bx, out float bz);
+            a.TargetX[i] = bx;
+            a.TargetZ[i] = bz;
+            return best;
+        }
+
+        /// <summary>
+        /// A frog at a band instrument or a game stays at its spot, facing its instrument or its
+        /// opponent. When everyone is there the song or match runs for the piece's session time,
+        /// then the whole group finishes together. A frog left waiting too long gives up.
+        /// </summary>
+        private static void RideSpot(World world, int i, PlacedPart p, float dt)
+        {
+            var a = world.Agents;
+            var info = InfoOf(p.Kind);
+            int k = SpotOf(world, i, p);
+            var spot = info.Spots[k];
+            Parts.ToWorld(p, spot.X, spot.Z, out float x, out float z);
+            x = Clamp(x, -world.HalfSizeX, world.HalfSizeX);
+            z = Clamp(z, -world.HalfSizeZ, world.HalfSizeZ);
+            a.PosY[i] = world.Parts.BaseHeight(p, world.Terrain) + spot.Y * p.Scale;
+            float dx = x - a.PosX[i], dz = z - a.PosZ[i];
+            float d = (float)Math.Sqrt(dx * dx + dz * dz), step = HopSpeed * dt;
+            if (d > step)
+            {
+                // Hopped up at the edge of the stage (or the table): cross over to its spot first.
+                a.PosX[i] += dx / d * step;
+                a.PosZ[i] += dz / d * step;
+                a.VelX[i] = dx / d * HopSpeed;
+                a.VelZ[i] = dz / d * HopSpeed;
+                return;
+            }
+            a.PosX[i] = x;
+            a.PosZ[i] = z;
+            Parts.DirToWorld(p.Rotation, spot.DirX, spot.DirZ, out float fx, out float fz);
+            a.VelX[i] = fx * 0.01f;
+            a.VelZ[i] = fz * 0.01f;
+
+            var session = SessionOf(world, p);
+            if (session.Playing)
+            {
+                if (session.Time < info.Session) return;
+                // The end of the song or match: everyone in the group finishes together.
+                int stage = StageOf(world.Parts, p);
+                for (int j = 0; j < a.Count; j++)
+                {
+                    if (a.RidePart[j] == 0) continue;
+                    var q = a.RidePart[j] == p.Id ? p : world.Parts.Find(a.RidePart[j]);
+                    if (q != null && SameGroup(p, stage, q)) Land(world, j, q);
+                }
+                world.PlaySessions++;
+            }
+            else if (a.RideTime[i] > Patience) Land(world, i, p, GaveUpShare);
+        }
+
+        /// <summary>
+        /// The bands playing and matches going on right now, by where they are (for the audience).
+        /// Fills <paramref name="into"/> with x, z pairs.
+        /// </summary>
+        public static void FindShows(World world, List<float> into)
+        {
+            into.Clear();
+            var pieces = world.Parts.PlayPieces;
+            var a = world.Agents;
+            for (int n = 0; n < pieces.Count; n++)
+            {
+                var p = pieces[n];
+                if (InfoOf(p.Kind).Spots == null) continue;
+                bool ridden = false;
+                for (int i = 0; i < a.Count && !ridden; i++) ridden = a.RidePart[i] == p.Id;
+                if (!ridden) continue;
+                if (!SessionOf(world, p).Playing) continue;
+                GroupCentre(world.Parts, p, out float x, out float z);
+                bool seen = false;
+                for (int k = 0; k < into.Count; k += 2) if (into[k] == x && into[k + 1] == z) seen = true;
+                if (!seen) { into.Add(x); into.Add(z); }
+            }
         }
 
         private static float Clamp(float v, float min, float max) => v < min ? min : (v > max ? max : v);
