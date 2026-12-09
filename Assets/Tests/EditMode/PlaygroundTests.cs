@@ -56,6 +56,7 @@ namespace FrogTerrarium.Tests
                 Assert.IsTrue(part.Name.Length > 0);
                 Assert.Greater(info.Capacity, 0);
                 Assert.Greater(info.Relief, 0f);
+                if (info.Gathering) continue; // frogs stay at their spots: see GatheringTests
                 Assert.AreEqual(0f, info.Route[0].Y, part.Name + " starts on its base");
                 var end = info.ExitRoute ?? info.Route;
                 Assert.AreEqual(0f, end[end.Length - 1].Y, part.Name + " ends on the ground");

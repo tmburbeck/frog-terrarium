@@ -189,6 +189,46 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator BandAndRecRoom_DrawTheirMovingBits_AndTheBandPlaysMusic()
+        {
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            world.Parts.Clear();
+            PlacedPart Put(PartKind kind, float x, float z, int on = 0)
+            {
+                var info = Parts.Info(kind);
+                var placed = world.Parts.Place(new PlacedPart { Kind = kind, X = x, Z = z, Scale = 1f, R = info.R, G = info.G, B = info.B, OnPartId = on }, world.Terrain, out string why);
+                Assert.IsNotNull(placed, info.Name + ": " + why);
+                return placed;
+            }
+            var stage = Put(PartKind.Stage, -3f, 2f);
+            var band = new[]
+            {
+                Put(PartKind.Microphone, -3f, 2.4f, stage.Id), Put(PartKind.Guitar, -3.7f, 2.2f, stage.Id),
+                Put(PartKind.BassGuitar, -2.3f, 2.2f, stage.Id), Put(PartKind.DrumKit, -3f, 1.65f, stage.Id),
+            };
+            Put(PartKind.PingPong, 3f, 2f);
+            Put(PartKind.SkeeBall, 5f, 2f);
+            var a = world.Agents;
+            int k = 0;
+            for (int i = 0; i < a.Count && k < band.Length; i++)
+                if (a.IsLandFrog(i)) Playground.StartRide(world, i, band[k++]);
+            Assert.AreEqual(4, k, "four frogs for the four instruments");
+            Assert.IsTrue(Playground.SessionOf(world, band[0]).Playing, "the band is complete");
+            yield return null;
+            yield return null;
+            yield return null;
+
+            Assert.AreEqual(7, boot.PartView.MadeDrawn, "the stage, four instruments and two games get made shapes");
+            // 4 speaker cones, 5 lamps, 2 guitars, 3 cymbals, 2 paddles, a ball, the skee-ball's ball, button and light.
+            Assert.GreaterOrEqual(boot.PartView.MovingBitsDrawn, 20);
+            Assert.AreEqual(1, boot.Audio.GigsPlaying, "the band is heard");
+            Assert.AreEqual(4, boot.Audio.StemsMade, "drums, bass, guitar and vocals");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator Ground_TellsTheShaderWhichLayerEachCornerIs()
         {
             var boot = Boot();

@@ -104,6 +104,8 @@ namespace FrogTerrarium.Game
                 _world = world;
                 _frogs.Clear();
                 _newestSeen = int.MaxValue;
+                StopAllGigs();
+                _matchEvents.Clear();
             }
             float dt = Time.deltaTime * runner.Sim.TimeScale;
             _clock += dt;
@@ -186,12 +188,195 @@ namespace FrogTerrarium.Game
                 _nextCricket = _clock + Mathf.Lerp(6f, 1.2f, Mathf.Clamp01(insects / 60f)) * Random.Range(0.6f, 1.4f);
             }
 
+            UpdateGatherings(world, ear, hear2);
+
             if (_frame % 300 == 0)
             {
                 var gone = new List<int>();
                 foreach (var kv in _frogs) if (_frame - kv.Value.SeenFrame > 60) gone.Add(kv.Key);
                 foreach (int id in gone) _frogs.Remove(id);
             }
+        }
+
+        // ------------------------------------------------------------------ frog band and rec room
+
+        /// <summary>One band playing: a looping source for each instrument on its stage.</summary>
+        private sealed class Gig
+        {
+            public uint Seed;
+            public Song Song;
+            public readonly AudioSource[] Parts = new AudioSource[4];
+            public int SeenFrame;
+        }
+
+        private readonly Dictionary<int, Gig> _gigs = new Dictionary<int, Gig>();
+        private readonly Dictionary<long, AudioClip> _stems = new Dictionary<long, AudioClip>();
+        private readonly Queue<long> _stemOrder = new Queue<long>();
+        private readonly Dictionary<int, int> _matchEvents = new Dictionary<int, int>();
+        private readonly List<int> _gone = new List<int>();
+        private static readonly float[] PartVolume = { 0.6f, 0.42f, 0.6f, 0.55f };
+
+        /// <summary>How many bands are playing music right now (for tests).</summary>
+        public int GigsPlaying => _gigs.Count;
+        /// <summary>How many band parts (stems) have been made since the game began (for tests).</summary>
+        public int StemsMade { get; private set; }
+
+        public static BandPart PartOf(PartKind kind) =>
+            kind == PartKind.Microphone ? BandPart.Vocals : kind == PartKind.Guitar ? BandPart.Guitar : kind == PartKind.BassGuitar ? BandPart.Bass : BandPart.Drums;
+
+        /// <summary>
+        /// Bands play their song (each instrument on the stage is its own track, so a band without a
+        /// bass has no bass line), in time with the simulation, from the stage. Rec room games click,
+        /// clack and swish as their matches go (see <see cref="MatchScript"/>).
+        /// </summary>
+        private void UpdateGatherings(World world, Vector3 ear, float hear2)
+        {
+            var pieces = world.Parts.PlayPieces;
+            float speed = runner.Sim.TimeScale;
+            for (int n = 0; n < pieces.Count; n++)
+            {
+                var p = pieces[n];
+                var info = Playground.InfoOf(p.Kind);
+                if (!info.Gathering) continue;
+                var s = Gatherings.State(world, p);
+                if (!s.Playing) { _matchEvents.Remove(p.Id); continue; }
+                float baseY = world.Parts.BaseHeight(p, world.Terrain);
+                if (info.Band)
+                {
+                    Playground.GroupCentre(world.Parts, p, out float gx, out float gz);
+                    var at = new Vector3(gx, baseY + 0.3f, gz);
+                    if (!_gigs.TryGetValue(s.GroupId, out var gig) || gig.Seed != s.Seed)
+                    {
+                        if (gig != null) StopGig(gig);
+                        gig = new Gig { Seed = s.Seed, Song = Gatherings.SongFor(s.Seed) };
+                        _gigs[s.GroupId] = gig;
+                    }
+                    gig.SeenFrame = _frame;
+                    var part = PartOf(p.Kind);
+                    var src = gig.Parts[(int)part];
+                    if (src == null)
+                    {
+                        src = NewLoopSource("Band " + part);
+                        src.clip = StemFor(world, gig.Song, part, p);
+                        gig.Parts[(int)part] = src;
+                    }
+                    src.transform.position = at;
+                    // Fast-forward plays the band faster (and higher): frogs on helium. Too fast, and it goes quiet.
+                    src.pitch = Mathf.Clamp(speed, 0.25f, 3f);
+                    src.volume = speed > 3f ? 0f : PartVolume[(int)part];
+                    float expected = Mathf.Repeat(s.Time, src.clip.length);
+                    if (!src.isPlaying)
+                    {
+                        src.time = Mathf.Min(expected, src.clip.length - 0.01f);
+                        src.Play();
+                    }
+                    else
+                    {
+                        float drift = Mathf.Abs(src.time - expected);
+                        if (drift > 0.25f && drift < src.clip.length - 0.25f) src.time = Mathf.Min(expected, src.clip.length - 0.01f);
+                    }
+                }
+                else
+                {
+                    var m = Gatherings.MatchFor(p, s).At(s.Time);
+                    bool heardBefore = _matchEvents.TryGetValue(p.Id, out int before);
+                    _matchEvents[p.Id] = m.Events;
+                    if (!heardBefore || m.Events <= before) continue;
+                    var kind = SoundSynth.For(m.LastSound);
+                    var pos = new Vector3(p.X, baseY + 0.2f, p.Z);
+                    if (kind.HasValue && (pos - ear).sqrMagnitude < hear2)
+                        Play(kind.Value, pos, kind.Value == SoundKind.Swish || kind.Value == SoundKind.Button ? 0.5f : 0.35f, Random.Range(0.94f, 1.06f));
+                }
+            }
+
+            _gone.Clear();
+            foreach (var kv in _gigs) if (kv.Value.SeenFrame != _frame) _gone.Add(kv.Key);
+            foreach (int id in _gone) { StopGig(_gigs[id]); _gigs.Remove(id); }
+            foreach (var kv in _gigs)
+                for (int k = 0; k < kv.Value.Parts.Length; k++)
+                {
+                    // An instrument whose frog has gone (or that was taken away) falls silent.
+                    var src = kv.Value.Parts[k];
+                    if (src != null && !StillPlaying(world, kv.Key, (BandPart)k)) { Destroy(src.gameObject); kv.Value.Parts[k] = null; }
+                }
+        }
+
+        private static bool StillPlaying(World world, int groupId, BandPart part)
+        {
+            foreach (var p in world.Parts.PlayPieces)
+            {
+                if (!Playground.IsGathering(p.Kind) || !Playground.InfoOf(p.Kind).Band || PartOf(p.Kind) != part) continue;
+                int group = Playground.StageOf(world.Parts, p);
+                if ((group != 0 ? group : p.Id) == groupId) return true;
+            }
+            return false;
+        }
+
+        /// <summary>A band part, made the first time it is needed. The singer's part uses the singer's own voice.</summary>
+        private AudioClip StemFor(World world, Song song, BandPart part, PlacedPart instrument)
+        {
+            float pitch = 1000f, purity = 0.5f;
+            if (part == BandPart.Vocals)
+            {
+                var a = world.Agents;
+                for (int i = 0; i < a.Count; i++)
+                    if (a.RidePart[i] == instrument.Id)
+                    {
+                        var sp = SpeciesCatalog.FrogOf(a, i);
+                        pitch = sp.CallPitch;
+                        purity = sp.CallPurity;
+                        break;
+                    }
+            }
+            long key = ((long)song.Seed << 20) ^ ((long)part << 16) ^ (long)(pitch / 50f) << 4 ^ (long)(purity * 8f);
+            if (_stems.TryGetValue(key, out var clip) && clip != null) return clip;
+            clip = ToClip(MusicSynth.Render(song, part, pitch, purity), song.Title + " " + part);
+            StemsMade++;
+            _stems[key] = clip;
+            _stemOrder.Enqueue(key);
+            while (_stemOrder.Count > 16)
+            {
+                long old = _stemOrder.Dequeue();
+                if (_stems.TryGetValue(old, out var c) && !InUse(c)) { _stems.Remove(old); Destroy(c); }
+                else if (_stems.ContainsKey(old)) _stemOrder.Enqueue(old);
+                if (_stemOrder.Count > 32) break;
+            }
+            return clip;
+        }
+
+        private bool InUse(AudioClip clip)
+        {
+            foreach (var g in _gigs.Values)
+                foreach (var src in g.Parts)
+                    if (src != null && src.clip == clip) return true;
+            return false;
+        }
+
+        private AudioSource NewLoopSource(string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var src = go.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.loop = true;
+            src.spatialBlend = 1f;
+            src.rolloffMode = AudioRolloffMode.Logarithmic;
+            src.minDistance = 3f;
+            src.maxDistance = 45f;
+            src.dopplerLevel = 0f;
+            return src;
+        }
+
+        private void StopGig(Gig gig)
+        {
+            for (int k = 0; k < gig.Parts.Length; k++)
+                if (gig.Parts[k] != null) { Destroy(gig.Parts[k].gameObject); gig.Parts[k] = null; }
+        }
+
+        private void StopAllGigs()
+        {
+            foreach (var g in _gigs.Values) StopGig(g);
+            _gigs.Clear();
         }
 
         /// <summary>Makes a frog call right now (the throat swells and, if the camera is near enough, it is heard).</summary>

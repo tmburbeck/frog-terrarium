@@ -97,6 +97,16 @@ namespace FrogTerrarium.Simulation
             }
         }
 
+        /// <summary>Sets the tint and paint of the last <paramref name="count"/> corners (for balls, which are made white and painted).</summary>
+        public void TintLast(int count, V3 tint, float paint)
+        {
+            for (int k = _pos.Count - count; k < _pos.Count; k++)
+            {
+                _tint[k] = tint;
+                _paint[k] = paint;
+            }
+        }
+
         public MeshData Build()
         {
             int n = _pos.Count;

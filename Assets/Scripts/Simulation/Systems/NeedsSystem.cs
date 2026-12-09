@@ -74,6 +74,8 @@ namespace FrogTerrarium.Simulation
             bool noLoneliness = world.Has(SandboxRules.NoLoneliness), noStress = world.Has(SandboxRules.NoStress);
             bool playground = world.Parts.PlayPieces.Count > 0;
             if (playground) FindNoisyPieces(world);
+            if (playground) Playground.FindShows(world, _shows);
+            else _shows.Clear();
             for (int i = 0; i < a.Count; i++)
             {
                 if (!a.IsLandFrog(i)) continue;
@@ -106,6 +108,12 @@ namespace FrogTerrarium.Simulation
                 // Play: boredom only builds while there is something to play on; a ride leaves a glow of fun.
                 if (playground && a.RidePart[i] == 0) a.Play[i] = Clamp01(a.Play[i] + Playground.BoredomRate(a, i) * dt);
                 if (_noisy.Count > 0 && a.Genes[i].Boldness < Playground.ShyBelow && NearNoise(a.PosX[i], a.PosZ[i])) target -= Playground.NoisePenalty;
+                if (_shows.Count > 0 && a.RidePart[i] == 0 && NearShow(a.PosX[i], a.PosZ[i]))
+                {
+                    // In the audience of a band or watching a match: fun, and less bored.
+                    if (a.Fun[i] < Playground.AudienceFun) a.Fun[i] = Playground.AudienceFun;
+                    a.Play[i] = Clamp01(a.Play[i] - Playground.AudienceRelief * dt);
+                }
                 if (a.Fun[i] > 0f)
                 {
                     target += Playground.FunComfort * a.Fun[i];
@@ -134,6 +142,20 @@ namespace FrogTerrarium.Simulation
                 var p = world.Parts.Find(a.RidePart[i]);
                 if (p != null && !_noisy.Contains(p) && Playground.InfoOf(p.Kind)?.Powered == true) _noisy.Add(p);
             }
+        }
+
+        private readonly System.Collections.Generic.List<float> _shows = new System.Collections.Generic.List<float>();
+
+        /// <summary>True if a spot is close enough to a band playing or a match going on to enjoy it.</summary>
+        private bool NearShow(float x, float z)
+        {
+            const float r2 = Playground.AudienceRadius * Playground.AudienceRadius;
+            for (int k = 0; k < _shows.Count; k += 2)
+            {
+                float dx = _shows[k] - x, dz = _shows[k + 1] - z;
+                if (dx * dx + dz * dz < r2) return true;
+            }
+            return false;
         }
 
         private bool NearNoise(float x, float z)

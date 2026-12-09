@@ -14,6 +14,12 @@ namespace FrogTerrarium.Simulation
         Teleport = 6,
         Stairs = 7,
         Plop = 8,
+        // Rec room games (see MatchScript).
+        Tick = 9,
+        Clack = 10,
+        Swish = 11,
+        Clank = 12,
+        Button = 13,
     }
 
     /// <summary>
@@ -188,8 +194,88 @@ namespace FrogTerrarium.Simulation
                     }
                     return Normalise(s, 0.4f);
                 }
+                case SoundKind.Tick:
+                {
+                    // A ping pong ball: a short hollow knock.
+                    var s = Buffer(0.06f);
+                    for (int n = 0; n < s.Length; n++)
+                    {
+                        float t = n / (float)SampleRate;
+                        s[n] = ((float)Math.Sin(2 * Math.PI * 2900 * t) * 0.7f + (float)Math.Sin(2 * Math.PI * 1150 * t)) * (float)Math.Exp(-t * 90f)
+                            + 0.3f * rng.Next() * (float)Math.Exp(-t * 400f);
+                    }
+                    return Normalise(s, 0.6f);
+                }
+                case SoundKind.Clack:
+                {
+                    // Hard plastic on plastic: a click with a low knock under it.
+                    var s = Buffer(0.08f);
+                    for (int n = 0; n < s.Length; n++)
+                    {
+                        float t = n / (float)SampleRate;
+                        s[n] = rng.Next() * (float)Math.Exp(-t * 250f) + 0.8f * (float)Math.Sin(2 * Math.PI * 620 * t) * (float)Math.Exp(-t * 60f);
+                    }
+                    return Normalise(s, 0.6f);
+                }
+                case SoundKind.Swish:
+                {
+                    // Nothing but net: a soft rush of air, then a little bell for the score.
+                    var s = Buffer(0.7f);
+                    float lp = 0f;
+                    for (int n = 0; n < s.Length; n++)
+                    {
+                        float t = n / (float)SampleRate;
+                        lp += 0.35f * (rng.Next() - lp);
+                        float air = (rng.Next() - lp) * (float)Math.Exp(-t * 14f) * Math.Min(1f, t * 80f);
+                        float bell = t > 0.15f ? (float)(Math.Sin(2 * Math.PI * 1568 * t) + 0.5 * Math.Sin(2 * Math.PI * 2093 * t)) * (float)Math.Exp(-(t - 0.15f) * 6f) : 0f;
+                        s[n] = 0.8f * air + 0.35f * bell;
+                    }
+                    return Normalise(s, 0.55f);
+                }
+                case SoundKind.Clank:
+                {
+                    // A metal rim (or a goal slot): a ringing clang that dies away.
+                    var s = Buffer(0.5f);
+                    for (int n = 0; n < s.Length; n++)
+                    {
+                        float t = n / (float)SampleRate;
+                        float ring = (float)(Math.Sin(2 * Math.PI * 520 * t) + 0.6 * Math.Sin(2 * Math.PI * 1370 * t) + 0.4 * Math.Sin(2 * Math.PI * 2210 * t));
+                        s[n] = ring * (float)Math.Exp(-t * 9f) + 0.5f * rng.Next() * (float)Math.Exp(-t * 200f);
+                    }
+                    return Normalise(s, 0.5f);
+                }
+                case SoundKind.Button:
+                {
+                    // A chunky arcade button, then the ball rumbling up the lane.
+                    var s = Buffer(1.1f);
+                    float lp = 0f;
+                    for (int n = 0; n < s.Length; n++)
+                    {
+                        float t = n / (float)SampleRate;
+                        float click = t < 0.03f ? rng.Next() * (1f - t / 0.03f) : 0f;
+                        lp += 0.02f * (rng.Next() - lp);
+                        float roll = t > 0.05f ? lp * 6f * (float)Math.Sin(Math.PI * (t - 0.05f) / 1.05f) * (0.8f + 0.2f * (float)Math.Sin(2 * Math.PI * 22 * t)) : 0f;
+                        s[n] = click + roll;
+                    }
+                    return Normalise(s, 0.5f);
+                }
             }
             return Buffer(0.1f);
+        }
+
+        /// <summary>The sound for a rec room game event.</summary>
+        public static SoundKind? For(GameSound sound)
+        {
+            switch (sound)
+            {
+                case GameSound.Tick: return SoundKind.Tick;
+                case GameSound.Clack: return SoundKind.Clack;
+                case GameSound.Plop: return SoundKind.Plop;
+                case GameSound.Swish: return SoundKind.Swish;
+                case GameSound.Clank: return SoundKind.Clank;
+                case GameSound.Click: return SoundKind.Button;
+                default: return null;
+            }
         }
 
         /// <summary>
@@ -208,7 +294,7 @@ namespace FrogTerrarium.Simulation
             return active == 0 ? 0f : crossings * 0.5f * SampleRate / active;
         }
 
-        private static float[] Buffer(float seconds) => new float[(int)(seconds * SampleRate)];
+        internal static float[] Buffer(float seconds) => new float[(int)(seconds * SampleRate)];
 
         /// <summary>Rises over the first part, holds, and falls away over the last part (u from 0 to 1).</summary>
         private static float Envelope(float u, float attack, float release)
@@ -218,7 +304,7 @@ namespace FrogTerrarium.Simulation
             return 1f;
         }
 
-        private static float[] Normalise(float[] s, float peak)
+        internal static float[] Normalise(float[] s, float peak)
         {
             float max = 0f;
             foreach (float v in s) max = Math.Max(max, Math.Abs(v));

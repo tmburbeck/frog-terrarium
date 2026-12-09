@@ -421,7 +421,13 @@ namespace FrogTerrarium.Simulation
             if (c.World.Parts.PlayPieces.Count == 0) return 0f;
             float bored = a.Play[i];
             bool going = a.Goal[i] == Goal.Play;
-            if (bored < Playground.PlayAbove && !(going && bored > 0.1f)) return 0f;
+            if (bored < Playground.PlayAbove && !(going && bored > 0.1f))
+            {
+                // Not bored enough to look for a ride, but happy to join a band that is forming
+                // or to give a waiting frog a game (enough to stop wandering about, not more).
+                if (bored < Playground.JoinAbove || FindPiece(c, true) == null) return 0f;
+                return 0.3f;
+            }
             if (FindPiece(c) == null) return 0f;
             // Low priority: never more urgent than real needs. Bold frogs are keener.
             float s = 0.16f + 0.3f * Math.Max(0f, bored - Playground.PlayAbove) / (1f - Playground.PlayAbove);
@@ -433,14 +439,17 @@ namespace FrogTerrarium.Simulation
         /// The playground piece this frog wants to ride: the one it is already heading for, or else the
         /// best nearby piece with room. Each frog has its own favourites, and shy frogs skip busy pieces.
         /// </summary>
-        private PlacedPart FindPiece(AgentContext c)
+        /// <param name="onlyForming">Only bands that are forming and games with a frog waiting for an opponent.</param>
+        private PlacedPart FindPiece(AgentContext c, bool onlyForming = false)
         {
             var a = c.Agents; int i = c.Index;
             var parts = c.World.Parts;
             if (a.Goal[i] == Goal.Play && a.TargetId[i] != 0)
             {
                 var current = parts.Find(a.TargetId[i]);
-                if (current != null && Playground.IsPiece(current.Kind) && Playground.Usable(parts, current)) return current;
+                if (current != null && Playground.IsPiece(current.Kind) && Playground.Usable(parts, current)
+                    && !(Playground.IsGathering(current.Kind) && Riders(current.Id) >= Playground.InfoOf(current.Kind).Capacity))
+                    return current;
             }
             bool shy = a.Genes[i].Boldness < Playground.ShyBelow;
             PlacedPart best = null;
@@ -448,16 +457,36 @@ namespace FrogTerrarium.Simulation
             foreach (var p in parts.PlayPieces)
             {
                 int riders = Riders(p.Id);
-                if (riders >= Playground.InfoOf(p.Kind).Capacity || !Playground.Usable(parts, p)) continue;
-                Playground.Entry(p, out float ex, out float ez);
+                var info = Playground.InfoOf(p.Kind);
+                if (riders >= info.Capacity || !Playground.Usable(parts, p)) continue;
+                if (onlyForming && !info.Gathering) continue;
+                Playground.EntryFor(c.World, p, a.PosX[i], a.PosZ[i], out float ex, out float ez);
                 float dx = ex - a.PosX[i], dz = ez - a.PosZ[i];
                 float d = (float)Math.Sqrt(dx * dx + dz * dz);
                 if (d > Playground.SearchRadius) continue;
                 if (shy && (riders > 0 || c.Hash.CountWithin(a, ex, ez, 1f, AgentKind.Frog, i, _onLand) >= 2)) continue;
                 float cost = d + Favourite(a.Id[i], p.Id) + 1.5f * riders;
+                if (info.Gathering)
+                {
+                    // A band that is forming, or a frog waiting for an opponent, draws others in.
+                    int waiting = GroupWaiting(parts, p);
+                    if (onlyForming && waiting == 0) continue;
+                    cost -= Playground.FormingPull * waiting + 1.5f * riders;
+                }
                 if (cost < bestCost) { bestCost = cost; best = p; }
             }
             return best;
+        }
+
+        /// <summary>Frogs already waiting in a gathering piece's group (the band on its stage, or the game).</summary>
+        private int GroupWaiting(PartStore parts, PlacedPart p)
+        {
+            int stage = Playground.StageOf(parts, p);
+            if (stage == 0) return Riders(p.Id);
+            int n = 0;
+            foreach (var q in parts.PlayPieces)
+                if (q.OnPartId == stage && Playground.InfoOf(q.Kind).Band) n += Riders(q.Id);
+            return n;
         }
 
         /// <summary>How much a frog likes a piece, as extra metres it would walk (0 to 3). Fixed for each frog and piece.</summary>
@@ -475,10 +504,9 @@ namespace FrogTerrarium.Simulation
             var p = FindPiece(c);
             if (p == null) { Stop(a, i); return BtStatus.Failure; }
             a.TargetId[i] = p.Id;
-            Playground.Entry(p, out float ex, out float ez);
+            Playground.EntryFor(c.World, p, a.PosX[i], a.PosZ[i], out float ex, out float ez);
             a.TargetX[i] = ex; a.TargetZ[i] = ez;
-            float dx = ex - a.PosX[i], dz = ez - a.PosZ[i];
-            if (dx * dx + dz * dz > Playground.BoardDistance * Playground.BoardDistance)
+            if (!Playground.CanBoard(c.World.Parts, p, ex, ez, a.PosX[i], a.PosZ[i]))
             {
                 MoveToward(a, i, ex, ez, Sp(c).TravelSpeed * Small(c));
                 return BtStatus.Running;

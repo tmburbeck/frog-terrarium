@@ -51,6 +51,11 @@ namespace FrogTerrarium.Game
         // Made shapes, keyed by a small number (see MadeMesh).
         private readonly Dictionary<int, Mesh> _madeMeshes = new Dictionary<int, Mesh>();
         private const int FanMesh = 100, CarMesh = 101, PulleyMesh = 102, CableMesh = 103, GlowMesh = 104, HoverMesh = 105;
+        // Frog band and rec room moving bits.
+        private const int ConeMesh = 106, LensMesh = 107, GuitarMesh = 108, BassMesh = 109, CymbalMesh = 110, PuckMesh = 111, MalletMesh = 112,
+            RodOneMesh = 113, RodThreeMesh = 114, WhiteBallMesh = 115, OrangeBallMesh = 116, PaddleMesh = 117, CupMesh = 118, ButtonMesh = 119,
+            SkeeLightMesh = 120, FoosBallMesh = 121;
+        private static readonly Color32 TeamBlue = new Color32(40, 95, 225, 255), TeamRed = new Color32(225, 50, 40, 255);
 
         /// <summary>True when rocks, logs and plants get their real shapes (the nature materials loaded and work here).</summary>
         public bool NatureReady => _nature != null && _leaves != null && _nature.shader != null && _nature.shader.isSupported;
@@ -353,8 +358,197 @@ namespace FrogTerrarium.Game
                     }
                     break;
                 }
+                default:
+                    if (p.Kind >= PartKind.Stage) AddFunBits(p, scaled, c, real, t);
+                    break;
             }
             return true;
+        }
+
+        private static Matrix4x4 At(V3 v) => Matrix4x4.Translate(new Vector3(v.X, v.Y, v.Z));
+        private static Vector3 Vec(V3 v) => new Vector3(v.X, v.Y, v.Z);
+
+        /// <summary>
+        /// The moving bits of the frog band and the rec room games: speaker cones and lights that
+        /// pulse with the beat, guitars that frogs pick up, wobbling cymbals, and balls, pucks,
+        /// paddles, rods and cups that follow each match (see <see cref="MatchScript"/>).
+        /// </summary>
+        private void AddFunBits(PlacedPart p, Matrix4x4 scaled, Color32 c, bool real, float t)
+        {
+            switch (p.Kind)
+            {
+                case PartKind.Stage:
+                {
+                    var s = real ? Gatherings.StageState(_world, p) : default;
+                    float pulse = Gatherings.Pulse(s, out var song, out int beat);
+                    foreach (var cone in MadeShapes.StageCones)
+                        AddBit(ConeMesh, c, scaled * Matrix4x4.TRS(Vec(cone.At) + new Vector3(0f, 0f, 0.008f * pulse), Quaternion.identity, Vector3.one * cone.Radius));
+                    for (int k = 0; k < MadeShapes.StageLamps.Length; k++)
+                    {
+                        Color32 lamp;
+                        if (s.Playing)
+                        {
+                            int bar = MusicSynth.BarAt(song, s.Time);
+                            float hue = Mathf.Repeat(bar * 0.13f + k * 0.21f + (s.Seed % 97u) * 0.01f, 1f);
+                            // A few brightness steps only, so the lights share a handful of draw batches.
+                            lamp = Color.HSVToRGB(hue, 0.75f, 0.55f + 0.45f * Mathf.Round(pulse * 4f) / 4f);
+                        }
+                        else lamp = new Color32(45, 42, 38, 255);
+                        AddBit(LensMesh, lamp, scaled * At(MadeShapes.StageLamps[k]));
+                    }
+                    break;
+                }
+                case PartKind.Guitar:
+                case PartKind.BassGuitar:
+                {
+                    bool bass = p.Kind == PartKind.BassGuitar;
+                    var s = real ? Gatherings.State(_world, p) : default;
+                    Matrix4x4 m;
+                    if (s.Riders > 0)
+                    {
+                        // Held across the frog's front, neck up to its left; it rocks with the beat.
+                        float pulse = Gatherings.Pulse(s, out _, out int beat);
+                        float rock = s.Playing ? 4f * Mathf.Sin(beat * 1.7f) * (0.4f + pulse) : 0f;
+                        m = Matrix4x4.TRS(Vec(MadeShapes.GuitarHeldAt) + new Vector3(0f, 0.004f * pulse, 0f), Quaternion.Euler(0f, rock, 155f), Vector3.one);
+                    }
+                    else m = Matrix4x4.TRS(Vec(MadeShapes.GuitarRestAt), Quaternion.Euler(-12f, 0f, 90f), Vector3.one);
+                    AddBit(bass ? BassMesh : GuitarMesh, c, scaled * m);
+                    break;
+                }
+                case PartKind.DrumKit:
+                {
+                    var s = real ? Gatherings.State(_world, p) : default;
+                    float pulse = Gatherings.Pulse(s, out _, out int beat);
+                    bool crash = s.Playing && MusicSynth.CrashOn(beat);
+                    float wobble = s.Playing ? 10f * pulse * Mathf.Sin(t * 30f) : 0f;
+                    float open = s.Playing ? 0.006f * (1f - pulse) : 0.002f;
+                    var hat = Vec(MadeShapes.HiHatAt);
+                    AddBit(CymbalMesh, c, scaled * Matrix4x4.TRS(hat, Quaternion.Euler(180f, 0f, 0f), new Vector3(0.045f, 0.045f, 0.045f)));
+                    AddBit(CymbalMesh, c, scaled * Matrix4x4.TRS(hat + new Vector3(0f, 0.004f + open, 0f), Quaternion.Euler(wobble * 0.3f, 0f, 0f), new Vector3(0.045f, 0.045f, 0.045f)));
+                    float crashTilt = 15f + (crash ? 25f * pulse * Mathf.Sin(t * 18f) : wobble * 0.3f);
+                    AddBit(CymbalMesh, c, scaled * Matrix4x4.TRS(Vec(MadeShapes.CrashAt), Quaternion.Euler(-crashTilt, 0f, 8f), new Vector3(0.065f, 0.065f, 0.065f)));
+                    break;
+                }
+                case PartKind.AirHockey:
+                {
+                    var s = real ? Gatherings.State(_world, p) : default;
+                    var ball = new Vector3(0f, MadeShapes.AirHockeySurface, 0f);
+                    bool shown = true;
+                    if (s.Playing)
+                    {
+                        var m = Gatherings.MatchFor(p, s).At(s.Time);
+                        ball = Vec(m.Ball);
+                        shown = m.BallShown;
+                    }
+                    if (shown) AddBit(PuckMesh, c, scaled * Matrix4x4.Translate(ball));
+                    for (int end = -1; end <= 1; end += 2)
+                    {
+                        float x = 0f, z = end * 0.47f;
+                        if (s.Playing)
+                        {
+                            // Each frog's mallet follows the puck across its own half, and lunges at it.
+                            bool mine = ball.z * end > 0f;
+                            x = Mathf.Clamp(ball.x * (mine ? 0.9f : 0.35f), -0.2f, 0.2f);
+                            float near = Mathf.Clamp01(1f - Mathf.Abs(ball.z - end * 0.45f) / 0.15f);
+                            z = end * (0.47f - 0.05f * near);
+                        }
+                        AddBit(MalletMesh, end < 0 ? TeamBlue : TeamRed, scaled * Matrix4x4.Translate(new Vector3(x, MadeShapes.AirHockeySurface, z)));
+                    }
+                    break;
+                }
+                case PartKind.Foosball:
+                {
+                    var s = real ? Gatherings.State(_world, p) : default;
+                    var ball = new Vector3(0f, MadeShapes.FoosballField + 0.011f, 0f);
+                    bool shown = true;
+                    if (s.Playing)
+                    {
+                        var m = Gatherings.MatchFor(p, s).At(s.Time);
+                        ball = Vec(m.Ball);
+                        shown = m.BallShown;
+                    }
+                    if (shown) AddBit(FoosBallMesh, c, scaled * Matrix4x4.TRS(ball, Quaternion.identity, Vector3.one * 0.011f));
+                    foreach (var rod in MadeShapes.FoosballRods)
+                    {
+                        float slide = 0f, spin = 0f;
+                        if (s.Playing)
+                        {
+                            float reach = rod.Players == 1 ? 0.1f : 0.06f;
+                            slide = Mathf.Clamp(rod.Players == 1 ? ball.x : ball.x - Mathf.Round(ball.x / 0.14f) * 0.14f, -reach, reach);
+                            float kick = Mathf.Clamp01(1f - Mathf.Abs(ball.z - rod.Z) / 0.09f);
+                            spin = (rod.Team == 0 ? -1f : 1f) * 70f * kick;
+                        }
+                        AddBit(rod.Players == 1 ? RodOneMesh : RodThreeMesh, rod.Team == 0 ? TeamBlue : TeamRed,
+                            scaled * Matrix4x4.TRS(new Vector3(slide, MadeShapes.FoosballRodY, rod.Z), Quaternion.Euler(spin, 0f, 0f), Vector3.one));
+                    }
+                    break;
+                }
+                case PartKind.PingPong:
+                case PartKind.CupPong:
+                {
+                    bool pong = p.Kind == PartKind.PingPong;
+                    var s = real ? Gatherings.State(_world, p) : default;
+                    float top = pong ? MadeShapes.PingPongTop : MadeShapes.CupPongTop;
+                    var ball = new Vector3(0.12f, top + 0.01f, -0.45f);
+                    bool shown = true;
+                    int cupsGone = 0;
+                    if (s.Playing)
+                    {
+                        var m = Gatherings.MatchFor(p, s).At(s.Time);
+                        ball = Vec(m.Ball);
+                        shown = m.BallShown;
+                        cupsGone = m.CupsGone;
+                    }
+                    if (shown) AddBit(pong ? OrangeBallMesh : WhiteBallMesh, c, scaled * Matrix4x4.TRS(ball, Quaternion.identity, Vector3.one * 0.01f));
+                    if (pong)
+                    {
+                        for (int end = -1; end <= 1; end += 2)
+                        {
+                            Matrix4x4 paddle;
+                            if (s.Playing)
+                            {
+                                // Held up at each end, following the ball, with a swing as it arrives.
+                                bool coming = ball.z * end > 0f;
+                                float swing = Mathf.Clamp01(1f - Mathf.Abs(ball.z - end * 0.62f) / 0.12f);
+                                float x = Mathf.Clamp(coming ? ball.x : ball.x * 0.3f, -0.28f, 0.28f);
+                                paddle = Matrix4x4.TRS(new Vector3(x, top + 0.07f, end * 0.66f), Quaternion.Euler(end * (15f + 30f * swing), 0f, end * 20f), Vector3.one);
+                            }
+                            else paddle = Matrix4x4.TRS(new Vector3(-0.15f * end, top + 0.004f, end * 0.5f), Quaternion.Euler(90f, 30f * end, 0f), Vector3.one);
+                            AddBit(PaddleMesh, c, scaled * paddle);
+                        }
+                    }
+                    else
+                    {
+                        for (int end = -1; end <= 1; end += 2)
+                            for (int k = 0; k < 6; k++)
+                            {
+                                int bit = (end > 0 ? 6 : 0) + k;
+                                if ((cupsGone & (1 << bit)) != 0) continue;
+                                AddBit(CupMesh, c, scaled * At(MadeShapes.CupAt(end, k)));
+                            }
+                    }
+                    break;
+                }
+                case PartKind.SkeeBall:
+                {
+                    var s = real ? Gatherings.State(_world, p) : default;
+                    var ball = new Vector3(0.05f, 0.24f, 0.5f);
+                    bool shown = true;
+                    float press = 0f, light = 0.15f + 0.1f * Mathf.Sin(t * 2f + p.Id);
+                    if (s.Playing)
+                    {
+                        var m = Gatherings.MatchFor(p, s).At(s.Time);
+                        ball = Vec(m.Ball);
+                        shown = m.BallShown;
+                        press = m.Button;
+                        light = Mathf.Max(0.3f, m.Light);
+                    }
+                    if (shown) AddBit(OrangeBallMesh, c, scaled * Matrix4x4.TRS(ball, Quaternion.identity, Vector3.one * 0.022f));
+                    AddBit(ButtonMesh, c, scaled * Matrix4x4.TRS(Vec(MadeShapes.SkeeButtonAt), Quaternion.identity, new Vector3(1f, 1f - 0.6f * press, 1f)));
+                    AddBit(SkeeLightMesh, Color32.Lerp(new Color32(30, 25, 10, 255), new Color32(255, 220, 60, 255), Mathf.Round(light * 8f) / 8f), scaled);
+                    break;
+                }
+            }
         }
 
         private void AddBit(int id, Color32 c, Matrix4x4 matrix)
@@ -373,6 +567,22 @@ namespace FrogTerrarium.Game
             switch (id)
             {
                 case FanMesh: { var i = Parts.Info(PartKind.AirTunnel); data = MadeShapes.FanBlades(i.SizeX * 0.45f); break; }
+                case ConeMesh: data = MadeShapes.SpeakerCone(); break;
+                case LensMesh: data = MadeShapes.LampLens(); break;
+                case GuitarMesh: data = MadeShapes.Guitar(false); break;
+                case BassMesh: data = MadeShapes.Guitar(true); break;
+                case CymbalMesh: data = MadeShapes.Cymbal(); break;
+                case PuckMesh: data = MadeShapes.Puck(); break;
+                case MalletMesh: data = MadeShapes.Mallet(); break;
+                case RodOneMesh: data = MadeShapes.FoosballRod(1); break;
+                case RodThreeMesh: data = MadeShapes.FoosballRod(3); break;
+                case WhiteBallMesh: data = MadeShapes.Ball(new V3(0.97f, 0.97f, 0.95f)); break;
+                case OrangeBallMesh: data = MadeShapes.Ball(new V3(0.9f, 0.42f, 0.12f)); break;
+                case FoosBallMesh: data = MadeShapes.Ball(new V3(0.95f, 0.95f, 0.92f)); break;
+                case PaddleMesh: data = MadeShapes.Paddle(); break;
+                case CupMesh: data = MadeShapes.Cup(); break;
+                case ButtonMesh: data = MadeShapes.SkeeButton(); break;
+                case SkeeLightMesh: data = MadeShapes.SkeeLight(); break;
                 case CarMesh: { var i = Parts.Info(PartKind.Elevator); data = MadeShapes.ElevatorCar(i.SizeX, i.SizeZ); break; }
                 case PulleyMesh: data = MadeShapes.Pulley(); break;
                 case CableMesh: data = MadeShapes.Cable(); break;

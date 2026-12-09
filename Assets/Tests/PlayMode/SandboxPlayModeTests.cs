@@ -197,6 +197,19 @@ namespace FrogTerrarium.Tests
             {
                 var info = Parts.All[k];
                 var p = new PlacedPart { Kind = info.Kind, X = -5f + 1.6f * (k % 6), Z = -3f + 2.5f * (k / 6), Scale = 1f, R = info.R, G = info.G, B = info.B };
+                if (info.Kind >= PartKind.Stage)
+                {
+                    // The band and rec room pieces are bigger: find each a free spot.
+                    bool placed = false;
+                    for (float z = 4.5f; z > -5f && !placed; z -= 0.5f)
+                        for (float x = -8.5f; x < 8.5f && !placed; x += 0.25f)
+                        {
+                            p.X = x; p.Z = z;
+                            placed = world.Parts.Place(p, world.Terrain, out _) != null;
+                        }
+                    Assert.IsTrue(placed, info.Name + " found a spot");
+                    continue;
+                }
                 Assert.IsNotNull(world.Parts.Place(p, world.Terrain, out string why), info.Name + ": " + why);
             }
             boot.Hud.OpenBuildMenu(true);
