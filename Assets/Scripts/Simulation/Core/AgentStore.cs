@@ -85,6 +85,11 @@ namespace FrogTerrarium.Simulation
         /// <summary>Seconds into the current ride.</summary>
         public float[] RideTime;
 
+        // Drawing only (never saved): where each agent stood before the latest movement step, so the
+        // game can draw it part way between the two steps instead of jumping 30 times a second.
+        /// <summary>The position before the latest movement step (see <see cref="RememberPositions"/>). Not saved.</summary>
+        public float[] PrevX, PrevY, PrevZ;
+
         private int _nextId = 1;
         public int NextId => _nextId;
 
@@ -100,6 +105,7 @@ namespace FrogTerrarium.Simulation
             Id[i] = _nextId++;
             Kind[i] = kind;
             PosX[i] = x; PosY[i] = y; PosZ[i] = z;
+            PrevX[i] = x; PrevY[i] = y; PrevZ[i] = z;
             VelX[i] = 0f; VelZ[i] = 0f;
             Hunger[i] = 0f; Thirst[i] = 0f; Fatigue[i] = 0f;
             Comfort[i] = 1f;
@@ -132,6 +138,7 @@ namespace FrogTerrarium.Simulation
                 Id[index] = Id[last];
                 Kind[index] = Kind[last];
                 PosX[index] = PosX[last]; PosY[index] = PosY[last]; PosZ[index] = PosZ[last];
+                PrevX[index] = PrevX[last]; PrevY[index] = PrevY[last]; PrevZ[index] = PrevZ[last];
                 VelX[index] = VelX[last]; VelZ[index] = VelZ[last];
                 Hunger[index] = Hunger[last]; Thirst[index] = Thirst[last]; Fatigue[index] = Fatigue[last];
                 Comfort[index] = Comfort[last];
@@ -175,6 +182,7 @@ namespace FrogTerrarium.Simulation
             Id = new int[capacity];
             Kind = new AgentKind[capacity];
             PosX = new float[capacity]; PosY = new float[capacity]; PosZ = new float[capacity];
+            PrevX = new float[capacity]; PrevY = new float[capacity]; PrevZ = new float[capacity];
             VelX = new float[capacity]; VelZ = new float[capacity];
             Hunger = new float[capacity]; Thirst = new float[capacity]; Fatigue = new float[capacity];
             Comfort = new float[capacity];
@@ -202,6 +210,7 @@ namespace FrogTerrarium.Simulation
             Array.Resize(ref Id, capacity);
             Array.Resize(ref Kind, capacity);
             Array.Resize(ref PosX, capacity); Array.Resize(ref PosY, capacity); Array.Resize(ref PosZ, capacity);
+            Array.Resize(ref PrevX, capacity); Array.Resize(ref PrevY, capacity); Array.Resize(ref PrevZ, capacity);
             Array.Resize(ref VelX, capacity); Array.Resize(ref VelZ, capacity);
             Array.Resize(ref Hunger, capacity); Array.Resize(ref Thirst, capacity); Array.Resize(ref Fatigue, capacity);
             Array.Resize(ref Comfort, capacity);
@@ -222,6 +231,17 @@ namespace FrogTerrarium.Simulation
             Array.Resize(ref HasHome, capacity); Array.Resize(ref HomeX, capacity); Array.Resize(ref HomeZ, capacity);
             Array.Resize(ref MateSpecies, capacity);
             Array.Resize(ref Play, capacity); Array.Resize(ref Fun, capacity); Array.Resize(ref RidePart, capacity); Array.Resize(ref RideTime, capacity);
+        }
+
+        /// <summary>
+        /// Copies every position into PrevX/PrevY/PrevZ. MovementSystem calls this just before each
+        /// step; the loader calls it so a freshly loaded tank does not slide into place.
+        /// </summary>
+        public void RememberPositions()
+        {
+            Array.Copy(PosX, PrevX, Count);
+            Array.Copy(PosY, PrevY, Count);
+            Array.Copy(PosZ, PrevZ, Count);
         }
 
         /// <summary>True for frogs that live on land (froglets and older), false for eggs, tadpoles and insects.</summary>

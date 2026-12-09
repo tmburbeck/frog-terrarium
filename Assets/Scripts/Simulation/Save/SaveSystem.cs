@@ -242,6 +242,13 @@ namespace FrogTerrarium.Simulation
 
         public static World Read(Stream stream)
         {
+            var world = ReadAnyVersion(stream);
+            world.Agents.RememberPositions(); // nothing has moved yet: draw everyone where they are
+            return world;
+        }
+
+        private static World ReadAnyVersion(Stream stream)
+        {
             using (var r = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true))
             {
                 byte[] magic = r.ReadBytes(Magic.Length);

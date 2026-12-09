@@ -494,3 +494,29 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   with `MaterialPropertyBlock.SetVectorArray` in chunks of up to 1023. Per-instance arrays are
   not colour-converted by Unity, so it turns colours linear itself. If the skin materials are
   missing it falls back to the old plain colours.
+
+## Smooth motion (graphics part 5)
+
+* The simulation moves everyone 30 times a second; the screen draws more often. Before each
+  movement step, `MovementSystem` calls `AgentStore.RememberPositions`, which copies `PosX/Y/Z`
+  into `PrevX/Y/Z`. These arrays are for drawing only: they are not saved (loading a tank sets
+  them equal to the positions), so the save format did not change.
+* `SimulationRunner` sets `Game/RenderClock.Alpha` each frame from the movement system's
+  `Entry.Alpha` (how far it is towards the next step). Everything that draws an agent asks
+  `RenderClock.PositionOf`, which blends the two positions with `Simulation/Looks/Motion.Smoothed`.
+  An agent that moved more than `Motion.SnapDistance` in one step (a teleporter) is drawn where
+  it is, with no slide.
+* Turning: `FrogRenderer` and `InsectRenderer` keep each animal's heading and turn it towards
+  its velocity with `Motion.TurnToward` (short way round, eased, never overshooting). An animal
+  that stops keeps facing the same way; one that has never moved gets its own direction.
+* Hops: the simulation moves a frog at a steady speed. `Motion.HopTravel` makes the drawn frog
+  cover 85% of each hop while airborne and the rest in a short landing slide, so it is drawn
+  slightly ahead of its simulated spot (`Motion.HopLead`, at most a fifth of a hop), meeting it
+  again at the start of every hop. The lead is eased, so stopping or turning never makes a frog
+  jump. Long-legged frogs also hop higher.
+* Rides, bands and games: riders interpolate like everyone else; a frog in an elevator stands
+  on the car floor worked out for the frame, so it moves exactly with the car `PartView` draws.
+  `Gatherings.State` adds the time since the last movement step to a band's or match's time,
+  so beats, balls, pucks and paddles move every frame instead of 30 times a second.
+* All of this is CPU maths on numbers the game already had: no new shaders or render features,
+  so the Simple graphics fallback and Tim's Snapdragon laptop are unaffected.
