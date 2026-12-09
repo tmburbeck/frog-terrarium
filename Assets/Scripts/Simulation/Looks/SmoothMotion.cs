@@ -15,7 +15,7 @@ namespace FrogTerrarium.Simulation
     ///
     /// Drawing only: nothing here changes the simulation or the save file.
     /// </summary>
-    public static class Motion
+    public static class SmoothMotion
     {
         /// <summary>An agent that moved further than this in one step jumped (a teleporter, a ride ending): no sliding.</summary>
         public const float SnapDistance = 0.5f;

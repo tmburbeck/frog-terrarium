@@ -241,7 +241,7 @@ namespace FrogTerrarium.Tests
                 var drawn = RenderClock.PositionOf(a, i);
                 var from = new Vector3(a.PrevX[i], a.PrevY[i], a.PrevZ[i]);
                 var to = new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]);
-                if ((to - from).magnitude > Motion.SnapDistance) continue;
+                if ((to - from).magnitude > SmoothMotion.SnapDistance) continue;
                 Assert.Less((drawn - Vector3.Lerp(from, to, alpha)).magnitude, 1e-4f, "agent " + i + " should be drawn between its last two steps");
             }
         }

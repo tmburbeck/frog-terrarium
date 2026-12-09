@@ -9,7 +9,7 @@ namespace FrogTerrarium.Game
     /// the nature shader. The legs swing in the alternating tripod walk real insects use, faster
     /// the faster the cricket goes, and the big back legs kick when it runs from a frog. Young
     /// crickets are smaller. Crickets turn smoothly and a cricket that stops keeps facing the way it
-    /// was going; each is drawn part way between movement steps (see <see cref="Motion"/>). Everything is
+    /// was going; each is drawn part way between movement steps (see <see cref="SmoothMotion"/>). Everything is
     /// drawn in a handful of instanced batches, so hundreds of crickets stay cheap.
     /// </summary>
     public sealed class InsectRenderer
@@ -78,8 +78,8 @@ namespace FrogTerrarium.Game
                 if (!seen) yaw = (id * 137.5f) % 360f;
                 if (speed > 0.02f)
                 {
-                    float target = Motion.Heading(vx, vz);
-                    yaw = seen && dt > 0f ? Motion.TurnToward(yaw, target, dt, TurnRate) : target;
+                    float target = SmoothMotion.Heading(vx, vz);
+                    yaw = seen && dt > 0f ? SmoothMotion.TurnToward(yaw, target, dt, TurnRate) : target;
                 }
                 _yaw[id] = yaw;
 

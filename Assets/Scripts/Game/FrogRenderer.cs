@@ -40,7 +40,7 @@ namespace FrogTerrarium.Game
         /// <summary>
         /// Per-frog animation that the simulation does not keep: where it is in its hop, which way
         /// it faces (turned smoothly, kept when it stops), and how far ahead of its simulated spot it
-        /// is drawn while flying through a hop (see <see cref="Motion.HopLead"/>).
+        /// is drawn while flying through a hop (see <see cref="SmoothMotion.HopLead"/>).
         /// </summary>
         private sealed class Anim
         {
@@ -53,7 +53,7 @@ namespace FrogTerrarium.Game
             public float LeadX, LeadZ;
         }
 
-        // How briskly frogs turn to face where they are going (see Motion.TurnToward).
+        // How briskly frogs turn to face where they are going (see SmoothMotion.TurnToward).
         private const float TurnRate = 10f, SwimTurnRate = 6f, RideTurnRate = 25f, TadpoleTurnRate = 8f;
         private readonly Dictionary<int, Anim> _anims = new Dictionary<int, Anim>();
         private int _frame;
@@ -264,10 +264,10 @@ namespace FrogTerrarium.Game
 
             // Hops travel through the air: the frog surges ahead while airborne and waits in the
             // crouch, while the simulation moves it at a steady speed. The two meet between hops.
-            float lead = hopping && speed > 0.03f ? Motion.HopLead(anim.Phase) * hopLength / speed : 0f;
+            float lead = hopping && speed > 0.03f ? SmoothMotion.HopLead(anim.Phase) * hopLength / speed : 0f;
             float rate = speed > 0.03f ? 30f : 6f;
-            anim.LeadX = riding ? 0f : Motion.Ease(anim.LeadX, a.VelX[i] * lead, dt, rate);
-            anim.LeadZ = riding ? 0f : Motion.Ease(anim.LeadZ, a.VelZ[i] * lead, dt, rate);
+            anim.LeadX = riding ? 0f : SmoothMotion.Ease(anim.LeadX, a.VelX[i] * lead, dt, rate);
+            anim.LeadZ = riding ? 0f : SmoothMotion.Ease(anim.LeadZ, a.VelZ[i] * lead, dt, rate);
             if (anim.LeadX != 0f || anim.LeadZ != 0f)
             {
                 pos.x += anim.LeadX;
@@ -517,8 +517,8 @@ namespace FrogTerrarium.Game
             float vx = a.VelX[i], vz = a.VelZ[i];
             if (vx * vx + vz * vz > 1e-12f)
             {
-                float target = Motion.Heading(vx, vz);
-                anim.Heading = anim.HasHeading ? Motion.TurnToward(anim.Heading, target, dt, rate) : target;
+                float target = SmoothMotion.Heading(vx, vz);
+                anim.Heading = anim.HasHeading ? SmoothMotion.TurnToward(anim.Heading, target, dt, rate) : target;
                 anim.HasHeading = true;
             }
             else if (!anim.HasHeading)

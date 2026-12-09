@@ -9,7 +9,7 @@ namespace FrogTerrarium.Simulation
     /// and tadpoles turn back before leaving the water.
     /// Frogs riding a playground piece follow the piece's route instead (see Playground).
     /// Before each step it remembers where everyone was, so the game can draw them part way
-    /// between steps (see <see cref="Motion"/>).
+    /// between steps (see <see cref="SmoothMotion"/>).
     /// </summary>
     public sealed class MovementSystem : ISimSystem
     {

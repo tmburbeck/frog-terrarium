@@ -503,15 +503,15 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   them equal to the positions), so the save format did not change.
 * `SimulationRunner` sets `Game/RenderClock.Alpha` each frame from the movement system's
   `Entry.Alpha` (how far it is towards the next step). Everything that draws an agent asks
-  `RenderClock.PositionOf`, which blends the two positions with `Simulation/Looks/Motion.Smoothed`.
-  An agent that moved more than `Motion.SnapDistance` in one step (a teleporter) is drawn where
+  `RenderClock.PositionOf`, which blends the two positions with `Simulation/Looks/SmoothMotion.Smoothed`.
+  An agent that moved more than `SmoothMotion.SnapDistance` in one step (a teleporter) is drawn where
   it is, with no slide.
 * Turning: `FrogRenderer` and `InsectRenderer` keep each animal's heading and turn it towards
-  its velocity with `Motion.TurnToward` (short way round, eased, never overshooting). An animal
+  its velocity with `SmoothMotion.TurnToward` (short way round, eased, never overshooting). An animal
   that stops keeps facing the same way; one that has never moved gets its own direction.
-* Hops: the simulation moves a frog at a steady speed. `Motion.HopTravel` makes the drawn frog
+* Hops: the simulation moves a frog at a steady speed. `SmoothMotion.HopTravel` makes the drawn frog
   cover 85% of each hop while airborne and the rest in a short landing slide, so it is drawn
-  slightly ahead of its simulated spot (`Motion.HopLead`, at most a fifth of a hop), meeting it
+  slightly ahead of its simulated spot (`SmoothMotion.HopLead`, at most a fifth of a hop), meeting it
   again at the start of every hop. The lead is eased, so stopping or turning never makes a frog
   jump. Long-legged frogs also hop higher.
 * Rides, bands and games: riders interpolate like everyone else; a frog in an elevator stands
