@@ -40,7 +40,7 @@ namespace FrogTerrarium.Game
         public readonly PartKind[] Hotbar =
         {
             PartKind.Wall, PartKind.Pillar, PartKind.Platform, PartKind.Ramp, PartKind.Slab,
-            PartKind.PavedPath, PartKind.GravelPath, PartKind.SteppingStones, PartKind.Plant,
+            PartKind.PavedPath, PartKind.GravelPath, PartKind.PicketFence, PartKind.Plant,
         };
         public int HotbarSlot;
 

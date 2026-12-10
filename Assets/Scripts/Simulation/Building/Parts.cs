@@ -43,6 +43,13 @@ namespace FrogTerrarium.Simulation
         GravelPath = 28,
         PavedPath = 29,
         Boardwalk = 30,
+        // Fences and gates (infrastructure part 3). Long along their own X like walls, drawn in runs;
+        // a fence or wall between a frog's home and a rival is the edge of his territory.
+        PicketFence = 31,
+        RailFence = 32,
+        IronFence = 33,
+        Hedge = 34,
+        Gate = 35,
     }
 
     /// <summary>
@@ -91,6 +98,11 @@ namespace FrogTerrarium.Simulation
         /// than just its middle, can be drawn in runs, and frogs like to walk along it.
         /// </summary>
         public bool Path;
+        /// <summary>
+        /// A fence (or hedge): drawn in runs, gets a gate by itself where a run crosses a path, and a
+        /// territorial frog treats it as the edge of his patch. Gates are not fences: they let frogs through.
+        /// </summary>
+        public bool Fence;
         /// <summary>Snap points on its sides.</summary>
         public Socket[] Sockets;
         /// <summary>What it costs at normal size in money mode. Bigger parts cost more (by area).</summary>
@@ -213,7 +225,19 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.6f, SizeY = 0.05f, SizeZ = 0.6f, R = 150, G = 144, B = 134, Path = true, Sockets = Ends(0.3f) },
             new PartInfo { Kind = PartKind.Boardwalk, Cost = 8f, Name = "Boardwalk", Description = "Path. Planks on little posts; it stays level above water, so frogs can cross a pond without swimming. Drag to lay one.",
                 SizeX = 0.6f, SizeY = 0.1f, SizeZ = 0.6f, R = 150, G = 112, B = 72, Path = true, Sockets = Ends(0.3f) },
+            new PartInfo { Kind = PartKind.PicketFence, Cost = 6f, Name = "Picket fence", Description = "Fence. Painted pointed pickets on two rails. Drag to fence off a garden; a gate goes in where it crosses a path.",
+                SizeX = 1f, SizeY = 0.35f, SizeZ = 0.06f, R = 236, G = 232, B = 220, Fence = true, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.RailFence, Cost = 5f, Name = "Rail fence", Description = "Fence. Rough split rails between round posts, like a farm field. Drag to lay a run.",
+                SizeX = 1f, SizeY = 0.32f, SizeZ = 0.08f, R = 140, G = 104, B = 68, Fence = true, Perch = true, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.IronFence, Cost = 9f, Name = "Iron railings", Description = "Fence. Black iron bars with spear tips and little ball finials. Drag to lay a run.",
+                SizeX = 1f, SizeY = 0.4f, SizeZ = 0.05f, R = 38, G = 38, B = 42, Fence = true, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.Hedge, Cost = 7f, Name = "Hedge", Description = "Fence. A clipped living hedge: shade, damp air and cover along its length. Drag to plant a row.",
+                SizeX = 1f, SizeY = 0.4f, SizeZ = 0.28f, R = 58, G = 112, B = 48, Shade = 0.4f, Damp = 1f, Cover = true, Fence = true, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.Gate, Cost = 10f, Name = "Gate", Description = "A garden gate that snaps between fence pieces. Frogs (and you, walking in first person) go through it. Fence runs put one in by themselves where they cross a path.",
+                SizeX = 1f, SizeY = 0.38f, SizeZ = 0.08f, R = 236, G = 232, B = 220, Sockets = FenceEnds },
         };
+
+        private static Socket[] FenceEnds => new[] { new Socket(0.5f, 0f, 0f, 1f, 0f), new Socket(-0.5f, 0f, 0f, -1f, 0f) };
 
         public static PartInfo Info(PartKind kind) => All[(int)kind < All.Length ? (int)kind : 0];
 

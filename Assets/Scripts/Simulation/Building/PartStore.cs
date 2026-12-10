@@ -209,6 +209,7 @@ namespace FrogTerrarium.Simulation
             foreach (var q in _parts)
             {
                 if (q.Id == p.Id || q.Id == p.OnPartId) continue;
+                if (GateOverPath(p, q)) continue; // a gate stands across a path
                 float qb = BaseHeight(q, terrain), qt = qb + q.SizeY;
                 if (top - Parts.Touch <= qb || qt - Parts.Touch <= bottom) continue; // one is above the other
                 if (Parts.FootprintsOverlap(p, q)) { why = "It would overlap the " + q.Info.Name.ToLowerInvariant() + "."; return false; }
@@ -295,6 +296,70 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Compass heading of a ground direction in degrees: 0 forward (+Z), 90 right (+X).</summary>
         private static float Heading(float dx, float dz) => (float)(Math.Atan2(dx, dz) * 180.0 / Math.PI);
+
+        private static bool GateOverPath(PlacedPart a, PlacedPart b)
+            => (a.Kind == PartKind.Gate && b.Info.Path) || (b.Kind == PartKind.Gate && a.Info.Path);
+
+        /// <summary>True if a piece would stand across a path piece (at about the same level).</summary>
+        public bool CrossesPath(PlacedPart p, TerrainGrid terrain)
+        {
+            float bottom = BaseHeight(p, terrain);
+            foreach (var q in _parts)
+            {
+                if (q.Id == p.Id || !q.Info.Path) continue;
+                if (Math.Abs(BaseHeight(q, terrain) - bottom) > 0.2f) continue;
+                if (Parts.FootprintsOverlap(p, q)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>True for the pieces that mark the edge of a frog's territory: fences, hedges and walls.</summary>
+        public static bool IsBoundary(PartKind kind) => kind == PartKind.Wall || Parts.Info(kind).Fence;
+
+        private readonly List<PlacedPart> _boundaries = new List<PlacedPart>();
+        private int _boundaryVersion = -1;
+
+        /// <summary>
+        /// True if a fence, hedge or wall stands across the straight line from (x0, z0) to (x1, z1).
+        /// Territorial frogs use it: a rival on the far side of a fence is not in their patch.
+        /// </summary>
+        public bool FenceBetween(float x0, float z0, float x1, float z1)
+        {
+            lock (_boundaries)
+            {
+                if (_boundaryVersion != Version)
+                {
+                    _boundaries.Clear();
+                    foreach (var p in _parts) if (IsBoundary(p.Kind)) _boundaries.Add(p);
+                    _boundaryVersion = Version;
+                }
+                for (int k = 0; k < _boundaries.Count; k++)
+                    if (SegmentCrosses(_boundaries[k], x0, z0, x1, z1)) return true;
+                return false;
+            }
+        }
+
+        /// <summary>True if the line from (x0, z0) to (x1, z1) passes through a part's footprint.</summary>
+        public static bool SegmentCrosses(PlacedPart p, float x0, float z0, float x1, float z1)
+        {
+            double a = -p.Rotation * Math.PI / 180.0;
+            float c = (float)Math.Cos(a), s = (float)Math.Sin(a);
+            float ax = (x0 - p.X) * c + (z0 - p.Z) * s, az = -(x0 - p.X) * s + (z0 - p.Z) * c;
+            float bx = (x1 - p.X) * c + (z1 - p.Z) * s, bz = -(x1 - p.X) * s + (z1 - p.Z) * c;
+            float hx = 0.5f * p.SizeX, hz = 0.5f * p.SizeZ;
+            float t0 = 0f, t1 = 1f;
+            return Clip(ax, bx - ax, -hx, hx, ref t0, ref t1) && Clip(az, bz - az, -hz, hz, ref t0, ref t1);
+        }
+
+        private static bool Clip(float o, float d, float lo, float hi, ref float t0, ref float t1)
+        {
+            if (Math.Abs(d) < 1e-9f) return o >= lo && o <= hi;
+            float u0 = (lo - o) / d, u1 = (hi - o) / d;
+            if (u0 > u1) { float t = u0; u0 = u1; u1 = t; }
+            if (u0 > t0) t0 = u0;
+            if (u1 < t1) t1 = u1;
+            return t0 <= t1;
+        }
 
         /// <summary>The part whose footprint is under (x, z), topmost first, or null.</summary>
         public PlacedPart PartAt(float x, float z, TerrainGrid terrain, float margin = 0.05f)

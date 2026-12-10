@@ -253,9 +253,14 @@ namespace FrogTerrarium.Simulation
                     return Has(Research.Carpentry);
                 case PartKind.Wall:
                 case PartKind.PavedPath:
+                case PartKind.IronFence:
                     return Has(Research.Masonry);
-                case PartKind.Boardwalk: return Has(Research.Carpentry);
-                case PartKind.Fern: return Has(Research.Botany);
+                case PartKind.Boardwalk:
+                case PartKind.RailFence:
+                    return Has(Research.Carpentry);
+                case PartKind.Fern:
+                case PartKind.Hedge:
+                    return Has(Research.Botany);
                 case PartKind.Slide:
                 case PartKind.SpiralStairs:
                 case PartKind.AirTunnel:
@@ -310,8 +315,11 @@ namespace FrogTerrarium.Simulation
             {
                 case PartKind.Wall:
                 case PartKind.PavedPath:
+                case PartKind.IronFence:
                     return InfoOf(Research.Masonry).Name;
-                case PartKind.Fern: return InfoOf(Research.Botany).Name;
+                case PartKind.Fern:
+                case PartKind.Hedge:
+                    return InfoOf(Research.Botany).Name;
                 case PartKind.Slide:
                 case PartKind.SpiralStairs:
                 case PartKind.AirTunnel:

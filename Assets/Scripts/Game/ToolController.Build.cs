@@ -280,6 +280,7 @@ namespace FrogTerrarium.Game
             BlueprintGhost.Clear();
             BlueprintGhostHeights.Clear();
             var pieces = RunPieces(x, z);
+            Runs.AddGates(world.Parts, world.Terrain, pieces); // show the gates where a fence crosses a path
             int fit = 0;
             foreach (var p in pieces)
             {
