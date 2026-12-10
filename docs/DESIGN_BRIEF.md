@@ -90,6 +90,11 @@ Development Plan.
 - **No new chores:** lights need no bulbs, walls never fall down, and wear is only a look.
 - **Works on Tim's laptop:** lights are glowing surfaces plus painted light pools, with only a
   few real lights; Simple graphics turns the extras off.
+- **First-person build mode:** press F to step into the tank and build from inside, like
+  Minecraft: walk, hop and fly, aim a crosshair, see a ghost of the piece, left click to place,
+  right click to remove, pick from a hotbar of nine pieces, and copy a piece by looking at it.
+  Works for every building part; the orbit camera stays the main view. Camera only, so no save
+  change; depth of field is off in first person for Tim's laptop.
 
 ## Avoiding micromanagement
 
