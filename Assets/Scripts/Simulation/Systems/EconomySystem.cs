@@ -88,6 +88,7 @@ namespace FrogTerrarium.Simulation
                 eco.Visitors++;
                 if (eco.Visitors % VisitorsPerPoint == 0) eco.AddResearchPoints(1);
                 build.AddXp(world, TankBuild.XpPerVisitor);
+                world.Requests.Note(world, RequestKind.Visitors);
             }
 
             UpdateContracts(world, dt);

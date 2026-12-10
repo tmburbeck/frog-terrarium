@@ -123,6 +123,8 @@ namespace FrogTerrarium.Game
         {
             HandleKeys();
             UpdateFocus();
+            // Daily requests follow real days on this computer; the simulation never reads the clock itself.
+            Sim.World.Requests.Today = RequestBoard.DayNumber(System.DateTime.Now);
             Sim.Advance(Time.deltaTime);
             RenderClock.Set(MovementAlpha());
         }

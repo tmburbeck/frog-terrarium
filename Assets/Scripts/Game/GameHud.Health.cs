@@ -22,6 +22,7 @@ namespace FrogTerrarium.Game
             if (!open) return;
             ShowPopulation = false;
             ShowMoney = false;
+            ShowRequests = false;
             if (ShowBuild) OpenBuildMenu(false);
             _healthTime = -1f;
         }

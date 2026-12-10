@@ -62,6 +62,7 @@ namespace FrogTerrarium.Game
             DrawMoneyBar(world);
             if (ShowHealth) DrawHealthPanel(world, h);
             else if (ShowMoney) DrawMoneyPanel(world, h);
+            else if (ShowRequests) DrawRequests(world, h);
             else if (ShowBuild) DrawBuildMenu(world, h);
             else if (ShowPopulation) DrawPopulation(world, h);
             if (ShowSpeciesBook) DrawSpeciesBook(world, w, h);
@@ -159,7 +160,7 @@ namespace FrogTerrarium.Game
             {
                 ShowPopulation = population;
                 if (population && ShowBuild) OpenBuildMenu(false);
-                if (population) { ShowMoney = false; ShowHealth = false; }
+                if (population) { ShowMoney = false; ShowHealth = false; ShowRequests = false; }
             }
             bool health = GUILayout.Toggle(ShowHealth, "Health", GUI.skin.button, GUILayout.Width(60f));
             if (health != ShowHealth) OpenHealth(health);

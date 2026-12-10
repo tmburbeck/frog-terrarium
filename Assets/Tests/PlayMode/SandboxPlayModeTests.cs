@@ -283,6 +283,30 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator RequestsPanel_ShowsTodaysRequests()
+        {
+            // Phase 6 part 2: the game tells the board today's date, requests arrive in money mode,
+            // and the Requests panel (with a live wish and a swap) draws without errors.
+            var boot = Boot(4, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            Assert.Greater(world.Requests.Today, 0, "the game sets today's date");
+            world.Requests.Refresh(world);
+            Assert.GreaterOrEqual(world.Requests.CountOpen, 3);
+            world.Economy.VisitorsPerMinute = 5f;
+            world.Requests.WishTimer = 0.1f;
+            world.Requests.UpdateWishes(world, 1f);
+            boot.Hud.OpenRequests(true);
+            for (int k = 0; k < 5; k++) yield return null;
+            var first = world.Requests.Open.Find(r => !r.Weekly && !r.Live);
+            Assert.IsTrue(world.Requests.Reroll(world, first.Id, out string why), why);
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+            yield return null;
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator HealthScreenAndSmartDevices_WorkInTheGame()
         {
             // Phase 3 part 4: the tank health screen, a smart controller, and the device inspector for

@@ -17,7 +17,8 @@ Assets/
                        MovementSystem (30 Hz), LifecycleSystem (1 Hz), FeederSystem (2 Hz),
                        EconomySystem (1 Hz), BuildSystem (1 Hz), AlertSystem (1 Hz), SimulationFactory
       Economy/         Economy (money, prices, sale values, research), Contract (buyers' orders),
-                       TankBuild (Mastery, the six-school build tree, keystones, build codes and badges)
+                       TankBuild (Mastery, the six-school build tree, keystones, build codes and badges),
+                       Requests (daily, weekly and live visitor requests; RequestSystem at 1 Hz)
       Building/        Parts (part catalogue, footprints), PartStore (placing, snapping, stacking,
                        cover and perch maps), Blueprint (saved builds as text), Playground (rides)
       Scenarios/       Scenario (built-in scenarios, goals, winning and losing, ScenarioSystem at 1 Hz)
@@ -565,3 +566,13 @@ Small nodes add to a `BuildStat`; the systems they change read `Build.Stat(...)`
 exactly as before. Keystones are checked with `Build.Has(TankBuild.StarFrog)` and so on.
 `BuildSystem` does the build's own work once a second (healthy-minute Mastery, picking the star
 frog, escaped frogs coming home with Open lid). Node numbers are saved as bits: never renumber them.
+
+## Daily requests (Phase 6)
+
+`RequestBoard` (in `World.Requests`, saved from version 17) holds the open requests. The game sets
+`Requests.Today` from the computer's date every frame; the simulation never reads the clock. When the
+day changes, `RequestSystem` hands out three requests for each day missed (up to three days back) and
+one weekly request, using the "Requests" random stream and weighting kinds toward the tank's build.
+Counted kinds (visitors, rides, shows, froglets, orders) are bumped by `Requests.Note` from the
+systems where those things happen; kinds about the tank as it is (riders, parts, species, wishes) are
+checked once a second, and the healthy streak once a minute. Requests only run in money mode.
