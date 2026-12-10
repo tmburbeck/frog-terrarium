@@ -57,6 +57,10 @@ namespace FrogTerrarium.Game
             SkeeLightMesh = 120, FoosBallMesh = 121;
         // Walls, posts, slabs, decks and ramps in other materials: MaterialMeshBase + kind * 64 + material * 8 + pattern.
         private const int MaterialMeshBase = 1000;
+        // Weathering (see Ageing): the level of the part being added, in steps of 1 / WearLevels.
+        private const int WearLevels = 8;
+        private static readonly int WearProperty = Shader.PropertyToID("_Wear");
+        private int _wearLevel;
         private static int MaterialMesh(PartKind kind, PartMaterial material, PartPattern pattern) =>
             MaterialMeshBase + (int)kind * 64 + (int)material * 8 + (int)pattern;
         private static readonly Color32 TeamBlue = new Color32(40, 95, 225, 255), TeamRed = new Color32(225, 50, 40, 255);
@@ -96,11 +100,14 @@ namespace FrogTerrarium.Game
             _world = world;
             foreach (var p in world.Parts.All)
             {
+                // Weathering is drawn in a few steps, so pieces that look alike still share a batch.
+                _wearLevel = Ageing.Ages(p.Kind) ? Mathf.RoundToInt(Mathf.Clamp01(p.Wear) * WearLevels) : 0;
                 var colour = new Color32(p.R, p.G, p.B, 255);
                 if (p.Id == moving) colour = Color32.Lerp(colour, new Color32(255, 255, 255, 255), 0.5f); // lifted
                 AddPart(p, world.Parts.BaseHeight(p, world.Terrain), colour);
             }
 
+            _wearLevel = 0; // ghosts are always new
             if (tools != null)
             {
                 var tint = tools.GhostValid ? new Color32(90, 230, 110, 255) : new Color32(240, 70, 60, 255);
@@ -306,12 +313,13 @@ namespace FrogTerrarium.Game
         /// <summary>Adds one shape to the batch for its mesh, material and colour.</summary>
         private void AddWith(Mesh mesh, Material material, int meshId, Color32 c, Matrix4x4 matrix)
         {
-            long key = ((long)c.r << 40) | ((long)c.g << 32) | ((long)c.b << 24) | (uint)meshId;
+            long key = ((long)_wearLevel << 48) | ((long)c.r << 40) | ((long)c.g << 32) | ((long)c.b << 24) | (uint)meshId;
             if (!_batches.TryGetValue(key, out var batch))
             {
                 if (_batches.Count > 2000) ClearUnused(); // lots of colours tried with the sliders
                 batch = new Batch { Mesh = mesh, Material = material, Colour = new MaterialPropertyBlock() };
                 batch.Colour.SetColor(GameMaterials.ColourProperty, (Color)c);
+                batch.Colour.SetFloat(WearProperty, _wearLevel / (float)WearLevels);
                 _batches[key] = batch;
             }
             batch.Items.Add(matrix);

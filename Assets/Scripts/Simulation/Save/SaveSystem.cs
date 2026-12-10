@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 26;
+        public const int CurrentVersion = 27;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -333,6 +333,13 @@ namespace FrogTerrarium.Simulation
                     w.Write(st.BaseTime);
                     w.Write(st.Score);
                 }
+
+                // Version 27: each part's weathering (0-255) and whether its look is kept (same order as the parts).
+                foreach (var part in world.Parts.All)
+                {
+                    w.Write(WearByte(part.Wear));
+                    w.Write((byte)(part.KeepLook ? 1 : 0));
+                }
             }
         }
 
@@ -382,6 +389,7 @@ namespace FrogTerrarium.Simulation
                         case 24: return OnlyPartsBefore(ReadV21(r), PartKind.TallWall);
                         case 25: return OnlyPartsBefore(ReadV21(r), PartKind.Brick);
                         case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
+                        case 27: return ReadV27(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -727,6 +735,28 @@ namespace FrogTerrarium.Simulation
             st.Score = r.ReadInt32();
             if (double.IsNaN(st.BaseTime) || st.Score < 0) throw new SaveFormatException("Damaged save: bad story progress.");
             return world;
+        }
+
+        /// <summary>Version 27: everything in version 21, then each part's weathering and kept-look flag.</summary>
+        private static World ReadV27(BinaryReader r)
+        {
+            var world = ReadV21(r);
+            foreach (var p in world.Parts.All)
+            {
+                byte wear = r.ReadByte(), flags = r.ReadByte();
+                if (flags > 1) throw new SaveFormatException("Damaged save: bad weathering.");
+                p.Wear = wear / 255f;
+                p.KeepLook = flags == 1;
+            }
+            return world;
+        }
+
+        /// <summary>Weathering 0..1 as a byte.</summary>
+        public static byte WearByte(float wear)
+        {
+            if (!(wear > 0f)) return 0;
+            if (wear >= 1f) return 255;
+            return (byte)Math.Round(wear * 255f);
         }
 
         /// <summary>Version 10: everything in version 9 (which may now hold smart controllers), then cleaning and automation.</summary>

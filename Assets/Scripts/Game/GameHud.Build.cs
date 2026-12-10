@@ -372,10 +372,24 @@ namespace FrogTerrarium.Game
             _savedBlueprints = null;
         }
 
+        /// <summary>The weathering row: how mossy or rusty it is, clean it, age it, or keep its look.</summary>
+        private void DrawWeathering(World world, PlacedPart p)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Weathering: " + Ageing.Describe(p), _labelStyle, GUILayout.Width(200f));
+            if (GUILayout.Button("Clean", GUILayout.Width(56f))) { p.Wear = 0f; _partMessage = "Scrubbed clean."; }
+            if (GUILayout.Button("Age", GUILayout.Width(44f))) { p.Wear = Mathf.Min(1f, p.Wear + Ageing.AgeStep); _partMessage = ""; }
+            GUILayout.EndHorizontal();
+            bool keep = GUILayout.Toggle(p.KeepLook, " Keep this look (stop weathering)");
+            if (keep != p.KeepLook) p.KeepLook = keep;
+            if (!p.KeepLook && p.Wear < 1f && Ageing.Rate(world, p) <= 0f)
+                GUILayout.Label("The air here is too dry for it to weather.", _smallStyle);
+        }
+
         private void DrawPartInspector(World world, PlacedPart p, float w)
         {
             const float pw = 380f;
-            float ph = PartMaterials.Takes(p.Kind) ? 560f : 420f;
+            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f);
             var r = Panel(new Rect(w - pw - 12f, 12f, pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
@@ -409,6 +423,7 @@ namespace FrogTerrarium.Game
 
             GUILayout.Label("Colour", _labelStyle);
             tools.RecolourSelectedPart(ColourPicker(new Color32(p.R, p.G, p.B, 255), info, p.Material));
+            if (Ageing.Ages(p.Kind)) DrawWeathering(world, p);
             if (!string.IsNullOrEmpty(_partMessage)) GUILayout.Label(_partMessage, _smallStyle);
 
             GUILayout.FlexibleSpace();

@@ -154,6 +154,13 @@ namespace FrogTerrarium.Simulation
         public PartMaterial Material;
         /// <summary>How its blocks are laid, where it is made of blocks. From save version 19.</summary>
         public PartPattern Pattern;
+        /// <summary>
+        /// How weathered it is, 0 (new) to 1 (mossy or rusty all over). Grows slowly in damp spots; only a
+        /// look (see <see cref="Ageing"/>). From save version 27.
+        /// </summary>
+        public float Wear;
+        /// <summary>The player froze its look: it no longer weathers. From save version 27.</summary>
+        public bool KeepLook;
 
         public PartInfo Info => Parts.Info(Kind);
         public float SizeX => Info.SizeX * Scale;
