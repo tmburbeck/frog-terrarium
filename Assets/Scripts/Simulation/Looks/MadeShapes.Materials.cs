@@ -35,6 +35,8 @@ namespace FrogTerrarium.Simulation
                     return blocks ? PavedRamp(i.SizeX, i.SizeY, i.SizeZ, code) : null;
                 case PartKind.PavedPath:
                     return PavedPath(i.SizeX, i.SizeY, i.SizeZ, material, pattern);
+                case PartKind.TallWall: case PartKind.RetainingWall: case PartKind.ArchedWall: case PartKind.RuinedWall: case PartKind.Steps:
+                    return WallPiece(kind, material, pattern);
                 default:
                     return null;
             }

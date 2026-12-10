@@ -55,6 +55,12 @@ namespace FrogTerrarium.Simulation
         PathLight = 37,
         StringLights = 38,
         MushroomLamp = 39,
+        // Walls and steps (infrastructure part 5). All take materials like the wall.
+        TallWall = 40,
+        RetainingWall = 41,
+        ArchedWall = 42,
+        RuinedWall = 43,
+        Steps = 44,
     }
 
     /// <summary>
@@ -254,6 +260,16 @@ namespace FrogTerrarium.Simulation
                 SizeX = 2f, SizeY = 0.9f, SizeZ = 0.06f, R = 60, G = 50, B = 40, LightRange = 1.6f, LightY = 0.72f, Sockets = FenceEnds2 },
             new PartInfo { Kind = PartKind.MushroomLamp, Cost = 10f, Name = "Mushroom lamp", Description = "Light. A glowing toadstool with a spotted cap. Frogs like to sit beside it; at night it draws insects.",
                 SizeX = 0.3f, SizeY = 0.3f, SizeZ = 0.3f, R = 210, G = 70, B = 60, Cover = true, LightRange = 1.1f, LightY = 0.22f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.TallWall, Cost = 16f, Name = "Tall wall", Description = "A wall twice as high: a courtyard, a castle, a maze. Takes any material. Drag to lay a run.",
+                SizeX = 1f, SizeY = 1.2f, SizeZ = 0.2f, R = 150, G = 140, B = 125, Shade = 0.5f, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.RetainingWall, Cost = 14f, Name = "Retaining wall", Description = "A thick wall that holds up a raised bed of soil. Select it and press Fill terrace to raise the ground behind it (and behind the walls it joins) to its top.",
+                SizeX = 1f, SizeY = 0.6f, SizeZ = 0.25f, R = 140, G = 132, B = 118, Shade = 0.3f, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.ArchedWall, Cost = 18f, Name = "Arched wall", Description = "A wall with an arch through it. Frogs (and you at frog size in first person) walk through the arch.",
+                SizeX = 1f, SizeY = 0.9f, SizeZ = 0.18f, R = 160, G = 150, B = 135, Shade = 0.4f, Cover = true, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.RuinedWall, Cost = 10f, Name = "Ruined wall", Description = "An old broken wall with a ragged top and moss in the gaps. Tree frogs perch on the stumps.",
+                SizeX = 1f, SizeY = 0.7f, SizeZ = 0.18f, R = 150, G = 145, B = 130, Shade = 0.3f, Perch = true, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.Steps, Cost = 12f, Name = "Steps", Description = "Three steps up, rising to the back. Walk up them in first person; put them against a terrace or a platform.",
+                SizeX = 0.6f, SizeY = 0.45f, SizeZ = 0.75f, R = 150, G = 144, B = 134, Sockets = Ends(0.375f) },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };
