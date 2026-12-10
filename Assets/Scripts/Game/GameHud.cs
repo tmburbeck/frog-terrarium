@@ -132,6 +132,13 @@ namespace FrogTerrarium.Game
             bool build = GUILayout.Toggle(ShowBuild, "Build", GUI.skin.button, GUILayout.MinWidth(64f));
             if (build != ShowBuild) OpenBuildMenu(build);
             Anchor("build");
+            var firstPerson = FirstPersonCamera.Instance;
+            if (firstPerson != null)
+            {
+                bool walk = GUILayout.Toggle(FirstPersonCamera.Active, "Walk in (" + GameSettings.KeyFor(GameAction.FirstPerson) + ")",
+                                             GUI.skin.button, GUILayout.MinWidth(84f));
+                if (walk != FirstPersonCamera.Active) firstPerson.SetActive(walk);
+            }
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
@@ -222,7 +229,8 @@ namespace FrogTerrarium.Game
                         + R + " turns it, " + G + " switches grid. Esc stops.";
                 default: return "Click a frog, device or building part to inspect it. Right drag orbits, middle drag or "
                     + GameSettings.KeyFor(GameAction.PanForward) + GameSettings.KeyFor(GameAction.PanLeft) + GameSettings.KeyFor(GameAction.PanBack) + GameSettings.KeyFor(GameAction.PanRight)
-                    + " pans, scroll zooms. " + GameSettings.KeyFor(GameAction.SettingsWindow) + " for settings and keys.";
+                    + " pans, scroll zooms. " + GameSettings.KeyFor(GameAction.FirstPerson) + " walks in first person. "
+                    + GameSettings.KeyFor(GameAction.SettingsWindow) + " for settings and keys.";
             }
         }
 

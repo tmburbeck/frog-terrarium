@@ -15,6 +15,7 @@ namespace FrogTerrarium.Game
         QuickSave, QuickLoad,
         HealthScreen, SettingsWindow, StatsOverlay, SpeedTest,
         Photo,
+        FirstPerson, Hop, BodySize, FreeMouse,
     }
 
     /// <summary>
@@ -56,6 +57,10 @@ namespace FrogTerrarium.Game
                 case GameAction.StatsOverlay: return slot == 0 ? KeyCode.F3 : KeyCode.O;
                 case GameAction.SpeedTest: return slot == 0 ? KeyCode.F8 : KeyCode.B;
                 case GameAction.Photo: return slot == 0 ? KeyCode.K : KeyCode.F12;
+                case GameAction.FirstPerson: return slot == 0 ? KeyCode.F : KeyCode.None;
+                case GameAction.Hop: return slot == 0 ? KeyCode.Space : KeyCode.None;
+                case GameAction.BodySize: return slot == 0 ? KeyCode.V : KeyCode.None;
+                case GameAction.FreeMouse: return slot == 0 ? KeyCode.E : KeyCode.None;
                 default: return KeyCode.None;
             }
         }
@@ -85,6 +90,10 @@ namespace FrogTerrarium.Game
                 case GameAction.StatsOverlay: return "Stats overlay";
                 case GameAction.SpeedTest: return "Speed test";
                 case GameAction.Photo: return "Take a photo";
+                case GameAction.FirstPerson: return "First person: walk in the tank";
+                case GameAction.Hop: return "First person: hop (twice to fly)";
+                case GameAction.BodySize: return "First person: frog or builder size";
+                case GameAction.FreeMouse: return "First person: free the mouse";
                 default: return a.ToString();
             }
         }

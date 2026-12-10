@@ -48,6 +48,14 @@ changed in the **Settings** window (Settings button or F1).
 | F1 | Settings: keys, menu size, colour-blind colours, high contrast, camera speeds |
 | P | Pause |
 | 1 / 2 / 3 | Speed x1 / x2 / x4 (also the 1x 2x 4x buttons at the top left) |
+| F | First-person build mode: walk around inside the tank (also the Walk in button) |
+
+In first-person build mode: the mouse looks around, WASD walks, Shift runs, Space hops (press it
+twice quickly to fly; then Space goes up and Shift down), V switches between frog size and builder
+size, and E frees the mouse to use the menus (right click picks it up again). The crosshair aims the
+Build tool: left click places the piece (hold it and walk to lay a run of paths or walls), right
+click removes the piece you look at, middle click copies it into the hotbar. 1-9 or the scroll wheel
+pick a hotbar piece. F or Esc goes back to the orbit camera.
 
 ## Running the tests
 

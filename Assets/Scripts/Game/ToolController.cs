@@ -60,6 +60,8 @@ namespace FrogTerrarium.Game
         /// <summary>Id of the frog shown in the inspector (0 = none).</summary>
         public int SelectedAgentId { get; set; }
         public bool HasCursor { get; private set; }
+        /// <summary>First person: the part the crosshair is on (0 = none).</summary>
+        public int LookPartId { get; private set; }
         public Vector3 CursorPoint { get; private set; }
         public TerrainHistory History { get; private set; }
         /// <summary>What the last command did (or why it was refused), shown in the menus for a few seconds.</summary>
@@ -106,8 +108,10 @@ namespace FrogTerrarium.Game
             UpdateCursor(world);
             UpdateGhost(world);
 
-            bool overUi = hud != null && hud.IsPointerOverUi(Input.mousePosition);
+            bool looking = FirstPersonCamera.Looking;
+            bool overUi = !looking && hud != null && hud.IsPointerOverUi(Input.mousePosition);
             if (Input.GetMouseButtonDown(0) && !overUi && HasCursor) Press(world);
+            if (looking) FirstPersonClicks(world);
             if (_stroking)
             {
                 if (Input.GetMouseButton(0)) Stroke(world, Time.unscaledDeltaTime);
@@ -144,7 +148,8 @@ namespace FrogTerrarium.Game
             if (ctrl && Input.GetKeyDown(KeyCode.Y)) Redo();
             if (GameSettings.Pressed(GameAction.BrushSmaller)) BrushRadius = Mathf.Max(MinBrushRadius, BrushRadius / 1.2f);
             if (GameSettings.Pressed(GameAction.BrushBigger)) BrushRadius = Mathf.Min(MaxBrushRadius, BrushRadius * 1.2f);
-            if (Input.GetKeyDown(KeyCode.Escape)) { SetTool(Tool.Select); SelectedDeviceId = 0; SelectedAgentId = 0; SelectedPartId = 0; }
+            bool escLeavesFirstPerson = FirstPersonCamera.Active || FirstPersonCamera.LeftOnFrame == Time.frameCount;
+            if (Input.GetKeyDown(KeyCode.Escape) && !escLeavesFirstPerson) { SetTool(Tool.Select); SelectedDeviceId = 0; SelectedAgentId = 0; SelectedPartId = 0; }
             if (GameSettings.Pressed(GameAction.Delete) && SelectedDeviceId != 0) RemoveDevice(SelectedDeviceId);
             HandleBuildKeys(shift);
         }
@@ -152,17 +157,56 @@ namespace FrogTerrarium.Game
         private void UpdateCursor(World world)
         {
             HasCursor = false;
+            LookPartId = 0;
             var cam = Camera.main;
             if (cam == null) return;
-            var ray = cam.ScreenPointToRay(Input.mousePosition);
+            bool looking = FirstPersonCamera.Looking;
+            // In first person the crosshair in the middle of the screen aims, and only so far.
+            var ray = looking ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) : cam.ScreenPointToRay(Input.mousePosition);
+            float reach = looking ? FirstPersonCamera.Reach : 200f;
+            float hitDistance = float.PositiveInfinity;
             if (world.Terrain.Raycast(ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z,
-                                      200f, out float x, out float y, out float z))
+                                      reach, out float x, out float y, out float z))
             {
                 HasCursor = true;
                 CursorPoint = new Vector3(x, y, z);
+                hitDistance = Vector3.Distance(ray.origin, CursorPoint);
+            }
+            if (!looking) return;
+            // Looking at a piece: aim just in front of the face you see, so a new piece goes against it
+            // (or on top of it), and remember it for right click (remove) and middle click (copy).
+            var part = Walker.RayPart(world.Parts, world.Terrain, ray.origin.x, ray.origin.y, ray.origin.z,
+                                      ray.direction.x, ray.direction.y, ray.direction.z, Mathf.Min(reach, hitDistance), out float d);
+            if (part == null) return;
+            LookPartId = part.Id;
+            HasCursor = true;
+            CursorPoint = ray.origin + ray.direction * Mathf.Max(0f, d - 0.03f);
+        }
+
+        /// <summary>First person: right click removes what the crosshair is on, middle click copies it to the hotbar.</summary>
+        private void FirstPersonClicks(World world)
+        {
+            if (Input.GetMouseButtonDown(1) && !_runActive && FirstPersonCamera.RelockedOnFrame != Time.frameCount)
+            {
+                var d = HasCursor ? world.Devices.Nearest(CursorPoint.x, CursorPoint.z, SelectDistance * 0.6f) : null;
+                if (LookPartId != 0) RemovePart(LookPartId);
+                else if (d != null) RemoveDevice(d.Id);
+            }
+            if (Input.GetMouseButtonDown(2) && LookPartId != 0)
+            {
+                SelectedPartId = LookPartId;
+                var kind = world.Parts.Find(LookPartId).Kind;
+                CopySelectedPart();
+                var fp = FirstPersonCamera.Instance;
+                if (fp != null) fp.TookPiece(kind);
+                LastAction = "Copied the " + Parts.Info(kind).Name.ToLowerInvariant() + " to the hotbar.";
             }
         }
 #endif
+
+        /// <summary>The part under a click: in first person the one the crosshair is on, otherwise the topmost one under the spot.</summary>
+        private PlacedPart LookedAtPart(World world, float x, float z)
+            => FirstPersonCamera.Looking ? world.Parts.Find(LookPartId) : world.Parts.PartAt(x, z, world.Terrain);
 
         private void Press(World world)
         {
@@ -174,7 +218,7 @@ namespace FrogTerrarium.Game
                     // Frogs first: they are what you usually want to click.
                     int frog = NearestFrog(world, x, z, 0.6f);
                     var d = frog < 0 ? world.Devices.Nearest(x, z, SelectDistance) : null;
-                    var part = frog < 0 && d == null ? world.Parts.PartAt(x, z, world.Terrain) : null;
+                    var part = frog < 0 && d == null ? LookedAtPart(world, x, z) : null;
                     SelectedAgentId = frog >= 0 ? world.Agents.Id[frog] : 0;
                     SelectedDeviceId = d != null ? d.Id : 0;
                     SelectedPartId = part != null ? part.Id : 0;
@@ -233,7 +277,7 @@ namespace FrogTerrarium.Game
                 {
                     var d = world.Devices.Nearest(x, z, SelectDistance);
                     if (d != null) { RemoveDevice(d.Id); break; }
-                    var part = world.Parts.PartAt(x, z, world.Terrain);
+                    var part = LookedAtPart(world, x, z);
                     if (part != null) RemovePart(part.Id);
                     break;
                 }

@@ -180,6 +180,7 @@ namespace FrogTerrarium.Game
             if (GameSettings.Pressed(GameAction.QuickSave)) QuickSave();
             if (GameSettings.Pressed(GameAction.QuickLoad)) QuickLoad();
             if (GameSettings.Pressed(GameAction.Pause)) Sim.TimeScale = Sim.TimeScale == 0f ? 1f : 0f;
+            if (FirstPersonCamera.Active) return; // the number keys pick from the hotbar there
             if (GameSettings.Pressed(GameAction.Speed1)) Sim.TimeScale = 1f;
             if (GameSettings.Pressed(GameAction.Speed2)) Sim.TimeScale = 2f;
             if (GameSettings.Pressed(GameAction.Speed3)) Sim.TimeScale = 4f;

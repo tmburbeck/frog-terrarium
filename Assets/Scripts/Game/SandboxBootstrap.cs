@@ -23,6 +23,7 @@ namespace FrogTerrarium.Game
         public FrogAudio Audio { get; private set; }
         public Diagnostics Diagnostics { get; private set; }
         public TankVisuals Visuals { get; private set; }
+        public FirstPersonCamera FirstPerson { get; private set; }
 
         private void Awake()
         {
@@ -74,6 +75,11 @@ namespace FrogTerrarium.Game
             Tools.runner = Runner;
             Tools.hud = Hud;
             Tools.deviceView = devices;
+            // First-person build mode (F) rides on the main camera next to the orbit camera.
+            FirstPerson = cam.gameObject.GetComponent<FirstPersonCamera>();
+            if (FirstPerson == null) FirstPerson = cam.gameObject.AddComponent<FirstPersonCamera>();
+            FirstPerson.runner = Runner;
+            FirstPerson.tools = Tools;
             Hud.runner = Runner;
             Hud.tools = Tools;
             Hud.terrainView = Terrain;

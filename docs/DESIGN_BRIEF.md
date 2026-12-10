@@ -94,7 +94,7 @@ Development Plan.
   Minecraft: walk, hop and fly, aim a crosshair, see a ghost of the piece, left click to place,
   right click to remove, pick from a hotbar of nine pieces, and copy a piece by looking at it.
   Works for every building part; the orbit camera stays the main view. Camera only, so no save
-  change; depth of field is off in first person for Tim's laptop.
+  change; depth of field is off in first person for Tim's laptop. Built: see the README controls.
 
 ## Avoiding micromanagement
 
