@@ -12,7 +12,7 @@ namespace FrogTerrarium.Game
     {
         /// <summary>Whether the Money menu is showing.</summary>
         public bool ShowMoney;
-        private const float MoneyBarWidth = 1050f;
+        private const float MoneyBarWidth = 1080f;
         private Vector2 _moneyScroll;
 
         public void OpenMoneyMenu(bool open)
@@ -30,6 +30,7 @@ namespace FrogTerrarium.Game
             var eco = world.Economy;
             var r = Panel(new Rect(12f, 10f, MoneyBarWidth, 36f));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 5f, r.width - 16f, r.height - 8f));
+            _anchorOrigin = new Vector2(r.x + 8f, r.y + 5f);
             GUILayout.BeginHorizontal();
             if (eco.Enabled)
             {
@@ -42,7 +43,7 @@ namespace FrogTerrarium.Game
             }
             else
             {
-                GUILayout.Label("Sandbox: everything is free", _labelStyle, GUILayout.Width(470f));
+                GUILayout.Label(world.Story != null && world.Story.Active ? "Uncle Ferris's frog shop (closed for now)" : "Sandbox: everything is free", _labelStyle, GUILayout.Width(470f));
             }
             GUILayout.FlexibleSpace();
             // Game speed, also on keys (1, 2, 3 and P unless changed in Settings).
@@ -50,16 +51,27 @@ namespace FrogTerrarium.Game
             SpeedButton("1x", 1f);
             SpeedButton("2x", 2f);
             SpeedButton("4x", 4f);
+            Anchor("speed");
             GUILayout.Space(8f);
+            if (GUILayout.Toggle(ShowHelp, "?", GUI.skin.button, GUILayout.Width(26f)) != ShowHelp) OpenHelp(!ShowHelp);
+            Anchor("help");
             bool album = GUILayout.Toggle(ShowAlbum, "Album", GUI.skin.button, GUILayout.Width(70f));
             if (album != ShowAlbum) OpenAlbum(album);
+            Anchor("album");
             bool requests = GUILayout.Toggle(ShowRequests, RequestsLabel(world), GUI.skin.button, GUILayout.Width(116f));
             if (requests != ShowRequests) OpenRequests(requests);
-            bool mastery = GUILayout.Toggle(ShowMastery, MasteryLabel(world), GUI.skin.button, GUILayout.Width(104f));
-            if (mastery != ShowMastery) OpenMastery(mastery);
+            Anchor("requests");
+            if (world.Story == null || world.Story.MasteryOpen)
+            {
+                bool mastery = GUILayout.Toggle(ShowMastery, MasteryLabel(world), GUI.skin.button, GUILayout.Width(104f));
+                if (mastery != ShowMastery) OpenMastery(mastery);
+                Anchor("mastery");
+            }
+            else GUILayout.Space(108f); // the story opens Mastery at the end of chapter 2
             string label = eco.Contracts.Count > 0 && eco.Enabled ? "Money (" + eco.Contracts.Count + ")" : "Money";
             bool show = GUILayout.Toggle(ShowMoney, label, GUI.skin.button, GUILayout.Width(84f));
             if (show != ShowMoney) OpenMoneyMenu(show);
+            Anchor("money");
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
@@ -76,6 +88,7 @@ namespace FrogTerrarium.Game
             const float pw = 420f;
             float ph = Mathf.Min(720f, h - 190f);
             var r = Panel(new Rect(12f, 54f, pw, ph));
+            AnchorRect("panel:money", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label("Money", _headerStyle);
 

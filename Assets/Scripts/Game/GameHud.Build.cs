@@ -49,6 +49,7 @@ namespace FrogTerrarium.Game
             const float pw = 380f;
             float ph = Mathf.Min(720f, h - 190f);
             var r = Panel(new Rect(12f, 54f, pw, ph));
+            AnchorRect("panel:build", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.BeginHorizontal();
             GUILayout.Label("Build", _headerStyle);

@@ -338,6 +338,9 @@ namespace FrogTerrarium.Simulation
         /// <summary>The scenario being played, or null in a free game. Saved from version 12.</summary>
         public ScenarioState Scenario { get; set; }
 
+        /// <summary>Story mode progress (Phase 6), or null when this is not a story game. Saved from version 20.</summary>
+        public StoryState Story { get; set; }
+
         /// <summary>True while a scenario is being played (not yet won or lost).</summary>
         public bool InScenario => Scenario != null && Scenario.Active;
 

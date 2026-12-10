@@ -9,7 +9,8 @@ Assets/
   Scripts/
     Simulation/        FrogTerrarium.Simulation  (no UnityEngine; testable with plain .NET)
       Core/            SimulationLoop, World, AgentStore, SeededRandom, RandomService,
-                       Moments (highlights, choices, star frogs, shows; MomentSystem at 1 Hz)
+                       Moments (highlights, choices, star frogs, shows; MomentSystem at 1 Hz),
+                       Guides (mini tutorials shown when features unlock)
       Terrain/         TerrainGrid (heightmap + paint), TerrainBrush (+ undo history), MapGenerator (biomes),
                        MapSettings (biome, seed, size, sliders, map codes)
       Environment/     EnvironmentField (temperature, humidity, water), DeviceStore (heater, mister, feeder)
@@ -22,7 +23,8 @@ Assets/
                        Requests (daily, weekly and live visitor requests; RequestSystem at 1 Hz)
       Building/        Parts (part catalogue, footprints), PartStore (placing, snapping, stacking,
                        cover and perch maps), Blueprint (saved builds as text), Playground (rides)
-      Scenarios/       Scenario (built-in scenarios, goals, winning and losing, ScenarioSystem at 1 Hz)
+      Scenarios/       Scenario (built-in scenarios, goals, winning and losing, ScenarioSystem at 1 Hz),
+                       Story (story mode chapters and beats, StorySystem at 1 Hz)
       Save/            SaveSystem (versioned binary save/load), ShareFiles (map and species files to share)
     Game/              FrogTerrarium.Game  (Unity MonoBehaviours)
                        SandboxBootstrap, SimulationRunner, DebugOverlay, OrbitCamera,
@@ -591,3 +593,19 @@ answers are counted in `Marks` for the story to come. `StartShow` runs a 3-minut
 visitors and ticket money in `EconomySystem`. Photos are taken by the game layer only
 (`GameHud.Album.cs`, PNGs in the album folder); the simulation just keeps `SpeciesSeen` for the
 collection page. Everything but highlights is saved from version 18.
+
+## Story mode and tips (Phase 6)
+
+`Story` (in `Simulation/Scenarios/Story.cs`) holds the chapters as data: each `StoryBeat` has who
+speaks, the words, and either goals (`StoryGoal`), a two-option `StoryChoice`, or nothing (a card the
+player reads and closes). `StoryState` (in `World.Story`, null outside story games, saved from version
+20) says where the player is. `StorySystem` checks the goals once a second and moves on; `Story.Finish`
+and `StartBeat` do the few beat-specific effects (opening the shop, the rival race, the toothed clutch,
+the Mastery points) by beat id. Chapter 1 reuses the tutorial's step checks: the HUD notes what the
+player does on screen into `StoryState.Events` while a story runs, instead of into the tutorial.
+The HUD draws it in `GameHud.Story.cs`, and the Story tab of the New game window starts it.
+
+`Guides` (in `Simulation/Core/Guides.cs`) lists the mini tutorials: when each is due and its steps,
+each naming an anchor (a button or panel). The HUD records where those are drawn (`Anchor` and
+`AnchorRect` in `GameHud.Guides.cs`), dims the screen around the one a step names, and moves on when
+the player opens it or clicks Next. Seen tips are kept in PlayerPrefs; the ? button replays them.

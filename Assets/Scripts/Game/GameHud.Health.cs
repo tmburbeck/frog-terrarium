@@ -62,6 +62,7 @@ namespace FrogTerrarium.Game
             const float pw = 460f;
             float ph = Mathf.Min(760f, h - 190f);
             var r = Panel(new Rect(12f, 54f, pw, ph));
+            AnchorRect("panel:health", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.BeginHorizontal();
             GUILayout.Label("Tank health", _headerStyle);

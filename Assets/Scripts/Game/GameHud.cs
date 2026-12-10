@@ -75,6 +75,7 @@ namespace FrogTerrarium.Game
             if (part != null && device == null && frog < 0 && tools.CurrentTool != Tool.MovePart) DrawPartInspector(world, part, w);
             DrawScenario(world, w, h);
             DrawTutorial(world, w, h);
+            DrawStory(world, w, h);
             DrawCrashNotice(w);
             DrawMoments(world, w, h);
             if (ShowMastery) DrawMastery(world, w, h);
@@ -82,6 +83,8 @@ namespace FrogTerrarium.Game
             if (ShowFiles) DrawFiles(world, w, h);
             if (ShowNewGame) DrawNewGame(w, h);
             if (ShowSettings) DrawSettings(w, h);
+            if (ShowHelp) DrawHelp(world, w, h);
+            DrawGuide(world, w, h); // last, so the spotlight sits on top of everything
             GUI.matrix = Matrix4x4.identity;
         }
 
@@ -97,6 +100,7 @@ namespace FrogTerrarium.Game
             const float barW = 1400f, barH = 96f;
             var r = Panel(new Rect((w - barW) * 0.5f, h - barH - 8f, barW, barH));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 6f, r.width - 16f, r.height - 12f));
+            _anchorOrigin = new Vector2(r.x + 8f, r.y + 6f);
 
             GUILayout.BeginHorizontal();
             ToolButton("Select", Tool.Select);
@@ -127,6 +131,7 @@ namespace FrogTerrarium.Game
             GUILayout.Space(8f);
             bool build = GUILayout.Toggle(ShowBuild, "Build", GUI.skin.button, GUILayout.MinWidth(64f));
             if (build != ShowBuild) OpenBuildMenu(build);
+            Anchor("build");
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
@@ -149,6 +154,7 @@ namespace FrogTerrarium.Game
             // Buttons for the F-key shortcuts, because many laptops use F keys for volume,
             // brightness and so on unless you also hold Fn.
             if (GUILayout.Button("Save", GUILayout.Width(48f))) runner.QuickSave();
+            Anchor("save");
             if (GUILayout.Button("Load", GUILayout.Width(48f))) runner.QuickLoad();
             bool newGame = GUILayout.Toggle(ShowNewGame, "New", GUI.skin.button, GUILayout.Width(48f));
             if (newGame != ShowNewGame) OpenNewGame(newGame);
@@ -164,9 +170,12 @@ namespace FrogTerrarium.Game
                 if (population && ShowBuild) OpenBuildMenu(false);
                 if (population) { ShowMoney = false; ShowHealth = false; ShowRequests = false; }
             }
+            Anchor("frogs");
             bool health = GUILayout.Toggle(ShowHealth, "Health", GUI.skin.button, GUILayout.Width(60f));
             if (health != ShowHealth) OpenHealth(health);
+            Anchor("health");
             ShowSpeciesBook = GUILayout.Toggle(ShowSpeciesBook, "Species", GUI.skin.button, GUILayout.Width(64f));
+            Anchor("species");
             if (benchmark != null)
             {
                 GUI.enabled = !benchmark.Running;
@@ -410,6 +419,7 @@ namespace FrogTerrarium.Game
 
             const float pw = 400f, ph = 470f;
             var r = Panel(new Rect(12f, Mathf.Max(12f, (h - ph) * 0.5f - 60f), pw, ph));
+            AnchorRect("panel:frogs", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label("Frogs in the tank", _headerStyle);
             for (int s = 0; s < n; s++)
@@ -481,6 +491,7 @@ namespace FrogTerrarium.Game
             const float pw = 560f;
             float ph = Mathf.Min(640f, h - 140f);
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(12f, (h - ph) * 0.5f - 40f), pw, ph));
+            AnchorRect("panel:species", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label("Species book", _headerStyle);
             _bookScroll = GUILayout.BeginScrollView(_bookScroll);

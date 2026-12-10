@@ -121,6 +121,8 @@ namespace FrogTerrarium.Game
             GUILayout.EndHorizontal();
             GUILayout.Space(8f);
             GUILayout.Label("Tutorial", _labelStyle);
+            GameSettings.Tips = GUILayout.Toggle(GameSettings.Tips, " Show tips when something new unlocks");
+            GUILayout.Label("Short spotlight tips point at the right button. The ? button at the top replays any of them.", _smallStyle);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Restart tutorial", GUILayout.Width(130f)))
             {
@@ -131,6 +133,11 @@ namespace FrogTerrarium.Game
             {
                 TutorialState.Hidden = false;
                 SaveTutorial();
+            }
+            if (GUILayout.Button("Show all tips again", GUILayout.Width(150f)))
+            {
+                ForgetGuides();
+                _settingsMessage = "Every tip will show again when its moment comes.";
             }
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();

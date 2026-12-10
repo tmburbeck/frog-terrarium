@@ -1,0 +1,160 @@
+using System;
+
+namespace FrogTerrarium.Simulation
+{
+    /// <summary>One step of a mini tutorial: a line of text and the button or panel it points at.</summary>
+    public sealed class GuideStep
+    {
+        /// <summary>The on-screen thing to spotlight (see <see cref="Guides"/> for the names), or "" for none.</summary>
+        public string Anchor = "";
+        public string Text = "";
+    }
+
+    /// <summary>A short tutorial (2 to 4 steps) that shows the first time something unlocks.</summary>
+    public sealed class Guide
+    {
+        public string Id = "";
+        public string Title = "";
+        public Func<World, bool> When = w => false;
+        public GuideStep[] Steps = new GuideStep[0];
+    }
+
+    /// <summary>
+    /// Beginner guidance (Phase 6, part 4): mini tutorials that show the first time a feature
+    /// matters, with a spotlight on the button they talk about. In story mode Mo says them.
+    /// Which guides were seen is kept on the player's computer by the game, not in saves.
+    ///
+    /// Anchors the game knows: money, build, health, frogs, species, mastery, requests, album, speed, save,
+    /// and panel:money, panel:build, panel:mastery, panel:requests, panel:frogs, panel:species, panel:album.
+    /// </summary>
+    public static class Guides
+    {
+        private static GuideStep S(string anchor, string text) => new GuideStep { Anchor = anchor, Text = text };
+
+        public static readonly Guide[] All =
+        {
+            new Guide
+            {
+                Id = "orders", Title = "Buyers' orders",
+                When = w => w.Economy.Enabled && w.Economy.Contracts.Count > 0,
+                Steps = new[]
+                {
+                    S("money", "A buyer wants some frogs. Orders live in the Money menu."),
+                    S("panel:money", "Click a frog that matches the order, then Deliver. Orders pay well and give a research point."),
+                },
+            },
+            new Guide
+            {
+                Id = "research", Title = "Research",
+                When = w => w.Economy.Enabled && w.Economy.ResearchPoints > 0,
+                Steps = new[]
+                {
+                    S("money", "You have a research point to spend. Open Money."),
+                    S("panel:money", "Research unlocks new species, building parts, devices and the playground. Pick whatever sounds fun."),
+                },
+            },
+            new Guide
+            {
+                Id = "requests", Title = "Daily requests",
+                When = w => w.Economy.Enabled && w.Requests.CountOpen > 0,
+                Steps = new[]
+                {
+                    S("requests", "Three small requests come every day, from visitors, buyers and friends. They pay a bonus."),
+                    S("panel:requests", "Unfinished requests wait for up to three days, and you can swap one for free each day. No pressure."),
+                },
+            },
+            new Guide
+            {
+                Id = "playground", Title = "The playground",
+                When = w => w.Economy.Enabled ? w.Economy.Has(Research.Playground) : w.Parts.PlayPieces.Count > 0,
+                Steps = new[]
+                {
+                    S("build", "Slides, stairs and air tunnels are in Build. Bored frogs ride them all by themselves."),
+                    S("panel:build", "Snap pieces end to end and frogs ride the whole chain."),
+                    S("requests", "Once you have a few, put on a show from Requests: visitors pay extra to watch."),
+                },
+            },
+            new Guide
+            {
+                Id = "band", Title = "Frog band and rec room",
+                When = w => w.Economy.Enabled && (w.Economy.Has(Research.FrogBand) || w.Economy.Has(Research.RecRoom)),
+                Steps = new[]
+                {
+                    S("build", "The stage, instruments and table games are in Build."),
+                    S("panel:build", "Put instruments on a stage to make a band. A game or gig starts once every spot has a frog, so place them where frogs hang out."),
+                },
+            },
+            new Guide
+            {
+                Id = "genetics", Title = "Mutations",
+                When = w => w.DiscoveredMutations != 0,
+                Steps = new[]
+                {
+                    S("frogs", "A frog was born with a mutation! Frogs lists everyone in the tank. Click one to see its genes."),
+                    S("species", "Frogs that pass a trait on to all their young can become a new species. Species shows how close they are."),
+                },
+            },
+            new Guide
+            {
+                Id = "mastery", Title = "Mastery",
+                When = w => w.Economy.Enabled && w.Build.FreePoints(w) > 0 && (w.Story == null || w.Story.MasteryOpen),
+                Steps = new[]
+                {
+                    S("mastery", "This tank earned a Mastery point. Open Mastery to choose what kind of tank it becomes."),
+                    S("panel:mastery", "Points go into six schools. Keystones at the end change the rules. Changing your mind costs a little money."),
+                },
+            },
+            new Guide
+            {
+                Id = "automation", Title = "Automation",
+                When = w => w.Economy.Enabled && w.Economy.Has(Research.Automation),
+                Steps = new[]
+                {
+                    S("build", "Devices are in Build. Click a placed device to give it a timer or a target to keep."),
+                    S("health", "The Health screen shows how well the devices keep up, so you can stop fiddling."),
+                },
+            },
+            new Guide
+            {
+                Id = "album", Title = "Star frogs and photos",
+                When = w => w.Moments.Stars(w).Count > 0,
+                Steps = new[]
+                {
+                    S("album", "A frog became a star! The Album keeps your stars, your collection and your photos."),
+                    S("", "Press {key:Photo} any time to take a photo without the menus."),
+                },
+            },
+        };
+
+        public static Guide Find(string id)
+        {
+            foreach (var g in All) if (g.Id == id) return g;
+            return null;
+        }
+
+        /// <summary>The first guide whose moment has come and that was not seen yet, or null.</summary>
+        public static Guide Due(World world, Func<string, bool> seen)
+        {
+            foreach (var g in All)
+            {
+                if (seen(g.Id)) continue;
+                bool due;
+                try { due = g.When(world); }
+                catch (Exception) { due = false; }
+                if (due) return g;
+            }
+            return null;
+        }
+
+        /// <summary>The seen list as text ("orders,research"), for the game to keep.</summary>
+        public static string Join(System.Collections.Generic.IEnumerable<string> ids) => string.Join(",", ids);
+
+        public static System.Collections.Generic.HashSet<string> Split(string text)
+        {
+            var set = new System.Collections.Generic.HashSet<string>();
+            if (string.IsNullOrEmpty(text)) return set;
+            foreach (var part in text.Split(',')) if (part.Trim().Length > 0) set.Add(part.Trim());
+            return set;
+        }
+    }
+}

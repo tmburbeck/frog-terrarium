@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 19;
+        public const int CurrentVersion = 20;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -306,6 +306,25 @@ namespace FrogTerrarium.Simulation
                     w.Write((byte)part.Material);
                     w.Write((byte)part.Pattern);
                 }
+
+                // Version 20: story mode.
+                var st = world.Story;
+                w.Write(st != null);
+                if (st != null)
+                {
+                    w.Write(st.Chapter);
+                    w.Write(st.Beat);
+                    w.Write(st.Ended);
+                    w.Write(st.PipId);
+                    w.Write(st.MateId);
+                    w.Write(st.BaseVisitors);
+                    w.Write(st.BaseContracts);
+                    w.Write(st.BaseResearch);
+                    w.Write(st.Held);
+                    w.Write(st.Rival);
+                    w.Write((byte)st.Marks.Length);
+                    w.Write(st.Marks);
+                }
             }
         }
 
@@ -348,6 +367,7 @@ namespace FrogTerrarium.Simulation
                         case 17: return ReadV17(r);
                         case 18: return ReadV18(r);
                         case 19: return ReadV19(r);
+                        case 20: return ReadV20(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -650,6 +670,35 @@ namespace FrogTerrarium.Simulation
                 p.Pattern = (PartPattern)pattern;
                 PartMaterials.Clean(p);
             }
+            return world;
+        }
+
+        /// <summary>Version 20: everything in version 19, then story mode.</summary>
+        private static World ReadV20(BinaryReader r)
+        {
+            var world = ReadV19(r);
+            if (!r.ReadBoolean()) return world;
+            var st = new StoryState
+            {
+                Chapter = r.ReadByte(),
+                Beat = r.ReadByte(),
+                Ended = r.ReadBoolean(),
+                PipId = r.ReadInt32(),
+                MateId = r.ReadInt32(),
+                BaseVisitors = r.ReadInt64(),
+                BaseContracts = r.ReadDouble(),
+                BaseResearch = r.ReadInt32(),
+                Held = r.ReadSingle(),
+                Rival = r.ReadSingle(),
+            };
+            int marks = r.ReadByte();
+            byte[] values = r.ReadBytes(marks);
+            if (values.Length != marks) throw new EndOfStreamException();
+            for (int k = 0; k < marks && k < st.Marks.Length; k++) st.Marks[k] = values[k];
+            bool badPlace = !st.Ended && Story.BeatOf(st.Chapter, st.Beat) == null;
+            if (badPlace || double.IsNaN(st.BaseContracts) || float.IsNaN(st.Held) || float.IsNaN(st.Rival))
+                throw new SaveFormatException("Damaged save: bad story progress.");
+            world.Story = st;
             return world;
         }
 
