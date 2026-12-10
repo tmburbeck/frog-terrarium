@@ -102,6 +102,10 @@ namespace FrogTerrarium.Simulation
         public byte R, G, B;
         /// <summary>The part it sits on top of (0 = it stands on the ground).</summary>
         public int OnPartId;
+        /// <summary>What it is made of (walls, posts, slabs, decks and ramps only; see <see cref="PartMaterials"/>). From save version 19.</summary>
+        public PartMaterial Material;
+        /// <summary>How its blocks are laid, where it is made of blocks. From save version 19.</summary>
+        public PartPattern Pattern;
 
         public PartInfo Info => Parts.Info(Kind);
         public float SizeX => Info.SizeX * Scale;

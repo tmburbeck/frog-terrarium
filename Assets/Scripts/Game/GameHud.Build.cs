@@ -76,7 +76,7 @@ namespace FrogTerrarium.Game
             }
             var info = Parts.Info(tools.BuildKind);
             GUILayout.Label(info.Description + Effects(info)
-                + (world.Economy.Enabled ? " Costs " + Economy.Format(Economy.PartCost(tools.BuildKind, tools.BuildScale)) + " at this size." : ""), _smallStyle);
+                + (world.Economy.Enabled ? " Costs " + Economy.Format(Economy.PartCost(tools.BuildKind, tools.BuildScale, tools.BuildMaterial)) + " at this size." : ""), _smallStyle);
             GUILayout.Space(6f);
 
             // Placement.
@@ -98,9 +98,17 @@ namespace FrogTerrarium.Game
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
 
+            // Material and pattern (walls, posts, slabs, decks and ramps).
+            if (PartMaterials.Takes(tools.BuildKind))
+            {
+                if (LookPicker(tools.BuildKind, tools.BuildMaterial, tools.BuildPattern, world.Economy.Enabled, out var material, out var pattern))
+                    tools.ChooseBuildLook(material, pattern);
+                GUILayout.Space(4f);
+            }
+
             // Colour.
             GUILayout.Label("Colour", _labelStyle);
-            var picked = ColourPicker(tools.BuildColour, info);
+            var picked = ColourPicker(tools.BuildColour, info, tools.BuildMaterial);
             tools.BuildColour = picked;
             GUILayout.Space(8f);
 
@@ -118,7 +126,7 @@ namespace FrogTerrarium.Game
         }
 
         /// <summary>Palette swatches, the natural colour, a dice for a surprise, and hue / richness / brightness sliders.</summary>
-        private Color32 ColourPicker(Color32 current, PartInfo natural)
+        private Color32 ColourPicker(Color32 current, PartInfo natural, PartMaterial material = PartMaterial.Classic)
         {
             var result = current;
             GUILayout.BeginHorizontal();
@@ -139,7 +147,11 @@ namespace FrogTerrarium.Game
             GUILayout.Label(style.Name, _smallStyle);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Natural", GUILayout.Width(70f))) result = new Color32(natural.R, natural.G, natural.B, 255);
+            if (GUILayout.Button("Natural", GUILayout.Width(70f)))
+            {
+                PartMaterials.NaturalColour(natural.Kind, material, out byte nr, out byte ng, out byte nb);
+                result = new Color32(nr, ng, nb, 255);
+            }
             if (GUILayout.Button("Surprise me", GUILayout.Width(100f)))
                 result = Color.HSVToRGB((float)_colourDice.NextDouble(), 0.3f + 0.6f * (float)_colourDice.NextDouble(), 0.35f + 0.6f * (float)_colourDice.NextDouble());
             GUILayout.FlexibleSpace();
@@ -180,6 +192,40 @@ namespace FrogTerrarium.Game
             GUI.DrawTexture(new Rect(rect.x + inset, rect.y + inset, rect.width - 2f * inset, rect.height - 2f * inset), Texture2D.whiteTexture);
             GUI.color = old;
             return clicked;
+        }
+
+        /// <summary>
+        /// Buttons for the material (Classic, Brick, Cobble, Slate, Timber) and, for block materials,
+        /// the pattern. Returns true when the player picked something different.
+        /// </summary>
+        private bool LookPicker(PartKind kind, PartMaterial current, PartPattern currentPattern, bool money, out PartMaterial material, out PartPattern pattern)
+        {
+            material = current;
+            pattern = currentPattern;
+            GUILayout.Label("Material", _labelStyle);
+            GUILayout.BeginHorizontal();
+            foreach (var m in PartMaterials.All)
+            {
+                bool on = m.Material == current;
+                if (GUILayout.Toggle(on, m.Name, GUI.skin.button, GUILayout.Width(66f)) && !on) material = m.Material;
+            }
+            GUILayout.EndHorizontal();
+            if (PartMaterials.ShowsPattern(kind, material))
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Pattern", _smallStyle, GUILayout.Width(50f));
+                for (int k = 0; k < PartMaterials.PatternCount; k++)
+                {
+                    bool on = (int)currentPattern == k;
+                    if (GUILayout.Toggle(on, PartMaterials.PatternNames[k], GUI.skin.button, GUILayout.Width(74f)) && !on) pattern = (PartPattern)k;
+                }
+                GUILayout.EndHorizontal();
+            }
+            else pattern = PartPattern.Running;
+            var chosen = PartMaterials.Info(material);
+            int percent = Mathf.RoundToInt((chosen.CostFactor - 1f) * 100f);
+            GUILayout.Label(chosen.Description + (money && percent > 0 ? " Costs " + percent + "% more than classic." : ""), _smallStyle);
+            return material != current || pattern != currentPattern;
         }
 
         /// <summary>" Gives cover. Tree frogs perch on it." and so on.</summary>
@@ -323,7 +369,8 @@ namespace FrogTerrarium.Game
 
         private void DrawPartInspector(World world, PlacedPart p, float w)
         {
-            const float pw = 320f, ph = 420f;
+            const float pw = 380f;
+            float ph = PartMaterials.Takes(p.Kind) ? 560f : 420f;
             var r = Panel(new Rect(w - pw - 12f, 12f, pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
@@ -351,8 +398,12 @@ namespace FrogTerrarium.Game
             if (GUILayout.Button(">", GUILayout.Width(32f))) _partMessage = Reason("Can't turn it: ", tools.TurnSelectedPart(1));
             GUILayout.EndHorizontal();
 
+            if (PartMaterials.Takes(p.Kind)
+                && LookPicker(p.Kind, p.Material, p.Pattern, world.Economy.Enabled, out var material, out var pattern))
+                _partMessage = Reason("Can't change it: ", tools.ChangeSelectedLook(material, pattern));
+
             GUILayout.Label("Colour", _labelStyle);
-            tools.RecolourSelectedPart(ColourPicker(new Color32(p.R, p.G, p.B, 255), info));
+            tools.RecolourSelectedPart(ColourPicker(new Color32(p.R, p.G, p.B, 255), info, p.Material));
             if (!string.IsNullOrEmpty(_partMessage)) GUILayout.Label(_partMessage, _smallStyle);
 
             GUILayout.FlexibleSpace();
