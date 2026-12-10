@@ -27,6 +27,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Slide: case PartKind.SpiralStairs: case PartKind.AirTunnel: case PartKind.Elevator: case PartKind.Teleporter:
                 case PartKind.Stage: case PartKind.Microphone: case PartKind.Guitar: case PartKind.BassGuitar: case PartKind.DrumKit:
                 case PartKind.AirHockey: case PartKind.Foosball: case PartKind.PingPong: case PartKind.CupPong: case PartKind.SkeeBall:
+                case PartKind.SteppingStones: case PartKind.GravelPath: case PartKind.PavedPath: case PartKind.Boardwalk:
                     return true;
                 default:
                     return false;
@@ -48,6 +49,8 @@ namespace FrogTerrarium.Simulation
                 case PartKind.AirTunnel: return AirTunnel(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Elevator: return Elevator(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Teleporter: return TeleporterBase(i.SizeX);
+                case PartKind.SteppingStones: case PartKind.GravelPath: case PartKind.PavedPath: case PartKind.Boardwalk:
+                    return PathPiece(kind);
                 default: return FunPart(kind);
             }
         }

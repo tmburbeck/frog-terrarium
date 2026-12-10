@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **21**. |
+| 4 | Format version (int32, little-endian). Currently **22**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -182,6 +182,10 @@ game: when the current beat started (double, simulation seconds) and the Frog Fa
 Story marks 2 to 4 are now used too: 2 whether Brett was reported at the fair, 3 the fair result
 (1 gold, 2 silver), 4 the ending (1 order restored, 2 let it ride). Loading a version 20 or earlier
 save gives Chaos mode off.
+
+**Version 22 body:** the same layout as version 21. Part kinds 27 (stepping stones), 28 (gravel path),
+29 (paved path, which takes a material and pattern like a wall) and 30 (boardwalk) are allowed; a
+version 21 or earlier save holding one of them is refused as damaged.
 
 Shared map files are format 3 when some part is not classic: format 2 (the build's nodes, even if 0),
 then each part's material and pattern (two bytes). Blueprints (`FTBP1:`) are format 2 in the same

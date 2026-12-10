@@ -151,11 +151,33 @@ namespace FrogTerrarium.Simulation
             for (int depth = 0; depth < 32; depth++)
             {
                 var below = cur.OnPartId != 0 ? Find(cur.OnPartId) : null;
-                if (below == null || below == p) return terrain.HeightAt(cur.X, cur.Z) + extra;
+                if (below == null || below == p) return GroundUnder(cur, terrain) + extra;
                 extra += below.SizeY;
                 cur = below;
             }
-            return terrain.HeightAt(cur.X, cur.Z) + extra;
+            return GroundUnder(cur, terrain) + extra;
+        }
+
+        /// <summary>
+        /// The ground a part stands on: under its middle, or for a path the average under its middle
+        /// and corners (so it lies along a slope instead of floating off it). A boardwalk stays at
+        /// least at the water's surface.
+        /// </summary>
+        public static float GroundUnder(PlacedPart p, TerrainGrid terrain)
+        {
+            float h = terrain.HeightAt(p.X, p.Z);
+            var info = p.Info;
+            if (!info.Path) return h;
+            float sum = h;
+            for (int cx = -1; cx <= 1; cx += 2)
+                for (int cz = -1; cz <= 1; cz += 2)
+                {
+                    Parts.ToWorld(p, cx * 0.45f * info.SizeX, cz * 0.45f * info.SizeZ, out float wx, out float wz);
+                    sum += terrain.HeightAt(wx, wz);
+                }
+            h = sum / 5f;
+            if (p.Kind == PartKind.Boardwalk && h < terrain.WaterLevel) h = terrain.WaterLevel;
+            return h;
         }
 
         /// <summary>

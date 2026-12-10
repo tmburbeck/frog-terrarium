@@ -41,6 +41,14 @@ namespace FrogTerrarium.Game
         public string GhostWhy { get; private set; } = "";
 
         private float _ghostKey = float.NaN;
+
+        // Drawing a run of paths or walls: press, drag, let go.
+        private bool _runActive;
+        private PlacedPart _runFirst;
+        private float _runX, _runZ;
+
+        /// <summary>True while the player is dragging out a run of paths or walls.</summary>
+        public bool DrawingRun => _runActive;
         private float _bpX, _bpZ, _bpRotation;
 
         /// <summary>Picks the part to build and switches to the Build tool, starting with its natural colour.</summary>
@@ -231,6 +239,11 @@ namespace FrogTerrarium.Game
                 UpdateBlueprintGhost(world, x, z);
                 return;
             }
+            if (_runActive && CurrentTool == Tool.Build)
+            {
+                UpdateRunGhost(world, x, z);
+                return;
+            }
 
             var ghost = new PlacedPart
             {
@@ -258,6 +271,67 @@ namespace FrogTerrarium.Game
             }
             GhostWhy = why;
             Ghost = ghost;
+        }
+
+        /// <summary>The run from where the button went down to the cursor, shown as ghosts.</summary>
+        private void UpdateRunGhost(World world, float x, float z)
+        {
+            Ghost = null;
+            BlueprintGhost.Clear();
+            BlueprintGhostHeights.Clear();
+            var pieces = RunPieces(x, z);
+            int fit = 0;
+            foreach (var p in pieces)
+            {
+                BlueprintGhost.Add(p);
+                BlueprintGhostHeights.Add(world.Parts.BaseHeight(p, world.Terrain));
+                if (world.Parts.Check(p, world.Terrain, out _)) fit++;
+            }
+            float cost = 0f;
+            foreach (var p in pieces) cost += Economy.PartCost(p);
+            GhostValid = fit > 0;
+            GhostWhy = fit == pieces.Count ? "" : (pieces.Count - fit) + " of " + pieces.Count + " pieces are blocked and will be left out.";
+            if (world.Economy.Enabled) LastAction = pieces.Count + (pieces.Count == 1 ? " piece, " : " pieces, ") + Economy.Format(cost) + ". Let go to build.";
+        }
+
+        /// <summary>The pieces of the run being drawn, ending at (x, z). A press without a drag is one piece, snapped as usual.</summary>
+        private List<PlacedPart> RunPieces(float x, float z)
+        {
+            float dx = x - _runX, dz = z - _runZ;
+            float step = Runs.Step(_runFirst.Kind, _runFirst.Scale);
+            if (dx * dx + dz * dz < step * step * 0.36f) return new List<PlacedPart> { _runFirst.Clone() };
+            return Runs.Lay(_runFirst, _runX, _runZ, x, z, GridOn);
+        }
+
+        /// <summary>Called each frame: lays the run when the mouse button comes up.</summary>
+        private void UpdateRun(World world, bool held)
+        {
+            if (!_runActive) return;
+            if (CurrentTool != Tool.Build) { _runActive = false; return; }
+            if (held) return;
+            _runActive = false;
+            var pieces = HasCursor ? RunPieces(CursorPoint.x, CursorPoint.z) : new List<PlacedPart> { _runFirst };
+            var eco = world.Economy;
+            string name = _runFirst.Info.Name.ToLowerInvariant();
+            if (!eco.PartUnlocked(_runFirst.Kind)) { LastAction = _runFirst.Info.Name + " needs " + Economy.UnlockedBy(_runFirst.Kind) + " research first (Money menu)."; return; }
+            float spent = 0f;
+            string poor = "";
+            int placed = Runs.Place(world.Parts, world.Terrain, pieces, p =>
+            {
+                float cost = Economy.PartCost(p);
+                if (!eco.CanAfford(cost)) { eco.Spend(cost, "a " + name, out poor); return false; }
+                eco.Spend(cost, "", out _);
+                spent += cost;
+                return true;
+            }, out int skipped);
+            if (placed == 0)
+                LastAction = poor.Length > 0 ? poor : "Can't build there: " + (pieces.Count == 1 && !world.Parts.Check(pieces[0], world.Terrain, out string why) ? why : "every piece is blocked.");
+            else
+                LastAction = "Laid " + placed + (placed == 1 ? " " + name : " pieces of " + name) + (eco.Enabled ? " for " + Economy.Format(spent) : "")
+                    + (skipped > 0 ? " (" + skipped + " left out: " + (poor.Length > 0 ? "out of money" : "blocked") + ")" : "") + ".";
+            BlueprintGhost.Clear();
+            BlueprintGhostHeights.Clear();
+            _ghostKey = float.NaN;
         }
 
         private void UpdateBlueprintGhost(World world, float x, float z)
@@ -295,6 +369,14 @@ namespace FrogTerrarium.Game
                 case Tool.Build:
                 {
                     if (Ghost == null) return;
+                    if (Runs.Takes(Ghost.Kind) && !_runActive)
+                    {
+                        // Paths and walls: start a run here; it is laid when the button comes up.
+                        _runActive = true;
+                        _runFirst = Ghost.Clone();
+                        _runX = Ghost.X; _runZ = Ghost.Z;
+                        return;
+                    }
                     var eco = world.Economy;
                     if (!eco.PartUnlocked(Ghost.Kind)) { LastAction = Ghost.Info.Name + " needs " + Economy.UnlockedBy(Ghost.Kind) + " research first (Money menu)."; break; }
                     float cost = Economy.PartCost(Ghost);

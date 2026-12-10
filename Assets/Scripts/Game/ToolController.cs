@@ -113,6 +113,7 @@ namespace FrogTerrarium.Game
                 if (Input.GetMouseButton(0)) Stroke(world, Time.unscaledDeltaTime);
                 else EndStroke();
             }
+            UpdateRun(world, Input.GetMouseButton(0));
 #endif
         }
 
