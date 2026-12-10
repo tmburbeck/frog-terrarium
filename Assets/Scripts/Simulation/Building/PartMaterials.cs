@@ -64,12 +64,13 @@ namespace FrogTerrarium.Simulation
 
         public static MaterialInfo Info(PartMaterial m) => All[(int)m < All.Length ? (int)m : 0];
 
-        /// <summary>The pieces that can be made of other materials (walls, posts, slabs, decks and ramps).</summary>
+        /// <summary>The pieces that can be made of other materials (walls, posts, slabs, decks, ramps and paved paths).</summary>
         public static bool Takes(PartKind kind)
         {
             switch (kind)
             {
                 case PartKind.Wall: case PartKind.Pillar: case PartKind.Slab: case PartKind.Platform: case PartKind.Ramp:
+                case PartKind.PavedPath:
                     return true;
                 default:
                     return false;
@@ -80,7 +81,7 @@ namespace FrogTerrarium.Simulation
         public static bool ShowsPattern(PartKind kind, PartMaterial material)
         {
             if (!Takes(kind)) return false;
-            if (material == PartMaterial.Classic) return kind == PartKind.Wall;
+            if (material == PartMaterial.Classic) return kind == PartKind.Wall || kind == PartKind.PavedPath;
             return Info(material).Blocks;
         }
 

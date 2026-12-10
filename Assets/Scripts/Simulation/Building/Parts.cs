@@ -38,6 +38,11 @@ namespace FrogTerrarium.Simulation
         PingPong = 24,
         CupPong = 25,
         SkeeBall = 26,
+        // Paths (infrastructure part 2). They lie along the ground, can be drawn in runs, and frogs like walking on them.
+        SteppingStones = 27,
+        GravelPath = 28,
+        PavedPath = 29,
+        Boardwalk = 30,
     }
 
     /// <summary>
@@ -81,6 +86,11 @@ namespace FrogTerrarium.Simulation
         public bool Perch;
         /// <summary>Other parts can be stacked on top of it.</summary>
         public bool Stackable;
+        /// <summary>
+        /// A path: it lies along the ground, following the slope under its whole footprint rather
+        /// than just its middle, can be drawn in runs, and frogs like to walk along it.
+        /// </summary>
+        public bool Path;
         /// <summary>Snap points on its sides.</summary>
         public Socket[] Sockets;
         /// <summary>What it costs at normal size in money mode. Bigger parts cost more (by area).</summary>
@@ -195,6 +205,14 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.6f, SizeY = 0.2f, SizeZ = 1.6f, R = 120, G = 90, B = 60, Shade = 0.3f, Sockets = Ends(0.8f) },
             new PartInfo { Kind = PartKind.SkeeBall, Cost = 45f, Name = "Skee-ball", Description = "Rec room. A frog presses the big button, a ball rolls up the lane and flies at the hoops. One frog at a time. Uses power while it plays.",
                 SizeX = 0.5f, SizeY = 0.5f, SizeZ = 1.6f, R = 220, G = 120, B = 30, Shade = 0.3f, Sockets = Ends(0.8f) },
+            new PartInfo { Kind = PartKind.SteppingStones, Cost = 5f, Name = "Stepping stones", Description = "Path. Two flat stones set into the ground. Drag to lay a trail.",
+                SizeX = 0.6f, SizeY = 0.05f, SizeZ = 0.6f, R = 132, G = 128, B = 120, Path = true, Sockets = Ends(0.3f) },
+            new PartInfo { Kind = PartKind.GravelPath, Cost = 3f, Name = "Gravel path", Description = "Path. Loose pea gravel between wooden edging boards. Drag to lay a path.",
+                SizeX = 0.6f, SizeY = 0.04f, SizeZ = 0.6f, R = 176, G = 166, B = 148, Path = true, Sockets = Ends(0.3f) },
+            new PartInfo { Kind = PartKind.PavedPath, Cost = 6f, Name = "Paved path", Description = "Path. Laid blocks with a kerb each side; pick brick, cobble, slate or timber and a pattern. Drag to lay a path.",
+                SizeX = 0.6f, SizeY = 0.05f, SizeZ = 0.6f, R = 150, G = 144, B = 134, Path = true, Sockets = Ends(0.3f) },
+            new PartInfo { Kind = PartKind.Boardwalk, Cost = 8f, Name = "Boardwalk", Description = "Path. Planks on little posts; it stays level above water, so frogs can cross a pond without swimming. Drag to lay one.",
+                SizeX = 0.6f, SizeY = 0.1f, SizeZ = 0.6f, R = 150, G = 112, B = 72, Path = true, Sockets = Ends(0.3f) },
         };
 
         public static PartInfo Info(PartKind kind) => All[(int)kind < All.Length ? (int)kind : 0];

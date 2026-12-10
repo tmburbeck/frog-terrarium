@@ -6,7 +6,7 @@ namespace FrogTerrarium.Tests
     /// <summary>Infrastructure part 1: walls, posts, slabs, decks and ramps in other materials and patterns.</summary>
     public class MaterialTests
     {
-        private static readonly PartKind[] Takers = { PartKind.Wall, PartKind.Pillar, PartKind.Slab, PartKind.Platform, PartKind.Ramp };
+        private static readonly PartKind[] Takers = { PartKind.Wall, PartKind.Pillar, PartKind.Slab, PartKind.Platform, PartKind.Ramp, PartKind.PavedPath };
 
         private static World FlatWorld()
         {
@@ -167,7 +167,7 @@ namespace FrogTerrarium.Tests
                     {
                         string name = kind + " " + m.Name + " " + k;
                         var mesh = MadeShapes.Piece(kind, m.Material, (PartPattern)k);
-                        bool usual = m.Material == PartMaterial.Classic && kind != PartKind.Wall
+                        bool usual = m.Material == PartMaterial.Classic && kind != PartKind.Wall && kind != PartKind.PavedPath
                             || m.Material == PartMaterial.Timber && (kind == PartKind.Pillar || kind == PartKind.Platform || kind == PartKind.Ramp);
                         if (usual) { Assert.IsNull(mesh, name + " is drawn with its usual shape"); continue; }
                         Assert.IsNotNull(mesh, name);
@@ -180,7 +180,7 @@ namespace FrogTerrarium.Tests
                         Assert.That(max.X, Is.LessThanOrEqualTo(info.SizeX * 0.5f + slackX), name);
                         Assert.That(min.Z, Is.GreaterThanOrEqualTo(-info.SizeZ * 0.5f - slackZ), name);
                         Assert.That(max.Z, Is.LessThanOrEqualTo(info.SizeZ * 0.5f + slackZ), name);
-                        Assert.That(min.Y, Is.GreaterThanOrEqualTo(-0.035f), name);
+                        Assert.That(min.Y, Is.GreaterThanOrEqualTo(info.Path ? -MadeShapes.PathSkirt - 0.001f : -0.035f), name);
                         Assert.That(max.Y, Is.InRange(info.SizeY * 0.8f, info.SizeY * 1.25f + 0.05f), name);
                         // Block materials tell the shader their layout through the Blocks surface's w.
                         if (m.Blocks)

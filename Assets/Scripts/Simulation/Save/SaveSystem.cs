@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 21;
+        public const int CurrentVersion = 22;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -370,13 +370,14 @@ namespace FrogTerrarium.Simulation
                         case 12: return ReadV12(r);
                         case 13: return OnlyPartsBefore(ReadV13(r), PartKind.Elevator);
                         case 14: return OnlyPartsBefore(ReadV13(r), PartKind.Stage); // the same layout; elevators and teleporter pads are allowed
-                        case 15: return ReadV13(r); // the same layout; the frog band and rec room pieces are allowed
-                        case 16: return ReadV16(r);
-                        case 17: return ReadV17(r);
-                        case 18: return ReadV18(r);
-                        case 19: return ReadV19(r);
-                        case 20: return ReadV20(r);
-                        case 21: return ReadV21(r);
+                        case 15: return OnlyPartsBefore(ReadV13(r), PartKind.SteppingStones); // the same layout; the frog band and rec room pieces are allowed
+                        case 16: return OnlyPartsBefore(ReadV16(r), PartKind.SteppingStones);
+                        case 17: return OnlyPartsBefore(ReadV17(r), PartKind.SteppingStones);
+                        case 18: return OnlyPartsBefore(ReadV18(r), PartKind.SteppingStones);
+                        case 19: return OnlyPartsBefore(ReadV19(r), PartKind.SteppingStones);
+                        case 20: return OnlyPartsBefore(ReadV20(r), PartKind.SteppingStones);
+                        case 21: return OnlyPartsBefore(ReadV21(r), PartKind.SteppingStones);
+                        case 22: return ReadV21(r); // the same layout; the path pieces are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");

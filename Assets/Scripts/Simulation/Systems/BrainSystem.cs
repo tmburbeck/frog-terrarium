@@ -958,6 +958,39 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>Walks to random nearby spots, pausing now and then.</summary>
+        /// <summary>How often an exploring frog with a path in reach picks a spot on it to walk to.</summary>
+        public const float PathLiking = 0.45f;
+        /// <summary>How often a frog already on a path picks another spot along the paths, so it ambles along them.</summary>
+        public const float PathStaying = 0.8f;
+
+        /// <summary>How many path pieces are within reach of a point.</summary>
+        private static int PathsNear(PartStore parts, float x, float z, float reach)
+        {
+            int n = 0;
+            foreach (var p in parts.All)
+            {
+                if (!p.Info.Path) continue;
+                float dx = p.X - x, dz = p.Z - z;
+                if (dx * dx + dz * dz <= reach * reach) n++;
+            }
+            return n;
+        }
+
+        /// <summary>The k-th path piece within reach (in the order <see cref="PathsNear"/> counts them).</summary>
+        private static PlacedPart PathNear(PartStore parts, float x, float z, float reach, int k)
+        {
+            PlacedPart last = null;
+            foreach (var p in parts.All)
+            {
+                if (!p.Info.Path) continue;
+                float dx = p.X - x, dz = p.Z - z;
+                if (dx * dx + dz * dz > reach * reach) continue;
+                last = p;
+                if (k-- == 0) return p;
+            }
+            return last;
+        }
+
         private static BtStatus Wander(AgentContext c, float speed, float pauseChance, bool stayHome = false)
         {
             var a = c.Agents; int i = c.Index;
@@ -979,7 +1012,19 @@ namespace FrogTerrarium.Simulation
                     bool home = stayHome && a.HasHome[i];
                     float cx = home ? a.HomeX[i] : a.PosX[i], cz = home ? a.HomeZ[i] : a.PosZ[i];
                     float minDist = home ? 0f : 0.8f, maxDist = home ? Sp(c).TerritoryRadius : 3f;
-                    for (int attempt = 0; attempt < 4; attempt++)
+                    // Exploring frogs like a path: often they head for one nearby and amble along it.
+                    // Only asks the dice when there is a path in reach, so tanks without paths play as before.
+                    // A frog with a territory will step a little outside it for a path.
+                    float reach = home ? maxDist + 1.5f : maxDist;
+                    int paths = stayHome ? PathsNear(c.World.Parts, cx, cz, reach) : 0;
+                    if (paths > 0 && rng.Chance(PathsNear(c.World.Parts, a.PosX[i], a.PosZ[i], 0.45f) > 0 ? PathStaying : PathLiking))
+                    {
+                        var path = PathNear(c.World.Parts, cx, cz, reach, rng.Range(0, paths));
+                        Parts.ToWorld(path, 0f, rng.Range(-0.45f, 0.45f) * path.Info.SizeZ, out float px, out float pz);
+                        a.TargetX[i] = TerrainGrid.Clamp(px, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
+                        a.TargetZ[i] = TerrainGrid.Clamp(pz, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                    }
+                    else for (int attempt = 0; attempt < 4; attempt++)
                     {
                         float ang = rng.Range(0f, 2f * (float)Math.PI), dist = rng.Range(minDist, maxDist);
                         float x = cx + (float)Math.Cos(ang) * dist, z = cz + (float)Math.Sin(ang) * dist;

@@ -221,6 +221,10 @@ namespace FrogTerrarium.Tests
                 (PartKind.Pillar, PartMaterial.Slate, PartPattern.Stacked),
                 (PartKind.Slab, PartMaterial.Cobble, PartPattern.Basket),
                 (PartKind.Ramp, PartMaterial.Brick, PartPattern.Running),
+                (PartKind.SteppingStones, PartMaterial.Classic, PartPattern.Running),
+                (PartKind.GravelPath, PartMaterial.Classic, PartPattern.Running),
+                (PartKind.PavedPath, PartMaterial.Slate, PartPattern.Basket),
+                (PartKind.Boardwalk, PartMaterial.Classic, PartPattern.Running),
             };
             for (int k = 0; k < looks.Length; k++)
             {
@@ -236,7 +240,7 @@ namespace FrogTerrarium.Tests
             }
             yield return null;
             yield return null;
-            Assert.GreaterOrEqual(boot.PartView.MadeDrawn, looks.Length, "walls, posts, slabs and ramps in other materials get their own shapes");
+            Assert.GreaterOrEqual(boot.PartView.MadeDrawn, looks.Length, "walls, posts, slabs and ramps in other materials, and the path pieces, get their own shapes");
         }
 
         [UnityTest]

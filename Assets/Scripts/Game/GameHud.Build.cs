@@ -239,6 +239,8 @@ namespace FrogTerrarium.Game
             if (info.Damp > 0f) words.Add("it keeps the air damp");
             if (info.Stackable) words.Add("other parts can stand on it");
             if (info.Sockets.Length > 0) words.Add("it snaps to other parts with snap points");
+            if (info.Path) words.Add("it follows the slope, and exploring frogs like to walk along it");
+            if (Runs.Takes(info.Kind)) words.Add("press and drag on the ground to lay a whole run of them");
             var play = Playground.InfoOf(info.Kind);
             if (play != null)
                 words.Add("bored frogs ride it by themselves (" + play.Capacity + (play.Capacity == 1 ? " at a time" : " at once")
