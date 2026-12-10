@@ -85,6 +85,7 @@ namespace FrogTerrarium.Simulation
             else _noisy.Clear();
             if (playground) Playground.FindShows(world, _shows);
             else _shows.Clear();
+            world.Moments.NoteShowsOn(world, _shows);
             for (int i = 0; i < a.Count; i++)
             {
                 if (!a.IsLandFrog(i)) continue;

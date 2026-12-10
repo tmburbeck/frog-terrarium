@@ -68,7 +68,8 @@ namespace FrogTerrarium.Simulation
                 _appealTimer = 10f;
                 eco.Appeal = Appeal(world, out float wellbeing);
                 float marketing = eco.Has(Research.Marketing) ? 1.25f : 1f;
-                float crowd = build.Times(BuildStat.Visitors) + (build.StarId != 0 ? TankBuild.StarVisitors : 0f);
+                float crowd = build.Times(BuildStat.Visitors) + (build.StarId != 0 ? TankBuild.StarVisitors : 0f)
+                              + world.Moments.ShowCrowd(world) + (world.Moments.FavouriteHere(world) ? MomentBoard.FavouriteVisitors : 0f);
                 eco.VisitorsPerMinute = eco.Appeal * VisitorsPerAppeal * (0.5f + eco.Reputation / 100f) * marketing * crowd;
                 // Reputation slowly follows how good the tank is (faster with Showroom nodes).
                 float target = Math.Min(100f, eco.Appeal) * wellbeing;
@@ -104,6 +105,7 @@ namespace FrogTerrarium.Simulation
             var build = world.Build;
             float paid = (Ticket + world.Economy.Appeal / 100f) * build.Times(BuildStat.Ticket);
             if (build.Has(TankBuild.PartyTank) && Playground.AnyShowOn(world)) paid *= TankBuild.PartyTicket;
+            if (world.Moments.ShowOn(world)) paid += MomentBoard.ShowTicket * build.Times(BuildStat.PlayAppeal);
             return paid;
         }
 

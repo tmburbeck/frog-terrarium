@@ -41,7 +41,7 @@ namespace FrogTerrarium.Game
 
         private void OnGUI()
         {
-            if (runner == null || runner.Sim == null || tools == null) return;
+            if (runner == null || runner.Sim == null || tools == null || _hideForPhoto) return;
             if (Event.current.type == EventType.Layout)
             {
                 _panelsLastFrame.Clear();
@@ -76,7 +76,9 @@ namespace FrogTerrarium.Game
             DrawScenario(world, w, h);
             DrawTutorial(world, w, h);
             DrawCrashNotice(w);
+            DrawMoments(world, w, h);
             if (ShowMastery) DrawMastery(world, w, h);
+            if (ShowAlbum) DrawAlbum(world, w, h);
             if (ShowFiles) DrawFiles(world, w, h);
             if (ShowNewGame) DrawNewGame(w, h);
             if (ShowSettings) DrawSettings(w, h);
@@ -593,7 +595,9 @@ namespace FrogTerrarium.Game
             int id = a.Id[i];
             bool young = stage <= LifeStage.Tadpole;
             const float pw = 320f;
-            float ph = (young ? 360f : 640f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f);
+            var record = world.Moments.Find(id);
+            bool star = record != null && record.IsStar;
+            float ph = (young ? 360f : 640f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f) + (star ? 70f : 0f);
             var r = Panel(new Rect(w - pw - 12f, 12f, pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label(SpeciesCatalog.FrogName(id), _headerStyle);
@@ -665,6 +669,7 @@ namespace FrogTerrarium.Game
                 GUILayout.Label(sb.ToString(), _smallStyle);
             }
 
+            if (star) DrawStarLine(world, record);
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
             int mother = a.MotherId[i] != 0 ? a.IndexOf(a.MotherId[i]) : -1;

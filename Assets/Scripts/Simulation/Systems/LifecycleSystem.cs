@@ -159,6 +159,7 @@ namespace FrogTerrarium.Simulation
                 {
                     world.NoteDiscoveries(i);
                     world.Requests.Note(world, RequestKind.Froglets);
+                    world.Moments.NoteFroglet(world, i);
                 }
                 if (next == LifeStage.Adult) world.Requests.NoteGrownUp(world, i);
                 if (next == LifeStage.Elder && a.MateId[i] != 0) { a.MateId[i] = 0; a.Gravid[i] = 0f; }
