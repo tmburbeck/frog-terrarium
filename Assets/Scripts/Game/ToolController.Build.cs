@@ -191,6 +191,23 @@ namespace FrogTerrarium.Game
             return _world.Parts.Move(p.Id, target, _world.Terrain, out string why) ? "" : why;
         }
 
+        /// <summary>
+        /// Raises the ground behind the selected retaining wall (and the ones joined to it in a row)
+        /// into a terrace. One undo step, like a brush stroke.
+        /// </summary>
+        public void FillTerrace()
+        {
+            var p = _world?.Parts.Find(SelectedPartId);
+            if (p == null || p.Kind != PartKind.RetainingWall || History == null) return;
+            EndStroke();
+            History.BeginStroke();
+            int walls = Terraces.Row(_world.Parts, p).Count;
+            int raised = Terraces.Fill(_world.Parts, _world.Terrain, p);
+            History.EndStroke();
+            LastAction = raised == 0 ? "The ground behind is already as high as the wall."
+                : "Filled the terrace behind " + (walls == 1 ? "the wall" : "the row of " + walls + " walls") + ". Ctrl+Z undoes it.";
+        }
+
         public void RecolourSelectedPart(Color32 c)
         {
             var p = _world?.Parts.Find(SelectedPartId);

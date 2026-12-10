@@ -17,7 +17,7 @@ namespace FrogTerrarium.Simulation
         public static bool Takes(PartKind kind)
         {
             var i = Parts.Info(kind);
-            return kind == PartKind.Wall || kind == PartKind.Gate || i.Path || i.Fence || i.LightRange > 0f;
+            return kind == PartKind.Wall || MadeShapes.IsWallKind(kind) || kind == PartKind.Gate || i.Path || i.Fence || i.LightRange > 0f;
         }
 
         /// <summary>

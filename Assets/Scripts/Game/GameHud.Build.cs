@@ -412,6 +412,12 @@ namespace FrogTerrarium.Game
             if (!string.IsNullOrEmpty(_partMessage)) GUILayout.Label(_partMessage, _smallStyle);
 
             GUILayout.FlexibleSpace();
+            if (p.Kind == PartKind.RetainingWall
+                && GUILayout.Button("Fill terrace behind this row of walls"))
+            {
+                tools.FillTerrace();
+                _partMessage = tools.LastAction;
+            }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Move", GUILayout.Width(56f))) { _partMessage = ""; tools.StartMovingPart(); }
             if (GUILayout.Button("Copy", GUILayout.Width(52f))) { _partMessage = ""; tools.CopySelectedPart(); OpenBuildMenu(true); }

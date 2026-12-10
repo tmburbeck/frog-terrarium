@@ -30,6 +30,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.SteppingStones: case PartKind.GravelPath: case PartKind.PavedPath: case PartKind.Boardwalk:
                 case PartKind.PicketFence: case PartKind.RailFence: case PartKind.IronFence: case PartKind.Hedge: case PartKind.Gate:
                 case PartKind.LampPost: case PartKind.PathLight: case PartKind.StringLights: case PartKind.MushroomLamp:
+                case PartKind.TallWall: case PartKind.RetainingWall: case PartKind.ArchedWall: case PartKind.RuinedWall: case PartKind.Steps:
                     return true;
                 default:
                     return false;
@@ -57,6 +58,8 @@ namespace FrogTerrarium.Simulation
                     return FencePiece(kind);
                 case PartKind.LampPost: case PartKind.PathLight: case PartKind.StringLights: case PartKind.MushroomLamp:
                     return LightPiece(kind);
+                case PartKind.TallWall: case PartKind.RetainingWall: case PartKind.ArchedWall: case PartKind.RuinedWall: case PartKind.Steps:
+                    return WallPiece(kind, PartMaterial.Classic, PartPattern.Running);
                 default: return FunPart(kind);
             }
         }

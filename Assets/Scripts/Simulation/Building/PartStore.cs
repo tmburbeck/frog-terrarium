@@ -158,6 +158,9 @@ namespace FrogTerrarium.Simulation
             return GroundUnder(cur, terrain) + extra;
         }
 
+        /// <summary>How far in front of a retaining wall the ground it stands on is measured, in metres.</summary>
+        public const float FrontGap = 0.15f;
+
         /// <summary>
         /// The ground a part stands on: under its middle, or for a path the average under its middle
         /// and corners (so it lies along a slope instead of floating off it). A boardwalk stays at
@@ -165,8 +168,15 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         public static float GroundUnder(PlacedPart p, TerrainGrid terrain)
         {
-            float h = terrain.HeightAt(p.X, p.Z);
             var info = p.Info;
+            if (p.Kind == PartKind.RetainingWall)
+            {
+                // A retaining wall stands on the ground in front of it, so filling the terrace behind
+                // it never lifts the wall itself.
+                Parts.ToWorld(p, 0f, -0.5f * info.SizeZ - FrontGap / p.Scale, out float fx, out float fz);
+                return terrain.HeightAt(fx, fz);
+            }
+            float h = terrain.HeightAt(p.X, p.Z);
             if (!info.Path) return h;
             float sum = h;
             for (int cx = -1; cx <= 1; cx += 2)
@@ -355,8 +365,9 @@ namespace FrogTerrarium.Simulation
             return false;
         }
 
-        /// <summary>True for the pieces that mark the edge of a frog's territory: fences, hedges and walls.</summary>
-        public static bool IsBoundary(PartKind kind) => kind == PartKind.Wall || Parts.Info(kind).Fence;
+        /// <summary>True for the pieces that mark the edge of a frog's territory: fences, hedges and walls (not gates or arches, which let frogs through).</summary>
+        public static bool IsBoundary(PartKind kind)
+            => kind == PartKind.Wall || kind == PartKind.TallWall || kind == PartKind.RetainingWall || kind == PartKind.RuinedWall || Parts.Info(kind).Fence;
 
         private readonly List<PlacedPart> _boundaries = new List<PlacedPart>();
         private int _boundaryVersion = -1;
