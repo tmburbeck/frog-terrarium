@@ -107,7 +107,7 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             var eco = world.Economy;
             GUI.enabled = world.Dirt >= 1f;
-            if (GUILayout.Button(eco.Enabled ? "Clean now (" + Economy.Format(Economy.CleaningCost) + ")" : "Clean now", GUILayout.Width(130f))) tools.CleanTank();
+            if (GUILayout.Button(eco.Enabled ? "Clean now (" + Economy.Format(world.CleaningCost) + ")" : "Clean now", GUILayout.Width(130f))) tools.CleanTank();
             GUI.enabled = true;
             for (var m = DeviceMode.Basic; m <= DeviceMode.Smart; m++)
             {
@@ -117,7 +117,7 @@ namespace FrogTerrarium.Game
             GUILayout.EndHorizontal();
             GUILayout.Label(world.Cleaning == DeviceMode.Basic ? "Frogs make the tank dirtier over time. Above half dirty they get less comfortable, and visitors always like it clean."
                 : world.Cleaning == DeviceMode.Sensor ? "The cleaning service cleans whenever the tank is 60% dirty."
-                : world.Devices.HasController ? "The smart controller cleans at 30% dirty, so the tank always looks good."
+                : world.SmartControl ? "The smart controller cleans at 30% dirty, so the tank always looks good."
                 : "Smart cleaning needs a smart controller. Until then the service cleans at 60%.", _smallStyle);
 
             GUILayout.Space(6f);
@@ -191,14 +191,14 @@ namespace FrogTerrarium.Game
 
         /// <summary>What a Smart device says about its targets.</summary>
         private string SmartNote(World world, string what) =>
-            world.Devices.HasController ? what + ", set by the smart controller to suit the frogs nearby."
+            world.SmartControl ? what + ", set by the smart controller to suit the frogs nearby."
                                         : what + ". Needs a smart controller to adjust it; until then it keeps this setting.";
 
         private void DrawControllerInspector(World world)
         {
             int smart = 0;
             foreach (var d in world.Devices.All) if (d.Mode == DeviceMode.Smart) smart++;
-            GUILayout.Label(world.Devices.HasController ? "Running " + smart + (smart == 1 ? " smart device" : " smart devices") : "Switched off", _labelStyle);
+            GUILayout.Label(world.SmartControl ? "Running " + smart + (smart == 1 ? " smart device" : " smart devices") : "Switched off", _labelStyle);
             GUILayout.Label("It watches the frogs and sets every device on Smart to suit the frogs near it: heaters and misters to the middle of what they like, feeders to how hungry they are. With Smart cleaning it also keeps the tank clean.", _smallStyle);
             if (world.Economy.Enabled)
                 GUILayout.Label(string.Format("Power: about ${0:0.00} a minute while on.", EconomySystem.ControllerPower * 60f), _smallStyle);

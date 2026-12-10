@@ -126,7 +126,7 @@ namespace FrogTerrarium.Simulation
                 if (d.Enabled) r.DevicesOn++;
                 if (d.Mode != DeviceMode.Basic) r.DevicesAutomated++;
             }
-            r.Controller = world.Devices.HasController;
+            r.Controller = world.SmartControl;
 
             if (r.Frogs == 0)
             {

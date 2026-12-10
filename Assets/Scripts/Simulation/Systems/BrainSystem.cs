@@ -302,8 +302,8 @@ namespace FrogTerrarium.Simulation
         private static float ScoreEscape(AgentContext c)
         {
             var a = c.Agents; int i = c.Index;
-            if (a.Stress[i] >= 1f) return 2f;
-            if (a.Goal[i] == Goal.Escape && a.Stress[i] > CalmDownStress) return 2f;
+            if (a.Stress[i] >= c.World.Build.EscapeAt) return 2f;
+            if (a.Goal[i] == Goal.Escape && a.Stress[i] > System.Math.Min(CalmDownStress, c.World.Build.EscapeAt - 0.2f)) return 2f;
             return 0f;
         }
 

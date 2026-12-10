@@ -248,7 +248,7 @@ namespace FrogTerrarium.Simulation
 
                 if (!world.BreedingEnabled || room < Reserve || !foodForMore || a.Count >= World.MaxAgents) continue;
                 if (!ReadyToBreed(a, i, 0.5f, 0.6f, 0.65f, 0.3f)) continue;
-                if (!rng.Chance(PairChancePerSecond * a.Genes[i].Fertility * Lineage.HybridFertility(a.Genes[i]) * dt)) continue;
+                if (!rng.Chance(PairChancePerSecond * a.Genes[i].Fertility * HybridFertility(world, a.Genes[i]) * dt)) continue;
                 _wantSpecies = a.Species[i];
                 _acceptRelated = false;
                 // Males call; a male with the Loud call mutation is heard further away.
@@ -305,7 +305,8 @@ namespace FrogTerrarium.Simulation
             byte species = a.Species[mother];
             byte fatherSpecies = a.MateSpecies[mother];
             if (!SpeciesCatalog.CanInterbreed(species, fatherSpecies)) fatherSpecies = species; // damaged data: treat as her own kind
-            float fertility = motherGenes.Fertility * Lineage.HybridFertility(motherGenes) * Lineage.HybridFertility(fatherGenes);
+            float fertility = motherGenes.Fertility * HybridFertility(world, motherGenes) * HybridFertility(world, fatherGenes)
+                              * world.Build.Times(BuildStat.Clutch);
             int n = (int)(rng.Range(sp.ClutchMin, sp.ClutchMax + 1) * fertility + 0.5f);
             if (n > room) n = room;
             if (n < 0) n = 0;
@@ -313,7 +314,7 @@ namespace FrogTerrarium.Simulation
             float mx = a.PosX[mother], mz = a.PosZ[mother];
             int motherId = a.Id[mother], fatherId = a.MateId[mother];
             bool hybridParents = motherGenes.IsHybrid || fatherGenes.IsHybrid || fatherSpecies != species;
-            float mutationChance = Mutations.ChancePerEgg(a.Stress[mother], hybridParents, world.MutationBoost);
+            float mutationChance = MutationChance(world, a.Stress[mother], hybridParents);
             // Alternate the sexes within a clutch, so a small family never ends up all one sex.
             bool firstFemale = rng.Chance(0.5f);
             for (int k = 0; k < n; k++)
@@ -343,19 +344,54 @@ namespace FrogTerrarium.Simulation
             return false;
         }
 
+        /// <summary>How fertile a frog is for being a hybrid (1 for pure-bred), helped by Breeder's Lab nodes.</summary>
+        public static float HybridFertility(World world, in Genome g) =>
+            System.Math.Min(1f, Lineage.HybridFertility(g) * world.Build.Times(BuildStat.HybridFertility));
+
+        /// <summary>The chance of a brand-new mutation in each egg, with the tank build's bonuses (capped at 1).</summary>
+        public static float MutationChance(World world, float motherStress, bool hybridParents)
+        {
+            float chance = Mutations.ChancePerEgg(motherStress, hybridParents, world.MutationBoost) * world.Build.Times(BuildStat.MutationChance);
+            if (world.Build.Has(TankBuild.WildGenes)) chance *= TankBuild.WildGenesTimes;
+            return System.Math.Min(1f, chance);
+        }
+
+        /// <summary>Crickets the tank holds with its build (Wild Habitat nodes hold more).</summary>
+        public static int InsectCapacityWithBuild(World world) =>
+            (int)(InsectCapacity(world) * world.Build.Times(BuildStat.InsectCapacity));
+
+        /// <summary>Self-feeding keystone: the chance per second that a plant hatches a cricket.</summary>
+        public const float PlantHatchPerSecond = 1f / 20f;
+
         private void BreedInsects(World world, float dt, SeededRandom rng)
         {
             var a = world.Agents;
             var sp = SpeciesCatalog.Insect;
             int insects = a.CountOf(AgentKind.Insect);
-            int capacity = InsectCapacity(world);
+            int capacity = InsectCapacityWithBuild(world);
             if (insects >= capacity || a.Count >= World.MaxAgents) return;
+            float breed = sp.BreedChancePerSecond * world.Build.Times(BuildStat.InsectBreeding);
+
+            // Self-feeding keystone: crickets hatch around plants by themselves.
+            if (world.Build.Has(TankBuild.SelfFeeding))
+            {
+                foreach (var p in world.Parts.All)
+                {
+                    if (insects >= capacity || a.Count >= World.MaxAgents) break;
+                    if (p.Kind != PartKind.Plant && p.Kind != PartKind.Fern && p.Kind != PartKind.MossPad) continue;
+                    if (!rng.Chance(PlantHatchPerSecond * dt)) continue;
+                    world.FindDryGround(rng, p.X - 0.5f, p.X + 0.5f, p.Z - 0.5f, p.Z + 0.5f, out float hx, out float hz);
+                    world.AddInsect(hx, hz, rng);
+                    insects++;
+                    Births++;
+                }
+            }
 
             int count = a.Count;
             for (int i = 0; i < count && insects < capacity && a.Count < World.MaxAgents; i++)
             {
                 if (a.Kind[i] != AgentKind.Insect || a.Age[i] < sp.AdultAge) continue;
-                if (!rng.Chance(sp.BreedChancePerSecond * dt)) continue;
+                if (!rng.Chance(breed * dt)) continue;
                 var ground = world.Terrain.LayerAt(a.PosX[i], a.PosZ[i]);
                 if (ground != GroundLayer.Soil && ground != GroundLayer.Moss) continue;
                 if (_hash.CountWithin(a, a.PosX[i], a.PosZ[i], 1f, AgentKind.Insect, i) >= sp.CrowdedNeighbours) continue;

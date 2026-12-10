@@ -25,9 +25,18 @@ namespace FrogTerrarium.Simulation
             var a = world.Agents;
             int frogs = 0;
             for (int i = 0; i < a.Count; i++) if (a.IsLandFrog(i)) frogs++;
-            world.Dirt = world.Has(SandboxRules.NoDirt) ? 0f : System.Math.Min(100f, world.Dirt + DirtPerFrog * frogs * dt);
+            float dirtRate = DirtPerFrog * world.Build.Times(BuildStat.DirtRate);
+            world.Dirt = world.Has(SandboxRules.NoDirt) ? 0f : System.Math.Min(100f, world.Dirt + dirtRate * frogs * dt);
 
-            bool controller = world.Devices.HasController;
+            // Lights out keystone: everything runs on Smart, cleaning included.
+            bool lightsOut = world.Build.Has(TankBuild.LightsOut);
+            if (lightsOut)
+            {
+                world.Cleaning = DeviceMode.Smart;
+                foreach (var d in world.Devices.All)
+                    if (DeviceStore.HasMode(d.Kind, DeviceMode.Smart)) d.Mode = DeviceMode.Smart;
+            }
+            bool controller = world.SmartControl;
             float cleanAt = world.Cleaning == DeviceMode.Smart && controller ? World.SmartCleansAt
                           : world.Cleaning != DeviceMode.Basic ? World.ServiceCleansAt : float.MaxValue;
             if (world.Dirt >= cleanAt) world.CleanTank(out _);
@@ -39,7 +48,7 @@ namespace FrogTerrarium.Simulation
                 {
                     if (d.Supply < DeviceStore.FeederCapacity * DeviceStore.FeederLowShare)
                     {
-                        d.RefillFailed = !world.Economy.Spend(Economy.FeederRefillCost, "a feeder refill", out _);
+                        d.RefillFailed = !world.Economy.Spend(world.FeederRefillCost, "a feeder refill", out _);
                         if (!d.RefillFailed) d.Supply = DeviceStore.FeederCapacity;
                     }
                     else d.RefillFailed = false;

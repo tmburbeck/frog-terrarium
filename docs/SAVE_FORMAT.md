@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **15**. |
+| 4 | Format version (int32, little-endian). Currently **16**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -131,6 +131,17 @@ id). A frog at an instrument or a game is "riding" it (as in version 13); while 
 position X and Z say which spot it stands at (which end of a table). Whether a band is playing, and
 how far into its song, is worked out from the riders and their ride times, so nothing more is saved.
 
+**Version 16 body:** the same as version 15, then the tank build (Phase 6): Mastery earned so far
+(int64), the build tree nodes taken (uint64, one bit per node, see `TankBuild.All`: bit = school × 10
++ place), minutes in a row the tank has been healthy (int32), and the bonus money earned from the
+build (double: tips, gifts and finds). A save whose nodes are not a possible build (a node without
+its parent, or a keystone without five others in its school) is refused as damaged.
+
+Loading a version 15 or earlier save gives a tank with no Mastery and no build ("Fresh tank").
+
+Shared map files (`FTMF1:`) are now format 2 when the tank has a build: format 1, then the build's
+nodes (uint64). A map with no build is still written as format 1, so older games can open it.
+
 Loading a version 5 or earlier save makes every frog pure-bred with no mutations and generation 0,
 with eggs being carried for a male of the mother's own species, the mutation boost off, and nothing
 found or registered yet.
@@ -157,10 +168,10 @@ destroys the previous save. Quick-saves go to Unity's `Application.persistentDat
 3. Keep a frozen sample of **every** version, including the current one. The samples are stored
    as text so both Unity and the plain .NET tests can read them: `Version1Sample` to
    `Version11Sample` in `Assets/Tests/EditMode/SaveSystemTests.cs`, and `Version12Sample`,
-   `Version13Sample`, `Version14Sample`, `Version15Sample` (and later ones) in `Assets/Tests/EditMode/SaveCompatibilityTests.cs`. After bumping the version,
+   `Version13Sample` to `Version16Sample` (and later ones) in `Assets/Tests/EditMode/SaveCompatibilityTests.cs`. After bumping the version,
    save a small tank with the new game (`System.Convert.ToBase64String(SaveSystem.ToBytes(world))`),
-   add it as `Version16Sample` (and so on), add it to the `Samples` list, and write a short
-   `Version16Save_StillLoads` test for what is new.
+   add it as `Version17Sample` (and so on), add it to the `Samples` list, and write a short
+   `Version17Save_StillLoads` test for what is new.
 4. Files from a *newer* game are refused with a clear message instead of being misread.
 
 ### What the compatibility tests check

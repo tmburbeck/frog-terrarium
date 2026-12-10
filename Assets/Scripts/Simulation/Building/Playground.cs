@@ -535,6 +535,7 @@ namespace FrogTerrarium.Simulation
             a.Play[i] = Math.Max(0f, a.Play[i] - info.Relief * share);
             a.Fun[i] = Math.Max(a.Fun[i], share);
             world.PlayRides[(int)p.Kind]++;
+            if (share >= 1f) world.Build.AddXp(world, TankBuild.XpPerRide);
             StopRiding(world, i);
             if (a.Play[i] <= 0f || info.Spots != null) return;
 
@@ -769,8 +770,26 @@ namespace FrogTerrarium.Simulation
                     if (q != null && SameGroup(p, stage, q)) Land(world, j, q);
                 }
                 world.PlaySessions++;
+                // The audience tips (Funhouse nodes), and the tank learns from the show.
+                world.Economy.Earn(world.Build.Stat(BuildStat.GigTips));
+                world.Build.AddXp(world, TankBuild.XpPerShow);
             }
             else if (a.RideTime[i] > Patience) Land(world, i, p, GaveUpShare);
+        }
+
+        /// <summary>True if a band is playing or a match is on anywhere in the tank.</summary>
+        public static bool AnyShowOn(World world)
+        {
+            var pieces = world.Parts.PlayPieces;
+            if (pieces.Count == 0) return false;
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.RidePart[i] == 0) continue;
+                var p = world.Parts.Find(a.RidePart[i]);
+                if (p != null && InfoOf(p.Kind)?.Spots != null && SessionOf(world, p).Playing) return true;
+            }
+            return false;
         }
 
         /// <summary>

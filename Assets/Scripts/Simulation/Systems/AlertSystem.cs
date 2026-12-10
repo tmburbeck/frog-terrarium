@@ -188,18 +188,18 @@ namespace FrogTerrarium.Simulation
                         "Refill it from its inspector before it runs out.", d.X, d.Z, countsFrogs: false);
             }
 
-            if (smart && !world.Devices.HasController)
+            if (smart && !world.SmartControl)
                 Add(world, NoControllerCause, AlertLevel.Info, "Smart settings need a smart controller",
                     "Place a smart controller (+ Controller) or switch it on. Until then Smart devices keep their last settings.", 0f, 0f, countsFrogs: false);
 
             if (world.Dirt >= World.DirtyAbove)
             {
                 bool service = world.Cleaning != DeviceMode.Basic;
-                bool broke = !world.Economy.CanAfford(Economy.CleaningCost);
+                bool broke = !world.Economy.CanAfford(world.CleaningCost);
                 if (!service || broke)
                     Add(world, DirtyCause, world.Dirt >= 80f ? AlertLevel.Critical : AlertLevel.Warning,
                         "The tank is dirty (" + (100f - world.Dirt).ToString("0") + "% clean), so the frogs are less comfortable",
-                        broke ? "Not enough money to clean it (" + Economy.Format(Economy.CleaningCost) + "). Earn some money first."
+                        broke ? "Not enough money to clean it (" + Economy.Format(world.CleaningCost) + "). Earn some money first."
                               : "Press Clean tank on the Health screen, or research Automation for a cleaning service.", 0f, 0f, countsFrogs: false);
             }
 

@@ -18,6 +18,8 @@ namespace FrogTerrarium.Simulation
         Species,
         /// <summary>A map code that rebuilds a generated map (FTMAP1:...).</summary>
         MapCode,
+        /// <summary>A tank build code (FTB1-...), see <see cref="TankBuild"/>.</summary>
+        BuildCode,
     }
 
     /// <summary>
@@ -36,6 +38,7 @@ namespace FrogTerrarium.Simulation
             if (text.StartsWith(MapFile.TextPrefix, StringComparison.Ordinal)) return ShareKind.Map;
             if (text.StartsWith(SpeciesFile.TextPrefix, StringComparison.Ordinal)) return ShareKind.Species;
             if (text.StartsWith(MapSettings.CodePrefix + ":", StringComparison.OrdinalIgnoreCase)) return ShareKind.MapCode;
+            if (TankBuild.LooksLikeCode(text)) return ShareKind.BuildCode;
             return ShareKind.Unknown;
         }
 
@@ -125,11 +128,14 @@ namespace FrogTerrarium.Simulation
     /// A whole map to share: the ground exactly as sculpted and painted (every height and ground
     /// layer), the water line, the room, the style set, the devices and their settings, and all
     /// building parts. No animals. Starting a game from it gives exactly the same tank.
+    ///
+    /// Format 2 (Phase 6) adds the tank build's nodes at the end. A map with no build is still
+    /// written as format 1, so older games can open it and its fingerprint does not change.
     /// </summary>
     public sealed class MapFile
     {
         public const string TextPrefix = "FTMF1:";
-        public const int FormatVersion = 1;
+        public const int FormatVersion = 2;
 
         public string Name = "Untitled map";
         /// <summary>Who made it (optional, typed by the player).</summary>
@@ -143,8 +149,24 @@ namespace FrogTerrarium.Simulation
         public byte Style;
         public readonly List<Device> Devices = new List<Device>();
         public readonly List<PlacedPart> Parts = new List<PlacedPart>();
+        /// <summary>The tank build's nodes (see <see cref="TankBuild"/>), 0 for none. From format 2.</summary>
+        public ulong BuildNodes;
         /// <summary>The fingerprint read with it (or made when it was written).</summary>
         public string Fingerprint = "";
+
+        /// <summary>The build's badge ("Wild Funhouse"), or "" if the map has no build.</summary>
+        public string Badge => BuildNodes == 0 ? "" : TankBuild.BadgeFor(BuildNodes);
+
+        /// <summary>
+        /// Gives a new game on this map the map's build, if the game is a sandbox (where every point
+        /// is free). In money mode the build has to be earned, so nothing changes. Returns true if applied.
+        /// </summary>
+        public bool ApplyBuild(World world)
+        {
+            if (BuildNodes == 0 || world.Economy.Enabled || !TankBuild.IsValid(BuildNodes)) return false;
+            world.Build.Nodes = BuildNodes;
+            return true;
+        }
 
         /// <summary>Takes a copy of a tank's map (not its animals).</summary>
         public static MapFile FromWorld(World world, string name, string author = "")
@@ -162,6 +184,7 @@ namespace FrogTerrarium.Simulation
                 RoomTemperature = world.Environment.AmbientTemperature,
                 RoomHumidity = world.Environment.AmbientHumidity,
                 Style = world.Style,
+                BuildNodes = world.Build.Nodes,
             };
             foreach (var d in world.Devices.All)
                 m.Devices.Add(new Device
@@ -191,7 +214,8 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    w.Write(FormatVersion);
+                    int version = BuildNodes != 0 ? 2 : 1;
+                    w.Write(version);
                     w.Write(Name ?? "");
                     w.Write(Author ?? "");
                     var s = Settings.Clamped();
@@ -222,6 +246,7 @@ namespace FrogTerrarium.Simulation
                         w.Write(p.R); w.Write(p.G); w.Write(p.B);
                         w.Write(p.OnPartId);
                     }
+                    if (version >= 2) w.Write(BuildNodes);
                 }
                 return ms.ToArray();
             }
@@ -314,6 +339,11 @@ namespace FrogTerrarium.Simulation
                         p.Scale = Simulation.Parts.ClampScale(p.Scale);
                         p.Rotation = Simulation.Parts.NormaliseAngle(p.Rotation);
                         m.Parts.Add(p);
+                    }
+                    if (version >= 2)
+                    {
+                        m.BuildNodes = r.ReadUInt64();
+                        if (!TankBuild.IsValid(m.BuildNodes)) throw new SaveFormatException("The map's tank build is damaged.");
                     }
                     return m;
                 }
