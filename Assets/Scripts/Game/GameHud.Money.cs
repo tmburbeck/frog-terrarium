@@ -12,7 +12,7 @@ namespace FrogTerrarium.Game
     {
         /// <summary>Whether the Money menu is showing.</summary>
         public bool ShowMoney;
-        private const float MoneyBarWidth = 850f;
+        private const float MoneyBarWidth = 970f;
         private Vector2 _moneyScroll;
 
         public void OpenMoneyMenu(bool open)
@@ -21,6 +21,7 @@ namespace FrogTerrarium.Game
             if (!open) return;
             ShowPopulation = false;
             ShowHealth = false;
+            ShowRequests = false;
             if (ShowBuild) OpenBuildMenu(false);
         }
 
@@ -50,6 +51,8 @@ namespace FrogTerrarium.Game
             SpeedButton("2x", 2f);
             SpeedButton("4x", 4f);
             GUILayout.Space(8f);
+            bool requests = GUILayout.Toggle(ShowRequests, RequestsLabel(world), GUI.skin.button, GUILayout.Width(116f));
+            if (requests != ShowRequests) OpenRequests(requests);
             bool mastery = GUILayout.Toggle(ShowMastery, MasteryLabel(world), GUI.skin.button, GUILayout.Width(104f));
             if (mastery != ShowMastery) OpenMastery(mastery);
             string label = eco.Contracts.Count > 0 && eco.Enabled ? "Money (" + eco.Contracts.Count + ")" : "Money";

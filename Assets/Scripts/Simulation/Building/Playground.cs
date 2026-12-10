@@ -535,7 +535,11 @@ namespace FrogTerrarium.Simulation
             a.Play[i] = Math.Max(0f, a.Play[i] - info.Relief * share);
             a.Fun[i] = Math.Max(a.Fun[i], share);
             world.PlayRides[(int)p.Kind]++;
-            if (share >= 1f) world.Build.AddXp(world, TankBuild.XpPerRide);
+            if (share >= 1f)
+            {
+                world.Build.AddXp(world, TankBuild.XpPerRide);
+                world.Requests.Note(world, RequestKind.Rides);
+            }
             StopRiding(world, i);
             if (a.Play[i] <= 0f || info.Spots != null) return;
 
@@ -773,6 +777,7 @@ namespace FrogTerrarium.Simulation
                 // The audience tips (Funhouse nodes), and the tank learns from the show.
                 world.Economy.Earn(world.Build.Stat(BuildStat.GigTips));
                 world.Build.AddXp(world, TankBuild.XpPerShow);
+                world.Requests.Note(world, RequestKind.Shows);
             }
             else if (a.RideTime[i] > Patience) Land(world, i, p, GaveUpShare);
         }

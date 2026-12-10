@@ -112,6 +112,8 @@ namespace FrogTerrarium.Simulation
         public Economy Economy { get; } = new Economy();
         /// <summary>The tank build: Mastery and the build tree nodes taken (Phase 6). Saved from version 16.</summary>
         public TankBuild Build { get; } = new TankBuild();
+        /// <summary>Daily, weekly and live visitor requests (Phase 6). Saved from version 17.</summary>
+        public RequestBoard Requests { get; } = new RequestBoard();
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>
         public System.Collections.Generic.List<EscapedFrog> Escaped { get; } = new System.Collections.Generic.List<EscapedFrog>();
 
@@ -500,6 +502,7 @@ namespace FrogTerrarium.Simulation
                 }
                 Economy.AddResearchPoints(1);
                 Build.AddXp(this, TankBuild.XpPerOrder);
+                Requests.Note(this, RequestKind.Orders);
                 Economy.Reputation = System.Math.Min(100f, Economy.Reputation + 4f);
             }
             return true;

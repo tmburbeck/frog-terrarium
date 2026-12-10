@@ -37,6 +37,7 @@ namespace FrogTerrarium.Game
                 ShowPopulation = false;
                 ShowMoney = false;
                 ShowHealth = false;
+                ShowRequests = false;
                 if (!tools.IsPlacing) tools.ChooseBuildPart(tools.BuildKind);
                 _savedBlueprints = null; // read the folder again
             }

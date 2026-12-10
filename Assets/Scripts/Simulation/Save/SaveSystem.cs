@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 16;
+        public const int CurrentVersion = 17;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -244,6 +244,31 @@ namespace FrogTerrarium.Simulation
                 w.Write(build.Nodes);
                 w.Write(build.HealthyMinutes);
                 w.Write(world.Economy.EarnedBonus);
+
+                // Version 17 addition: requests (daily, weekly and live visitor wishes).
+                var board = world.Requests;
+                w.Write(board.LastDay);
+                w.Write(board.RerollDay);
+                w.Write(board.Week);
+                w.Write(board.NextId);
+                w.Write(board.WishTimer);
+                w.Write(board.Completed);
+                w.Write(board.Open.Count);
+                foreach (var q in board.Open)
+                {
+                    w.Write(q.Id);
+                    w.Write((byte)q.Kind);
+                    w.Write(q.A);
+                    w.Write(q.Target);
+                    w.Write(q.Progress);
+                    w.Write(q.Day);
+                    w.Write((byte)((q.Weekly ? 1 : 0) | (q.Live ? 2 : 0)));
+                    w.Write(q.Deadline);
+                    w.Write(q.Reward);
+                    w.Write(q.Xp);
+                    w.Write(q.Research);
+                    w.Write(q.Giver ?? "");
+                }
             }
         }
 
@@ -283,6 +308,7 @@ namespace FrogTerrarium.Simulation
                         case 14: return OnlyPartsBefore(ReadV13(r), PartKind.Stage); // the same layout; elevators and teleporter pads are allowed
                         case 15: return ReadV13(r); // the same layout; the frog band and rec room pieces are allowed
                         case 16: return ReadV16(r);
+                        case 17: return ReadV17(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -488,6 +514,46 @@ namespace FrogTerrarium.Simulation
             if (build.Xp < 0 || build.HealthyMinutes < 0 || !TankBuild.IsValid(build.Nodes) || double.IsNaN(bonus))
                 throw new SaveFormatException("Damaged save: bad tank build.");
             world.Economy.EarnedBonus = bonus;
+            return world;
+        }
+
+        /// <summary>Version 17: everything in version 16, then the requests.</summary>
+        private static World ReadV17(BinaryReader r)
+        {
+            var world = ReadV16(r);
+            var board = world.Requests;
+            board.LastDay = r.ReadInt32();
+            board.RerollDay = r.ReadInt32();
+            board.Week = r.ReadInt32();
+            board.NextId = r.ReadInt32();
+            board.WishTimer = r.ReadSingle();
+            board.Completed = r.ReadInt32();
+            if (float.IsNaN(board.WishTimer) || board.Completed < 0) throw new SaveFormatException("Damaged save: bad requests.");
+            int count = ReadCount(r, 100);
+            for (int k = 0; k < count; k++)
+            {
+                var q = new Request { Id = r.ReadInt32() };
+                byte kind = r.ReadByte();
+                if (kind > (byte)RequestKind.Wish) throw new SaveFormatException("Damaged save: unknown request.");
+                q.Kind = (RequestKind)kind;
+                q.A = r.ReadByte();
+                q.Target = r.ReadInt32();
+                q.Progress = r.ReadSingle();
+                q.Day = r.ReadInt32();
+                byte flags = r.ReadByte();
+                q.Weekly = (flags & 1) != 0;
+                q.Live = (flags & 2) != 0;
+                q.Deadline = r.ReadDouble();
+                q.Reward = r.ReadSingle();
+                q.Xp = r.ReadInt32();
+                q.Research = r.ReadByte();
+                q.Giver = r.ReadString();
+                bool badDetail = q.Kind == RequestKind.Mutant ? q.A >= Mutations.Count
+                               : q.Kind == RequestKind.Wish && (q.A >= 100 ? q.A - 100 >= Mutations.Count : q.A >= SpeciesCatalog.Frogs.Length);
+                if (badDetail || float.IsNaN(q.Progress) || float.IsNaN(q.Reward) || double.IsNaN(q.Deadline) || q.Target < 0 || q.Xp < 0)
+                    throw new SaveFormatException("Damaged save: bad request.");
+                board.Open.Add(q);
+            }
             return world;
         }
 

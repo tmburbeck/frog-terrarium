@@ -155,7 +155,12 @@ namespace FrogTerrarium.Simulation
                     a.Hunger[i] = 0.3f; a.Thirst[i] = 0f; a.Fatigue[i] = 0.1f; a.Comfort[i] = 1f;
                     a.Goal[i] = Goal.Idle; a.GoalTime[i] = 0f; a.Timer[i] = 0f;
                 }
-                if (next == LifeStage.Froglet) world.NoteDiscoveries(i);
+                if (next == LifeStage.Froglet)
+                {
+                    world.NoteDiscoveries(i);
+                    world.Requests.Note(world, RequestKind.Froglets);
+                }
+                if (next == LifeStage.Adult) world.Requests.NoteGrownUp(world, i);
                 if (next == LifeStage.Elder && a.MateId[i] != 0) { a.MateId[i] = 0; a.Gravid[i] = 0f; }
             }
             return false;
