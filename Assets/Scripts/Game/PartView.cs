@@ -55,6 +55,10 @@ namespace FrogTerrarium.Game
         private const int ConeMesh = 106, LensMesh = 107, GuitarMesh = 108, BassMesh = 109, CymbalMesh = 110, PuckMesh = 111, MalletMesh = 112,
             RodOneMesh = 113, RodThreeMesh = 114, WhiteBallMesh = 115, OrangeBallMesh = 116, PaddleMesh = 117, CupMesh = 118, ButtonMesh = 119,
             SkeeLightMesh = 120, FoosBallMesh = 121;
+        // Walls, posts, slabs, decks and ramps in other materials: MaterialMeshBase + kind * 64 + material * 8 + pattern.
+        private const int MaterialMeshBase = 1000;
+        private static int MaterialMesh(PartKind kind, PartMaterial material, PartPattern pattern) =>
+            MaterialMeshBase + (int)kind * 64 + (int)material * 8 + (int)pattern;
         private static readonly Color32 TeamBlue = new Color32(40, 95, 225, 255), TeamRed = new Color32(225, 50, 40, 255);
 
         /// <summary>True when rocks, logs and plants get their real shapes (the nature materials loaded and work here).</summary>
@@ -133,6 +137,17 @@ namespace FrogTerrarium.Game
         {
             float sx = p.SizeX, sy = p.SizeY, sz = p.SizeZ;
             var root = Matrix4x4.TRS(new Vector3(p.X, y, p.Z), Quaternion.Euler(0f, p.Rotation, 0f), Vector3.one);
+            if (NatureReady && PartMaterials.IsCustom(p) && PartMaterials.Takes(p.Kind))
+            {
+                // A wall, post, slab, deck or ramp made of another material or laid in another pattern.
+                var piece = MadeMesh(MaterialMesh(p.Kind, p.Material, p.Pattern));
+                if (piece != null)
+                {
+                    AddWith(piece, _leaves, MaterialMesh(p.Kind, p.Material, p.Pattern), c, root * Matrix4x4.Scale(Vector3.one * p.Scale));
+                    MadeDrawn++;
+                    return;
+                }
+            }
             if (NatureReady && NatureShapes.IsNatural(p.Kind))
             {
                 int variant = p.Id == 0 ? 0 : NatureShapes.VariantFor(p.Id);
@@ -588,7 +603,14 @@ namespace FrogTerrarium.Game
                 case CableMesh: data = MadeShapes.Cable(); break;
                 case GlowMesh: data = MadeShapes.TeleporterGlow(Parts.Info(PartKind.Teleporter).SizeX); break;
                 case HoverMesh: data = MadeShapes.HoverRing(Parts.Info(PartKind.Teleporter).SizeX); break;
-                default: data = MadeShapes.Part((PartKind)id); break;
+                default:
+                    if (id >= MaterialMeshBase)
+                    {
+                        int k = id - MaterialMeshBase;
+                        data = MadeShapes.Piece((PartKind)(k / 64), (PartMaterial)(k / 8 % 8), (PartPattern)(k % 8));
+                    }
+                    else data = MadeShapes.Part((PartKind)id);
+                    break;
             }
             mesh = data != null ? ToNatureMesh(data, "Made " + id) : null;
             _madeMeshes[id] = mesh;

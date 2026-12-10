@@ -21,6 +21,10 @@ namespace FrogTerrarium.Game
         public float BuildScale = 1f;
         /// <summary>The colour of the part being placed.</summary>
         public Color32 BuildColour = new Color32(130, 125, 118, 255);
+        /// <summary>What walls, posts, slabs, decks and ramps are made of (other parts ignore it).</summary>
+        public PartMaterial BuildMaterial { get; private set; }
+        /// <summary>How their blocks are laid, where they are made of blocks.</summary>
+        public PartPattern BuildPattern { get; private set; }
 
         /// <summary>Id of the selected building part (0 = none).</summary>
         public int SelectedPartId { get; set; }
@@ -44,11 +48,52 @@ namespace FrogTerrarium.Game
         {
             if (kind != BuildKind || CurrentTool != Tool.Build)
             {
-                var info = Parts.Info(kind);
-                BuildColour = new Color32(info.R, info.G, info.B, 255);
+                // The material stays chosen from piece to piece, so a brick wall can get brick posts.
+                PartMaterials.NaturalColour(kind, BuildMaterial, out byte r, out byte g, out byte b);
+                BuildColour = new Color32(r, g, b, 255);
             }
             BuildKind = kind;
             SetTool(Tool.Build);
+        }
+
+        /// <summary>Picks the material and pattern for the next pieces, starting with the material's natural colour.</summary>
+        public void ChooseBuildLook(PartMaterial material, PartPattern pattern)
+        {
+            if (material != BuildMaterial)
+            {
+                PartMaterials.NaturalColour(BuildKind, material, out byte r, out byte g, out byte b);
+                BuildColour = new Color32(r, g, b, 255);
+            }
+            BuildMaterial = material;
+            BuildPattern = pattern;
+            _ghostKey = float.NaN;
+        }
+
+        /// <summary>
+        /// Remakes the selected piece in another material or pattern, if it takes one. In money mode a
+        /// dearer material costs the difference; a cheaper one gives nothing back. Returns why not.
+        /// </summary>
+        public string ChangeSelectedLook(PartMaterial material, PartPattern pattern)
+        {
+            var p = _world?.Parts.Find(SelectedPartId);
+            if (p == null || !PartMaterials.Takes(p.Kind)) return "";
+            var trial = p.Clone();
+            trial.Material = material;
+            trial.Pattern = pattern;
+            PartMaterials.Clean(trial);
+            if (trial.Material == p.Material && trial.Pattern == p.Pattern) return "";
+            float extra = Economy.PartCost(trial) - Economy.PartCost(p);
+            if (extra > 0f && !_world.Economy.CanAfford(extra)) return "not enough money (" + Economy.Format(extra) + " more)";
+            if (extra > 0f) _world.Economy.Spend(extra, "", out _);
+            if (trial.Material != p.Material)
+            {
+                PartMaterials.NaturalColour(p.Kind, trial.Material, out p.R, out p.G, out p.B);
+                LastAction = "Remade the " + p.Info.Name.ToLowerInvariant() + " in " + PartMaterials.Info(trial.Material).Name.ToLowerInvariant();
+            }
+            p.Material = trial.Material;
+            p.Pattern = trial.Pattern;
+            _world.Parts.Changed();
+            return "";
         }
 
         /// <summary>Turns the part (or blueprint) being placed: one grid step, or 15° in free placement.</summary>
@@ -78,6 +123,7 @@ namespace FrogTerrarium.Game
             BuildRotation = p.Rotation;
             BuildScale = p.Scale;
             BuildColour = new Color32(p.R, p.G, p.B, 255);
+            if (PartMaterials.Takes(p.Kind)) { BuildMaterial = p.Material; BuildPattern = p.Pattern; }
             SelectedPartId = 0;
         }
 
@@ -119,7 +165,7 @@ namespace FrogTerrarium.Game
             var target = p.Clone();
             target.Scale = scale;
             // Making a part bigger costs the difference; making it smaller gives nothing back.
-            float extra = Economy.PartCost(p.Kind, scale) - Economy.PartCost(p);
+            float extra = Economy.PartCost(p.Kind, scale, p.Material) - Economy.PartCost(p);
             if (!_world.Economy.CanAfford(extra)) return "not enough money (" + Economy.Format(extra) + " more)";
             if (!_world.Parts.Move(p.Id, target, _world.Terrain, out string why)) return why;
             _world.Economy.Spend(extra, "", out _);
@@ -186,7 +232,12 @@ namespace FrogTerrarium.Game
                 return;
             }
 
-            var ghost = new PlacedPart { Kind = BuildKind, X = x, Z = z, Rotation = BuildRotation, Scale = BuildScale, R = BuildColour.r, G = BuildColour.g, B = BuildColour.b };
+            var ghost = new PlacedPart
+            {
+                Kind = BuildKind, X = x, Z = z, Rotation = BuildRotation, Scale = BuildScale, R = BuildColour.r, G = BuildColour.g, B = BuildColour.b,
+                Material = BuildMaterial, Pattern = BuildPattern,
+            };
+            PartMaterials.Clean(ghost);
             if (CurrentTool == Tool.MovePart)
             {
                 var moving = world.Parts.Find(SelectedPartId);
@@ -194,6 +245,7 @@ namespace FrogTerrarium.Game
                 ghost.Id = moving.Id; // so it does not bump into itself
                 ghost.Kind = moving.Kind;
                 ghost.R = moving.R; ghost.G = moving.G; ghost.B = moving.B;
+                ghost.Material = moving.Material; ghost.Pattern = moving.Pattern;
             }
             world.Parts.Snap(ghost, world.Terrain, GridOn);
             GhostValid = world.Parts.Check(ghost, world.Terrain, out string why);

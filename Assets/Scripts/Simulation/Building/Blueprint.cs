@@ -10,12 +10,15 @@ namespace FrogTerrarium.Simulation
     /// can be placed anywhere, turned, and shared. A blueprint is written as a short line of text
     /// starting "FTBP1:" (letters and numbers only), which can be saved as a .ftbp file, pasted into
     /// a message, or copied to the clipboard and pasted into someone else's game.
+    ///
+    /// Format 2 (infrastructure part 1) adds each part's material and pattern at the end. A blueprint
+    /// whose parts are all classic is still written as format 1, so older games can open it.
     /// </summary>
     public sealed class Blueprint
     {
         public const string TextPrefix = "FTBP1:";
         public const int MaxNameLength = 40;
-        private const int FormatVersion = 1;
+        private const int FormatVersion = 2;
 
         public string Name = "";
         /// <summary>The parts, with X and Z measured from the middle of the build and OnPartId pointing at the index + 1 of the part below (0 = ground).</summary>
@@ -147,7 +150,8 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    w.Write(FormatVersion);
+                    bool looks = Parts.Exists(PartMaterials.IsCustom);
+                    w.Write(looks ? 2 : 1);
                     w.Write(Name ?? "");
                     w.Write(Parts.Count);
                     foreach (var p in Parts)
@@ -159,6 +163,12 @@ namespace FrogTerrarium.Simulation
                         w.Write(p.R); w.Write(p.G); w.Write(p.B);
                         w.Write(p.OnPartId);
                     }
+                    if (looks)
+                        foreach (var p in Parts)
+                        {
+                            w.Write((byte)p.Material);
+                            w.Write((byte)p.Pattern);
+                        }
                 }
                 return TextPrefix + Convert.ToBase64String(ms.ToArray());
             }
@@ -210,6 +220,16 @@ namespace FrogTerrarium.Simulation
                         p.Rotation = Simulation.Parts.NormaliseAngle(p.Rotation);
                         bp.Parts.Add(p);
                     }
+                    if (version >= 2)
+                        foreach (var p in bp.Parts)
+                        {
+                            byte material = r.ReadByte(), pattern = r.ReadByte();
+                            if (material >= PartMaterials.All.Length || pattern >= PartMaterials.PatternCount)
+                                throw new SaveFormatException("The blueprint uses a material this game does not have.");
+                            p.Material = (PartMaterial)material;
+                            p.Pattern = (PartPattern)pattern;
+                            PartMaterials.Clean(p);
+                        }
                     return bp;
                 }
             }

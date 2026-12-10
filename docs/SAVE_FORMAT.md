@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **18**. |
+| 4 | Format version (int32, little-endian). Currently **19**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -160,6 +160,18 @@ Highlight pings are not saved. Loading a version 17 or earlier save gives no rec
 choice and no show.
 
 Loading a version 16 or earlier save gives no requests yet; today's three arrive as soon as it plays.
+
+**Version 19 body:** the same as version 18, then for each building part, in the same order as the
+parts in the version 7 block: its material (one byte, see `PartMaterial`: 0 classic, 1 brick, 2 cobble,
+3 slate, 4 timber) and its pattern (one byte, see `PartPattern`: 0 running bond, 1 stacked, 2
+herringbone, 3 basket weave). Only walls, posts, slabs, decks and ramps take a material, and only
+block materials (and the classic stone wall) take a pattern; anything else is read as classic,
+running. Loading a version 18 or earlier save makes every part classic.
+
+Shared map files are format 3 when some part is not classic: format 2 (the build's nodes, even if 0),
+then each part's material and pattern (two bytes). Blueprints (`FTBP1:`) are format 2 in the same
+case: format 1, then each part's material and pattern. Classic-only maps and blueprints keep the
+older formats, so older games can still open them.
 
 Shared map files (`FTMF1:`) are now format 2 when the tank has a build: format 1, then the build's
 nodes (uint64). A map with no build is still written as format 1, so older games can open it.

@@ -133,8 +133,9 @@ namespace FrogTerrarium.Simulation
 
         // ------------------------------------------------------------------ prices
 
-        public static float PartCost(PlacedPart p) => (float)Math.Round(p.Info.Cost * p.Scale * p.Scale);
-        public static float PartCost(PartKind kind, float scale) => (float)Math.Round(Parts.Info(kind).Cost * scale * scale);
+        public static float PartCost(PlacedPart p) => PartCost(p.Kind, p.Scale, p.Material);
+        public static float PartCost(PartKind kind, float scale, PartMaterial material = PartMaterial.Classic) =>
+            (float)Math.Round(Parts.Info(kind).Cost * scale * scale * (PartMaterials.Takes(kind) ? PartMaterials.Info(material).CostFactor : 1f));
 
         public static float DeviceCost(DeviceKind kind) =>
             kind == DeviceKind.Heater ? 60f : kind == DeviceKind.Mister ? 50f : kind == DeviceKind.Controller ? 80f : 40f;

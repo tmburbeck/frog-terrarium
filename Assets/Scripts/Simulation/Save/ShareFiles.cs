@@ -131,11 +131,14 @@ namespace FrogTerrarium.Simulation
     ///
     /// Format 2 (Phase 6) adds the tank build's nodes at the end. A map with no build is still
     /// written as format 1, so older games can open it and its fingerprint does not change.
+    ///
+    /// Format 3 (infrastructure part 1) adds each part's material and pattern after the build. It is
+    /// only used when some part is not in its classic look.
     /// </summary>
     public sealed class MapFile
     {
         public const string TextPrefix = "FTMF1:";
-        public const int FormatVersion = 2;
+        public const int FormatVersion = 3;
 
         public string Name = "Untitled map";
         /// <summary>Who made it (optional, typed by the player).</summary>
@@ -196,7 +199,7 @@ namespace FrogTerrarium.Simulation
                 m.Parts.Add(new PlacedPart
                 {
                     Id = p.Id, Kind = p.Kind, X = p.X, Z = p.Z, Rotation = p.Rotation, Scale = p.Scale,
-                    R = p.R, G = p.G, B = p.B, OnPartId = p.OnPartId,
+                    R = p.R, G = p.G, B = p.B, OnPartId = p.OnPartId, Material = p.Material, Pattern = p.Pattern,
                 });
             return m;
         }
@@ -214,7 +217,7 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    int version = BuildNodes != 0 ? 2 : 1;
+                    int version = Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
                     w.Write(version);
                     w.Write(Name ?? "");
                     w.Write(Author ?? "");
@@ -247,6 +250,12 @@ namespace FrogTerrarium.Simulation
                         w.Write(p.OnPartId);
                     }
                     if (version >= 2) w.Write(BuildNodes);
+                    if (version >= 3)
+                        foreach (var p in Parts)
+                        {
+                            w.Write((byte)p.Material);
+                            w.Write((byte)p.Pattern);
+                        }
                 }
                 return ms.ToArray();
             }
@@ -345,6 +354,16 @@ namespace FrogTerrarium.Simulation
                         m.BuildNodes = r.ReadUInt64();
                         if (!TankBuild.IsValid(m.BuildNodes)) throw new SaveFormatException("The map's tank build is damaged.");
                     }
+                    if (version >= 3)
+                        foreach (var p in m.Parts)
+                        {
+                            byte material = r.ReadByte(), pattern = r.ReadByte();
+                            if (material >= PartMaterials.All.Length || pattern >= PartMaterials.PatternCount)
+                                throw new SaveFormatException("The map uses a building material this game does not have.");
+                            p.Material = (PartMaterial)material;
+                            p.Pattern = (PartPattern)pattern;
+                            PartMaterials.Clean(p);
+                        }
                     return m;
                 }
             }
@@ -378,7 +397,7 @@ namespace FrogTerrarium.Simulation
                 world.Parts.Restore(new PlacedPart
                 {
                     Id = p.Id, Kind = p.Kind, X = p.X, Z = p.Z, Rotation = p.Rotation, Scale = p.Scale,
-                    R = p.R, G = p.G, B = p.B, OnPartId = p.OnPartId,
+                    R = p.R, G = p.G, B = p.B, OnPartId = p.OnPartId, Material = p.Material, Pattern = p.Pattern,
                 });
                 nextId = Math.Max(nextId, p.Id + 1);
             }

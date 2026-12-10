@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 18;
+        public const int CurrentVersion = 19;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -299,6 +299,13 @@ namespace FrogTerrarium.Simulation
                 w.Write(m.ShowUntil);
                 w.Write(m.NextShowAt);
                 w.Write(m.SpeciesSeen);
+
+                // Version 19 addition: each part's material and pattern (same order as the parts above).
+                foreach (var part in world.Parts.All)
+                {
+                    w.Write((byte)part.Material);
+                    w.Write((byte)part.Pattern);
+                }
             }
         }
 
@@ -340,6 +347,7 @@ namespace FrogTerrarium.Simulation
                         case 16: return ReadV16(r);
                         case 17: return ReadV17(r);
                         case 18: return ReadV18(r);
+                        case 19: return ReadV19(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -626,6 +634,22 @@ namespace FrogTerrarium.Simulation
             m.NextShowAt = r.ReadDouble();
             m.SpeciesSeen = r.ReadUInt32();
             if (double.IsNaN(m.ShowUntil) || double.IsNaN(m.NextShowAt)) throw new SaveFormatException("Damaged save: bad show times.");
+            return world;
+        }
+
+        /// <summary>Version 19: everything in version 18, then each part's material and pattern.</summary>
+        private static World ReadV19(BinaryReader r)
+        {
+            var world = ReadV18(r);
+            foreach (var p in world.Parts.All)
+            {
+                byte material = r.ReadByte(), pattern = r.ReadByte();
+                if (material >= PartMaterials.All.Length || pattern >= PartMaterials.PatternCount)
+                    throw new SaveFormatException("Damaged save: unknown building material.");
+                p.Material = (PartMaterial)material;
+                p.Pattern = (PartPattern)pattern;
+                PartMaterials.Clean(p);
+            }
             return world;
         }
 
