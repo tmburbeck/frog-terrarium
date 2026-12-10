@@ -57,7 +57,11 @@ namespace FrogTerrarium.Game
         /// <summary>Looks at what the player is doing on screen and tells the tutorial.</summary>
         private void NoteTutorialEvents(World world)
         {
-            var t = TutorialState;
+            NoteTutorialEvents(world, TutorialState.Note);
+        }
+
+        private void NoteTutorialEvents(World world, Action<TutorialEvent> note)
+        {
             var cam = Camera.main;
             if (cam != null)
             {
@@ -68,15 +72,15 @@ namespace FrogTerrarium.Game
                     _cameraKnown = true;
                 }
                 else if (Vector3.Distance(cam.transform.position, _cameraStart) > 0.75f || Quaternion.Angle(cam.transform.rotation, _cameraStartTurn) > 12f)
-                    t.Note(TutorialEvent.CameraMoved);
+                    note(TutorialEvent.CameraMoved);
             }
             int frog = tools.SelectedAgentId != 0 ? world.Agents.IndexOf(tools.SelectedAgentId) : -1;
-            if (frog >= 0 && world.Agents.Kind[frog] == AgentKind.Frog) t.Note(TutorialEvent.FrogSelected);
-            if (ShowHealth) t.Note(TutorialEvent.HealthOpened);
-            if (ShowBuild) t.Note(TutorialEvent.BuildOpened);
-            if (runner.Sim.TimeScale > 1f) t.Note(TutorialEvent.SpedUp);
+            if (frog >= 0 && world.Agents.Kind[frog] == AgentKind.Frog) note(TutorialEvent.FrogSelected);
+            if (ShowHealth) note(TutorialEvent.HealthOpened);
+            if (ShowBuild) note(TutorialEvent.BuildOpened);
+            if (runner.Sim.TimeScale > 1f) note(TutorialEvent.SpedUp);
             if (_savesAtStart < 0) _savesAtStart = runner.Saves;
-            else if (runner.Saves > _savesAtStart) t.Note(TutorialEvent.Saved);
+            else if (runner.Saves > _savesAtStart) note(TutorialEvent.Saved);
         }
 
         /// <summary>Swaps {key:Speed2} and the like for the keys the player has set.</summary>
@@ -88,6 +92,8 @@ namespace FrogTerrarium.Game
         {
             if (runner == null || runner.Sim == null || tools == null) return;
             if (TutorialState == null) LoadTutorial();
+            UpdateGuides(runner.Sim.World);
+            if (UpdateStoryEvents(runner.Sim.World)) return; // the story tells the tutorial steps itself
             var t = TutorialState;
             if (t.Hidden || t.Finished) return;
             NoteTutorialEvents(runner.Sim.World);
@@ -124,6 +130,7 @@ namespace FrogTerrarium.Game
             var t = TutorialState;
             bool finishing = t.Finished && !_tutorialFinishSeen;
             if (t.Hidden || (t.Finished && !finishing)) return;
+            if (world.Story != null && world.Story.Active) return; // Mo teaches the basics in story mode
             // Big windows in the middle of the screen cover the tank anyway; stay out of their way.
             if (ShowNewGame || ShowFiles || ShowSettings) return;
 

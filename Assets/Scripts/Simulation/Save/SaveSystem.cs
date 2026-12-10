@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 18;
+        public const int CurrentVersion = 19;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -299,6 +299,25 @@ namespace FrogTerrarium.Simulation
                 w.Write(m.ShowUntil);
                 w.Write(m.NextShowAt);
                 w.Write(m.SpeciesSeen);
+
+                // Version 19: story mode.
+                var st = world.Story;
+                w.Write(st != null);
+                if (st != null)
+                {
+                    w.Write(st.Chapter);
+                    w.Write(st.Beat);
+                    w.Write(st.Ended);
+                    w.Write(st.PipId);
+                    w.Write(st.MateId);
+                    w.Write(st.BaseVisitors);
+                    w.Write(st.BaseContracts);
+                    w.Write(st.BaseResearch);
+                    w.Write(st.Held);
+                    w.Write(st.Rival);
+                    w.Write((byte)st.Marks.Length);
+                    w.Write(st.Marks);
+                }
             }
         }
 
@@ -340,6 +359,7 @@ namespace FrogTerrarium.Simulation
                         case 16: return ReadV16(r);
                         case 17: return ReadV17(r);
                         case 18: return ReadV18(r);
+                        case 19: return ReadV19(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -626,6 +646,35 @@ namespace FrogTerrarium.Simulation
             m.NextShowAt = r.ReadDouble();
             m.SpeciesSeen = r.ReadUInt32();
             if (double.IsNaN(m.ShowUntil) || double.IsNaN(m.NextShowAt)) throw new SaveFormatException("Damaged save: bad show times.");
+            return world;
+        }
+
+        /// <summary>Version 19: everything in version 18, then story mode.</summary>
+        private static World ReadV19(BinaryReader r)
+        {
+            var world = ReadV18(r);
+            if (!r.ReadBoolean()) return world;
+            var st = new StoryState
+            {
+                Chapter = r.ReadByte(),
+                Beat = r.ReadByte(),
+                Ended = r.ReadBoolean(),
+                PipId = r.ReadInt32(),
+                MateId = r.ReadInt32(),
+                BaseVisitors = r.ReadInt64(),
+                BaseContracts = r.ReadDouble(),
+                BaseResearch = r.ReadInt32(),
+                Held = r.ReadSingle(),
+                Rival = r.ReadSingle(),
+            };
+            int marks = r.ReadByte();
+            byte[] values = r.ReadBytes(marks);
+            if (values.Length != marks) throw new EndOfStreamException();
+            for (int k = 0; k < marks && k < st.Marks.Length; k++) st.Marks[k] = values[k];
+            bool badPlace = !st.Ended && Story.BeatOf(st.Chapter, st.Beat) == null;
+            if (badPlace || double.IsNaN(st.BaseContracts) || float.IsNaN(st.Held) || float.IsNaN(st.Rival))
+                throw new SaveFormatException("Damaged save: bad story progress.");
+            world.Story = st;
             return world;
         }
 

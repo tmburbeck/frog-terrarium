@@ -344,6 +344,43 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator StoryAndTips_DrawInTheGame()
+        {
+            // Phase 6 part 4: the story starts from the runner, its chapter card and story panel draw,
+            // a choice is answered, the top bar buttons can be spotlighted, and tips and the ? list draw.
+            var boot = Boot(4, 10);
+            yield return null;
+            boot.Runner.StartStory(42);
+            var world = boot.Runner.Sim.World;
+            Assert.IsNotNull(world.Story);
+            Assert.AreEqual(2, world.FrogCount());
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Story.Current.Card);
+            Assert.IsTrue(Story.Continue(world));
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(boot.Hud.TryGetAnchor("panel:story", out _), "the story panel is drawn");
+            Assert.IsTrue(boot.Hud.TryGetAnchor("build", out _), "the Build button can be spotlighted");
+            Assert.IsTrue(boot.Hud.TryGetAnchor("money", out _), "the Money button can be spotlighted");
+            for (int guard = 0; guard < 40 && world.Story.Current.Id != "partner"; guard++) Story.Finish(world);
+            Assert.AreEqual("partner", world.Story.Current.Id);
+            Assert.IsTrue(world.Economy.Enabled);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsNotEmpty(Story.Choose(world, 1));
+            boot.Hud.StartGuide("research");
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsNotNull(boot.Hud.ActiveGuide);
+            boot.Hud.OpenMoneyMenu(true);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.AreEqual(1, boot.Hud.ActiveGuideStep, "opening Money moves the tip on");
+            boot.Hud.OpenMoneyMenu(false);
+            boot.Hud.OpenHelp(true);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenHelp(false);
+            yield return null;
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator HealthScreenAndSmartDevices_WorkInTheGame()
         {
             // Phase 3 part 4: the tank health screen, a smart controller, and the device inspector for

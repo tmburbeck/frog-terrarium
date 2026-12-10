@@ -254,7 +254,7 @@ namespace FrogTerrarium.Game
         private static bool _loaded;
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f;
-        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _backWall = true;
+        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _backWall = true, _tips = true;
         private static int _room;
 
         public const float MinUiScale = 0.75f, MaxUiScale = 2f;
@@ -280,6 +280,9 @@ namespace FrogTerrarium.Game
 
         /// <summary>The camera keeps what it looks at sharp and blurs things nearer or further away, like a close-up photo.</summary>
         public static bool DepthOfField { get { Load(); return _depthOfField; } set => _depthOfField = value; }
+
+        /// <summary>Show the mini tutorials (spotlight tips) when something new unlocks.</summary>
+        public static bool Tips { get { Load(); return _tips; } set => _tips = value; }
 
         /// <summary>
         /// The room seen through the glass: 0 Automatic (the frog shop in money mode, a living room
@@ -313,6 +316,7 @@ namespace FrogTerrarium.Game
             _colourBlind = PlayerPrefs.GetInt(Prefix + "ColourBlind", 0) != 0;
             _highContrast = PlayerPrefs.GetInt(Prefix + "HighContrast", 0) != 0;
             _depthOfField = PlayerPrefs.GetInt(Prefix + "DepthOfField", 1) != 0;
+            _tips = PlayerPrefs.GetInt(Prefix + "Tips", 1) != 0;
             _room = Math.Max(0, Math.Min(RoomNames.Length - 1, PlayerPrefs.GetInt(Prefix + "Room", 0)));
             _decorations = PlayerPrefs.GetInt(Prefix + "Decorations", 1) != 0;
             _backWall = PlayerPrefs.GetInt(Prefix + "BackWall", 1) != 0;
@@ -334,6 +338,7 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetInt(Prefix + "ColourBlind", _colourBlind ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "HighContrast", _highContrast ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "DepthOfField", _depthOfField ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "Tips", _tips ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "Room", _room);
             PlayerPrefs.SetInt(Prefix + "Decorations", _decorations ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "BackWall", _backWall ? 1 : 0);
@@ -350,6 +355,7 @@ namespace FrogTerrarium.Game
             _uiScale = _orbitSpeed = _zoomSpeed = _panSpeed = 1f;
             _invertY = _colourBlind = _highContrast = false;
             _depthOfField = true;
+            _tips = true;
             _room = 0;
             _decorations = _backWall = true;
             _volume = DefaultVolume;

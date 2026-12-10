@@ -79,6 +79,15 @@ namespace FrogTerrarium.Game
             LastMessage = "Scenario: " + info.Name;
         }
 
+        /// <summary>Starts story mode as a new game: Uncle Ferris's shop, and Pip in its jar.</summary>
+        public void StartStory(ulong storySeed)
+        {
+            var world = Story.Start(storySeed);
+            Sim = SimulationFactory.CreateDefault(world);
+            Sim.TimeScale = 1f;
+            LastMessage = "Story: chapter 1, " + Story.Chapters[0].Title;
+        }
+
         public void QuickSave()
         {
             try

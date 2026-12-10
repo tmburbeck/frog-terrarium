@@ -27,11 +27,12 @@ namespace FrogTerrarium.Game
         private bool DrawNewGameTabs()
         {
             GUILayout.BeginHorizontal();
-            if (GUILayout.Toggle(!_scenarioTab, "Free game", GUI.skin.button, GUILayout.Width(140f))) _scenarioTab = false;
-            if (GUILayout.Toggle(_scenarioTab, "Scenarios", GUI.skin.button, GUILayout.Width(140f))) _scenarioTab = true;
+            if (GUILayout.Toggle(_storyTab, "Story", GUI.skin.button, GUILayout.Width(140f))) { _storyTab = true; _scenarioTab = false; }
+            if (GUILayout.Toggle(!_scenarioTab && !_storyTab, "Free game", GUI.skin.button, GUILayout.Width(140f))) { _scenarioTab = false; _storyTab = false; }
+            if (GUILayout.Toggle(_scenarioTab, "Scenarios", GUI.skin.button, GUILayout.Width(140f))) { _scenarioTab = true; _storyTab = false; }
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
-            return _scenarioTab;
+            return _scenarioTab || _storyTab;
         }
 
         private void DrawScenarioPicker()

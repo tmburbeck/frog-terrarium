@@ -47,7 +47,13 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(54f, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             GUILayout.Label("New game", _headerStyle);
-            if (DrawNewGameTabs())
+            if (DrawNewGameTabs() && _storyTab)
+            {
+                DrawStoryPicker();
+                GUILayout.EndArea();
+                return;
+            }
+            if (_scenarioTab)
             {
                 DrawScenarioPicker();
                 GUILayout.FlexibleSpace();

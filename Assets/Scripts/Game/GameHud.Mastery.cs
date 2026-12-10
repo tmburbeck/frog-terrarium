@@ -50,6 +50,7 @@ namespace FrogTerrarium.Game
             const float pw = 1120f;
             float ph = Mathf.Min(700f, h - 120f);
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(54f, (h - ph) * 0.5f - 30f), pw, ph));
+            AnchorRect("panel:mastery", r);
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
 
             GUILayout.BeginHorizontal();
