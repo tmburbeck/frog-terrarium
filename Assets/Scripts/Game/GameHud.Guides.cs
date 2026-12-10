@@ -44,7 +44,9 @@ namespace FrogTerrarium.Game
         /// <summary>Remembers a rectangle on screen (in HUD units) under a name.</summary>
         private void AnchorRect(string id, Rect r)
         {
-            if (Event.current.type != EventType.Repaint) return;
+            // Panels know their rectangle before layout, so Layout counts too (some test runs never repaint).
+            var e = Event.current.type;
+            if (e != EventType.Repaint && e != EventType.Layout) return;
             _anchors[id] = r;
             _anchorFrames[id] = Time.frameCount;
         }

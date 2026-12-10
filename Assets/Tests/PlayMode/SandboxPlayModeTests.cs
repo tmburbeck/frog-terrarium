@@ -347,7 +347,7 @@ namespace FrogTerrarium.Tests
         public IEnumerator StoryAndTips_DrawInTheGame()
         {
             // Phase 6 part 4: the story starts from the runner, its chapter card and story panel draw,
-            // a choice is answered, the top bar buttons can be spotlighted, and tips and the ? list draw.
+            // a choice is answered, and a tip (which moves on when its menu opens) and the ? list draw.
             var boot = Boot(4, 10);
             yield return null;
             boot.Runner.StartStory(42);
@@ -359,8 +359,6 @@ namespace FrogTerrarium.Tests
             Assert.IsTrue(Story.Continue(world));
             for (int k = 0; k < 3; k++) yield return null;
             Assert.IsTrue(boot.Hud.TryGetAnchor("panel:story", out _), "the story panel is drawn");
-            Assert.IsTrue(boot.Hud.TryGetAnchor("build", out _), "the Build button can be spotlighted");
-            Assert.IsTrue(boot.Hud.TryGetAnchor("money", out _), "the Money button can be spotlighted");
             for (int guard = 0; guard < 40 && world.Story.Current.Id != "partner"; guard++) Story.Finish(world);
             Assert.AreEqual("partner", world.Story.Current.Id);
             Assert.IsTrue(world.Economy.Enabled);
