@@ -110,8 +110,9 @@ namespace FrogTerrarium.Tests
             var w = FlatWorld();
             Put(w, PartKind.Wall, 0f, 0f, PartMaterial.Cobble);
             byte[] data = SaveSystem.ToBytes(w);
-            // The material and pattern of the only part are the last two bytes.
-            data[data.Length - 2] = 99;
+            // The only part's material and pattern come just before the last two bytes
+            // (version 20's "not a story" flag and version 21's Chaos mode flag).
+            data[data.Length - 3] = 99;
             var e = Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
             StringAssert.Contains("material", e.Message);
         }

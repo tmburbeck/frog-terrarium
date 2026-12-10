@@ -196,6 +196,10 @@ namespace FrogTerrarium.Game
             foreach (var reg in world.Registered) GUILayout.Label("• " + reg.Name, _smallStyle);
             GUILayout.Space(6f);
             GUILayout.Label("Requests finished: " + world.Requests.Completed + ".   Tank build: " + world.Build.Badge + ".", _smallStyle);
+            var story = world.Story;
+            if (story != null && story.Marks[Story.MarkFair] != 0)
+                GUILayout.Label(story.Marks[Story.MarkFair] == 1 ? "Gold trophy, regional Frog Fair" : "Silver trophy, regional Frog Fair", _labelStyle);
+            if (world.Chaos) GUILayout.Label("Chaos mode is on.", _smallStyle);
         }
 
         private void DrawStars(World world)

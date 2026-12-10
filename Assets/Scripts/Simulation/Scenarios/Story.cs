@@ -28,6 +28,22 @@ namespace FrogTerrarium.Simulation
         Hybrids = 9,
         /// <summary>Register this many new species in all.</summary>
         Registered = 10,
+        /// <summary>Have at least this many building and decoration parts.</summary>
+        Decorations = 11,
+        /// <summary>Have grown frogs of at least this many species.</summary>
+        Species = 12,
+        /// <summary>Have at least this many playground, band or rec room pieces.</summary>
+        PlayPieces = 13,
+        /// <summary>Put on a show since the beat started.</summary>
+        Show = 14,
+        /// <summary>Take a keystone in the Mastery tree.</summary>
+        Keystone = 15,
+        /// <summary>Every escaped frog is back in the tank.</summary>
+        AllHome = 16,
+        /// <summary>Every device is switched on again.</summary>
+        PowerBack = 17,
+        /// <summary>Place a smart controller.</summary>
+        Controller = 18,
     }
 
     /// <summary>One thing a story beat asks for.</summary>
@@ -56,6 +72,14 @@ namespace FrogTerrarium.Simulation
                 case StoryGoalKind.Mutations: return "Find " + n + " different mutations";
                 case StoryGoalKind.Hybrids: return n == 1 ? "Breed a hybrid" : "Breed " + n + " different hybrids";
                 case StoryGoalKind.Registered: return n == 1 ? "Register a new species" : "Register " + n + " new species";
+                case StoryGoalKind.Decorations: return "Place " + n + " building and decoration parts";
+                case StoryGoalKind.Species: return "Keep " + n + " different species";
+                case StoryGoalKind.PlayPieces: return "Have " + n + " playground, band or games pieces";
+                case StoryGoalKind.Show: return "Put on a show";
+                case StoryGoalKind.Keystone: return "Take a keystone in Mastery";
+                case StoryGoalKind.AllHome: return "Bring every escaped frog back";
+                case StoryGoalKind.PowerBack: return "Switch every device back on";
+                case StoryGoalKind.Controller: return "Place a smart controller";
                 default: return Kind.ToString();
             }
         }
@@ -85,6 +109,9 @@ namespace FrogTerrarium.Simulation
         public string Hint = "";
         /// <summary>Said when the beat is done (on the news line).</summary>
         public string Praise = "";
+        /// <summary>Only played when story mark <see cref="OnlyMark"/> is <see cref="OnlyValue"/> (-1: always).</summary>
+        public int OnlyMark = -1;
+        public byte OnlyValue;
     }
 
     public sealed class StoryChapter
@@ -112,6 +139,10 @@ namespace FrogTerrarium.Simulation
         public float Held;
         /// <summary>Sheen Pets' visitors during the rival beat.</summary>
         public float Rival;
+        /// <summary>Simulation time when the beat started (saved from version 21).</summary>
+        public double BaseTime;
+        /// <summary>Your Frog Fair score (saved from version 21).</summary>
+        public int Score;
         /// <summary>Story choices, 0 = not made yet, else option + 1. See <see cref="Story.MarkRival"/> and <see cref="Story.MarkLineage"/>.</summary>
         public readonly byte[] Marks = new byte[MarkCount];
 
@@ -125,18 +156,24 @@ namespace FrogTerrarium.Simulation
         public bool Active => !Ended;
         /// <summary>The Mastery tree opens at the end of chapter 2.</summary>
         public bool MasteryOpen => Ended || Chapter > 2;
+        /// <summary>Keystones open in chapter 4, the Frog Fair.</summary>
+        public bool KeystonesOpen => Ended || Chapter >= 4;
 
         public void Note(TutorialEvent e) => Events |= e;
     }
 
     /// <summary>
     /// Story mode (Phase 6, part 4): "You inherit a failing frog shop." Chapters are chains of
-    /// beats built on the systems that already exist. Chapters 1 to 3 are written; 4 and 5 come later.
+    /// beats built on the systems that already exist. Chapters 1 to 5 are written; the epilogue points at Alternative reality, which comes later.
     /// </summary>
     public static class Story
     {
         public const string Mo = "Mo", Brett = "Brett Sheen", Vell = "Ms. Vell", Narrator = "";
-        public const int MarkRival = 0, MarkLineage = 1;
+        public const int MarkRival = 0, MarkLineage = 1, MarkSabotage = 2, MarkFair = 3, MarkEnding = 4;
+        /// <summary>Sheen Pets' score at the Frog Fair, and less if Brett was reported.</summary>
+        public const int BrettScore = 21, BrettReported = 6;
+        public const int FairMastery = 6, StormEscapes = 3;
+        public const float StormCooling = 4f;
         public const float RivalStart = 20f, RivalStartFriend = 12f, RivalPerMinute = 0.5f;
         public const int ToothedClutch = 6;
         public const float PartnerMoney = 150f, VellMoney = 400f;
@@ -283,7 +320,130 @@ namespace FrogTerrarium.Simulation
                         Id = "end3", Card = true,
                         Text = "A species of our own. People will come from three towns over for this.\n\n"
                             + "Oh, and look at this: a flyer for the regional Frog Fair. Judges, trophies, Brett Sheen in a shiny suit... "
-                            + "That's a story for another day.\n\nTo be continued. Your tank keeps going as a normal game.",
+                            + "I think we're going.",
+                    },
+                },
+            },
+            new StoryChapter
+            {
+                Number = 4, Title = "The Frog Fair",
+                Beats = new[]
+                {
+                    new StoryBeat
+                    {
+                        Id = "fair", Card = true, Speaker = Narrator,
+                        Text = "The regional Frog Fair is in three weeks. The judges don't care how big a tank is: they score looks, fun and originality.\n\n"
+                            + "The entry list is pinned up at the town hall. Right under your name: SHEEN PETS (PLATINUM SPONSOR).",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "tip", Card = true, Speaker = Brett, OnlyMark = MarkRival, OnlyValue = 1,
+                        Text = "Psst. Partner. Between you and me, the head judge goes weak at the knees for a tank with a show on. "
+                            + "And a bit of character. Don't tell anyone I told you. Especially not me.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "sabotage", Speaker = Mo, OnlyMark = MarkRival, OnlyValue = 2,
+                        Text = "Somebody left the back door open last night, and there are Sheen Pets crickets all over the floor. "
+                            + "Brett was seen leaving with an empty box and a very big grin.",
+                        Choice = new StoryChoice
+                        {
+                            Mark = MarkSabotage,
+                            Options = new[] { "Report him to the judges", "Beat him fair and square" },
+                            Hints = new[] { "Sheen Pets loses points at the fair. Brett will not forget it.", "+5 reputation. The town loves a good sport." },
+                        },
+                    },
+                    new StoryBeat
+                    {
+                        Id = "looks", Text = "Looks first. The judges want a tank that's lovely to stand in front of: plenty of decoration and more than one kind of frog.",
+                        Goals = new[] { G(StoryGoalKind.Decorations, 12f), G(StoryGoalKind.Species, 2f) },
+                        Hint = "Plants, rocks, logs and walls all count. Buy a new species in the Money menu.", Praise = "Gorgeous. Even the crickets look impressed.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "fun", Text = "Now fun. A fair tank has things going on. Give the frogs a few rides and put on a show for the town.",
+                        Goals = new[] { G(StoryGoalKind.PlayPieces, 2f), G(StoryGoalKind.Show) },
+                        Hint = "Playground pieces need the Frog playground research. The Show button is in Requests.", Praise = "The crowd went wild. Well, three people clapped.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "keystone", Text = "Last, originality. Ferris's old notebook has a few more pages about Mastery: here are some points. "
+                            + "Put five into one school and its keystone opens. Pick the one that says who this tank is.",
+                        Goals = new[] { G(StoryGoalKind.Keystone) },
+                        Hint = "Open Mastery at the top. Keystones are the big nodes at the end of each school.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "toothed4", Card = true, OnlyMark = MarkLineage, OnlyValue = 1,
+                        Text = "Fair morning. The judges stop dead at our tank. One of them drops her clipboard.\n\n\"Are those... teeth?\" "
+                            + "Our founding lineage is the talk of the fair. That's originality points in the bag.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "vell4", Card = true, Speaker = Vell, OnlyMark = MarkLineage, OnlyValue = 2,
+                        Text = "Fair morning. Two stalls down, Ms. Vell is showing a tank of toothed frogs under a sign that says THE VELL COLLECTION.\n\n"
+                            + "\"Lovely to see you again. Do you like my frogs? I bred them myself.\" She did not breed them herself.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "judging", Card = true, Speaker = Narrator,
+                        Text = "The judges walk the hall, scribbling. Then the head judge taps the microphone.\n\n{fair}",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "end4", Card = true,
+                        Text = "{trophy}\n\nOn the way home the sky goes a strange colour. Ferris used to say storms in this town come all at once. Let's check the windows.",
+                    },
+                },
+            },
+            new StoryChapter
+            {
+                Number = 5, Title = "Breakout",
+                Beats = new[]
+                {
+                    new StoryBeat
+                    {
+                        Id = "storm", Card = true, Speaker = Narrator,
+                        Text = "Midnight. Thunder. The lights flicker once, twice, and go out.\n\n"
+                            + "In the dark, the heaters go cold, the misters stop, and the lid rattles in the wind. Somewhere on the shop floor, something goes \"ribbit\".",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "roundup", Text = "The power's back but the shop's a mess! Some of them got out. Round them up, then get every device running again.",
+                        Goals = new[] { G(StoryGoalKind.AllHome), G(StoryGoalKind.PowerBack) },
+                        Hint = "Escaped frogs show at the top with a Bring back button. Click a device to switch it on.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "recover", Text = "They're cold and frightened. Let's get the tank comfortable again.",
+                        Goals = new[] { G(StoryGoalKind.HealthFor, 60f, 2f) },
+                        Hint = "The Health screen says what's wrong. Warmth and water first.", Praise = "Everyone's calm again. Mostly.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "automate", Text = "Never again. Ferris always meant to buy a smart controller: it runs the heaters, misters and lights by itself and keeps the tank steady. Let's finally get one.",
+                        Goals = new[] { G(StoryGoalKind.Controller) },
+                        Hint = "Research Automation, then Smart controller, in the Money menu. Then place it from Build.",
+                    },
+                    new StoryBeat
+                    {
+                        Id = "lid", Text = "You know... during the storm, with the lid off, they had the time of their lives. Hopping on the counter, riding the till. "
+                            + "We could keep things tidy. Or we could let them run a little wild.",
+                        Choice = new StoryChoice
+                        {
+                            Mark = MarkEnding,
+                            Options = new[] { "Restore order", "Let it ride (Chaos mode)" },
+                            Hints = new[] { "Everything stays calm. You can still turn on Chaos mode later in the Money menu.",
+                                "Chaos mode: twice the events, three times the mutations, more escapes, and events pay double." },
+                        },
+                    },
+                    new StoryBeat
+                    {
+                        Id = "epilogue", Card = true, Speaker = Narrator,
+                        Text = "Weeks later. The shop is full, the bank letters have stopped, and there's a trophy on the counter where the pickle jar used to be.\n\n"
+                            + "You lean in to say goodnight to {pip}. {pip} turns, slowly, and looks straight at you. Then it winks.\n\n"
+                            + "Mo: \"Did that frog just... wink?\"\n\nThe end, for now. Something is changing in the frogs: Alternative reality comes in a future update. "
+                            + "Your shop carries on as an open game, with everything you've built.",
                     },
                 },
             },
@@ -317,7 +477,58 @@ namespace FrogTerrarium.Simulation
         {
             var s = world.Story;
             if (s == null || string.IsNullOrEmpty(text)) return text ?? "";
-            return text.Replace("{pip}", SpeciesCatalog.FrogName(s.PipId)).Replace("{mate}", SpeciesCatalog.FrogName(s.MateId));
+            text = text.Replace("{pip}", SpeciesCatalog.FrogName(s.PipId)).Replace("{mate}", SpeciesCatalog.FrogName(s.MateId));
+            if (text.Contains("{fair}")) text = text.Replace("{fair}", FairText(world));
+            if (text.Contains("{trophy}")) text = text.Replace("{trophy}", s.Marks[MarkFair] == 1
+                ? "A gold trophy! Ferris's shop, champion of the regional Frog Fair. It's going right on the counter."
+                : "Second place and a silver trophy. Not bad for a shop that was a pickle jar a few months ago. Next year, Brett.");
+            return text;
+        }
+
+        /// <summary>The fair's three scores (0 to 10 each), from the tank as it is.</summary>
+        public static void FairScores(World world, out int looks, out int fun, out int original)
+        {
+            var s = world.Story;
+            looks = Math.Min(10, world.Parts.Count / 2 + Scenarios.SpeciesCount(world));
+            fun = Math.Min(10, world.Parts.PlayPieces.Count * 2 + (s != null && world.Moments.ShowUntil > 0 ? 3 : 0) + world.Moments.Stars(world).Count);
+            original = Math.Min(10, TankBuild.Bits(world.DiscoveredMutations) + TankBuild.Bits(world.DiscoveredHybrids) + 2 * world.Registered.Count
+                + (HasKeystone(world) ? 2 : 0) + (s != null && s.Marks[MarkLineage] == 1 ? 3 : 0));
+        }
+
+        public static int BrettFinal(World world)
+        {
+            var s = world.Story;
+            return BrettScore - (s != null && s.Marks[MarkSabotage] == 1 ? BrettReported : 0);
+        }
+
+        /// <summary>What the head judge says, with the scores kept when judging started.</summary>
+        public static string FairText(World world)
+        {
+            var s = world.Story;
+            FairScores(world, out int looks, out int fun, out int original);
+            string brett = s.Marks[MarkSabotage] == 1 ? " (after a " + BrettReported + "-point penalty for \"cricket-related misconduct\")" : "";
+            string vell = s.Marks[MarkLineage] == 2 ? " The Vell Collection gets a special mention, which Ms. Vell accepts without blinking." : "";
+            return "\"Looks " + looks + ", fun " + fun + ", originality " + original + ": " + s.Score + " points for Ferris's frog shop. "
+                + "Sheen Pets: " + BrettFinal(world) + brett + ".\"" + vell + "\n\n"
+                + (s.Marks[MarkFair] == 1 ? "\"The gold trophy goes to... Ferris's frog shop!\"" : "\"The gold trophy goes to... Sheen Pets. Silver to Ferris's frog shop!\"");
+        }
+
+        public static bool HasKeystone(World world)
+        {
+            foreach (var n in TankBuild.All) if (n.Keystone && world.Build.Has(n.Index)) return true;
+            return false;
+        }
+
+        public static bool AllDevicesOn(World world)
+        {
+            foreach (var d in world.Devices.All) if (!d.Enabled) return false;
+            return true;
+        }
+
+        public static bool HasController(World world)
+        {
+            foreach (var d in world.Devices.All) if (d.Kind == DeviceKind.Controller) return true;
+            return false;
         }
 
         public static float Target(StoryGoal g) => g.Kind == StoryGoalKind.HealthFor ? g.Minutes : g.Kind == StoryGoalKind.BeatRival ? 1f : g.Amount;
@@ -341,6 +552,14 @@ namespace FrogTerrarium.Simulation
                 case StoryGoalKind.Mutations: return TankBuild.Bits(world.DiscoveredMutations);
                 case StoryGoalKind.Hybrids: return TankBuild.Bits(world.DiscoveredHybrids);
                 case StoryGoalKind.Registered: return world.Registered.Count;
+                case StoryGoalKind.Decorations: return world.Parts.Count;
+                case StoryGoalKind.Species: return Scenarios.SpeciesCount(world);
+                case StoryGoalKind.PlayPieces: return world.Parts.PlayPieces.Count;
+                case StoryGoalKind.Show: return world.Moments.ShowUntil > s.BaseTime ? 1f : 0f;
+                case StoryGoalKind.Keystone: return HasKeystone(world) ? 1f : 0f;
+                case StoryGoalKind.AllHome: return world.Escaped.Count == 0 ? 1f : 0f;
+                case StoryGoalKind.PowerBack: return AllDevicesOn(world) ? 1f : 0f;
+                case StoryGoalKind.Controller: return HasController(world) ? 1f : 0f;
                 default: return 0f;
             }
         }
@@ -351,7 +570,8 @@ namespace FrogTerrarium.Simulation
         public static string Describe(World world, StoryGoal g)
         {
             string text = g.Describe();
-            if (g.Kind == StoryGoalKind.Step || g.Kind == StoryGoalKind.Contract) return text;
+            if (Target(g) <= 1f && g.Kind != StoryGoalKind.Toothed && g.Kind != StoryGoalKind.Mutations && g.Kind != StoryGoalKind.Visitors
+                && g.Kind != StoryGoalKind.BeatRival && g.Kind != StoryGoalKind.HealthFor) return text;
             var s = world.Story;
             if (g.Kind == StoryGoalKind.BeatRival && s != null)
                 return text + " (you " + (world.Economy.Visitors - s.BaseVisitors) + ", Sheen Pets " + (int)s.Rival + ")";
@@ -444,6 +664,18 @@ namespace FrogTerrarium.Simulation
                         said = "Ms. Vell pays " + Economy.Format(VellMoney) + " in crisp notes and leaves with " + sold + " toothed frogs. \"We'll meet again.\"";
                     }
                     break;
+                case "sabotage":
+                    if (option == 0) said = "The judges take a very serious note. Brett takes a very long look at you.";
+                    else
+                    {
+                        eco.Reputation = Math.Min(100f, eco.Reputation + 5f);
+                        said = "You sweep up the crickets and say nothing. Word gets round anyway. (+5 reputation)";
+                    }
+                    break;
+                case "lid":
+                    world.Chaos = option == 1;
+                    said = option == 1 ? "Chaos mode is on. The frogs seem delighted. Mo seems worried." : "The lid goes back on. Calm, tidy, sensible. The frogs look a little disappointed.";
+                    break;
             }
             Finish(world);
             if (said.Length > 0) world.Announce(said);
@@ -477,14 +709,38 @@ namespace FrogTerrarium.Simulation
                     break;
             }
             if (beat.Praise.Length > 0) world.Announce(Fill(world, beat.Praise));
+            if (Advance(s)) StartBeat(world);
+        }
+
+        /// <summary>Moves to the next beat or chapter. False once the story is over.</summary>
+        private static bool Advance(StoryState s)
+        {
             s.Beat++;
-            if (s.Beat >= s.ChapterInfo.Beats.Length)
+            if (s.Beat < s.ChapterInfo.Beats.Length) return true;
+            s.Chapter++;
+            s.Beat = 0;
+            if (ChapterOf(s.Chapter) != null) return true;
+            s.Ended = true;
+            return false;
+        }
+
+        /// <summary>The storm: every device goes off, the tank cools, and a few frogs get out (never Pip).</summary>
+        public static int Storm(World world)
+        {
+            var s = world.Story;
+            foreach (var d in world.Devices.All) d.Enabled = false;
+            var env = world.Environment;
+            for (int k = 0; k < env.Temperature.Length; k++) env.Temperature[k] -= StormCooling;
+            var a = world.Agents;
+            int out_ = 0;
+            for (int i = a.Count - 1; i >= 0 && out_ < StormEscapes; i--)
             {
-                s.Chapter++;
-                s.Beat = 0;
-                if (ChapterOf(s.Chapter) == null) { s.Ended = true; return; }
+                if (!a.IsLandFrog(i) || a.Id[i] == s.PipId) continue;
+                world.Escape(i, "the storm");
+                a.RemoveAt(i);
+                out_++;
             }
-            StartBeat(world);
+            return out_;
         }
 
         /// <summary>Starts the current beat: goals count from now, and its before-effects happen.</summary>
@@ -496,12 +752,31 @@ namespace FrogTerrarium.Simulation
             s.BaseContracts = eco.EarnedContracts;
             s.BaseResearch = TankBuild.Bits(eco.Researched);
             s.Held = 0f;
+            s.BaseTime = world.SimTime;
             s.Events = TutorialEvent.None;
             s.Counted = false;
             var beat = s.Current;
+            // Beats that belong to the other answer of an earlier choice are passed over.
+            while (beat != null && beat.OnlyMark >= 0 && s.Marks[beat.OnlyMark] != beat.OnlyValue)
+            {
+                if (!Advance(s)) return;
+                beat = s.Current;
+            }
             if (beat == null) return;
             switch (beat.Id)
             {
+                case "keystone":
+                    long need = TankBuild.XpToReach(FairMastery) - world.Build.Xp;
+                    if (need > 0) world.Build.AddXp(world, need);
+                    break;
+                case "judging":
+                    FairScores(world, out int looks, out int fun, out int original);
+                    s.Score = looks + fun + original;
+                    s.Marks[MarkFair] = (byte)(s.Score >= BrettFinal(world) ? 1 : 2);
+                    break;
+                case "roundup":
+                    Storm(world);
+                    break;
                 case "open":
                     if (!eco.Enabled) eco.StartMoneyMode();
                     break;

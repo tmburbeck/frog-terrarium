@@ -397,7 +397,7 @@ namespace FrogTerrarium.Simulation
             ChoiceTimer -= dt;
             if (ChoiceTimer > 0f) return;
             var rng = world.Random.Get("Moments");
-            ChoiceTimer = rng.Range(ChoiceEveryMin, ChoiceEveryMax);
+            ChoiceTimer = rng.Range(ChoiceEveryMin, ChoiceEveryMax) * (world.Chaos ? 0.5f : 1f); // Chaos mode: twice as often
             var kinds = new List<ChoiceKind> { ChoiceKind.RivalSpy, ChoiceKind.PowerFlicker, ChoiceKind.TappingKid, ChoiceKind.WrongDelivery };
             if (world.FrogCount() < world.FrogLimit) kinds.Add(ChoiceKind.StrayFrog);
             if (Stars(world).Count > 0) kinds.Add(ChoiceKind.Journalist);
@@ -420,6 +420,7 @@ namespace FrogTerrarium.Simulation
             Marks[(int)c.Kind * 2 + option]++;
             var eco = world.Economy;
             var rng = world.Random.Get("Moments");
+            float pay = world.Chaos ? 2f : 1f; // Chaos mode: events pay double
             switch (c.Kind)
             {
                 case ChoiceKind.StrayFrog:
@@ -441,9 +442,9 @@ namespace FrogTerrarium.Simulation
                     }
                 case ChoiceKind.RivalSpy:
                     if (option == 0) { Reputation(world, 2f); return "Your regulars cheer as the spy leaves. (+2 reputation)"; }
-                    eco.Earn(SpyPoster);
+                    eco.Earn(SpyPoster * pay);
                     Reputation(world, -3f);
-                    return "They bought a poster and then posted a sneaky review. (+" + Economy.Format(SpyPoster) + ", -3 reputation)";
+                    return "They bought a poster and then posted a sneaky review. (+" + Economy.Format(SpyPoster * pay) + ", -3 reputation)";
                 case ChoiceKind.PowerFlicker:
                     if (option == 0)
                     {
@@ -456,10 +457,10 @@ namespace FrogTerrarium.Simulation
                     return "The power went out for a while and the tank cooled by 3 °C. The heaters will catch up.";
                 case ChoiceKind.TappingKid:
                     if (option == 1) { Reputation(world, 1f); return "The kid waves goodbye. (+1 reputation)"; }
-                    eco.Earn(KidTip);
+                    eco.Earn(KidTip * pay);
                     var a = world.Agents;
                     for (int i = 0; i < a.Count; i++) if (a.IsLandFrog(i)) a.Stress[i] = Math.Min(1f, a.Stress[i] + 0.1f);
-                    return "The family tipped " + Economy.Format(KidTip) + ", but the frogs are a bit rattled.";
+                    return "The family tipped " + Economy.Format(KidTip * pay) + ", but the frogs are a bit rattled.";
                 case ChoiceKind.WrongDelivery:
                     if (option == 1) { Reputation(world, 2f); return "The other shop is very grateful. (+2 reputation)"; }
                     else

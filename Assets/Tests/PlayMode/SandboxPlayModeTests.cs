@@ -372,6 +372,18 @@ namespace FrogTerrarium.Tests
             for (int k = 0; k < 3; k++) yield return null;
             Assert.AreEqual(1, boot.Hud.ActiveGuideStep, "opening Money moves the tip on");
             boot.Hud.OpenMoneyMenu(false);
+            // Part 5: the storm and the last choice, through the game.
+            for (int guard = 0; guard < 60 && world.Story.Current != null && world.Story.Current.Id != "lid"; guard++)
+            {
+                if (world.Story.Current.Choice != null) Story.Choose(world, 1); else Story.Finish(world);
+            }
+            Assert.AreEqual("lid", world.Story.Current.Id);
+            for (int k = 0; k < 3; k++) yield return null;
+            Story.Choose(world, 1);
+            Assert.IsTrue(world.Chaos);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(Story.Continue(world));
+            Assert.IsTrue(world.Story.Ended);
             boot.Hud.OpenHelp(true);
             for (int k = 0; k < 3; k++) yield return null;
             boot.Hud.OpenHelp(false);

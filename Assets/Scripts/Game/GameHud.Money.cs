@@ -92,7 +92,8 @@ namespace FrogTerrarium.Game
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label("Money", _headerStyle);
 
-            GUI.enabled = !world.InScenario; // a scenario decides whether money counts
+            bool storyRunning = world.Story != null && world.Story.Active;
+            GUI.enabled = !world.InScenario && !storyRunning; // a scenario or the story decides whether money counts
             bool on = GUILayout.Toggle(eco.Enabled, " Money mode (off is the sandbox: everything free and unlocked)");
             GUI.enabled = true;
             if (on != eco.Enabled)
@@ -100,6 +101,10 @@ namespace FrogTerrarium.Game
                 if (on && eco.Money == 0 && eco.Visitors == 0 && eco.Researched == 0) eco.StartMoneyMode();
                 else eco.Enabled = on;
             }
+            GUI.enabled = !storyRunning; // the story's last choice can turn it on; after that it is yours
+            world.Chaos = GUILayout.Toggle(world.Chaos, " Chaos mode");
+            GUI.enabled = true;
+            if (world.Chaos) GUILayout.Label("Twice the events, three times the mutations, more escapes, and events pay double.", _smallStyle);
             _moneyScroll = GUILayout.BeginScrollView(_moneyScroll);
             if (!eco.Enabled)
             {

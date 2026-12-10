@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace FrogTerrarium.Tests
 {
-    /// <summary>Phase 6 part 4: story chapters 1 to 3 and the beginner mini tutorials.</summary>
+    /// <summary>Phase 6 parts 4 and 5: the story chapters, Chaos mode and the beginner mini tutorials.</summary>
     public class StoryTests
     {
         private static string BeatId(World w) => w.Story.Current?.Id ?? "(none)";
@@ -152,7 +152,7 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
-        public void Chapter3_EndsTheWrittenStory()
+        public void Chapter3_LeadsToTheFair()
         {
             var w = Story.Start(5);
             SkipTo(w, "lab");
@@ -164,10 +164,117 @@ namespace FrogTerrarium.Tests
             Story.Update(w, 1f);
             Assert.AreEqual("end3", BeatId(w));
             Story.Continue(w);
+            Assert.AreEqual(4, w.Story.Chapter);
+            Assert.AreEqual("fair", BeatId(w));
+            Assert.IsFalse(w.MutationBoost);
+        }
+
+        [Test]
+        public void EarlierChoices_PickTheFairBeats()
+        {
+            var friend = Story.Start(13);
+            SkipTo(friend, "partner");
+            Story.Choose(friend, 0);
+            SkipTo(friend, "fair");
+            Story.Continue(friend);
+            Assert.AreEqual("tip", BeatId(friend), "a partner gets Brett's tip");
+            Story.Continue(friend);
+            Assert.AreEqual("looks", BeatId(friend), "and no dirty trick");
+
+            var foe = Story.Start(14);
+            SkipTo(foe, "fair");
+            Story.Continue(foe);
+            Assert.AreEqual("sabotage", BeatId(foe), "turning Brett down brings the dirty trick");
+            Story.Choose(foe, 0);
+            Assert.AreEqual(1, foe.Story.Marks[Story.MarkSabotage]);
+            Assert.AreEqual(Story.BrettScore - Story.BrettReported, Story.BrettFinal(foe));
+            SkipTo(foe, "vell4");
+            Assert.AreEqual(2, foe.Story.Marks[Story.MarkLineage], "selling to Vell brings her to the fair");
+        }
+
+        [Test]
+        public void KeystonesWait_ThenTheFairGivesPoints()
+        {
+            var w = Story.Start(15);
+            SkipTo(w, "lab");
+            w.Build.AddXp(w, TankBuild.XpToReach(8));
+            for (int k = 0; k < 5; k++) Assert.IsTrue(w.Build.Take(w, k, out string why), why);
+            Assert.IsFalse(w.Build.Take(w, TankBuild.StarFrog, out string locked));
+            StringAssert.Contains("chapter 4", locked);
+            SkipTo(w, "keystone");
+            Assert.GreaterOrEqual(w.Build.Level, Story.FairMastery);
+            Assert.IsTrue(w.Build.Take(w, TankBuild.StarFrog, out string why2), why2);
+            Story.Update(w, 1f);
+            Assert.AreNotEqual("keystone", BeatId(w));
+        }
+
+        [Test]
+        public void Judging_ScoresTheTank_AgainstSheenPets()
+        {
+            var w = Story.Start(16);
+            SkipTo(w, "judging");
+            Assert.Greater(w.Story.Marks[Story.MarkFair], 0);
+            string said = Story.Fill(w, w.Story.Current.Text);
+            StringAssert.Contains("Sheen Pets: " + Story.BrettFinal(w), said);
+            StringAssert.Contains(w.Story.Score + " points", said);
+            Story.Continue(w);
+            Assert.AreEqual("end4", BeatId(w));
+            StringAssert.Contains(w.Story.Marks[Story.MarkFair] == 1 ? "gold" : "silver", Story.Fill(w, w.Story.Current.Text));
+        }
+
+        [Test]
+        public void Storm_TurnsEverythingOff_AndFrogsEscape_ButNeverPip()
+        {
+            var w = Story.Start(17);
+            SkipTo(w, "storm");
+            for (int k = 0; k < 4; k++) AddToothed(w); // Ms. Vell took some on the way
+            int frogs = w.FrogCount();
+            Story.Continue(w);
+            Assert.AreEqual("roundup", BeatId(w));
+            Assert.AreEqual(Story.StormEscapes, w.Escaped.Count);
+            Assert.AreEqual(frogs - Story.StormEscapes, w.FrogCount());
+            Assert.GreaterOrEqual(w.Agents.IndexOf(w.Story.PipId), 0);
+            foreach (var d in w.Devices.All) Assert.IsFalse(d.Enabled);
+            Story.Update(w, 1f);
+            Assert.AreEqual("roundup", BeatId(w));
+            w.BringBackEscapedFrogs();
+            foreach (var d in w.Devices.All) d.Enabled = true;
+            Story.Update(w, 1f);
+            Assert.AreEqual("recover", BeatId(w));
+        }
+
+        [Test]
+        public void LettingItRide_TurnsOnChaos_AndTheEpilogueEndsTheStory()
+        {
+            var w = Story.Start(18);
+            SkipTo(w, "automate");
+            w.Devices.Add(DeviceKind.Controller, 0f, 0f);
+            Story.Update(w, 1f);
+            Assert.AreEqual("lid", BeatId(w));
+            Story.Choose(w, 1);
+            Assert.IsTrue(w.Chaos);
+            Assert.AreEqual(2, w.Story.Marks[Story.MarkEnding]);
+            Assert.AreEqual("epilogue", BeatId(w));
+            StringAssert.Contains("wink", Story.Fill(w, w.Story.Current.Text));
+            Story.Continue(w);
             Assert.IsTrue(w.Story.Ended);
             Assert.IsNull(w.Story.Current);
-            Assert.IsFalse(w.MutationBoost);
-            Story.Update(w, 1f); // nothing left to do, and nothing breaks
+            Story.Update(w, 1f);
+        }
+
+        [Test]
+        public void Chaos_MakesChoicesComeTwiceAsOften_AndPayDouble()
+        {
+            var w = World.CreateStarterTank(19, 6, 30);
+            w.Economy.StartMoneyMode();
+            w.Chaos = true;
+            w.Moments.ChoiceTimer = 0.5f;
+            w.Moments.UpdateChoices(w, 1f);
+            Assert.LessOrEqual(w.Moments.ChoiceTimer, MomentBoard.ChoiceEveryMax * 0.5f);
+            double money = w.Economy.Money;
+            w.Moments.Pending = new Choice { Kind = ChoiceKind.TappingKid, Expires = 1000.0 };
+            w.Moments.Answer(w, 0);
+            Assert.AreEqual(money + MomentBoard.KidTip * 2, w.Economy.Money, 0.01);
         }
 
         [Test]
@@ -198,7 +305,12 @@ namespace FrogTerrarium.Tests
             SkipTo(w, "rival");
             w.Story.Rival = 33.5f;
             w.Story.Held = 12f;
+            w.Story.Score = 17;
+            w.Chaos = true;
             var back = SaveSystem.FromBytes(SaveSystem.ToBytes(w));
+            Assert.IsTrue(back.Chaos);
+            Assert.AreEqual(17, back.Story.Score);
+            Assert.AreEqual(w.Story.BaseTime, back.Story.BaseTime);
             Assert.IsNotNull(back.Story);
             Assert.AreEqual("rival", back.Story.Current.Id);
             Assert.AreEqual(w.Story.PipId, back.Story.PipId);

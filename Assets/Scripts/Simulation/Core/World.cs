@@ -257,6 +257,10 @@ namespace FrogTerrarium.Simulation
         /// <summary>Sandbox switch: makes new mutations 25 times more common, for trying them out. Saved.</summary>
         public bool MutationBoost { get; set; }
 
+        /// <summary>Chaos mode (story ending or the Money menu): twice the choice events, three times the
+        /// new mutations, more escapes, and events pay double. Saved from version 21.</summary>
+        public bool Chaos { get; set; }
+
         /// <summary>One bit per mutation the player has seen on a froglet in this tank. Saved.</summary>
         public ushort DiscoveredMutations { get; set; }
 
