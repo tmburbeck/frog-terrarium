@@ -73,7 +73,9 @@ spiral staircase and air tunnel, and chains. Part 2 (built): elevator, teleporte
 Walls, paths, fences, lights, bricks and small structures that lay out the land, so a tank can
 have roads, yards, terraces and ruins rather than only decorations (Tim, 2026-12-10). Built one
 small pull request at a time when Tim asks; the full list and build order are in the
-Development Plan.
+Development Plan. Built so far: materials (save v19), paths and drawing runs (v22), first-person
+build mode, and fences and gates (v23: picket, rail, iron railings, hedge and gate; wattle and
+bamboo later).
 
 - **Pieces:** walls (garden, tall, retaining, arched, ruined), paths (stepping stones, gravel,
   cobble, brick, flagstone, boardwalk, steps), fences and gates (picket, rail, wattle, bamboo,

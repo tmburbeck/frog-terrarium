@@ -13,8 +13,29 @@ namespace FrogTerrarium.Simulation
         /// <summary>The most pieces one run lays (a little over the length of the biggest tank).</summary>
         public const int MaxPieces = 80;
 
-        /// <summary>The parts that can be drawn in runs: paths and walls.</summary>
-        public static bool Takes(PartKind kind) => kind == PartKind.Wall || Parts.Info(kind).Path;
+        /// <summary>The parts that can be drawn in runs: paths, walls, fences and gates.</summary>
+        public static bool Takes(PartKind kind)
+        {
+            var i = Parts.Info(kind);
+            return kind == PartKind.Wall || kind == PartKind.Gate || i.Path || i.Fence;
+        }
+
+        /// <summary>
+        /// Turns the pieces of a fence run that would cross a path into gates, so the path stays open.
+        /// Returns how many it turned.
+        /// </summary>
+        public static int AddGates(PartStore store, TerrainGrid terrain, List<PlacedPart> pieces)
+        {
+            int n = 0;
+            foreach (var p in pieces)
+                if (p.Info.Fence && store.CrossesPath(p, terrain))
+                {
+                    p.Kind = PartKind.Gate;
+                    PartMaterials.Clean(p);
+                    n++;
+                }
+            return n;
+        }
 
         /// <summary>How far apart the pieces of a run are: the piece's long side at its size.</summary>
         public static float Step(PartKind kind, float scale)
@@ -84,6 +105,7 @@ namespace FrogTerrarium.Simulation
         {
             skipped = 0;
             int placed = 0;
+            AddGates(store, terrain, pieces);
             foreach (var piece in pieces)
             {
                 if (store.Count >= PartStore.MaxParts) { skipped += pieces.Count - placed - skipped; break; }

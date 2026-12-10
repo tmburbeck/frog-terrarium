@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **22**. |
+| 4 | Format version (int32, little-endian). Currently **23**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -186,6 +186,10 @@ save gives Chaos mode off.
 **Version 22 body:** the same layout as version 21. Part kinds 27 (stepping stones), 28 (gravel path),
 29 (paved path, which takes a material and pattern like a wall) and 30 (boardwalk) are allowed; a
 version 21 or earlier save holding one of them is refused as damaged.
+
+**Version 23 body:** the same layout as version 21. Part kinds 31 (picket fence), 32 (rail fence),
+33 (iron railings), 34 (hedge) and 35 (gate) are allowed; a version 22 or earlier save holding one of
+them is refused as damaged.
 
 Shared map files are format 3 when some part is not classic: format 2 (the build's nodes, even if 0),
 then each part's material and pattern (two bytes). Blueprints (`FTBP1:`) are format 2 in the same

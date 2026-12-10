@@ -352,11 +352,18 @@ namespace FrogTerrarium.Simulation
             if (a.Goal[i] == Goal.Defend && a.TargetId[i] > 0)
             {
                 int t = c.IndexOfId(a.TargetId[i]);
-                if (t >= 0 && !c.Removed[t] && a.Retreat[t] <= 0f && InTerritory(a, i, t, radius + 0.3f)) return t;
+                if (t >= 0 && !c.Removed[t] && a.Retreat[t] <= 0f && InTerritory(a, i, t, radius + 0.3f) && !BehindFence(c, i, t)) return t;
             }
             _wantSpecies = a.Species[i];
             int r = c.Hash.FindNearest(a, a.PosX[i], a.PosZ[i], RivalSightRadius, AgentKind.Frog, i, c.Removed, _rival);
-            return r >= 0 && InTerritory(a, i, r, radius) ? r : -1;
+            return r >= 0 && InTerritory(a, i, r, radius) && !BehindFence(c, i, r) ? r : -1;
+        }
+
+        /// <summary>A fence, hedge or wall between the owner's home and the other frog: that frog is next door, not an intruder.</summary>
+        private static bool BehindFence(AgentContext c, int owner, int other)
+        {
+            var a = c.Agents;
+            return c.World.Parts.FenceBetween(a.HomeX[owner], a.HomeZ[owner], a.PosX[other], a.PosZ[other]);
         }
 
         private static bool InTerritory(AgentStore a, int owner, int other, float radius)
