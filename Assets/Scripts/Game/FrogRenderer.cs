@@ -275,7 +275,7 @@ namespace FrogTerrarium.Game
                 pos.x = Mathf.Clamp(pos.x, -world.HalfSizeX, world.HalfSizeX);
                 pos.z = Mathf.Clamp(pos.z, -world.HalfSizeZ, world.HalfSizeZ);
             }
-            if (!riding) pos.y = MovementSystem.SurfaceHeight(world.Terrain, pos.x, pos.z);
+            if (!riding) pos.y = MovementSystem.SurfaceHeight(world, pos.x, pos.z);
             else if (RiderInLift(world, a.RidePart[i], out float floor)) pos.y = floor;
 
             // In a band that is playing: bob along to the beat (the singer's throat swells with it too).

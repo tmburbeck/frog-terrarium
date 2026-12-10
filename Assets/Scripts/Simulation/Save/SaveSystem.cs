@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 25;
+        public const int CurrentVersion = 26;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -380,7 +380,8 @@ namespace FrogTerrarium.Simulation
                         case 22: return OnlyPartsBefore(ReadV21(r), PartKind.PicketFence);
                         case 23: return OnlyPartsBefore(ReadV21(r), PartKind.LampPost);
                         case 24: return OnlyPartsBefore(ReadV21(r), PartKind.TallWall);
-                        case 25: return ReadV21(r); // the same layout; the part 5 walls and steps are allowed
+                        case 25: return OnlyPartsBefore(ReadV21(r), PartKind.Brick);
+                        case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -430,7 +431,7 @@ namespace FrogTerrarium.Simulation
         {
             var world = ReadV1Body(r, extendedAgents: false);
             var a = world.Agents;
-            for (int i = 0; i < a.Count; i++) a.PosY[i] = MovementSystem.SurfaceHeight(world.Terrain, a.PosX[i], a.PosZ[i]);
+            for (int i = 0; i < a.Count; i++) a.PosY[i] = MovementSystem.SurfaceHeight(world, a.PosX[i], a.PosZ[i]);
             GiveOldAgentsDefaults(world);
             GiveOldFrogsLifeDetails(world);
             return world;

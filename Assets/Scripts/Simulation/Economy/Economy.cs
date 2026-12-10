@@ -259,6 +259,13 @@ namespace FrogTerrarium.Simulation
                 case PartKind.ArchedWall:
                 case PartKind.RuinedWall:
                 case PartKind.Steps:
+                case PartKind.Brick:
+                case PartKind.Column:
+                case PartKind.Roof:
+                case PartKind.Bridge:
+                case PartKind.Well:
+                case PartKind.Archway:
+                case PartKind.Tower:
                     return Has(Research.Masonry);
                 case PartKind.Boardwalk:
                 case PartKind.RailFence:
@@ -326,6 +333,13 @@ namespace FrogTerrarium.Simulation
                 case PartKind.ArchedWall:
                 case PartKind.RuinedWall:
                 case PartKind.Steps:
+                case PartKind.Brick:
+                case PartKind.Column:
+                case PartKind.Roof:
+                case PartKind.Bridge:
+                case PartKind.Well:
+                case PartKind.Archway:
+                case PartKind.Tower:
                     return InfoOf(Research.Masonry).Name;
                 case PartKind.Fern:
                 case PartKind.Hedge:

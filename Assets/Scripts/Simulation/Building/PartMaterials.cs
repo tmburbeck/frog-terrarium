@@ -64,7 +64,7 @@ namespace FrogTerrarium.Simulation
 
         public static MaterialInfo Info(PartMaterial m) => All[(int)m < All.Length ? (int)m : 0];
 
-        /// <summary>The pieces that can be made of other materials (walls of every kind, posts, slabs, decks, ramps, paved paths and steps).</summary>
+        /// <summary>The pieces that can be made of other materials (walls of every kind, posts, slabs, decks, ramps, paved paths, steps and the structures; not the single brick).</summary>
         public static bool Takes(PartKind kind)
         {
             switch (kind)
@@ -72,6 +72,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Wall: case PartKind.Pillar: case PartKind.Slab: case PartKind.Platform: case PartKind.Ramp:
                 case PartKind.PavedPath:
                 case PartKind.TallWall: case PartKind.RetainingWall: case PartKind.ArchedWall: case PartKind.RuinedWall: case PartKind.Steps:
+                case PartKind.Column: case PartKind.Roof: case PartKind.Bridge: case PartKind.Well: case PartKind.Archway: case PartKind.Tower:
                     return true;
                 default:
                     return false;
@@ -82,7 +83,8 @@ namespace FrogTerrarium.Simulation
         public static bool ShowsPattern(PartKind kind, PartMaterial material)
         {
             if (!Takes(kind)) return false;
-            if (material == PartMaterial.Classic) return kind == PartKind.Wall || kind == PartKind.PavedPath || MadeShapes.IsWallKind(kind);
+            if (material == PartMaterial.Classic) return kind == PartKind.Wall || kind == PartKind.PavedPath || MadeShapes.IsWallKind(kind)
+                    || (MadeShapes.IsStructureKind(kind) && kind != PartKind.Column);
             return Info(material).Blocks;
         }
 

@@ -176,6 +176,14 @@ namespace FrogTerrarium.Simulation
                 Parts.ToWorld(p, 0f, -0.5f * info.SizeZ - FrontGap / p.Scale, out float fx, out float fz);
                 return terrain.HeightAt(fx, fz);
             }
+            if (p.Kind == PartKind.Bridge)
+            {
+                // A bridge rests on its two ends (the banks), and never lower than the water.
+                Parts.ToWorld(p, 0f, 0.45f * info.SizeZ, out float ax, out float az);
+                Parts.ToWorld(p, 0f, -0.45f * info.SizeZ, out float bx, out float bz);
+                float ends = 0.5f * (terrain.HeightAt(ax, az) + terrain.HeightAt(bx, bz));
+                return Math.Max(ends, terrain.WaterLevel);
+            }
             float h = terrain.HeightAt(p.X, p.Z);
             if (!info.Path) return h;
             float sum = h;
@@ -213,7 +221,7 @@ namespace FrogTerrarium.Simulation
                 var below = Find(p.OnPartId);
                 if (below == null || below.Id == p.Id) { why = "The part underneath is gone."; return false; }
                 if (!below.Info.Stackable) { why = "Nothing can stand on a " + below.Info.Name.ToLowerInvariant() + "."; return false; }
-                if (!Parts.Contains(below, p.X, p.Z)) { why = "It would fall off the " + below.Info.Name.ToLowerInvariant() + "."; return false; }
+                if (!RestsOn(p, below)) { why = "It would fall off the " + below.Info.Name.ToLowerInvariant() + "."; return false; }
             }
             float bottom = BaseHeight(p, terrain), top = bottom + p.SizeY;
             foreach (var q in _parts)
@@ -242,15 +250,20 @@ namespace FrogTerrarium.Simulation
                 p.X = x; p.Z = z; p.Rotation = r;
             }
 
-            // Stacking: the highest stackable part under the centre.
+            // Stacking: the highest stackable part under the centre, or else under a corner (so a
+            // platform or roof can span several columns or pillars).
             p.OnPartId = 0;
-            float bestTop = float.MinValue;
-            foreach (var q in _parts)
+            for (int pass = 0; pass < 2 && p.OnPartId == 0; pass++)
             {
-                if (q.Id == p.Id || !q.Info.Stackable || !Parts.Contains(q, p.X, p.Z)) continue;
-                if (IsAbove(q, p)) continue; // never stack a part on something resting on it
-                float top = BaseHeight(q, terrain) + q.SizeY;
-                if (top > bestTop) { bestTop = top; p.OnPartId = q.Id; }
+                float bestTop = float.MinValue;
+                foreach (var q in _parts)
+                {
+                    if (q.Id == p.Id || !q.Info.Stackable) continue;
+                    if (pass == 0 ? !Parts.Contains(q, p.X, p.Z) : !RestsOn(p, q)) continue;
+                    if (IsAbove(q, p)) continue; // never stack a part on something resting on it
+                    float top = BaseHeight(q, terrain) + q.SizeY;
+                    if (top > bestTop) { bestTop = top; p.OnPartId = q.Id; }
+                }
             }
 
             var info = p.Info;
@@ -291,6 +304,23 @@ namespace FrogTerrarium.Simulation
             return snapped || p.OnPartId != 0;
         }
 
+        /// <summary>How far in from a part's corners it still counts as resting on what is under them.</summary>
+        private const float CornerInset = 0.85f;
+
+        /// <summary>True if a part's middle, or one of its corners (a little way in), is over <paramref name="below"/>.</summary>
+        private static bool RestsOn(PlacedPart p, PlacedPart below)
+        {
+            if (Parts.Contains(below, p.X, p.Z)) return true;
+            float hx = 0.5f * p.Info.SizeX * CornerInset, hz = 0.5f * p.Info.SizeZ * CornerInset;
+            for (int cx = -1; cx <= 1; cx += 2)
+                for (int cz = -1; cz <= 1; cz += 2)
+                {
+                    Parts.ToWorld(p, cx * hx, cz * hz, out float x, out float z);
+                    if (Parts.Contains(below, x, z)) return true;
+                }
+            return false;
+        }
+
         /// <summary>True if <paramref name="part"/> rests (directly or further up) on <paramref name="maybeBelow"/>.</summary>
         private bool IsAbove(PlacedPart part, PlacedPart maybeBelow)
         {
@@ -311,6 +341,34 @@ namespace FrogTerrarium.Simulation
         private static bool GateOverPath(PlacedPart a, PlacedPart b) => StandsOnPaths(a) && b.Info.Path || StandsOnPaths(b) && a.Info.Path;
 
         private static bool StandsOnPaths(PlacedPart p) => p.Kind == PartKind.Gate || p.Info.LightRange > 0f;
+
+        private readonly List<PlacedPart> _bridges = new List<PlacedPart>();
+        private int _bridgeVersion = -1;
+
+        /// <summary>
+        /// The height of the bridge deck under (x, z), or float.MinValue if no bridge is there. Frogs
+        /// and insects walking over a bridge stand on its deck.
+        /// </summary>
+        public float BridgeTop(TerrainGrid terrain, float x, float z)
+        {
+            lock (_bridges)
+            {
+                if (_bridgeVersion != Version)
+                {
+                    _bridges.Clear();
+                    foreach (var p in _parts) if (p.Kind == PartKind.Bridge) _bridges.Add(p);
+                    _bridgeVersion = Version;
+                }
+                float best = float.MinValue;
+                foreach (var p in _bridges)
+                {
+                    if (!Parts.Contains(p, x, z)) continue;
+                    float top = Walker.TopAt(p, BaseHeight(p, terrain), x, z);
+                    if (top > best) best = top;
+                }
+                return best;
+            }
+        }
 
         private readonly List<PlacedPart> _lights = new List<PlacedPart>();
         private int _lightVersion = -1;

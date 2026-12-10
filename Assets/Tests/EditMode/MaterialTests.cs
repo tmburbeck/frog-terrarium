@@ -7,7 +7,8 @@ namespace FrogTerrarium.Tests
     public class MaterialTests
     {
         private static readonly PartKind[] Takers = { PartKind.Wall, PartKind.Pillar, PartKind.Slab, PartKind.Platform, PartKind.Ramp, PartKind.PavedPath,
-            PartKind.TallWall, PartKind.RetainingWall, PartKind.ArchedWall, PartKind.RuinedWall, PartKind.Steps };
+            PartKind.TallWall, PartKind.RetainingWall, PartKind.ArchedWall, PartKind.RuinedWall, PartKind.Steps,
+            PartKind.Column, PartKind.Roof, PartKind.Bridge, PartKind.Well, PartKind.Archway, PartKind.Tower };
 
         private static World FlatWorld()
         {
@@ -168,7 +169,7 @@ namespace FrogTerrarium.Tests
                     {
                         string name = kind + " " + m.Name + " " + k;
                         var mesh = MadeShapes.Piece(kind, m.Material, (PartPattern)k);
-                        bool usual = m.Material == PartMaterial.Classic && kind != PartKind.Wall && kind != PartKind.PavedPath && !MadeShapes.IsWallKind(kind) && kind != PartKind.Steps
+                        bool usual = m.Material == PartMaterial.Classic && kind != PartKind.Wall && kind != PartKind.PavedPath && !MadeShapes.IsWallKind(kind) && kind != PartKind.Steps && !MadeShapes.IsStructureKind(kind)
                             || m.Material == PartMaterial.Timber && (kind == PartKind.Pillar || kind == PartKind.Platform || kind == PartKind.Ramp);
                         if (usual) { Assert.IsNull(mesh, name + " is drawn with its usual shape"); continue; }
                         Assert.IsNotNull(mesh, name);

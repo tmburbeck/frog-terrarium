@@ -61,6 +61,15 @@ namespace FrogTerrarium.Simulation
         ArchedWall = 42,
         RuinedWall = 43,
         Steps = 44,
+        // Bricks and structures (infrastructure part 6). A single brick to build anything block by
+        // block, a column and a roof, and bigger set pieces: a bridge, a well, an archway and a tower.
+        Brick = 45,
+        Column = 46,
+        Roof = 47,
+        Bridge = 48,
+        Well = 49,
+        Archway = 50,
+        Tower = 51,
     }
 
     /// <summary>
@@ -270,6 +279,20 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1f, SizeY = 0.7f, SizeZ = 0.18f, R = 150, G = 145, B = 130, Shade = 0.3f, Perch = true, Sockets = FenceEnds },
             new PartInfo { Kind = PartKind.Steps, Cost = 12f, Name = "Steps", Description = "Three steps up, rising to the back. Walk up them in first person; put them against a terrace or a platform.",
                 SizeX = 0.6f, SizeY = 0.45f, SizeZ = 0.75f, R = 150, G = 144, B = 134, Sockets = Ends(0.375f) },
+            new PartInfo { Kind = PartKind.Brick, Cost = 1f, Name = "Brick", Description = "One brick. Bricks snap side by side and stack on each other, so you can build anything block by block (first person makes it easy).",
+                SizeX = 0.24f, SizeY = 0.12f, SizeZ = 0.12f, R = 172, G = 84, B = 62, Stackable = true, Sockets = Sides(0.12f, 0.06f) },
+            new PartInfo { Kind = PartKind.Column, Cost = 12f, Name = "Column", Description = "A classical column with a base and a capital. Put a platform or a roof on top of a few for a temple or a porch.",
+                SizeX = 0.3f, SizeY = 1f, SizeZ = 0.3f, R = 214, G = 206, B = 190, Stackable = true, Sockets = Sides(0.15f, 0.15f) },
+            new PartInfo { Kind = PartKind.Roof, Cost = 16f, Name = "Roof", Description = "A pitched tiled roof. Stand it on a platform, a tower or the ground; frogs shelter under it. Takes any material (brick = clay tiles, slate = slates, timber = shingles).",
+                SizeX = 1f, SizeY = 0.45f, SizeZ = 1f, R = 168, G = 78, B = 56, Shade = 0.8f, Cover = true, Sockets = Sides(0.5f, 0.5f) },
+            new PartInfo { Kind = PartKind.Bridge, Cost = 30f, Name = "Bridge", Description = "A humpbacked footbridge with low walls. Lay it across a stream: frogs like it as much as a path and walk over the top.",
+                SizeX = 0.6f, SizeY = 0.4f, SizeZ = 1.8f, R = 150, G = 142, B = 128, Shade = 0.3f, Path = true, Sockets = Ends(0.9f) },
+            new PartInfo { Kind = PartKind.Well, Cost = 35f, Name = "Well", Description = "A round stone well with a little roof and a bucket. Damp air around it; frogs sit in its shade.",
+                SizeX = 0.6f, SizeY = 0.8f, SizeZ = 0.6f, R = 140, G = 134, B = 122, Shade = 0.5f, Damp = 1.5f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Archway, Cost = 22f, Name = "Archway", Description = "A free-standing gateway arch. Frogs, and you in first person at either size, walk through it. Put one where a path crosses a wall.",
+                SizeX = 1f, SizeY = 1.2f, SizeZ = 0.3f, R = 160, G = 150, B = 135, Shade = 0.2f, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.Tower, Cost = 60f, Name = "Tower", Description = "A round castle tower with battlements, slit windows and a door. Tree frogs perch on it; stack a roof or a lamp on top.",
+                SizeX = 0.8f, SizeY = 1.8f, SizeZ = 0.8f, R = 150, G = 142, B = 128, Shade = 0.6f, Cover = true, Perch = true, Stackable = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };
