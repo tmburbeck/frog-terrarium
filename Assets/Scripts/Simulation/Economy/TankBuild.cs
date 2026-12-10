@@ -365,6 +365,11 @@ namespace FrogTerrarium.Simulation
                 why = "No build points left. Earn Mastery (visitors, discoveries, orders, rides, a healthy tank) for more.";
                 return false;
             }
+            if (node.Keystone && world.Story != null && !world.Story.KeystonesOpen)
+            {
+                why = "Keystones open in chapter 4 of the story.";
+                return false;
+            }
             if (!RequirementsMet(Nodes, index))
             {
                 why = node.Keystone

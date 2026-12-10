@@ -41,7 +41,7 @@ namespace FrogTerrarium.Game
             GUILayout.Space(6f);
             foreach (var c in Story.Chapters)
                 GUILayout.Label("Chapter " + c.Number + ": " + c.Title, _smallStyle);
-            GUILayout.Label("Chapters 4 and 5 are still being written. After chapter 3 your tank carries on as a normal game.", _smallStyle);
+            GUILayout.Label("After the last chapter your shop carries on as an open game, with Chaos mode if you dare.", _smallStyle);
             GUILayout.Space(6f);
             GUILayout.Label("The story teaches the game as it goes, so it is a good first game. Saves work as usual.", _smallStyle);
             GUILayout.FlexibleSpace();

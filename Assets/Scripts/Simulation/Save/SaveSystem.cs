@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 20;
+        public const int CurrentVersion = 21;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -325,6 +325,14 @@ namespace FrogTerrarium.Simulation
                     w.Write((byte)st.Marks.Length);
                     w.Write(st.Marks);
                 }
+
+                // Version 21: Chaos mode, and the story's beat start time and fair score.
+                w.Write(world.Chaos);
+                if (st != null)
+                {
+                    w.Write(st.BaseTime);
+                    w.Write(st.Score);
+                }
             }
         }
 
@@ -368,6 +376,7 @@ namespace FrogTerrarium.Simulation
                         case 18: return ReadV18(r);
                         case 19: return ReadV19(r);
                         case 20: return ReadV20(r);
+                        case 21: return ReadV21(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -699,6 +708,19 @@ namespace FrogTerrarium.Simulation
             if (badPlace || double.IsNaN(st.BaseContracts) || float.IsNaN(st.Held) || float.IsNaN(st.Rival))
                 throw new SaveFormatException("Damaged save: bad story progress.");
             world.Story = st;
+            return world;
+        }
+
+        /// <summary>Version 21: everything in version 20, then Chaos mode and two more story numbers.</summary>
+        private static World ReadV21(BinaryReader r)
+        {
+            var world = ReadV20(r);
+            world.Chaos = r.ReadBoolean();
+            var st = world.Story;
+            if (st == null) return world;
+            st.BaseTime = r.ReadDouble();
+            st.Score = r.ReadInt32();
+            if (double.IsNaN(st.BaseTime) || st.Score < 0) throw new SaveFormatException("Damaged save: bad story progress.");
             return world;
         }
 

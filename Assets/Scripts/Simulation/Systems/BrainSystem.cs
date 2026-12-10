@@ -640,7 +640,7 @@ namespace FrogTerrarium.Simulation
             }
             Face(a, i, wx, wz); // standing at the wall, trying to climb
             if (a.Timer[i] > 0f) return BtStatus.Running;
-            if (c.Random.Chance(ClimbSuccess * Sp(c).ClimbSkill)) // claws make it much easier
+            if (c.Random.Chance(ClimbSuccess * Sp(c).ClimbSkill * (c.World.Chaos ? 2f : 1f))) // claws make it much easier; Chaos mode doubles it
             {
                 c.World.Escape(i, AlertSystem.ProblemWords(c.World, i));
                 c.Removed[i] = true;

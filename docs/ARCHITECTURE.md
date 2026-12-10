@@ -601,7 +601,9 @@ speaks, the words, and either goals (`StoryGoal`), a two-option `StoryChoice`, o
 player reads and closes). `StoryState` (in `World.Story`, null outside story games, saved from version
 20) says where the player is. `StorySystem` checks the goals once a second and moves on; `Story.Finish`
 and `StartBeat` do the few beat-specific effects (opening the shop, the rival race, the toothed clutch,
-the Mastery points) by beat id. Chapter 1 reuses the tutorial's step checks: the HUD notes what the
+the Mastery points, the fair's judging, the storm) by beat id. A beat with `OnlyMark` plays only after a
+matching earlier choice. `World.Chaos` (saved from version 21) is Chaos mode: the choice timer,
+new-mutation chance, climb-out chance and event pay check it. Chapter 1 reuses the tutorial's step checks: the HUD notes what the
 player does on screen into `StoryState.Events` while a story runs, instead of into the tutorial.
 The HUD draws it in `GameHud.Story.cs`, and the Story tab of the New game window starts it.
 

@@ -357,7 +357,8 @@ namespace FrogTerrarium.Simulation
         /// <summary>The chance of a brand-new mutation in each egg, with the tank build's bonuses (capped at 1).</summary>
         public static float MutationChance(World world, float motherStress, bool hybridParents)
         {
-            float chance = Mutations.ChancePerEgg(motherStress, hybridParents, world.MutationBoost) * world.Build.Times(BuildStat.MutationChance);
+            float chance = Mutations.ChancePerEgg(motherStress, hybridParents, world.MutationBoost) * world.Build.Times(BuildStat.MutationChance)
+                * (world.Chaos ? 3f : 1f); // Chaos mode: three times the new mutations
             if (world.Build.Has(TankBuild.WildGenes)) chance *= TankBuild.WildGenesTimes;
             return System.Math.Min(1f, chance);
         }

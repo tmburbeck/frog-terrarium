@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **20**. |
+| 4 | Format version (int32, little-endian). Currently **21**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -177,6 +177,12 @@ mark (one byte: 0 not chosen yet, else the option + 1; mark 0 is Brett's partner
 founding lineage). Which tips were seen is kept on the computer, not in saves. Loading a version 19
 or earlier save gives a game that is not a story.
 
+**Version 21 body:** the same as version 20, then whether Chaos mode is on (bool), and for a story
+game: when the current beat started (double, simulation seconds) and the Frog Fair score (int32).
+Story marks 2 to 4 are now used too: 2 whether Brett was reported at the fair, 3 the fair result
+(1 gold, 2 silver), 4 the ending (1 order restored, 2 let it ride). Loading a version 20 or earlier
+save gives Chaos mode off.
+
 Shared map files are format 3 when some part is not classic: format 2 (the build's nodes, even if 0),
 then each part's material and pattern (two bytes). Blueprints (`FTBP1:`) are format 2 in the same
 case: format 1, then each part's material and pattern. Classic-only maps and blueprints keep the
@@ -211,10 +217,10 @@ destroys the previous save. Quick-saves go to Unity's `Application.persistentDat
 3. Keep a frozen sample of **every** version, including the current one. The samples are stored
    as text so both Unity and the plain .NET tests can read them: `Version1Sample` to
    `Version11Sample` in `Assets/Tests/EditMode/SaveSystemTests.cs`, and `Version12Sample`,
-   `Version13Sample` to `Version20Sample` (and later ones) in `Assets/Tests/EditMode/SaveCompatibilityTests.cs`. After bumping the version,
+   `Version13Sample` to `Version21Sample` (and later ones) in `Assets/Tests/EditMode/SaveCompatibilityTests.cs`. After bumping the version,
    save a small tank with the new game (`System.Convert.ToBase64String(SaveSystem.ToBytes(world))`),
-   add it as `Version21Sample` (and so on), add it to the `Samples` list, and write a short
-   `Version21Save_StillLoads` test for what is new.
+   add it as `Version22Sample` (and so on), add it to the `Samples` list, and write a short
+   `Version22Save_StillLoads` test for what is new.
 4. Files from a *newer* game are refused with a clear message instead of being misread.
 
 ### What the compatibility tests check
