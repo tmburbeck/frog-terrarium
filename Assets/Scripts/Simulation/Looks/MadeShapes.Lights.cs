@@ -118,17 +118,43 @@ namespace FrogTerrarium.Simulation
             Rod(b, new V3(0f, -0.02f, 0f), new V3(0.01f, capY, 0.005f), sx * 0.13f, Surface.Plastic, new V3(0.92f, 0.9f, 0.82f), 0f, 10);
             // The cap: a squashed half ball, glowing in the player's colour.
             Bead(b, new V3(0f, capY, 0f), new V3(capR, sy - capY, capR), Surface.Glow, White, 1f, NightGlow + 0.7f, 8, 14, -0.25f);
-            // The gills underneath, and white spots on top.
+            // The gills underneath.
             Bead(b, new V3(0f, capY - 0.005f, 0f), new V3(capR * 0.96f, 0.02f, capR * 0.96f), Surface.Plastic, new V3(0.85f, 0.8f, 0.7f), 0f, 0f, 3, 14);
-            for (int k = 0; k < 7; k++)
+            // Bold white spots, sitting on the cap's curve: one on top, a ring round the crown and a
+            // ring of smaller ones lower down. They glow white at night.
+            float capH = sy - capY;
+            void Spot(double angle, float ring, float size)
             {
-                double a = 2 * Math.PI * k / 7 + 0.4 * NatureShapes.Hash(163, k, 1);
-                float ring = k == 0 ? 0f : 0.62f;
-                float x = (float)Math.Cos(a) * capR * ring, z = (float)Math.Sin(a) * capR * ring;
-                float y = capY + (sy - capY) * (float)Math.Sqrt(Math.Max(0.0, 1.0 - ring * ring)) + 0.002f;
-                float s = 0.012f + 0.008f * NatureShapes.Hash(163, k, 2);
-                Bead(b, new V3(x, y, z), new V3(s, 0.006f, s), Surface.Glow, new V3(1f, 0.97f, 0.9f), 0f, NightGlow + 0.9f, 3, 6);
+                // A point on the dome at this fraction of the way out, and the way out from there.
+                float nx = (float)Math.Cos(angle) * ring, nz = (float)Math.Sin(angle) * ring;
+                float ny = (float)Math.Sqrt(Math.Max(0.0, 1.0 - ring * ring));
+                var at = new V3(nx * capR, capY + ny * capH, nz * capR);
+                var outward = new V3(nx / capR, ny / capH, nz / capR);
+                outward = outward * (1f / outward.Length);
+                // A flattened bead turned to lie on the surface.
+                var side = Math.Abs(outward.Y) > 0.95f ? new V3(1f, 0f, 0f) : V3.Cross(new V3(0f, 1f, 0f), outward);
+                side = side * (1f / side.Length);
+                var along = V3.Cross(outward, side);
+                b.BeginPiece();
+                int first = b.Count;
+                const int rows = 3, cols = 10;
+                for (int r = 0; r <= rows; r++)
+                {
+                    double th = Math.PI * 0.5 * r / rows; // a low dome: from the middle out to the rim
+                    for (int c = 0; c <= cols; c++)
+                    {
+                        double ph = 2 * Math.PI * (c % cols) / cols;
+                        float rx = (float)(Math.Sin(th) * Math.Cos(ph)) * size, rz = (float)(Math.Sin(th) * Math.Sin(ph)) * size * 0.85f;
+                        float up = (float)Math.Cos(th) * 0.006f;
+                        var p = at + side * rx + along * rz + outward * (up + 0.002f);
+                        b.Add(p, outward + side * (rx / size) + along * (rz / size), new V3(1f, 0.98f, 0.94f), Surface.Glow, 0f, 0f, NightGlow + 0.8f, 0f);
+                    }
+                }
+                b.Grid(first, rows + 1, cols + 1);
             }
+            Spot(0.0, 0f, 0.024f);
+            for (int k = 0; k < 6; k++) Spot(2 * Math.PI * k / 6 + 0.5 * NatureShapes.Hash(163, k, 1), 0.5f + 0.06f * NatureShapes.Hash(163, k, 3), 0.019f + 0.006f * NatureShapes.Hash(163, k, 2));
+            for (int k = 0; k < 9; k++) Spot(2 * Math.PI * (k + 0.5) / 9 + 0.3 * NatureShapes.Hash(167, k, 1), 0.85f, 0.012f + 0.005f * NatureShapes.Hash(167, k, 2));
             return b.Build();
         }
     }
