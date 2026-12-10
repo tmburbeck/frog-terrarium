@@ -210,6 +210,36 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator PiecesInOtherMaterials_UseTheirOwnShapes()
+        {
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var looks = new[]
+            {
+                (PartKind.Wall, PartMaterial.Brick, PartPattern.Herringbone),
+                (PartKind.Pillar, PartMaterial.Slate, PartPattern.Stacked),
+                (PartKind.Slab, PartMaterial.Cobble, PartPattern.Basket),
+                (PartKind.Ramp, PartMaterial.Brick, PartPattern.Running),
+            };
+            for (int k = 0; k < looks.Length; k++)
+            {
+                var (kind, material, pattern) = looks[k];
+                var info = Parts.Info(kind);
+                // Find a free spot (the starting tank has plants and rocks of its own).
+                PlacedPart placed = null;
+                for (float z = -4f; z <= 4f && placed == null; z += 0.5f)
+                    for (float x = -8f; x <= 8f && placed == null; x += 0.5f)
+                        placed = world.Parts.Place(new PlacedPart { Kind = kind, X = x, Z = z, Scale = 1f, R = info.R, G = info.G, B = info.B, Material = material, Pattern = pattern },
+                            world.Terrain, out _);
+                Assert.IsNotNull(placed, info.Name + " found no free spot");
+            }
+            yield return null;
+            yield return null;
+            Assert.GreaterOrEqual(boot.PartView.MadeDrawn, looks.Length, "walls, posts, slabs and ramps in other materials get their own shapes");
+        }
+
+        [UnityTest]
         public IEnumerator PlaygroundPiecesDevicesAndCrickets_UseMadeShapes()
         {
             var boot = Boot();

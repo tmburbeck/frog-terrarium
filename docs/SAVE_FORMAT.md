@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **19**. |
+| 4 | Format version (int32, little-endian). Currently **20**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -159,16 +159,28 @@ the next show may start (two doubles); and the species seen (uint32, one bit per
 Highlight pings are not saved. Loading a version 17 or earlier save gives no records, no waiting
 choice and no show.
 
-**Version 19 body:** the same as version 18, then story mode: whether this is a story game (bool).
+Loading a version 16 or earlier save gives no requests yet; today's three arrive as soon as it plays.
+
+**Version 19 body:** the same as version 18, then for each building part, in the same order as the
+parts in the version 7 block: its material (one byte, see `PartMaterial`: 0 classic, 1 brick, 2 cobble,
+3 slate, 4 timber) and its pattern (one byte, see `PartPattern`: 0 running bond, 1 stacked, 2
+herringbone, 3 basket weave). Only walls, posts, slabs, decks and ramps take a material, and only
+block materials (and the classic stone wall) take a pattern; anything else is read as classic,
+running. Loading a version 18 or earlier save makes every part classic.
+
+**Version 20 body:** the same as version 19, then story mode: whether this is a story game (bool).
 If so: the chapter and the beat in it (two bytes, from 1 and from 0; see `Story.Chapters`), whether
 the written chapters are over (bool), the ids of Pip and its mate (two int32), the visitors (int64),
 buyers' order money (double) and research count (int32) when the beat started, seconds the health
 goal has held (float), Sheen Pets' visitors (float), then a count of story marks (one byte) and each
 mark (one byte: 0 not chosen yet, else the option + 1; mark 0 is Brett's partnership, mark 1 the
-founding lineage). Which tips were seen is kept on the computer, not in saves. Loading a version 18
+founding lineage). Which tips were seen is kept on the computer, not in saves. Loading a version 19
 or earlier save gives a game that is not a story.
 
-Loading a version 16 or earlier save gives no requests yet; today's three arrive as soon as it plays.
+Shared map files are format 3 when some part is not classic: format 2 (the build's nodes, even if 0),
+then each part's material and pattern (two bytes). Blueprints (`FTBP1:`) are format 2 in the same
+case: format 1, then each part's material and pattern. Classic-only maps and blueprints keep the
+older formats, so older games can still open them.
 
 Shared map files (`FTMF1:`) are now format 2 when the tank has a build: format 1, then the build's
 nodes (uint64). A map with no build is still written as format 1, so older games can open it.
@@ -199,10 +211,10 @@ destroys the previous save. Quick-saves go to Unity's `Application.persistentDat
 3. Keep a frozen sample of **every** version, including the current one. The samples are stored
    as text so both Unity and the plain .NET tests can read them: `Version1Sample` to
    `Version11Sample` in `Assets/Tests/EditMode/SaveSystemTests.cs`, and `Version12Sample`,
-   `Version13Sample` to `Version19Sample` (and later ones) in `Assets/Tests/EditMode/SaveCompatibilityTests.cs`. After bumping the version,
+   `Version13Sample` to `Version20Sample` (and later ones) in `Assets/Tests/EditMode/SaveCompatibilityTests.cs`. After bumping the version,
    save a small tank with the new game (`System.Convert.ToBase64String(SaveSystem.ToBytes(world))`),
-   add it as `Version20Sample` (and so on), add it to the `Samples` list, and write a short
-   `Version20Save_StillLoads` test for what is new.
+   add it as `Version21Sample` (and so on), add it to the `Samples` list, and write a short
+   `Version21Save_StillLoads` test for what is new.
 4. Files from a *newer* game are refused with a clear message instead of being misread.
 
 ### What the compatibility tests check

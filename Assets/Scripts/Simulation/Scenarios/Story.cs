@@ -94,7 +94,7 @@ namespace FrogTerrarium.Simulation
         public StoryBeat[] Beats = new StoryBeat[0];
     }
 
-    /// <summary>Where the player is in the story. Saved from version 19.</summary>
+    /// <summary>Where the player is in the story. Saved from version 20.</summary>
     public sealed class StoryState
     {
         public const int MarkCount = 8;

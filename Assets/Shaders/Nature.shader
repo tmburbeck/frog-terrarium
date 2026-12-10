@@ -61,6 +61,60 @@ Shader "FrogTerrarium/Nature"
         return NatureNoise(p) * 0.5 + NatureNoise(p * 2.03 + 3.1) * 0.3 + NatureNoise(p * 4.1 + 7.7) * 0.2;
     }
 
+    float NatureMod(float x, float n) { return x - n * floor(x / n); }
+
+    // Blocks laid in a pattern (0 running bond, 1 stacked, 2 herringbone, 3 basket weave) on a face
+    // with coordinates uv in metres. Gives the block's id and how far the point is from the
+    // block's nearest edge, in metres.
+    void NatureBlocks(float2 uv, float2 size, float pattern, out float3 id, out float edge)
+    {
+        if (pattern < 0.5)
+        {
+            float row = floor(uv.y / size.y);
+            float2 q = float2(uv.x / size.x + 0.5 * NatureMod(row, 2.0), uv.y / size.y);
+            float2 f = frac(q);
+            float2 e = min(f, 1.0 - f) * size;
+            id = float3(floor(q), 0.0);
+            edge = min(e.x, e.y);
+        }
+        else if (pattern < 1.5)
+        {
+            float2 q = uv / size;
+            float2 f = frac(q);
+            float2 e = min(f, 1.0 - f) * size;
+            id = float3(floor(q), 1.0);
+            edge = min(e.x, e.y);
+        }
+        else if (pattern < 2.5)
+        {
+            // Herringbone with blocks twice as long as wide, in units of the block width.
+            float2 p = uv / size.y;
+            float2 c = floor(p);
+            float2 f = frac(p);
+            float m = NatureMod(c.x - c.y, 4.0);
+            float ex, ey;
+            if (m < 0.5)      { id = float3(c, 2.0);                 ex = f.x;       ey = min(f.y, 1.0 - f.y); }
+            else if (m < 1.5) { id = float3(c - float2(1, 0), 2.0);  ex = 1.0 - f.x; ey = min(f.y, 1.0 - f.y); }
+            else if (m < 2.5) { id = float3(c - float2(0, 1), 3.0);  ex = min(f.x, 1.0 - f.x); ey = 1.0 - f.y; }
+            else              { id = float3(c, 3.0);                 ex = min(f.x, 1.0 - f.x); ey = f.y; }
+            edge = min(ex, ey) * size.y;
+        }
+        else
+        {
+            // Basket weave: squares of two blocks side by side, turning a quarter each square.
+            float side = size.x;
+            float2 sq = floor(uv / side);
+            float2 f = frac(uv / side);
+            bool across = NatureMod(sq.x + sq.y, 2.0) < 0.5;
+            float k = across ? floor(f.y * 2.0) : floor(f.x * 2.0);
+            float2 g = across ? float2(f.x, frac(f.y * 2.0)) : float2(frac(f.x * 2.0), f.y);
+            float2 dims = across ? float2(side, side * 0.5) : float2(side * 0.5, side);
+            float2 e = min(g, 1.0 - g) * dims;
+            id = float3(sq, 4.0 + k);
+            edge = min(e.x, e.y);
+        }
+    }
+
     // Fading out (the wall panel behind the tank when the camera swings round behind it): leave
     // out a growing share of the pixels in a fine scattered pattern. 1 = all there.
     void NatureFadeClip(float4 positionCS)
@@ -273,21 +327,28 @@ Shader "FrogTerrarium/Nature"
                 }
                 else if (surface == 10)
                 {
-                    // Stone blocks in courses, every other course shifted half a block, with mortar between.
-                    float2 size = float2(0.2, 0.1);
-                    float row = floor(v / size.y);
-                    float2 q = float2(u / size.x + 0.5 * fmod(abs(row), 2.0), v / size.y);
-                    float2 cell = floor(q);
-                    float2 f = frac(q);
-                    float2 edge = min(f, 1.0 - f) * size;
-                    float mortar = smoothstep(0.008, 0.002, min(edge.x, edge.y));
-                    float shade = NatureHash(float3(cell, 4.0));
+                    // Blocks with mortar between. w = pattern (0 running, 1 stacked, 2 herringbone,
+                    // 3 basket weave) + a tenth per block size (0 dry stone, 1 brick, 2 cobble, 3 slate).
+                    float code = w + 0.01;
+                    float pattern = floor(code);
+                    float kind = floor((code - pattern) * 10.0 + 0.5);
+                    float2 size = kind < 0.5 ? float2(0.2, 0.1) : kind < 1.5 ? float2(0.11, 0.05) : kind < 2.5 ? float2(0.09, 0.075) : float2(0.24, 0.045);
+                    float joint = kind > 0.5 && kind < 1.5 ? 0.006 : 0.009;
+                    float3 id;
+                    float edge;
+                    NatureBlocks(float2(u, v), size, pattern, id, edge);
+                    float mortar = smoothstep(joint, joint * 0.25, edge);
+                    float shade = NatureHash(id + 4.0);
                     float grain = NatureFbm(p * 14.0);
-                    tint *= lerp((0.8 + 0.35 * shade) * (0.85 + 0.3 * grain), 0.55, mortar);
-                    float lichen = smoothstep(0.62, 0.7, NatureFbm(p * 7.0 + 5.0)) * (1.0 - mortar);
+                    // Cobbles bulge in the middle; slates are flat and streaky; bricks vary more in colour.
+                    float dome = kind > 1.5 && kind < 2.5 ? saturate(edge / (0.35 * min(size.x, size.y))) : 1.0;
+                    float spread = kind > 0.5 && kind < 1.5 ? 0.5 : 0.35;
+                    float streak = kind > 2.5 ? NatureNoise(float3(u * 40.0, v * 160.0, shade * 9.0)) : 0.5;
+                    tint *= lerp((1.0 - spread * 0.5 + spread * shade) * (0.85 + 0.3 * grain) * (0.8 + 0.4 * streak) * lerp(0.75, 1.0, dome), 0.55, mortar);
+                    float lichen = smoothstep(0.62, 0.7, NatureFbm(p * 7.0 + 5.0)) * (1.0 - mortar) * (kind > 0.5 ? 0.5 : 1.0);
                     tint = lerp(tint, tint * float3(1.35, 1.45, 1.1), lichen * 0.6);
-                    height = grain * 0.5 + (1.0 - mortar) * 0.8;
-                    smooth = 0.12;
+                    height = grain * 0.5 + (1.0 - mortar) * 0.8 * lerp(0.5, 1.0, dome);
+                    smooth = kind > 2.5 ? 0.3 : 0.12;
                     occlusion = lerp(1.0, 0.5, mortar);
                 }
                 else if (surface == 11)

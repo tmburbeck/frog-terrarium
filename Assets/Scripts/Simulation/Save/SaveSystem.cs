@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 19;
+        public const int CurrentVersion = 20;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -300,7 +300,14 @@ namespace FrogTerrarium.Simulation
                 w.Write(m.NextShowAt);
                 w.Write(m.SpeciesSeen);
 
-                // Version 19: story mode.
+                // Version 19 addition: each part's material and pattern (same order as the parts above).
+                foreach (var part in world.Parts.All)
+                {
+                    w.Write((byte)part.Material);
+                    w.Write((byte)part.Pattern);
+                }
+
+                // Version 20: story mode.
                 var st = world.Story;
                 w.Write(st != null);
                 if (st != null)
@@ -360,6 +367,7 @@ namespace FrogTerrarium.Simulation
                         case 17: return ReadV17(r);
                         case 18: return ReadV18(r);
                         case 19: return ReadV19(r);
+                        case 20: return ReadV20(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -649,10 +657,26 @@ namespace FrogTerrarium.Simulation
             return world;
         }
 
-        /// <summary>Version 19: everything in version 18, then story mode.</summary>
+        /// <summary>Version 19: everything in version 18, then each part's material and pattern.</summary>
         private static World ReadV19(BinaryReader r)
         {
             var world = ReadV18(r);
+            foreach (var p in world.Parts.All)
+            {
+                byte material = r.ReadByte(), pattern = r.ReadByte();
+                if (material >= PartMaterials.All.Length || pattern >= PartMaterials.PatternCount)
+                    throw new SaveFormatException("Damaged save: unknown building material.");
+                p.Material = (PartMaterial)material;
+                p.Pattern = (PartPattern)pattern;
+                PartMaterials.Clean(p);
+            }
+            return world;
+        }
+
+        /// <summary>Version 20: everything in version 19, then story mode.</summary>
+        private static World ReadV20(BinaryReader r)
+        {
+            var world = ReadV19(r);
             if (!r.ReadBoolean()) return world;
             var st = new StoryState
             {

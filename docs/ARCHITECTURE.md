@@ -599,7 +599,7 @@ collection page. Everything but highlights is saved from version 18.
 `Story` (in `Simulation/Scenarios/Story.cs`) holds the chapters as data: each `StoryBeat` has who
 speaks, the words, and either goals (`StoryGoal`), a two-option `StoryChoice`, or nothing (a card the
 player reads and closes). `StoryState` (in `World.Story`, null outside story games, saved from version
-19) says where the player is. `StorySystem` checks the goals once a second and moves on; `Story.Finish`
+20) says where the player is. `StorySystem` checks the goals once a second and moves on; `Story.Finish`
 and `StartBeat` do the few beat-specific effects (opening the shop, the rival race, the toothed clutch,
 the Mastery points) by beat id. Chapter 1 reuses the tutorial's step checks: the HUD notes what the
 player does on screen into `StoryState.Events` while a story runs, instead of into the tutorial.
