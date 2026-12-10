@@ -1,0 +1,157 @@
+using System;
+
+namespace FrogTerrarium.Simulation
+{
+    /// <summary>Which room the tank stands in, seen softly out of focus through the glass.</summary>
+    public enum RoomKind
+    {
+        /// <summary>A living room: a big window, curtains, a bookshelf, a sofa and a lamp.</summary>
+        Home = 0,
+        /// <summary>A frog shop: shelves of glowing tanks, a counter, a shop window and customers.</summary>
+        Shop = 1,
+    }
+
+    public enum Season { Winter = 0, Spring = 1, Summer = 2, Autumn = 3 }
+
+    /// <summary>Decorations that go up for part of the year (if the player keeps them switched on).</summary>
+    public enum Holiday
+    {
+        None = 0,
+        /// <summary>1 December to 6 January: a tree and strings of coloured lights.</summary>
+        WinterLights = 1,
+        /// <summary>15 to 31 October: glowing pumpkins and orange and purple lights.</summary>
+        Halloween = 2,
+    }
+
+    /// <summary>Everything the room behind the glass needs to know to draw itself.</summary>
+    public struct RoomLook
+    {
+        public RoomKind Kind;
+        public Season Season;
+        public Holiday Holiday;
+        /// <summary>How light it is outside the windows: 0 at night, 1 in the middle of the day.</summary>
+        public float Daylight;
+        /// <summary>How brightly the room's own lamps shine: high in the evening, low in the day.</summary>
+        public float Lamps;
+        /// <summary>The sky through the windows (0 to 1 colour, sRGB).</summary>
+        public V3 Sky;
+        /// <summary>The ground and trees outside: snow, spring green, summer green or autumn orange.</summary>
+        public V3 Ground;
+        public V3 Trees;
+        /// <summary>How busy the room is: how many people wander past (0 to 1).</summary>
+        public float Busy;
+    }
+
+    /// <summary>
+    /// The room around the tank and the wall panel behind it. The room follows the real calendar
+    /// and clock of the player's computer: snow outside in winter, autumn leaves in autumn, the
+    /// window dark at night with the lamps on, and the shop busiest in opening hours.
+    /// Drawing only: nothing here changes the simulation or the save file.
+    /// </summary>
+    public static class RoomLooks
+    {
+        /// <summary>The season in the northern half of the world (where most players are).</summary>
+        public static Season SeasonOf(int month)
+        {
+            if (month == 12 || month <= 2) return Season.Winter;
+            if (month <= 5) return Season.Spring;
+            if (month <= 8) return Season.Summer;
+            return Season.Autumn;
+        }
+
+        public static Holiday HolidayOf(int month, int day)
+        {
+            if (month == 12 || (month == 1 && day <= 6)) return Holiday.WinterLights;
+            if (month == 10 && day >= 15) return Holiday.Halloween;
+            return Holiday.None;
+        }
+
+        /// <summary>
+        /// Daylight from the hour (0 to 24, with minutes as a fraction): dark until about 6, light by
+        /// 8, dusk from about 17 to 20. Winter days are a little shorter and summer days longer.
+        /// </summary>
+        public static float DaylightAt(float hour, Season season)
+        {
+            float shift = season == Season.Winter ? 1f : season == Season.Summer ? -1f : 0f;
+            float rise = Smooth(5.5f + shift, 7.5f + shift, hour);
+            float set = 1f - Smooth(17f - shift, 19.5f - shift, hour);
+            return Math.Max(0f, Math.Min(1f, Math.Min(rise, set)));
+        }
+
+        /// <summary>The look of the room for a date and time.</summary>
+        public static RoomLook For(RoomKind kind, int month, int day, float hour, bool decorations)
+        {
+            var season = SeasonOf(month);
+            float light = DaylightAt(hour, season);
+            var look = new RoomLook
+            {
+                Kind = kind,
+                Season = season,
+                Holiday = decorations ? HolidayOf(month, day) : Holiday.None,
+                Daylight = light,
+                Lamps = 0.3f + 0.7f * (1f - light),
+            };
+
+            // The sky: blue by day, deep blue at night, warm orange around dusk and dawn.
+            var day0 = season == Season.Winter ? new V3(0.72f, 0.8f, 0.88f) : new V3(0.55f, 0.74f, 0.95f);
+            var night = new V3(0.03f, 0.05f, 0.12f);
+            var dusk = new V3(0.95f, 0.55f, 0.32f);
+            float duskAmount = light > 0f && light < 1f ? (float)Math.Sin(light * Math.PI) * 0.8f : 0f;
+            look.Sky = Mix(Mix(night, day0, light), dusk, duskAmount);
+
+            switch (season)
+            {
+                case Season.Winter: look.Ground = new V3(0.86f, 0.89f, 0.93f); look.Trees = new V3(0.36f, 0.3f, 0.27f); break;
+                case Season.Spring: look.Ground = new V3(0.45f, 0.66f, 0.32f); look.Trees = new V3(0.92f, 0.7f, 0.78f); break;
+                case Season.Summer: look.Ground = new V3(0.3f, 0.55f, 0.22f); look.Trees = new V3(0.18f, 0.42f, 0.16f); break;
+                default: look.Ground = new V3(0.5f, 0.42f, 0.22f); look.Trees = new V3(0.86f, 0.45f, 0.14f); break;
+            }
+            float dim = 0.12f + 0.88f * light;
+            look.Ground = look.Ground * dim;
+            look.Trees = look.Trees * dim;
+
+            // People: a shop is busy in opening hours (9 to 18) and quiet otherwise; at home someone
+            // wanders through now and then while people are up.
+            float open = Smooth(8.5f, 9.5f, hour) * (1f - Smooth(17.5f, 18.5f, hour));
+            float awake = Smooth(6.5f, 8f, hour) * (1f - Smooth(22.5f, 23.5f, hour));
+            look.Busy = kind == RoomKind.Shop ? 0.15f + 0.85f * open : 0.35f * awake;
+            return look;
+        }
+
+        /// <summary>
+        /// The room for the "Room behind the glass" setting: 0 picks itself (the shop in money mode,
+        /// home otherwise), 1 home, 2 shop. 3 (plain) has no room and returns null.
+        /// </summary>
+        public static RoomKind? KindFor(int setting, bool moneyMode)
+        {
+            switch (setting)
+            {
+                case 1: return RoomKind.Home;
+                case 2: return RoomKind.Shop;
+                case 3: return null;
+                default: return moneyMode ? RoomKind.Shop : RoomKind.Home;
+            }
+        }
+
+        /// <summary>
+        /// How much of the wall panel behind the tank to draw (1 = all of it, 0 = none) for a camera
+        /// at (x, z): it fades out as the camera swings round behind the tank, so you can always see
+        /// in through the back glass, and comes back as you swing round to the front again.
+        /// </summary>
+        public static float BackWallFade(float cameraZ, float backGlassZ)
+        {
+            // Fully there until the camera is level with the back third of the tank, gone once it
+            // reaches the back glass.
+            float start = backGlassZ * 0.35f;
+            return 1f - Smooth(start, backGlassZ - 0.2f, cameraZ);
+        }
+
+        private static float Smooth(float a, float b, float x)
+        {
+            float t = Math.Max(0f, Math.Min(1f, (x - a) / (b - a)));
+            return t * t * (3f - 2f * t);
+        }
+
+        private static V3 Mix(V3 a, V3 b, float t) => a + (b - a) * t;
+    }
+}

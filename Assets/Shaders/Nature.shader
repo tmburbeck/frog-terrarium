@@ -21,6 +21,7 @@ Shader "FrogTerrarium/Nature"
         _BaseColor ("Colour", Color) = (0.5, 0.45, 0.4, 1)
         _Sway ("Sway", Range(0, 2)) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+        _Fade ("Fade", Range(0, 1)) = 1
     }
 
     HLSLINCLUDE
@@ -30,6 +31,7 @@ Shader "FrogTerrarium/Nature"
         half4 _BaseColor;
         half _Sway;
         half _Cull;
+        half _Fade;
     CBUFFER_END
 
     // Set to 1 by the game's Simple graphics (GraphicsSafety): skip the fine detail.
@@ -57,6 +59,14 @@ Shader "FrogTerrarium/Nature"
     float NatureFbm(float3 p)
     {
         return NatureNoise(p) * 0.5 + NatureNoise(p * 2.03 + 3.1) * 0.3 + NatureNoise(p * 4.1 + 7.7) * 0.2;
+    }
+
+    // Fading out (the wall panel behind the tank when the camera swings round behind it): leave
+    // out a growing share of the pixels in a fine scattered pattern. 1 = all there.
+    void NatureFadeClip(float4 positionCS)
+    {
+        if (_Fade < 0.999)
+            clip(_Fade - NatureHash(float3(floor(positionCS.xy), 0.5)) - 0.001);
     }
 
     // How far a corner of a leaf or stalk moves in the breeze, in world space.
@@ -140,6 +150,7 @@ Shader "FrogTerrarium/Nature"
             half4 Frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                NatureFadeClip(i.positionCS);
                 float3 nGeo = normalize(i.normalWS);
                 // Leaves are drawn from both sides: light the back with the back's own normal.
                 nGeo = IS_FRONT_VFACE(face, nGeo, -nGeo);
@@ -437,7 +448,7 @@ Shader "FrogTerrarium/Nature"
                 float3 p = TransformObjectToWorld(v.positionOS.xyz);
                 return TransformWorldToHClip(p + NatureSway(p, v.extra));
             }
-            half DepthFrag() : SV_Target { return 0; }
+            half DepthFrag(float4 positionCS : SV_POSITION) : SV_Target { NatureFadeClip(positionCS); return 0; }
             ENDHLSL
         }
 
@@ -480,6 +491,7 @@ Shader "FrogTerrarium/Nature"
 
             half4 NormalsFrag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
+                NatureFadeClip(i.positionCS);
                 float3 n = NormalizeNormalPerPixel(i.normalWS);
                 return half4(IS_FRONT_VFACE(face, n, -n), 0);
             }

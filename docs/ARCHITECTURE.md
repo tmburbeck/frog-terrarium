@@ -520,3 +520,33 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   so beats, balls, pucks and paddles move every frame instead of 30 times a second.
 * All of this is CPU maths on numbers the game already had: no new shaders or render features,
   so the Simple graphics fallback and Tim's Snapdragon laptop are unaffected.
+
+## The room and the back wall (graphics part 6)
+
+* `Shaders/Backdrop` (the sky) now draws a whole room around the tank. The room's look lives in
+  `Shaders/RoomBackdrop.hlsl`: for each sky pixel it follows the line of sight from the camera's
+  real position to the room's floor, ceiling or a wall (a box 120 by 104 units, floor at
+  `TankVisuals.FloorHeight`), so the room shifts as you orbit. Everything is drawn with soft
+  edges (out of focus) from maths, no textures: a living room (window, curtains, cat, bookshelf,
+  TV, lamp, sofa, doorway) or a frog shop (shelves of glowing tanks, counter, OPEN sign, shop
+  window onto the street), people walking past, the view outside, and the season's weather.
+  `_RoomOn = 0` gives the old gradient. The same file compiles as GLSL for the preview tool in
+  `tools/RoomPreview` (so: decimals on every number, no casts, no `fmod`).
+* `Simulation/Looks/RoomLooks` turns the computer's date and time into a `RoomLook`: season
+  (northern hemisphere), holiday (winter lights 1 Dec to 6 Jan, Halloween 15 to 31 Oct),
+  daylight, lamps, sky, ground and tree colours, and how busy the room is (the shop is busiest
+  9 to 18). `RoomLooks.KindFor` reads the "Room behind the glass" setting: Automatic is the shop
+  in money mode, home otherwise.
+* `Simulation/Looks/BackWallShapes` builds the panel behind the back glass, shaped in depth, one
+  kind per style set (rock face, cork bark, sandstone layers, river stones, lava rock). It sits
+  just outside the glass, so frogs and parts never touch it.
+* `Game/RoomView` (added by `TankVisuals`) passes the room look to the sky material every few
+  seconds and `_RoomTime` every frame, and draws the panel with its own copy of the Nature
+  material. `RoomLooks.BackWallFade` fades the panel (Nature's new `_Fade`, a scattered pixel
+  clip in the colour and depth passes) as the camera swings behind the tank, then hides it.
+* The table now has legs down to the room's floor.
+* Settings (stored with the other settings, not in saves): `GameSettings.Room`, `Decorations`
+  and `BackWall`. Nothing in the save file changed.
+* Cost on weak chips: one extra mesh of about 4,600 corners and arithmetic in the sky shader; no
+  render textures or new effects. Simple graphics (`_FrogSimple`) skips the falling snow and
+  leaves.

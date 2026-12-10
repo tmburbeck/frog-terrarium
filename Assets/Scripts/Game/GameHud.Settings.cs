@@ -86,6 +86,13 @@ namespace FrogTerrarium.Game
             bool wantSimple = GUILayout.Toggle(simple, " Simple graphics");
             if (wantSimple != simple) GraphicsSafety.Level = wantSimple ? GraphicsSafety.Simple : GraphicsSafety.Full;
             GUILayout.Label("Turns off the camera effects for graphics chips that struggle. Now: " + GraphicsSafety.LevelName(GraphicsSafety.Level) + ".", _smallStyle);
+            GUILayout.Space(4f);
+            GUILayout.Label("Room behind the glass", _smallStyle);
+            GameSettings.Room = GUILayout.Toolbar(GameSettings.Room, GameSettings.RoomNames);
+            GUILayout.Label("Automatic shows the frog shop in money mode and a living room otherwise. "
+                + "The room follows your computer's clock and calendar: day and night, and the seasons.", _smallStyle);
+            GameSettings.Decorations = GUILayout.Toggle(GameSettings.Decorations, " Seasonal decorations");
+            GameSettings.BackWall = GUILayout.Toggle(GameSettings.BackWall, " Back wall panel behind the tank");
             GUILayout.Space(8f);
             GUILayout.Label("Camera", _labelStyle);
             GameSettings.OrbitSpeed = SettingSlider("Turn speed", GameSettings.OrbitSpeed, GameSettings.MinSpeed, GameSettings.MaxSpeed, 0.05f);
