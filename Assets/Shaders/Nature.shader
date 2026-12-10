@@ -22,6 +22,7 @@ Shader "FrogTerrarium/Nature"
         _Sway ("Sway", Range(0, 2)) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
         _Fade ("Fade", Range(0, 1)) = 1
+        _Wear ("Weathering", Range(0, 1)) = 0
     }
 
     HLSLINCLUDE
@@ -32,6 +33,7 @@ Shader "FrogTerrarium/Nature"
         half _Sway;
         half _Cull;
         half _Fade;
+        half _Wear;
     CBUFFER_END
 
     // Set to 1 by the game's Simple graphics (GraphicsSafety): skip the fine detail.
@@ -392,6 +394,41 @@ Shader "FrogTerrarium/Nature"
 
                 // Painted corners take the part's colour; the rest (metal rails, rubber feet) keep their own.
                 half3 albedo = saturate(lerp(float3(1, 1, 1), _BaseColor.rgb, paint) * tint);
+
+                // Weathering (see Ageing): metal rusts in spreading patches; stone, brick and wood
+                // darken with grime, grow moss on the faces turned up and near the ground, and get
+                // pale lichen crusts on the sides. Glowing lamps, leaves and moss itself are left alone.
+                if (_Wear > 0.001 && (surface == 0 || surface == 8 || surface == 9 || surface == 10))
+                {
+                    float wear = _Wear;
+                    float blot = NatureFbm(p * 7.0 + 17.0);
+                    if (surface == 8)
+                    {
+                        float rust = smoothstep(1.05 - wear, 1.25 - wear, blot + 0.15 * NatureNoise(p * 40.0));
+                        float3 rustColour = float3(0.36, 0.17, 0.07) * (0.7 + 0.6 * NatureNoise(p * 55.0 + 2.0));
+                        albedo = lerp(albedo, rustColour, rust * 0.92);
+                        metal *= 1.0 - rust * 0.9;
+                        smooth = lerp(smooth, 0.12, rust);
+                        height += rust * 0.4;
+                    }
+                    else
+                    {
+                        albedo *= 1.0 - 0.22 * wear * (0.6 + 0.4 * blot);
+                        // Moss likes the tops and the damp bottom of a piece.
+                        float low = 1.0 - saturate(p.y * 3.0);
+                        float wants = saturate(smoothstep(0.25, 0.85, nGeo.y) + low * 0.7) * wear * 1.3;
+                        float moss = smoothstep(1.0 - wants, 1.18 - wants, NatureFbm(p * 11.0 + 5.0));
+                        float fuzz = NatureNoise(p * 160.0) * fade;
+                        float3 mossColour = float3(0.13, 0.24, 0.06) * (0.8 + 0.5 * fuzz) * (0.85 + 0.3 * blot);
+                        albedo = lerp(albedo, mossColour, moss);
+                        // Lichen: small pale rosettes on the sides.
+                        float crust = smoothstep(0.66, 0.72, NatureFbm(p * 16.0 + 9.0)) * wear * (1.0 - moss) * (1.0 - abs(nGeo.y));
+                        albedo = lerp(albedo, float3(0.62, 0.66, 0.5), crust * 0.75);
+                        smooth = lerp(smooth, 0.05, moss);
+                        height += moss * (0.8 + fuzz) + crust * 0.2;
+                        occlusion *= 1.0 - moss * 0.15;
+                    }
+                }
 
                 // Bump mapping from the slopes of the height across the screen.
                 float h = height * 0.004;
