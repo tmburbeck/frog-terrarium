@@ -38,7 +38,7 @@ namespace FrogTerrarium.Simulation
                 float z = a.PosZ[i] + a.VelZ[i] * slow * dt;
                 if (x < -world.HalfSizeX || x > world.HalfSizeX) { a.VelX[i] = -a.VelX[i]; x = Clamp(x, -world.HalfSizeX, world.HalfSizeX); }
                 if (z < -world.HalfSizeZ || z > world.HalfSizeZ) { a.VelZ[i] = -a.VelZ[i]; z = Clamp(z, -world.HalfSizeZ, world.HalfSizeZ); }
-                bool wasWet = terrain.IsWater(a.PosX[i], a.PosZ[i]), nowWet = terrain.IsWater(x, z);
+                bool wasWet = terrain.IsWater(a.PosX[i], a.PosZ[i]), nowWet = terrain.IsWater(x, z) && world.Parts.BridgeTop(terrain, x, z) == float.MinValue;
                 bool turnBack = a.Kind[i] == AgentKind.Insect ? nowWet && !wasWet  // crickets stay out of the water
                               : a.IsAquaticYoung(i) && wasWet && !nowWet;          // tadpoles stay in it
                 if (turnBack)
@@ -51,7 +51,7 @@ namespace FrogTerrarium.Simulation
                 }
                 a.PosX[i] = x;
                 a.PosZ[i] = z;
-                a.PosY[i] = SurfaceHeight(terrain, x, z);
+                a.PosY[i] = SurfaceHeight(world, x, z);
             }
         }
 
@@ -60,6 +60,14 @@ namespace FrogTerrarium.Simulation
         {
             float ground = terrain.HeightAt(x, z);
             return ground < terrain.WaterLevel ? terrain.WaterLevel : ground;
+        }
+
+        /// <summary>Where an agent stands, counting bridges: on a bridge's deck if it is over one.</summary>
+        public static float SurfaceHeight(World world, float x, float z)
+        {
+            float h = SurfaceHeight(world.Terrain, x, z);
+            float deck = world.Parts.BridgeTop(world.Terrain, x, z);
+            return deck > h ? deck : h;
         }
 
         private static float Clamp(float v, float min, float max) => v < min ? min : (v > max ? max : v);

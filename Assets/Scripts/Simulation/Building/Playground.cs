@@ -571,7 +571,7 @@ namespace FrogTerrarium.Simulation
             a.RideTime[i] = 0f;
             a.TargetId[i] = 0;
             a.VelX[i] = 0f; a.VelZ[i] = 0f;
-            a.PosY[i] = MovementSystem.SurfaceHeight(world.Terrain, a.PosX[i], a.PosZ[i]);
+            a.PosY[i] = MovementSystem.SurfaceHeight(world, a.PosX[i], a.PosZ[i]);
         }
 
         // ------------------------------------------------------------------ gathering (band and rec room)

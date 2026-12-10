@@ -60,8 +60,15 @@ namespace FrogTerrarium.Simulation
         public static MeshData ArchedWall(float sx, float sy, float sz, float code, bool boards)
         {
             var b = new ShapeBuilder();
+            ArchedWall(b, sx, sy, sz, code, boards, ArchHalfWidth, ArchTop);
+            return b.Build();
+        }
+
+        /// <summary>Adds a wall with an arch of half-width r whose top is at archTop.</summary>
+        private static void ArchedWall(ShapeBuilder b, float sx, float sy, float sz, float code, bool boards, float r, float archTop)
+        {
             var surface = WallSurface(boards);
-            float w = WallW(boards, code), cap = 0.05f, r = ArchHalfWidth, spring = ArchTop - ArchHalfWidth, wallTop = sy - cap;
+            float w = WallW(boards, code), cap = 0.05f, spring = archTop - r, wallTop = sy - cap;
             // The two sides of the arch, full height.
             float pier = sx * 0.5f - r;
             for (int side = -1; side <= 1; side += 2)
@@ -87,7 +94,6 @@ namespace FrogTerrarium.Simulation
                     boards ? Surface.Planks : Surface.Stone, new V3(shade, shade, shade), 1f, 1, 0f);
             }
             b.Box(new V3(0f, sy - cap * 0.5f, 0f), new V3(sx + 0.02f, cap, sz + 0.03f), boards ? Surface.Planks : Surface.Stone, new V3(1.06f, 1.06f, 1.06f), 1f, 0);
-            return b.Build();
         }
 
         /// <summary>A broken old wall: uprights of different heights, a few loose stones on top, moss in the gaps.</summary>

@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **25**. |
+| 4 | Format version (int32, little-endian). Currently **26**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -200,6 +200,12 @@ clock every frame.
 42 (arched wall), 43 (ruined wall) and 44 (steps) are allowed, all taking a material and pattern; a
 version 24 or earlier save holding one of them is refused as damaged. A retaining wall stands on the
 ground just in front of it (see `PartStore.GroundUnder`), so a filled terrace behind it never moves it.
+
+**Version 26 body:** the same layout as version 21. Part kinds 45 (brick), 46 (column), 47 (roof),
+48 (bridge), 49 (well), 50 (archway) and 51 (tower) are allowed; all but the brick take a material
+and pattern. A version 25 or earlier save holding one of them is refused as damaged. A bridge rests on
+the ground under its two ends (never below the water), and frogs over it stand on its deck (their saved
+height is just where they were), so nothing else changes.
 
 Shared map files are format 3 when some part is not classic: format 2 (the build's nodes, even if 0),
 then each part's material and pattern (two bytes). Blueprints (`FTBP1:`) are format 2 in the same

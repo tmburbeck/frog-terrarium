@@ -199,22 +199,27 @@ namespace FrogTerrarium.Simulation
         /// <summary>The height of a part's top at (x, z): flat for most, sloping for a ramp.</summary>
         public static float TopAt(PlacedPart p, float bottom, float x, float z)
         {
-            if (p.Kind != PartKind.Ramp && p.Kind != PartKind.Steps) return bottom + p.SizeY;
+            if (p.Kind != PartKind.Ramp && p.Kind != PartKind.Steps && p.Kind != PartKind.Bridge) return bottom + p.SizeY;
             Local(p, x, z, out _, out float lz);
             float t = lz / p.SizeZ + 0.5f;
             t = t < 0f ? 0f : (t > 1f ? 1f : t);
+            // Bridge: the humped deck (its low side walls are stepped over).
+            if (p.Kind == PartKind.Bridge) return bottom + MadeShapes.BridgeDeck(t) * p.Scale;
             // Steps: three flat treads, each a third of the height higher.
             if (p.Kind == PartKind.Steps) t = Math.Min(3, (int)(t * 3f) + 1) / 3f;
             return bottom + p.SizeY * t;
         }
 
-        /// <summary>True if a body this wide and tall fits through the arch of an arched wall at (x, z).</summary>
+        /// <summary>True if a body this wide and tall fits through the arch of an arched wall or archway at (x, z).</summary>
         private static bool ThroughArch(PlacedPart p, float bottom, float x, float z, float feet, float radius, float height)
         {
-            if (p.Kind != PartKind.ArchedWall) return false;
+            float half, top;
+            if (p.Kind == PartKind.ArchedWall) { half = MadeShapes.ArchHalfWidth; top = MadeShapes.ArchTop; }
+            else if (p.Kind == PartKind.Archway) { half = MadeShapes.ArchwayHalfWidth; top = MadeShapes.ArchwayTop; }
+            else return false;
             Local(p, x, z, out float lx, out _);
-            float half = MadeShapes.ArchHalfWidth * p.Scale;
-            return Math.Abs(lx) + radius * 0.5f <= half && feet + height <= bottom + MadeShapes.ArchTop * p.Scale && feet >= bottom - 0.05f;
+            half *= p.Scale;
+            return Math.Abs(lx) + radius * 0.5f <= half && feet + height <= bottom + top * p.Scale && feet >= bottom - 0.05f;
         }
 
         /// <summary>A tank-space point in a part's own (unscaled-by-rotation) frame, in metres.</summary>

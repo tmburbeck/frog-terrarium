@@ -77,7 +77,9 @@ Development Plan. Built so far: materials (save v19), paths and drawing runs (v2
 build mode, fences and gates (v23: picket, rail, iron railings, hedge and gate; wattle and
 bamboo later), and lights (v24: lamp post, path light, string lights, mushroom lamp; night follows
 the clock or Settings, the tank lamp dims, up to 4 small real lights, insects gather at lamps), and walls and steps (v25: tall, retaining, arched and ruined walls,
-steps; a row of retaining walls fills a raised terrace behind it; frogs fit through arches).
+steps; a row of retaining walls fills a raised terrace behind it; frogs fit through arches), and
+bricks and structures (v26: brick, column, roof, bridge, well, archway, tower; platforms and roofs
+can span several columns; frogs walk over bridges).
 
 - **Pieces:** walls (garden, tall, retaining, arched, ruined), paths (stepping stones, gravel,
   cobble, brick, flagstone, boardwalk, steps), fences and gates (picket, rail, wattle, bamboo,
