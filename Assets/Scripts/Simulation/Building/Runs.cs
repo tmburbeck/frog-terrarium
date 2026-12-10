@@ -13,11 +13,11 @@ namespace FrogTerrarium.Simulation
         /// <summary>The most pieces one run lays (a little over the length of the biggest tank).</summary>
         public const int MaxPieces = 80;
 
-        /// <summary>The parts that can be drawn in runs: paths, walls, fences and gates.</summary>
+        /// <summary>The parts that can be drawn in runs: paths, walls, fences, gates and lights.</summary>
         public static bool Takes(PartKind kind)
         {
             var i = Parts.Info(kind);
-            return kind == PartKind.Wall || kind == PartKind.Gate || i.Path || i.Fence;
+            return kind == PartKind.Wall || kind == PartKind.Gate || i.Path || i.Fence || i.LightRange > 0f;
         }
 
         /// <summary>
@@ -37,11 +37,14 @@ namespace FrogTerrarium.Simulation
             return n;
         }
 
-        /// <summary>How far apart the pieces of a run are: the piece's long side at its size.</summary>
+        /// <summary>How far apart the pieces of a run are: the piece's long side at its size (lamps a little further).</summary>
         public static float Step(PartKind kind, float scale)
         {
             var i = Parts.Info(kind);
-            return Math.Max(i.SizeX, i.SizeZ) * Parts.ClampScale(scale);
+            float step = Math.Max(i.SizeX, i.SizeZ);
+            // Lamps stand apart, so their pools of light just meet (string lights hang pole to pole).
+            if (i.LightRange > 0f && kind != PartKind.StringLights) step = Math.Max(step, i.LightRange * 0.8f);
+            return step * Parts.ClampScale(scale);
         }
 
         /// <summary>

@@ -36,6 +36,8 @@ Shader "FrogTerrarium/Nature"
 
     // Set to 1 by the game's Simple graphics (GraphicsSafety): skip the fine detail.
     float _FrogSimple;
+    // How dark the room is (0 day, 1 night), set by the game's NightLights. Lamps glow brighter at night.
+    float _FrogNight;
 
     float NatureHash(float3 p)
     {
@@ -353,9 +355,10 @@ Shader "FrogTerrarium/Nature"
                 }
                 else if (surface == 11)
                 {
-                    // A light: glows in its own colour.
+                    // A light: glows in its own colour. w from 10 up is a lamp (see MadeShapes.NightGlow):
+                    // a faint glow by day, full at night.
                     smooth = 0.7;
-                    emit = 2.2 * max(w, 0.2);
+                    emit = w >= 10.0 ? 2.6 * (w - 10.0) * lerp(0.12, 1.0, saturate(_FrogNight)) : 2.2 * max(w, 0.2);
                 }
                 else if (surface == 12)
                 {

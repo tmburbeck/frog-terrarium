@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 23;
+        public const int CurrentVersion = 24;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -378,7 +378,8 @@ namespace FrogTerrarium.Simulation
                         case 20: return OnlyPartsBefore(ReadV20(r), PartKind.SteppingStones);
                         case 21: return OnlyPartsBefore(ReadV21(r), PartKind.SteppingStones);
                         case 22: return OnlyPartsBefore(ReadV21(r), PartKind.PicketFence);
-                        case 23: return ReadV21(r); // the same layout; the fence pieces and gates are allowed
+                        case 23: return OnlyPartsBefore(ReadV21(r), PartKind.LampPost);
+                        case 24: return ReadV21(r); // the same layout; the lights are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");

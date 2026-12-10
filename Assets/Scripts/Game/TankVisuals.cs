@@ -78,6 +78,30 @@ namespace FrogTerrarium.Game
 
         // ---------------------------------------------------------------- lights
 
+        public const float LampIntensity = 1.6f, FillIntensity = 0.32f;
+        private Color _ambientSky, _ambientEquator, _ambientGround;
+        private float _dim = 1f;
+
+        /// <summary>
+        /// How bright the tank's own lamp and the room's light are, 1 normal. NightLights turns it down
+        /// at night so the lamp posts and string lights stand out.
+        /// </summary>
+        public float Dim
+        {
+            get => _dim;
+            set { if (Mathf.Abs(value - _dim) > 1e-3f) { _dim = value; ApplyDim(); } }
+        }
+
+        private void ApplyDim()
+        {
+            if (Lamp != null) Lamp.intensity = LampIntensity * _dim;
+            if (Fill != null) Fill.intensity = FillIntensity * Mathf.Lerp(0.6f, 1f, _dim);
+            float amb = Mathf.Lerp(0.45f, 1f, _dim);
+            RenderSettings.ambientSkyColor = _ambientSky * amb;
+            RenderSettings.ambientEquatorColor = _ambientEquator * amb;
+            RenderSettings.ambientGroundColor = _ambientGround * amb;
+        }
+
         private void MakeLights()
         {
             var lampGo = new GameObject("Sun");
@@ -86,7 +110,7 @@ namespace FrogTerrarium.Game
             Lamp = lampGo.AddComponent<Light>();
             Lamp.type = LightType.Directional;
             Lamp.color = new Color(1f, 0.94f, 0.84f);
-            Lamp.intensity = 1.6f;
+            Lamp.intensity = LampIntensity;
             Lamp.shadows = LightShadows.Soft;
             Lamp.shadowStrength = 0.88f;
             RenderSettings.sun = Lamp;
@@ -97,7 +121,7 @@ namespace FrogTerrarium.Game
             Fill = fillGo.AddComponent<Light>();
             Fill.type = LightType.Directional;
             Fill.color = new Color(0.62f, 0.73f, 0.92f);
-            Fill.intensity = 0.32f;
+            Fill.intensity = FillIntensity;
             Fill.shadows = LightShadows.None;
         }
 
@@ -125,9 +149,10 @@ namespace FrogTerrarium.Game
             }
             // Light from the room: from the ceiling, the walls and the table.
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Color.Lerp(top, Color.white, 0.2f) * 0.85f;
-            RenderSettings.ambientEquatorColor = middle * 0.8f;
-            RenderSettings.ambientGroundColor = new Color(0.16f, 0.12f, 0.09f);
+            _ambientSky = Color.Lerp(top, Color.white, 0.2f) * 0.85f;
+            _ambientEquator = middle * 0.8f;
+            _ambientGround = new Color(0.16f, 0.12f, 0.09f);
+            ApplyDim();
             RenderSettings.ambientIntensity = 1f;
             // What shiny things reflect: the same room, with the lamp as a bright soft patch.
             if (_room != null) Destroy(_room);

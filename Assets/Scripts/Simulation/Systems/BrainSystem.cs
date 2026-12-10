@@ -609,7 +609,7 @@ namespace FrogTerrarium.Simulation
             _tadpoleTrees[Goal.Wander] = BtNode.Action("Swim", Swim);
 
             _insectTrees[Goal.Flee] = BtNode.Action("Run away", Flee);
-            _insectTrees[Goal.Wander] = BtNode.Action("Wander", c => Wander(c, SpeciesCatalog.Insect.WanderSpeed, 0.4f));
+            _insectTrees[Goal.Wander] = BtNode.Action("Wander", c => Wander(c, SpeciesCatalog.Insect.WanderSpeed, 0.4f, toLights: true));
         }
 
         /// <summary>The species of the agent being thought about.</summary>
@@ -998,7 +998,14 @@ namespace FrogTerrarium.Simulation
             return last;
         }
 
-        private static BtStatus Wander(AgentContext c, float speed, float pauseChance, bool stayHome = false)
+        /// <summary>At night an insect near a light heads for it this often when it picks a new spot.</summary>
+        public const float LightPull = 0.75f;
+        /// <summary>The room counts as night (lights glow, insects gather) from this darkness up.</summary>
+        public const float NightFrom = 0.5f;
+        /// <summary>How far beyond a light's glow insects still notice it, in metres.</summary>
+        public const float LightNotice = 1.5f;
+
+        private static BtStatus Wander(AgentContext c, float speed, float pauseChance, bool stayHome = false, bool toLights = false)
         {
             var a = c.Agents; int i = c.Index;
             var t = c.World.Terrain;
@@ -1008,7 +1015,17 @@ namespace FrogTerrarium.Simulation
             if (a.Timer[i] <= 0f || (arrived && moving))
             {
                 var rng = c.Random;
-                if (rng.Chance(pauseChance))
+                // At night insects flutter round the lights. Only asks the dice when a light is near and
+                // it is dark, so tanks without lights (and daytime) play exactly as before.
+                var light = toLights && c.World.Night >= NightFrom ? c.World.Parts.LightNear(a.PosX[i], a.PosZ[i], LightNotice) : null;
+                if (light != null && rng.Chance(LightPull))
+                {
+                    float r = Math.Min(0.6f, 0.4f * light.Info.LightRange * light.Scale);
+                    float ang = rng.Range(0f, 2f * (float)Math.PI), dist = rng.Range(0.12f, Math.Max(0.15f, r));
+                    a.TargetX[i] = TerrainGrid.Clamp(light.X + (float)Math.Cos(ang) * dist, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
+                    a.TargetZ[i] = TerrainGrid.Clamp(light.Z + (float)Math.Sin(ang) * dist, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                }
+                else if (rng.Chance(pauseChance))
                 {
                     a.TargetX[i] = a.PosX[i];
                     a.TargetZ[i] = a.PosZ[i];

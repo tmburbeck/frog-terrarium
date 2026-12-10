@@ -24,6 +24,7 @@ namespace FrogTerrarium.Game
         public Diagnostics Diagnostics { get; private set; }
         public TankVisuals Visuals { get; private set; }
         public FirstPersonCamera FirstPerson { get; private set; }
+        public NightLights Night { get; private set; }
 
         private void Awake()
         {
@@ -54,6 +55,10 @@ namespace FrogTerrarium.Game
             var visualsGo = new GameObject("Tank Visuals");
             Visuals = visualsGo.AddComponent<TankVisuals>();
             Visuals.runner = Runner;
+            // Night: lamps glow, the tank lamp dims, insects gather round lights (infrastructure part 4).
+            Night = visualsGo.AddComponent<NightLights>();
+            Night.runner = Runner;
+            Night.visuals = Visuals;
             var orbit = cam.GetComponent<OrbitCamera>();
             if (orbit == null) orbit = cam.gameObject.AddComponent<OrbitCamera>();
             orbit.target = new Vector3(0f, 1f, 0f);

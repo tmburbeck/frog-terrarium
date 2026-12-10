@@ -29,6 +29,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.AirHockey: case PartKind.Foosball: case PartKind.PingPong: case PartKind.CupPong: case PartKind.SkeeBall:
                 case PartKind.SteppingStones: case PartKind.GravelPath: case PartKind.PavedPath: case PartKind.Boardwalk:
                 case PartKind.PicketFence: case PartKind.RailFence: case PartKind.IronFence: case PartKind.Hedge: case PartKind.Gate:
+                case PartKind.LampPost: case PartKind.PathLight: case PartKind.StringLights: case PartKind.MushroomLamp:
                     return true;
                 default:
                     return false;
@@ -54,6 +55,8 @@ namespace FrogTerrarium.Simulation
                     return PathPiece(kind);
                 case PartKind.PicketFence: case PartKind.RailFence: case PartKind.IronFence: case PartKind.Hedge: case PartKind.Gate:
                     return FencePiece(kind);
+                case PartKind.LampPost: case PartKind.PathLight: case PartKind.StringLights: case PartKind.MushroomLamp:
+                    return LightPiece(kind);
                 default: return FunPart(kind);
             }
         }

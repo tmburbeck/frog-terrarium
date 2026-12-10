@@ -240,6 +240,7 @@ namespace FrogTerrarium.Game
             if (info.Stackable) words.Add("other parts can stand on it");
             if (info.Sockets.Length > 0) words.Add("it snaps to other parts with snap points");
             if (info.Path) words.Add("it follows the slope, and exploring frogs like to walk along it");
+            if (info.LightRange > 0f) words.Add("it glows after dark (Settings can make it always night), and at night insects gather round it, so frogs hunt there");
             if (info.Fence) words.Add("a territorial frog treats it as the edge of his patch, and a run gets a gate by itself where it crosses a path");
             if (Runs.Takes(info.Kind)) words.Add("press and drag on the ground to lay a whole run of them");
             var play = Playground.InfoOf(info.Kind);
