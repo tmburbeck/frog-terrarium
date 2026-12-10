@@ -68,6 +68,29 @@ spiral staircase and air tunnel, and chains. Part 2 (built): elevator, teleporte
 - **Genetics joins in:** traits change how frogs use pieces, such as sticky feet or big jumps.
 - **No new chores:** no hand upkeep beyond power; problems show as one grouped alert.
 
+## Infrastructure set (planned)
+
+Walls, paths, fences, lights, bricks and small structures that lay out the land, so a tank can
+have roads, yards, terraces and ruins rather than only decorations (Tim, 2026-12-10). Built one
+small pull request at a time when Tim asks; the full list and build order are in the
+Development Plan.
+
+- **Pieces:** walls (garden, tall, retaining, arched, ruined), paths (stepping stones, gravel,
+  cobble, brick, flagstone, boardwalk, steps), fences and gates (picket, rail, wattle, bamboo,
+  wrought iron, living hedge), lights (lamp posts, path lights, string lights), a small
+  masonry kit (bricks, arches, columns, roof tiles) and structures (bridges, well, archway,
+  tower).
+- **One of a kind (pillar 6):** each piece is a shape plus a material, a pattern, a colour and
+  a wear level, laid out in runs that follow the ground. Moss, lichen and rust grow slowly in
+  damp spots, so every tank's walls record its own history.
+- **Frogs care:** wall tops are walkways, fences mark territory edges, paths are preferred
+  routes, bridges cross water, and lamps draw insects at night so frogs hunt beneath them.
+- **Easy to build:** draw a run by dragging; corners and gates appear on their own; change a
+  whole run's material in one click; runs travel in blueprints and share files.
+- **No new chores:** lights need no bulbs, walls never fall down, and wear is only a look.
+- **Works on Tim's laptop:** lights are glowing surfaces plus painted light pools, with only a
+  few real lights; Simple graphics turns the extras off.
+
 ## Avoiding micromanagement
 
 Every recurring chore has three tiers: do it by hand (cheap, early game), automate it with a
