@@ -194,7 +194,7 @@ namespace FrogTerrarium.Game
                     {
                         var m = MapFile.FromText(text);
                         SharedFiles.Save(ShareKind.Map, m.Name, text);
-                        _filesMessage = "Added the map " + m.Name + " (fingerprint " + m.Fingerprint + ").";
+                        _filesMessage = "Added the map " + m.Name + (m.Badge.Length > 0 ? ", a " + m.Badge + " build" : "") + " (fingerprint " + m.Fingerprint + ").";
                         break;
                     }
                     case ShareKind.Species:
@@ -211,6 +211,10 @@ namespace FrogTerrarium.Game
                         _filesMessage = "Added the blueprint " + b.Name + ".";
                         break;
                     }
+                    case ShareKind.BuildCode:
+                        ShowFiles = false;
+                        OpenMasteryWithCode(text);
+                        return;
                     case ShareKind.MapCode:
                         ShowFiles = false;
                         OpenNewGame(true);
@@ -219,7 +223,7 @@ namespace FrogTerrarium.Game
                         else _newGameMessage = why;
                         return;
                     default:
-                        _filesMessage = "The clipboard has no map, species, blueprint or map code in it.";
+                        _filesMessage = "The clipboard has no map, species, blueprint, map code or build code in it.";
                         return;
                 }
                 _sharedFiles = null;

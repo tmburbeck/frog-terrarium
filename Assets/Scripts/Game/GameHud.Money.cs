@@ -12,7 +12,7 @@ namespace FrogTerrarium.Game
     {
         /// <summary>Whether the Money menu is showing.</summary>
         public bool ShowMoney;
-        private const float MoneyBarWidth = 740f;
+        private const float MoneyBarWidth = 850f;
         private Vector2 _moneyScroll;
 
         public void OpenMoneyMenu(bool open)
@@ -50,6 +50,8 @@ namespace FrogTerrarium.Game
             SpeedButton("2x", 2f);
             SpeedButton("4x", 4f);
             GUILayout.Space(8f);
+            bool mastery = GUILayout.Toggle(ShowMastery, MasteryLabel(world), GUI.skin.button, GUILayout.Width(104f));
+            if (mastery != ShowMastery) OpenMastery(mastery);
             string label = eco.Contracts.Count > 0 && eco.Enabled ? "Money (" + eco.Contracts.Count + ")" : "Money";
             bool show = GUILayout.Toggle(ShowMoney, label, GUI.skin.button, GUILayout.Width(84f));
             if (show != ShowMoney) OpenMoneyMenu(show);
@@ -93,12 +95,13 @@ namespace FrogTerrarium.Game
                     Economy.Format(eco.Money), eco.Visitors, eco.Sold), _labelStyle);
                 Bar("Reputation", eco.Reputation / 100f, false, eco.Reputation.ToString("0"));
                 GUILayout.Label(string.Format("Appeal {0:0}: {1:0.0} visitors a minute, each paying about {2}.",
-                    eco.Appeal, eco.VisitorsPerMinute, Economy.Format(EconomySystem.Ticket + eco.Appeal / 100f)), _smallStyle);
+                    eco.Appeal, eco.VisitorsPerMinute, Economy.Format(EconomySystem.VisitorPays(world))), _smallStyle);
                 GUILayout.Label("Visitors like many species, hybrids, mutations and new species, plenty of frogs, "
                     + "and lots of different decorations and colours. Stressed frogs put them off; escapes hurt your reputation.", _smallStyle);
-                GUILayout.Label(string.Format("Earned: visitors {0}, sales {1}, orders {2}.   Spent: shop {3}, power {4}, upkeep {5}.",
+                GUILayout.Label(string.Format("Earned: visitors {0}, sales {1}, orders {2}{6}.   Spent: shop {3}, power {4}, upkeep {5}.",
                     Economy.Format(eco.EarnedVisitors), Economy.Format(eco.EarnedSales), Economy.Format(eco.EarnedContracts),
-                    Economy.Format(eco.SpentShop), Economy.Format(eco.SpentPower), Economy.Format(eco.SpentUpkeep)), _smallStyle);
+                    Economy.Format(eco.SpentShop), Economy.Format(eco.SpentPower), Economy.Format(eco.SpentUpkeep),
+                    eco.EarnedBonus > 0 ? ", build bonuses " + Economy.Format(eco.EarnedBonus) : ""), _smallStyle);
                 GUILayout.Space(8f);
 
                 GUILayout.Label("Orders from buyers", _labelStyle);
@@ -107,7 +110,7 @@ namespace FrogTerrarium.Game
                 {
                     float minutes = (float)Math.Max(0.0, (c.Deadline - world.SimTime) / 60.0);
                     GUILayout.Label(string.Format("• {0} wants {1}{2}. Pays {3}. {4:0} min left.", c.Buyer, c.Describe(world),
-                        c.Delivered > 0 ? " (" + c.Delivered + " given)" : "", Economy.Format(c.Reward), Math.Ceiling(minutes)), _smallStyle);
+                        c.Delivered > 0 ? " (" + c.Delivered + " given)" : "", Economy.Format(world.ContractPay(c)), Math.Ceiling(minutes)), _smallStyle);
                 }
                 if (eco.Contracts.Count > 0)
                     GUILayout.Label("Click a frog that fits and use its order button to hand it over.", _smallStyle);
@@ -158,7 +161,7 @@ namespace FrogTerrarium.Game
             foreach (var c in world.Economy.Contracts.ToArray())
             {
                 if (!c.Matches(world, i)) continue;
-                if (GUILayout.Button(string.Format("Give to {0}'s order ({1}/{2}, pays {3})", c.Buyer.Replace("A ", "the "), c.Delivered + 1, c.Needed, Economy.Format(c.Reward))))
+                if (GUILayout.Button(string.Format("Give to {0}'s order ({1}/{2}, pays {3})", c.Buyer.Replace("A ", "the "), c.Delivered + 1, c.Needed, Economy.Format(world.ContractPay(c)))))
                     tools.DeliverFrog(c.Id, id);
             }
         }

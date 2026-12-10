@@ -73,7 +73,16 @@ namespace FrogTerrarium.Simulation
             bool noNeeds = world.Has(SandboxRules.NoNeeds), perfectClimate = world.Has(SandboxRules.PerfectClimate);
             bool noLoneliness = world.Has(SandboxRules.NoLoneliness), noStress = world.Has(SandboxRules.NoStress);
             bool playground = world.Parts.PlayPieces.Count > 0;
-            if (playground) FindNoisyPieces(world);
+            var build = world.Build;
+            float appetite = build.Times(BuildStat.Appetite);
+            float shelter = CoverBonus * build.Times(BuildStat.Shelter);
+            float calm = build.Times(BuildStat.Calm), stressRate = build.Times(BuildStat.StressRate);
+            float boredom = build.Times(BuildStat.Boredom) * (build.Has(TankBuild.PartyTank) ? TankBuild.PartyBoredom : 1f);
+            float funFade = Playground.FunFade / build.Times(BuildStat.RideFun);
+            bool quiet = build.Stat(BuildStat.QuietRides) > 0f;
+            int star = build.StarId;
+            if (playground && !quiet) FindNoisyPieces(world);
+            else _noisy.Clear();
             if (playground) Playground.FindShows(world, _shows);
             else _shows.Clear();
             for (int i = 0; i < a.Count; i++)
@@ -81,7 +90,7 @@ namespace FrogTerrarium.Simulation
                 if (!a.IsLandFrog(i)) continue;
                 var sp = SpeciesCatalog.FrogOf(a, i);
                 bool asleep = a.Goal[i] == Goal.Sleep;
-                float slow = (asleep ? 0.5f : 1f) * AppetiteFor(a.Stage[i]);
+                float slow = (asleep ? 0.5f : 1f) * AppetiteFor(a.Stage[i]) * appetite;
                 a.Hunger[i] = Clamp01(a.Hunger[i] + sp.HungerPerSecond * slow * dt);
                 a.Thirst[i] = Clamp01(a.Thirst[i] + sp.ThirstPerSecond * slow * dt);
                 if (terrain.IsWater(a.PosX[i], a.PosZ[i])) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * dt);
@@ -101,12 +110,12 @@ namespace FrogTerrarium.Simulation
                 }
                 else a.Social[i] = 0f;
                 bool covered = world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ);
-                if (covered) target += CoverBonus;
+                if (covered) target += shelter;
                 if (sp.LikesPerches && world.Parts.PerchAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) target += PerchBonus;
                 target -= dirt;
 
                 // Play: boredom only builds while there is something to play on; a ride leaves a glow of fun.
-                if (playground && a.RidePart[i] == 0) a.Play[i] = Clamp01(a.Play[i] + Playground.BoredomRate(a, i) * dt);
+                if (playground && a.RidePart[i] == 0) a.Play[i] = Clamp01(a.Play[i] + Playground.BoredomRate(a, i) * boredom * dt);
                 if (_noisy.Count > 0 && a.Genes[i].Boldness < Playground.ShyBelow && NearNoise(a.PosX[i], a.PosZ[i])) target -= Playground.NoisePenalty;
                 if (_shows.Count > 0 && a.RidePart[i] == 0 && NearShow(a.PosX[i], a.PosZ[i]))
                 {
@@ -117,7 +126,7 @@ namespace FrogTerrarium.Simulation
                 if (a.Fun[i] > 0f)
                 {
                     target += Playground.FunComfort * a.Fun[i];
-                    a.Fun[i] = Clamp01(a.Fun[i] - Playground.FunFade * dt);
+                    a.Fun[i] = Clamp01(a.Fun[i] - funFade * dt);
                 }
                 if (target < 0f) target = 0f;
                 float k = ComfortResponse * dt;
@@ -125,6 +134,8 @@ namespace FrogTerrarium.Simulation
 
                 float change = StressChange(a, i);
                 if (covered && change < 0f) change *= CoverCalming;
+                change *= change < 0f ? calm : stressRate;
+                if (star != 0 && a.Id[i] == star) change += TankBuild.StarStressPerSecond; // the star of the show feels watched
                 a.Stress[i] = noStress ? 0f : Clamp01(a.Stress[i] + change * dt);
             }
         }

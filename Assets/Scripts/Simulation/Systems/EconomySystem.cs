@@ -52,9 +52,11 @@ namespace FrogTerrarium.Simulation
                 else if (d.Kind == DeviceKind.Mister) power += MisterPower;
             }
             foreach (var d in world.Devices.All) if (d.Kind == DeviceKind.Controller && d.Enabled) power += ControllerPower;
-            power += Playground.RidePower * PoweredRiders(world);
+            var build = world.Build;
+            power *= build.Times(BuildStat.Power);
+            power += Playground.RidePower * PoweredRiders(world) * build.Times(BuildStat.RidePower);
             int frogs = world.FrogCount();
-            float upkeep = BaseUpkeep + FrogUpkeep * frogs;
+            float upkeep = (BaseUpkeep + FrogUpkeep * frogs) * build.Times(BuildStat.Upkeep);
             eco.Money -= (power + upkeep) * dt;
             eco.SpentPower += power * dt;
             eco.SpentUpkeep += upkeep * dt;
@@ -66,26 +68,60 @@ namespace FrogTerrarium.Simulation
                 _appealTimer = 10f;
                 eco.Appeal = Appeal(world, out float wellbeing);
                 float marketing = eco.Has(Research.Marketing) ? 1.25f : 1f;
-                eco.VisitorsPerMinute = eco.Appeal * VisitorsPerAppeal * (0.5f + eco.Reputation / 100f) * marketing;
-                // Reputation slowly follows how good the tank is.
+                float crowd = build.Times(BuildStat.Visitors) + (build.StarId != 0 ? TankBuild.StarVisitors : 0f);
+                eco.VisitorsPerMinute = eco.Appeal * VisitorsPerAppeal * (0.5f + eco.Reputation / 100f) * marketing * crowd;
+                // Reputation slowly follows how good the tank is (faster with Showroom nodes).
                 float target = Math.Min(100f, eco.Appeal) * wellbeing;
-                eco.Reputation += (target - eco.Reputation) * 0.02f;
+                float follow = Math.Min(1f, 0.02f * build.Times(BuildStat.Reputation));
+                if (target > eco.Reputation) eco.Reputation += (target - eco.Reputation) * follow;
+                else eco.Reputation += (target - eco.Reputation) * 0.02f;
             }
 
             // Visitors arrive one at a time.
             eco.VisitorCarry += eco.VisitorsPerMinute / 60f * dt;
+            float each = VisitorPays(world);
             while (eco.VisitorCarry >= 1f)
             {
                 eco.VisitorCarry -= 1f;
-                float paid = Ticket + eco.Appeal / 100f;
-                eco.Money += paid;
-                eco.EarnedVisitors += paid;
+                eco.Money += each;
+                eco.EarnedVisitors += each;
                 eco.Visitors++;
                 if (eco.Visitors % VisitorsPerPoint == 0) eco.AddResearchPoints(1);
+                build.AddXp(world, TankBuild.XpPerVisitor);
             }
 
             UpdateContracts(world, dt);
             eco.Reputation = Math.Max(0f, Math.Min(100f, eco.Reputation));
+        }
+
+        /// <summary>
+        /// What each visitor pays: a ticket and a tip that grows with appeal, more with Showroom
+        /// nodes, and double during a show with the Party tank keystone.
+        /// </summary>
+        public static float VisitorPays(World world)
+        {
+            var build = world.Build;
+            float paid = (Ticket + world.Economy.Appeal / 100f) * build.Times(BuildStat.Ticket);
+            if (build.Has(TankBuild.PartyTank) && Playground.AnyShowOn(world)) paid *= TankBuild.PartyTicket;
+            return paid;
+        }
+
+        /// <summary>
+        /// The star of the show for the Star frog keystone: the most valuable grown frog (ties go to
+        /// the lowest id). 0 if there are no grown frogs.
+        /// </summary>
+        public static int FindStar(World world)
+        {
+            var a = world.Agents;
+            int best = 0;
+            float bestValue = -1f;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog || a.Stage[i] < LifeStage.Adult) continue;
+                float v = Economy.SaleValue(world, i);
+                if (v > bestValue || (v == bestValue && a.Id[i] < best)) { bestValue = v; best = a.Id[i]; }
+            }
+            return best;
         }
 
         /// <summary>How appealing the tank is to visitors (roughly 0 to 150), and how well the frogs are (0.3 to 1).</summary>
@@ -126,11 +162,15 @@ namespace FrogTerrarium.Simulation
                 kinds |= 1 << (int)p.Kind;
                 colours.Add((p.R >> 5) | ((p.G >> 5) << 3) | ((p.B >> 5) << 6));
             }
-            raw += 0.25f * Math.Min(parts.Count, 120) + 1.5f * Bits(kinds) + 0.75f * Math.Min(colours.Count, 20);
+            var build = world.Build;
+            raw += (0.25f * Math.Min(parts.Count, 120) + 1.5f * Bits(kinds) + 0.75f * Math.Min(colours.Count, 20)) * build.Times(BuildStat.DecorAppeal);
             // Visitors love watching frogs play: each piece is a small draw, and frogs on rides a bigger one.
-            raw += 1.5f * Math.Min(world.Parts.PlayPieces.Count, 10) + 3f * Math.Min(Riders(world), 8);
+            raw += (1.5f * Math.Min(world.Parts.PlayPieces.Count, 10) + 3f * Math.Min(Riders(world), 8)) * build.Times(BuildStat.PlayAppeal);
             // Visitors like a clean tank: a filthy one loses 40% of its appeal.
-            return raw * (0.4f + 0.6f * wellbeing) * (1f - 0.4f * world.Dirt / 100f);
+            float appeal = raw * (0.4f + 0.6f * wellbeing) * (1f - 0.4f * world.Dirt / 100f);
+            // Lights out keystone: a tank run by machines feels less alive.
+            if (build.Has(TankBuild.LightsOut)) appeal = Math.Min(appeal, TankBuild.LightsOutAppealCap);
+            return appeal;
         }
 
         /// <summary>Frogs riding a powered playground piece (an air tunnel) right now.</summary>

@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 15;
+        public const int CurrentVersion = 16;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -237,6 +237,13 @@ namespace FrogTerrarium.Simulation
                     w.Write(a.RidePart[i]);
                     w.Write(a.RideTime[i]);
                 }
+
+                // Version 16 addition: the tank build (Mastery, nodes taken, healthy streak) and bonus money.
+                var build = world.Build;
+                w.Write(build.Xp);
+                w.Write(build.Nodes);
+                w.Write(build.HealthyMinutes);
+                w.Write(world.Economy.EarnedBonus);
             }
         }
 
@@ -275,6 +282,7 @@ namespace FrogTerrarium.Simulation
                         case 13: return OnlyPartsBefore(ReadV13(r), PartKind.Elevator);
                         case 14: return OnlyPartsBefore(ReadV13(r), PartKind.Stage); // the same layout; elevators and teleporter pads are allowed
                         case 15: return ReadV13(r); // the same layout; the frog band and rec room pieces are allowed
+                        case 16: return ReadV16(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -465,6 +473,21 @@ namespace FrogTerrarium.Simulation
                 a.RidePart[i] = riding ? ride : 0;
                 a.RideTime[i] = riding ? Math.Max(0f, rideTime) : 0f;
             }
+            return world;
+        }
+
+        /// <summary>Version 16: everything in version 15, then the tank build and bonus money.</summary>
+        private static World ReadV16(BinaryReader r)
+        {
+            var world = ReadV13(r);
+            var build = world.Build;
+            build.Xp = r.ReadInt64();
+            build.Nodes = r.ReadUInt64();
+            build.HealthyMinutes = r.ReadInt32();
+            double bonus = r.ReadDouble();
+            if (build.Xp < 0 || build.HealthyMinutes < 0 || !TankBuild.IsValid(build.Nodes) || double.IsNaN(bonus))
+                throw new SaveFormatException("Damaged save: bad tank build.");
+            world.Economy.EarnedBonus = bonus;
             return world;
         }
 

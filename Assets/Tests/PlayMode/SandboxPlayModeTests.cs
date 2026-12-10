@@ -259,6 +259,30 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator MasteryWindow_TakesNodesAndShowsTheBadge()
+        {
+            // Phase 6 part 1: the Mastery window draws in the real game, and in money mode Mastery
+            // from the game loop turns into points that can be spent.
+            var boot = Boot(4, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            Assert.IsTrue(world.Economy.Enabled);
+            world.Build.AddXp(world, TankBuild.XpToReach(2));
+            Assert.AreEqual(2, world.Build.FreePoints(world));
+            boot.Hud.OpenMastery(true);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(world.Build.Take(world, 20, out string why), why);
+            Assert.IsTrue(world.Build.Take(world, 30, out why), why);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.AreEqual("Wild Funhouse", world.Build.Badge);
+            boot.Hud.OpenMasteryWithCode(world.Build.Code);
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Hud.OpenMastery(false);
+            yield return null;
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator HealthScreenAndSmartDevices_WorkInTheGame()
         {
             // Phase 3 part 4: the tank health screen, a smart controller, and the device inspector for

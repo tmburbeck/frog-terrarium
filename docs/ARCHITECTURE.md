@@ -15,8 +15,9 @@ Assets/
       Agents/          Species (6 frog species + cricket), Genome, Mutations, Lineage (hybrids, new species), SpatialHash, BehaviourTree (+ UtilityGoalPicker)
       Systems/         EnvironmentSystem (5 Hz), NeedsSystem (10 Hz), BrainSystem (10 Hz),
                        MovementSystem (30 Hz), LifecycleSystem (1 Hz), FeederSystem (2 Hz),
-                       EconomySystem (1 Hz), AlertSystem (1 Hz), SimulationFactory
-      Economy/         Economy (money, prices, sale values, research), Contract (buyers' orders)
+                       EconomySystem (1 Hz), BuildSystem (1 Hz), AlertSystem (1 Hz), SimulationFactory
+      Economy/         Economy (money, prices, sale values, research), Contract (buyers' orders),
+                       TankBuild (Mastery, the six-school build tree, keystones, build codes and badges)
       Building/        Parts (part catalogue, footprints), PartStore (placing, snapping, stacking,
                        cover and perch maps), Blueprint (saved builds as text), Playground (rides)
       Scenarios/       Scenario (built-in scenarios, goals, winning and losing, ScenarioSystem at 1 Hz)
@@ -550,3 +551,17 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
 * Cost on weak chips: one extra mesh of about 4,600 corners and arithmetic in the sky shader; no
   render textures or new effects. Simple graphics (`_FrogSimple`) skips the falling snow and
   leaves.
+
+## Tank builds (Phase 6)
+
+`TankBuild` (in `World.Build`, saved from version 16) holds the tank's Mastery and the build tree
+nodes it has taken. Mastery comes from visitors, discoveries, registered species, finished orders,
+rides and shows, and healthy-tank minutes (money mode only); each Mastery level is one point. The
+sandbox has every point. Six schools (Showroom, Breeder's Lab, Wild Habitat, Funhouse, Clockwork,
+Chaos) have ten nodes each: nine small bonuses and one keystone that changes a rule.
+
+Small nodes add to a `BuildStat`; the systems they change read `Build.Stat(...)` or
+`Build.Times(...)` (1 plus the stat), which is 0 and 1 with no build, so a tank with no build plays
+exactly as before. Keystones are checked with `Build.Has(TankBuild.StarFrog)` and so on.
+`BuildSystem` does the build's own work once a second (healthy-minute Mastery, picking the star
+frog, escaped frogs coming home with Open lid). Node numbers are saved as bits: never renumber them.

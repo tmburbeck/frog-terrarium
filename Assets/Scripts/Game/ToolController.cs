@@ -334,7 +334,7 @@ namespace FrogTerrarium.Game
             if (i < 0) return;
             string name = SpeciesCatalog.FrogName(id);
             var c = _world.Economy.Contracts.Find(x => x.Id == contractId);
-            float reward = c != null ? c.Reward : 0f;
+            float reward = c != null ? _world.ContractPay(c) : 0f;
             bool last = c != null && c.Delivered + 1 >= c.Needed;
             if (!_world.Deliver(contractId, i, out string why)) { LastAction = why; return; }
             LastAction = last ? "Contract done! Paid " + Economy.Format(reward) + "." : "Handed over " + name + " for the contract.";
@@ -345,7 +345,7 @@ namespace FrogTerrarium.Game
         public void RefillFeeder(Device d)
         {
             if (_world == null || d == null) return;
-            if (!_world.Economy.Spend(Economy.FeederRefillCost, "a feeder refill", out string why)) { LastAction = why; return; }
+            if (!_world.Economy.Spend(_world.FeederRefillCost, "a feeder refill", out string why)) { LastAction = why; return; }
             d.Supply = DeviceStore.FeederCapacity;
             LastAction = "Refilled the feeder";
         }

@@ -75,7 +75,8 @@ namespace FrogTerrarium.Game
                         var m = MapFile.FromText(text);
                         f.Name = m.Name; f.Author = m.Author; f.Fingerprint = m.Fingerprint;
                         f.Details = string.Format("{0} map, {1:0}×{2:0} m, {3} parts, {4} devices", m.Settings.Info.Name,
-                            m.HalfSizeX * 2f, m.HalfSizeZ * 2f, m.Parts.Count, m.Devices.Count);
+                            m.HalfSizeX * 2f, m.HalfSizeZ * 2f, m.Parts.Count, m.Devices.Count)
+                            + (m.Badge.Length > 0 ? ", " + m.Badge + " build" : "");
                         break;
                     }
                     case ShareKind.Species:

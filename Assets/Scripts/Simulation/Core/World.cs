@@ -110,6 +110,8 @@ namespace FrogTerrarium.Simulation
         public PartStore Parts { get; }
         /// <summary>Money, reputation, research and contracts (money mode). Saved from version 8.</summary>
         public Economy Economy { get; } = new Economy();
+        /// <summary>The tank build: Mastery and the build tree nodes taken (Phase 6). Saved from version 16.</summary>
+        public TankBuild Build { get; } = new TankBuild();
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>
         public System.Collections.Generic.List<EscapedFrog> Escaped { get; } = new System.Collections.Generic.List<EscapedFrog>();
 
@@ -222,8 +224,13 @@ namespace FrogTerrarium.Simulation
             var rng = Random.Get(GeneticsStream);
             var genes = Genome.Inherit(mother, father, rng);
             genes.Alleles = Mutations.Inherit(mother.Alleles, father.Alleles, rng);
+            bool frail = false;
             if (newMutationChance > 0f && rng.Chance(newMutationChance))
+            {
                 genes.Alleles = Mutations.AddRandom(genes.Alleles, rng, out _);
+                // Wild genes keystone: some brand-new mutants come out frail.
+                frail = Build.Has(TankBuild.WildGenes) && rng.Chance(TankBuild.WildGenesFrail);
+            }
             Lineage.ChildAncestry(motherSpecies, mother, fatherSpecies, father, out byte main, out byte other, out float share);
             genes.HybridSpecies = share > 0f ? other : (byte)0;
             genes.HybridShare = share;
@@ -236,7 +243,7 @@ namespace FrogTerrarium.Simulation
             a.Sex[i] = sex;
             a.Genes[i] = genes;
             a.Stage[i] = LifeStage.Egg;
-            a.Lifespan[i] = rng.Range(sp.MinLifespan, sp.MaxLifespan) * genes.Longevity;
+            a.Lifespan[i] = rng.Range(sp.MinLifespan, sp.MaxLifespan) * genes.Longevity * (frail ? TankBuild.FrailLifespan : 1f);
             a.Hunger[i] = 0f;
             return i;
         }
@@ -275,6 +282,7 @@ namespace FrogTerrarium.Simulation
             {
                 DiscoveredMutations |= fresh;
                 Economy.AddResearchPoints(2);
+                RewardDiscovery();
                 SetNews("New mutation! " + name + " was born with " + Mutations.Names(fresh).ToLowerInvariant() + ".", a.PosX[i], a.PosZ[i]);
             }
             if (g.IsHybrid && g.HybridSpecies != a.Species[i])
@@ -286,9 +294,18 @@ namespace FrogTerrarium.Simulation
                 {
                     DiscoveredHybrids |= bit;
                     Economy.AddResearchPoints(2);
+                    RewardDiscovery();
                     SetNews("First hybrid! " + name + " is a " + SpeciesCatalog.FrogOf(a, i).Name + ".", a.PosX[i], a.PosZ[i]);
                 }
             }
+        }
+
+        /// <summary>Build rewards for a new mutation or hybrid: Mastery, and research and money from the build.</summary>
+        private void RewardDiscovery()
+        {
+            Build.AddXp(this, TankBuild.XpPerDiscovery);
+            Economy.AddResearchPoints((int)Build.Stat(BuildStat.DiscoveryResearch));
+            Economy.Earn(Build.Stat(BuildStat.DiscoveryCash));
         }
 
         /// <summary>
@@ -380,8 +397,9 @@ namespace FrogTerrarium.Simulation
             foreach (var r in Registered) if (string.Equals(r.Name, name, System.StringComparison.OrdinalIgnoreCase)) return false;
             foreach (var sp in SpeciesCatalog.Frogs) if (string.Equals(sp.Name, name, System.StringComparison.OrdinalIgnoreCase)) return false;
             Registered.Add(new RegisteredSpecies { Type = type, Name = name, Time = SimTime });
-            Economy.AddResearchPoints(4);
+            Economy.AddResearchPoints(4 + (int)Build.Stat(BuildStat.DiscoveryResearch));
             Economy.Reputation += 5f;
+            Build.AddXp(this, TankBuild.XpPerRegistered);
             SetNews("New species registered: " + name + "!", 0f, 0f);
             return true;
         }
@@ -476,14 +494,19 @@ namespace FrogTerrarium.Simulation
                 Economy.Contracts.Remove(c);
                 if (Economy.Enabled)
                 {
-                    Economy.Money += c.Reward;
-                    Economy.EarnedContracts += c.Reward;
+                    float pay = ContractPay(c);
+                    Economy.Money += pay;
+                    Economy.EarnedContracts += pay;
                 }
                 Economy.AddResearchPoints(1);
+                Build.AddXp(this, TankBuild.XpPerOrder);
                 Economy.Reputation = System.Math.Min(100f, Economy.Reputation + 4f);
             }
             return true;
         }
+
+        /// <summary>What a buyer's order pays when it is finished, with the build's bonus.</summary>
+        public float ContractPay(Contract c) => (float)System.Math.Round(c.Reward * Build.Times(BuildStat.ContractReward));
 
         /// <summary>Takes every frog egg out of the tank. Returns how many were collected.</summary>
         public int CollectEggs()
@@ -511,6 +534,13 @@ namespace FrogTerrarium.Simulation
         /// <summary>How the tank gets cleaned: by hand (Basic), by the cleaning service (Sensor) or by the smart controller (Smart). Saved from version 10.</summary>
         public DeviceMode Cleaning { get; set; }
 
+        /// <summary>What one clean costs this tank (cheaper with Clockwork; free with the Lights out keystone).</summary>
+        public float CleaningCost => Build.Has(TankBuild.LightsOut) ? 0f : (float)System.Math.Round(Economy.CleaningCost * Build.Times(BuildStat.Cleaning), 2);
+
+        /// <summary>What refilling a feeder costs this tank (cheaper with Clockwork; double with the Self-feeding keystone).</summary>
+        public float FeederRefillCost =>
+            (float)System.Math.Round(Economy.FeederRefillCost * Build.Times(BuildStat.Refill) * (Build.Has(TankBuild.SelfFeeding) ? 2f : 1f), 2);
+
         /// <summary>Dirt above which frogs start to feel it.</summary>
         public const float DirtyAbove = 50f;
         /// <summary>The cleaning service cleans when dirt reaches this; the smart controller cleans sooner.</summary>
@@ -521,10 +551,16 @@ namespace FrogTerrarium.Simulation
         {
             why = "";
             if (Dirt < 1f) { why = "The tank is already clean."; return false; }
-            if (!Economy.Spend(Economy.CleaningCost, "cleaning the tank", out why)) return false;
+            if (!Economy.Spend(CleaningCost, "cleaning the tank", out why)) return false;
             Dirt = 0f;
             return true;
         }
+
+        /// <summary>
+        /// True if Smart devices are being looked after: a smart controller is switched on, or the
+        /// Lights out keystone runs everything.
+        /// </summary>
+        public bool SmartControl => Devices.HasController || Build.Has(TankBuild.LightsOut);
 
         /// <summary>Changes a device's automation tier, if that kind of device has it and it is unlocked.</summary>
         public bool SetDeviceMode(Device d, DeviceMode mode, out string why)
@@ -668,7 +704,9 @@ namespace FrogTerrarium.Simulation
         public void Escape(int index, string reason)
         {
             var a = Agents;
-            Economy.Reputation = System.Math.Max(0f, Economy.Reputation - 5f); // visitors hear about it
+            // Visitors hear about it (less with Chaos nodes; not at all with the Open lid keystone).
+            float lost = Build.Has(TankBuild.OpenLid) ? 0f : 5f * Build.Times(BuildStat.EscapeReputation);
+            Economy.Reputation = System.Math.Max(0f, Economy.Reputation - lost);
             if (InScenario) Scenario.Escapes++;
             Escaped.Add(new EscapedFrog
             {
@@ -693,31 +731,41 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         public int BringBackEscapedFrogs()
         {
-            var rng = Random.Get("spawn");
             int n = 0;
-            while (Escaped.Count > 0 && Agents.Count < MaxAgents)
-            {
-                var e = Escaped[0];
-                Escaped.RemoveAt(0);
-                FindDryGround(rng, -HalfSizeX * 0.3f, HalfSizeX * 0.3f, -HalfSizeZ * 0.3f, HalfSizeZ * 0.3f, out float x, out float z);
-                var a = Agents;
-                int i = a.Add(AgentKind.Frog, x, MovementSystem.SurfaceHeight(Terrain, x, z), z);
-                a.SetId(i, e.Id);
-                a.Species[i] = e.Species;
-                a.Sex[i] = e.Sex;
-                a.Age[i] = e.Age;
-                a.Growth[i] = e.Growth;
-                a.Lifespan[i] = e.Lifespan;
-                a.Stage[i] = SpeciesCatalog.FrogFor(e.Species, e.Genes).StageFor(e.Growth, e.Age);
-                a.MotherId[i] = e.MotherId;
-                a.FatherId[i] = e.FatherId;
-                a.Genes[i] = e.Genes;
-                a.Hunger[i] = 0.5f; a.Thirst[i] = 0.5f;
-                a.Comfort[i] = 0.5f; a.Stress[i] = 0.4f;
-                a.BreedCooldown[i] = 120f;
-                n++;
-            }
+            while (Escaped.Count > 0 && BringBack(0)) n++;
             return n;
+        }
+
+        /// <summary>
+        /// Puts one escaped frog (by its place in <see cref="Escaped"/>) back on dry ground near the
+        /// middle, with any gift it brings (Chaos build). False if the tank is at its agent limit.
+        /// </summary>
+        public bool BringBack(int k)
+        {
+            if (k < 0 || k >= Escaped.Count || Agents.Count >= MaxAgents) return false;
+            var rng = Random.Get("spawn");
+            var e = Escaped[k];
+            Escaped.RemoveAt(k);
+            FindDryGround(rng, -HalfSizeX * 0.3f, HalfSizeX * 0.3f, -HalfSizeZ * 0.3f, HalfSizeZ * 0.3f, out float x, out float z);
+            var a = Agents;
+            int i = a.Add(AgentKind.Frog, x, MovementSystem.SurfaceHeight(Terrain, x, z), z);
+            a.SetId(i, e.Id);
+            a.Species[i] = e.Species;
+            a.Sex[i] = e.Sex;
+            a.Age[i] = e.Age;
+            a.Growth[i] = e.Growth;
+            a.Lifespan[i] = e.Lifespan;
+            a.Stage[i] = SpeciesCatalog.FrogFor(e.Species, e.Genes).StageFor(e.Growth, e.Age);
+            a.MotherId[i] = e.MotherId;
+            a.FatherId[i] = e.FatherId;
+            a.Genes[i] = e.Genes;
+            a.Hunger[i] = 0.5f; a.Thirst[i] = 0.5f;
+            a.Comfort[i] = 0.5f; a.Stress[i] = 0.4f;
+            a.BreedCooldown[i] = 120f;
+            float gift = Build.Stat(BuildStat.EscapeGift);
+            if (Build.Has(TankBuild.OpenLid)) gift = System.Math.Max(gift, TankBuild.OpenLidMinGift);
+            Economy.Earn(gift);
+            return true;
         }
 
         /// <summary>Adds a newborn cricket at (x, z) with a random lifespan.</summary>

@@ -65,6 +65,8 @@ namespace FrogTerrarium.Simulation
 
         // Totals for the money panel.
         public double EarnedVisitors, EarnedSales, EarnedContracts;
+        /// <summary>Money from the tank build: tips, gifts and finds (Phase 6). Saved from version 16.</summary>
+        public double EarnedBonus;
         public double SpentPower, SpentUpkeep, SpentShop;
 
         public readonly List<Contract> Contracts = new List<Contract>();
@@ -111,6 +113,14 @@ namespace FrogTerrarium.Simulation
             Money -= cost;
             SpentShop += cost;
             return true;
+        }
+
+        /// <summary>Adds bonus money (tips, gifts, finds from the tank build) in money mode.</summary>
+        public void Earn(double amount)
+        {
+            if (!Enabled || amount <= 0) return;
+            Money += amount;
+            EarnedBonus += amount;
         }
 
         /// <summary>Gives back half of what something cost, when it is taken out of the tank.</summary>
@@ -160,6 +170,8 @@ namespace FrogTerrarium.Simulation
                 if (w.IsRegistered(type)) value *= 2f;
                 value *= 1f + 0.1f * Math.Min((int)g.Generation, 5);
             }
+            // Breeder's Lab nodes: rare frogs are worth more.
+            if (g.IsHybrid || muts != 0 || (Lineage.IsNewType(type) && w.IsRegistered(type))) value *= w.Build.Times(BuildStat.RareValue);
             switch (a.Stage[i])
             {
                 case LifeStage.Egg: value *= 0.05f; break;

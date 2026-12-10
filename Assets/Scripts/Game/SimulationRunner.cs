@@ -63,6 +63,7 @@ namespace FrogTerrarium.Game
         {
             var world = map.CreateWorld(startingFrogs, startingInsects);
             if (moneyMode) world.Economy.StartMoneyMode();
+            map.ApplyBuild(world); // sandbox games get the map's build; in money mode it is earned
             float scale = Sim != null ? Sim.TimeScale : 1f;
             Sim = SimulationFactory.CreateDefault(world);
             Sim.TimeScale = scale == 0f ? 1f : scale;

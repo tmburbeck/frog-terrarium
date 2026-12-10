@@ -75,6 +75,7 @@ namespace FrogTerrarium.Game
             DrawScenario(world, w, h);
             DrawTutorial(world, w, h);
             DrawCrashNotice(w);
+            if (ShowMastery) DrawMastery(world, w, h);
             if (ShowFiles) DrawFiles(world, w, h);
             if (ShowNewGame) DrawNewGame(w, h);
             if (ShowSettings) DrawSettings(w, h);
@@ -314,8 +315,8 @@ namespace FrogTerrarium.Game
                     if (d.Mode == DeviceMode.Sensor) d.Target = Stepper("Keep per frog", d.Target, 0.5f, "{0:0.0}");
                     else if (d.Mode == DeviceMode.Smart) GUILayout.Label(SmartNote(world, string.Format("Keeps {0:0.0} crickets per frog", d.Target)), _smallStyle);
                     if (d.Mode != DeviceMode.Basic)
-                        GUILayout.Label("Refills itself when low" + (world.Economy.Enabled ? " (" + Economy.Format(Economy.FeederRefillCost) + " each time)." : "."), _smallStyle);
-                    if (GUILayout.Button(world.Economy.Enabled ? "Refill to full (" + Economy.Format(Economy.FeederRefillCost) + ")" : "Refill to full")) tools.RefillFeeder(d);
+                        GUILayout.Label("Refills itself when low" + (world.Economy.Enabled ? " (" + Economy.Format(world.FeederRefillCost) + " each time)." : "."), _smallStyle);
+                    if (GUILayout.Button(world.Economy.Enabled ? "Refill to full (" + Economy.Format(world.FeederRefillCost) + ")" : "Refill to full")) tools.RefillFeeder(d);
                     break;
                 case DeviceKind.Controller:
                     DrawControllerInspector(world);
