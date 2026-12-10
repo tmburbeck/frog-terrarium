@@ -656,6 +656,13 @@ namespace FrogTerrarium.Simulation
         /// less often, which saves time in a big tank. Set by the game each frame; not saved.
         /// </summary>
         public bool HasFocus { get; set; }
+
+        /// <summary>
+        /// How dark the room is, 0 (day) to 1 (night). The game sets it every frame from the real clock
+        /// (it is not saved, like the date for daily requests); tests set it by hand. At night lights
+        /// draw insects.
+        /// </summary>
+        public float Night { get; set; }
         public float FocusX { get; set; }
         public float FocusZ { get; set; }
         public float FocusRadius { get; set; } = 6f;

@@ -287,6 +287,43 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator AlwaysNight_LightsGlow_TheTankDims_AndTheSimKnows()
+        {
+            // Infrastructure part 4: night comes from the clock or Settings, reaches the simulation and the lamps.
+            int before = GameSettings.TankNight;
+            try
+            {
+                GameSettings.TankNight = 2; // always night
+                var boot = Boot(2, 10);
+                yield return null;
+                var world = boot.Runner.Sim.World;
+                var info = Parts.Info(PartKind.LampPost);
+                bool placed = false;
+                for (float x = -5f; x < 5f && !placed; x += 0.5f)
+                    placed = world.Parts.Place(new PlacedPart { Kind = PartKind.LampPost, X = x, Z = 0f, Scale = 1f, R = info.R, G = info.G, B = info.B },
+                                               world.Terrain, out _) != null;
+                Assert.IsTrue(placed);
+                for (int i = 0; i < 3; i++) yield return null;
+                Assert.Greater(world.Night, 0.9f, "the simulation hears it is night");
+                Assert.Greater(boot.Night.Night, 0.9f);
+                Assert.Less(boot.Visuals.Dim, 0.6f, "the tank lamp dims at night");
+                Assert.Less(boot.Visuals.Lamp.intensity, TankVisuals.LampIntensity);
+                Assert.AreEqual(1, world.Parts.Lights.Count);
+
+                GameSettings.TankNight = 1; // always day: fades back
+                float until = Time.realtimeSinceStartup + 6f;
+                while (world.Night > 0f && Time.realtimeSinceStartup < until) yield return null;
+                Assert.AreEqual(0f, world.Night, 1e-3f);
+                Assert.AreEqual(1f, boot.Visuals.Dim, 1e-3f);
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                GameSettings.TankNight = before;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MoneyMode_MenusAndSellingWork()
         {
             // Phase 3 part 3: a new game keeps track of money; the Money menu, the inspector's Sell and

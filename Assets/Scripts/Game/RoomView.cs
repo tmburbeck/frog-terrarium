@@ -76,7 +76,7 @@ namespace FrogTerrarium.Game
             backdrop.SetFloat("_RoomOn", Kind.HasValue ? 1f : 0f);
             if (!Kind.HasValue) return;
             var now = DateTime.Now;
-            var look = RoomLooks.For(Kind.Value, now.Month, now.Day, now.Hour + now.Minute / 60f, GameSettings.Decorations);
+            var look = RoomLooks.For(Kind.Value, now.Month, now.Day, NightLights.Hour(now), GameSettings.Decorations);
             Look = look;
             backdrop.SetFloat("_Kind", (float)look.Kind);
             backdrop.SetFloat("_Season", (float)look.Season);

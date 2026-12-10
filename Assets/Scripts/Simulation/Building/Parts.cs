@@ -50,6 +50,11 @@ namespace FrogTerrarium.Simulation
         IronFence = 33,
         Hedge = 34,
         Gate = 35,
+        // Lights (infrastructure part 4). They glow when the room is dark, and insects gather round them at night.
+        LampPost = 36,
+        PathLight = 37,
+        StringLights = 38,
+        MushroomLamp = 39,
     }
 
     /// <summary>
@@ -103,6 +108,12 @@ namespace FrogTerrarium.Simulation
         /// territorial frog treats it as the edge of his patch. Gates are not fences: they let frogs through.
         /// </summary>
         public bool Fence;
+        /// <summary>
+        /// A light: how far (metres) it lights the ground at night and draws insects from. 0 = not a light.
+        /// </summary>
+        public float LightRange;
+        /// <summary>How high the light itself is above the part's base, in metres at scale 1.</summary>
+        public float LightY;
         /// <summary>Snap points on its sides.</summary>
         public Socket[] Sockets;
         /// <summary>What it costs at normal size in money mode. Bigger parts cost more (by area).</summary>
@@ -235,7 +246,17 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1f, SizeY = 0.4f, SizeZ = 0.28f, R = 58, G = 112, B = 48, Shade = 0.4f, Damp = 1f, Cover = true, Fence = true, Sockets = FenceEnds },
             new PartInfo { Kind = PartKind.Gate, Cost = 10f, Name = "Gate", Description = "A garden gate that snaps between fence pieces. Frogs (and you, walking in first person) go through it. Fence runs put one in by themselves where they cross a path.",
                 SizeX = 1f, SizeY = 0.38f, SizeZ = 0.08f, R = 236, G = 232, B = 220, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.LampPost, Cost = 18f, Name = "Lamp post", Description = "Light. An old street lamp with a glass lantern. It glows when the room gets dark, and moths and crickets gather under it at night. Drag to line a path with them.",
+                SizeX = 0.24f, SizeY = 1.1f, SizeZ = 0.24f, R = 36, G = 40, B = 38, LightRange = 2.2f, LightY = 0.98f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.PathLight, Cost = 6f, Name = "Path light", Description = "Light. A little capped post that lights the ground round it at night. Drag along a path to set a row of them.",
+                SizeX = 0.12f, SizeY = 0.2f, SizeZ = 0.12f, R = 50, G = 52, B = 50, LightRange = 0.9f, LightY = 0.15f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.StringLights, Cost = 14f, Name = "String lights", Description = "Light. A strand of warm bulbs hung between two poles. Drag to string them across the tank, pole to pole.",
+                SizeX = 2f, SizeY = 0.9f, SizeZ = 0.06f, R = 60, G = 50, B = 40, LightRange = 1.6f, LightY = 0.72f, Sockets = FenceEnds2 },
+            new PartInfo { Kind = PartKind.MushroomLamp, Cost = 10f, Name = "Mushroom lamp", Description = "Light. A glowing toadstool with a spotted cap. Frogs like to sit beside it; at night it draws insects.",
+                SizeX = 0.3f, SizeY = 0.3f, SizeZ = 0.3f, R = 210, G = 70, B = 60, Cover = true, LightRange = 1.1f, LightY = 0.22f, Sockets = new Socket[0] },
         };
+
+        private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };
 
         private static Socket[] FenceEnds => new[] { new Socket(0.5f, 0f, 0f, 1f, 0f), new Socket(-0.5f, 0f, 0f, -1f, 0f) };
 

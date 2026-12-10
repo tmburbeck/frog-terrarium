@@ -209,7 +209,7 @@ namespace FrogTerrarium.Simulation
             foreach (var q in _parts)
             {
                 if (q.Id == p.Id || q.Id == p.OnPartId) continue;
-                if (GateOverPath(p, q)) continue; // a gate stands across a path
+                if (GateOverPath(p, q)) continue; // a gate stands across a path, a lamp beside one
                 float qb = BaseHeight(q, terrain), qt = qb + q.SizeY;
                 if (top - Parts.Touch <= qb || qt - Parts.Touch <= bottom) continue; // one is above the other
                 if (Parts.FootprintsOverlap(p, q)) { why = "It would overlap the " + q.Info.Name.ToLowerInvariant() + "."; return false; }
@@ -297,8 +297,50 @@ namespace FrogTerrarium.Simulation
         /// <summary>Compass heading of a ground direction in degrees: 0 forward (+Z), 90 right (+X).</summary>
         private static float Heading(float dx, float dz) => (float)(Math.Atan2(dx, dz) * 180.0 / Math.PI);
 
-        private static bool GateOverPath(PlacedPart a, PlacedPart b)
-            => (a.Kind == PartKind.Gate && b.Info.Path) || (b.Kind == PartKind.Gate && a.Info.Path);
+        /// <summary>Gates and lights may stand on a path piece (a gate across it, a lamp at its edge).</summary>
+        private static bool GateOverPath(PlacedPart a, PlacedPart b) => StandsOnPaths(a) && b.Info.Path || StandsOnPaths(b) && a.Info.Path;
+
+        private static bool StandsOnPaths(PlacedPart p) => p.Kind == PartKind.Gate || p.Info.LightRange > 0f;
+
+        private readonly List<PlacedPart> _lights = new List<PlacedPart>();
+        private int _lightVersion = -1;
+
+        /// <summary>The light pieces in the tank (lamp posts, path lights...). Rebuilt only when parts change.</summary>
+        public IReadOnlyList<PlacedPart> Lights
+        {
+            get
+            {
+                lock (_lights)
+                {
+                    if (_lightVersion != Version)
+                    {
+                        _lights.Clear();
+                        foreach (var p in _parts) if (p.Info.LightRange > 0f) _lights.Add(p);
+                        _lightVersion = Version;
+                    }
+                    return _lights;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The light nearest (x, z) whose glow reaches within <paramref name="extra"/> metres of the
+        /// spot (its range at its size, plus extra), or null.
+        /// </summary>
+        public PlacedPart LightNear(float x, float z, float extra)
+        {
+            var lights = Lights;
+            PlacedPart best = null;
+            float bestD2 = float.MaxValue;
+            for (int k = 0; k < lights.Count; k++)
+            {
+                var p = lights[k];
+                float reach = p.Info.LightRange * p.Scale + extra;
+                float dx = p.X - x, dz = p.Z - z, d2 = dx * dx + dz * dz;
+                if (d2 < reach * reach && d2 < bestD2) { bestD2 = d2; best = p; }
+            }
+            return best;
+        }
 
         /// <summary>True if a piece would stand across a path piece (at about the same level).</summary>
         public bool CrossesPath(PlacedPart p, TerrainGrid terrain)

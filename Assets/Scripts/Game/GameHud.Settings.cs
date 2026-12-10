@@ -93,6 +93,11 @@ namespace FrogTerrarium.Game
                 + "The room follows your computer's clock and calendar: day and night, and the seasons.", _smallStyle);
             GameSettings.Decorations = GUILayout.Toggle(GameSettings.Decorations, " Seasonal decorations");
             GameSettings.BackWall = GUILayout.Toggle(GameSettings.BackWall, " Back wall panel behind the tank");
+            GUILayout.Label("Night in the tank", _smallStyle);
+            GameSettings.TankNight = GUILayout.Toolbar(GameSettings.TankNight, GameSettings.TankNightNames);
+            GameSettings.NightDims = GUILayout.Toggle(GameSettings.NightDims, " The tank lamp dims at night");
+            GUILayout.Label("After dark, lamp posts, path lights and string lights glow and insects gather round them. "
+                + "Always night is handy for trying out lights in the daytime.", _smallStyle);
             GUILayout.Space(8f);
             GUILayout.Label("Camera", _labelStyle);
             GameSettings.OrbitSpeed = SettingSlider("Turn speed", GameSettings.OrbitSpeed, GameSettings.MinSpeed, GameSettings.MaxSpeed, 0.05f);
