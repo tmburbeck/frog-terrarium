@@ -21,6 +21,9 @@ namespace FrogTerrarium.Tests
                 while ((go = GameObject.Find(name)) != null) Object.DestroyImmediate(go);
             }
             GameSettings.DepthOfField = true;
+            GameSettings.Room = 0;
+            GameSettings.BackWall = true;
+            GameSettings.Decorations = true;
             GraphicsSafety.Level = GraphicsSafety.Full;
         }
 
@@ -49,8 +52,8 @@ namespace FrogTerrarium.Tests
             var boot = Boot();
             yield return null;
             yield return null;
-            // 4 glass walls, 4 bottom rails, 4 top rails, 4 corner posts and the stand.
-            Assert.AreEqual(17, boot.Visuals.TankPieces);
+            // 4 glass walls, 4 bottom rails, 4 top rails, 4 corner posts, the table top and its 4 legs.
+            Assert.AreEqual(21, boot.Visuals.TankPieces);
             var front = GameObject.Find("Glass front");
             Assert.IsNotNull(front);
             Assert.AreEqual("Glass", front.GetComponent<Renderer>().sharedMaterial.name);
@@ -70,7 +73,7 @@ namespace FrogTerrarium.Tests
             var right = GameObject.Find("Glass right");
             Assert.IsNotNull(right);
             Assert.AreEqual(8f + TankVisuals.GlassGap, right.GetComponent<MeshFilter>().sharedMesh.bounds.extents.z, 1e-3f);
-            Assert.AreEqual(17, boot.Visuals.TankPieces, "the old glass should be gone");
+            Assert.AreEqual(21, boot.Visuals.TankPieces, "the old glass should be gone");
         }
 
         [UnityTest]
@@ -96,6 +99,60 @@ namespace FrogTerrarium.Tests
             GameSettings.DepthOfField = false;
             yield return null;
             Assert.IsFalse(focus.active, "the Settings switch turns the focus blur off");
+        }
+
+        [UnityTest]
+        public IEnumerator Room_IsAHomeInSandboxAndAShopInMoneyMode()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var room = boot.Visuals.Room;
+            var sky = RenderSettings.skybox;
+            Assert.AreEqual(RoomKind.Home, room.Kind);
+            Assert.AreEqual(1f, sky.GetFloat("_RoomOn"));
+            Assert.AreEqual(0f, sky.GetFloat("_Kind"));
+
+            boot.Runner.Sim.World.Economy.Enabled = true;
+            yield return null;
+            Assert.AreEqual(RoomKind.Shop, room.Kind, "money mode moves the tank into the frog shop");
+            Assert.AreEqual(1f, sky.GetFloat("_Kind"));
+
+            GameSettings.Room = 3;
+            yield return null;
+            Assert.IsNull(room.Kind);
+            Assert.AreEqual(0f, sky.GetFloat("_RoomOn"), "Plain goes back to the soft gradient");
+        }
+
+        [UnityTest]
+        public IEnumerator BackWall_StandsBehindTheGlassAndFadesFromBehind()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var wall = boot.Visuals.Room.BackWall;
+            Assert.IsNotNull(wall, "the back wall panel is on by default");
+            Assert.AreEqual("FrogTerrarium/Nature", wall.sharedMaterial.shader.name);
+            var bounds = wall.bounds;
+            float glass = boot.Runner.Sim.World.HalfSizeZ + TankVisuals.GlassGap;
+            Assert.GreaterOrEqual(bounds.min.z, glass, "the panel stays outside the tank");
+            Assert.Less(bounds.max.y, TankVisuals.WallHeight);
+
+            var orbit = Camera.main.GetComponent<OrbitCamera>();
+            orbit.yaw = 0f;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1f, boot.Visuals.Room.BackWallFade, 1e-3f, "seen from the front");
+            Assert.IsTrue(wall.enabled);
+            orbit.yaw = 180f;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0f, boot.Visuals.Room.BackWallFade, 1e-3f, "seen from behind");
+            Assert.IsFalse(wall.enabled, "you can look in through the back glass");
+
+            GameSettings.BackWall = false;
+            yield return null;
+            Assert.IsNull(boot.Visuals.Room.BackWall, "the Settings switch takes the panel away");
         }
 
         [UnityTest]

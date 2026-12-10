@@ -26,6 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cull: 0
+    - _Fade: 1
     - _Sway: 1
     m_Colors:
     - _BaseColor: {r: 0.5, g: 0.45, b: 0.4, a: 1}

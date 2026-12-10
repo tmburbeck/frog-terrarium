@@ -1,0 +1,138 @@
+using System;
+using FrogTerrarium.Simulation;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace FrogTerrarium.Game
+{
+    /// <summary>
+    /// Graphics part 6: what you see behind and around the tank.
+    /// - The room: a living room, or a frog shop in money mode (the Settings window can choose),
+    ///   drawn by the Backdrop sky shader softly out of focus. It follows the computer's clock and
+    ///   calendar: daylight or night through the windows, lamps on in the evening, snow, blossom or
+    ///   autumn leaves outside, winter lights in December and pumpkins at Halloween, and people
+    ///   wandering past (the shop is busiest in opening hours). It shifts as you orbit, like a real
+    ///   room.
+    /// - The back wall panel: a shaped rock, cork, sandstone, river stone or lava rock wall behind
+    ///   the back glass, matching the style set. It fades away as you swing round behind the tank,
+    ///   so you can always look in.
+    /// Reads the simulation; never changes it.
+    /// </summary>
+    public sealed class RoomView : MonoBehaviour
+    {
+        public SimulationRunner runner;
+        public Material backdrop;
+
+        /// <summary>The room being drawn now, or null for the plain gradient (for tests).</summary>
+        public RoomKind? Kind { get; private set; }
+        public RoomLook Look { get; private set; }
+        /// <summary>The wall panel behind the tank (null when switched off).</summary>
+        public MeshRenderer BackWall => _wall != null && _wall.gameObject.activeSelf ? _wall : null;
+        public float BackWallFade { get; private set; } = 1f;
+
+        private MeshRenderer _wall;
+        private MeshFilter _wallMesh;
+        private Material _wallMaterial;
+        private float _builtX = -1f, _builtZ = -1f;
+        private int _builtStyle = -1;
+        private float _nextLook;
+
+        private static readonly int RoomTimeId = Shader.PropertyToID("_RoomTime");
+        private static readonly int FadeId = Shader.PropertyToID("_Fade");
+
+        private void Awake()
+        {
+            var nature = GameMaterials.Load("Nature");
+            if (nature != null && nature.shader != null && nature.shader.isSupported)
+                _wallMaterial = new Material(nature) { name = "Back wall" };
+            var go = new GameObject("Back Wall");
+            go.transform.SetParent(transform, false);
+            _wallMesh = go.AddComponent<MeshFilter>();
+            _wall = go.AddComponent<MeshRenderer>();
+            _wall.sharedMaterial = _wallMaterial;
+            _wall.shadowCastingMode = ShadowCastingMode.On;
+            go.SetActive(false);
+        }
+
+        private void LateUpdate()
+        {
+            if (runner == null || runner.Sim == null) return;
+            var world = runner.Sim.World;
+            // The room's clock: wraps every hour, so the animation stays smooth in long sessions.
+            Shader.SetGlobalFloat(RoomTimeId, Time.unscaledTime % 3600f);
+            if (Time.unscaledTime >= _nextLook || Kind != RoomLooks.KindFor(GameSettings.Room, world.Economy.Enabled))
+            {
+                _nextLook = Time.unscaledTime + 5f;
+                ApplyRoom(world);
+            }
+            UpdateBackWall(world);
+        }
+
+        /// <summary>Picks the room and passes today's look to the sky shader.</summary>
+        private void ApplyRoom(World world)
+        {
+            Kind = RoomLooks.KindFor(GameSettings.Room, world.Economy.Enabled);
+            if (backdrop == null) return;
+            backdrop.SetFloat("_RoomOn", Kind.HasValue ? 1f : 0f);
+            if (!Kind.HasValue) return;
+            var now = DateTime.Now;
+            var look = RoomLooks.For(Kind.Value, now.Month, now.Day, now.Hour + now.Minute / 60f, GameSettings.Decorations);
+            Look = look;
+            backdrop.SetFloat("_Kind", (float)look.Kind);
+            backdrop.SetFloat("_Season", (float)look.Season);
+            backdrop.SetFloat("_Holiday", (float)look.Holiday);
+            backdrop.SetFloat("_Daylight", look.Daylight);
+            backdrop.SetFloat("_Lamps", look.Lamps);
+            backdrop.SetFloat("_Busy", look.Busy);
+            backdrop.SetColor("_Sky", ToColour(look.Sky));
+            backdrop.SetColor("_Ground", ToColour(look.Ground));
+            backdrop.SetColor("_Trees", ToColour(look.Trees));
+            backdrop.SetColor("_Wall", look.Kind == RoomKind.Shop ? new Color(0.8f, 0.86f, 0.83f) : new Color(0.8f, 0.72f, 0.6f));
+            var style = TankLooks.Styles[world.Style < TankLooks.Styles.Length ? world.Style : 0];
+            // The sofa, curtains and rug take the style's accent colour, softened.
+            var accent = new Color(style.Palette[9] / 255f, style.Palette[10] / 255f, style.Palette[11] / 255f);
+            backdrop.SetColor("_Accent", Color.Lerp(accent, new Color(0.55f, 0.5f, 0.45f), 0.3f));
+        }
+
+        private static Color ToColour(V3 v) => new Color(v.X, v.Y, v.Z, 1f);
+
+        private void UpdateBackWall(World world)
+        {
+            bool want = GameSettings.BackWall && _wallMaterial != null;
+            if (_wall.gameObject.activeSelf != want) _wall.gameObject.SetActive(want);
+            if (!want) return;
+            if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Style != _builtStyle)
+                BuildBackWall(world);
+
+            var cam = Camera.main;
+            float backGlass = world.HalfSizeZ + TankVisuals.GlassGap;
+            BackWallFade = cam != null ? RoomLooks.BackWallFade(cam.transform.position.z, backGlass) : 1f;
+            _wall.enabled = BackWallFade > 0.001f;
+            _wallMaterial.SetFloat(FadeId, BackWallFade);
+            // A half-faded wall casts no shadow (a dotted shadow would look odd).
+            _wall.shadowCastingMode = BackWallFade > 0.999f ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        }
+
+        private void BuildBackWall(World world)
+        {
+            _builtX = world.HalfSizeX;
+            _builtZ = world.HalfSizeZ;
+            _builtStyle = world.Style;
+            int style = world.Style < TankLooks.Styles.Length ? world.Style : 0;
+            float gx = world.HalfSizeX + TankVisuals.GlassGap, gz = world.HalfSizeZ + TankVisuals.GlassGap;
+            var data = BackWallShapes.Build(style, gx * 2f, TankVisuals.WallHeight - TankVisuals.TopRail);
+            if (_wallMesh.sharedMesh != null) Destroy(_wallMesh.sharedMesh);
+            var mesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(style));
+            _wallMesh.sharedMesh = mesh;
+            _wall.transform.localPosition = new Vector3(0f, 0f, gz + 0.02f);
+            var c = BackWallShapes.BaseColour(style);
+            _wallMaterial.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
+        }
+
+        private void OnDestroy()
+        {
+            if (_wallMesh != null && _wallMesh.sharedMesh != null) Destroy(_wallMesh.sharedMesh);
+            if (_wallMaterial != null) Destroy(_wallMaterial);
+        }
+    }
+}

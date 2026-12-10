@@ -26,10 +26,16 @@ namespace FrogTerrarium.Game
         public const float WallHeight = 5.2f;
         /// <summary>Gap between the soil and the glass.</summary>
         public const float GlassGap = 0.03f;
+        /// <summary>How tall the frame's top rail is (the back wall panel stops below it).</summary>
+        public const float TopRail = 0.16f;
+        /// <summary>Where the room's floor is: the table the tank stands on is this tall.</summary>
+        public const float FloorHeight = -17f;
 
         public Light Lamp { get; private set; }
         public Light Fill { get; private set; }
         public Volume Effects { get; private set; }
+        /// <summary>The room around the tank and the wall panel behind it (graphics part 6).</summary>
+        public RoomView Room { get; private set; }
         /// <summary>How many glass walls, frame pieces and stand pieces are standing (for tests).</summary>
         public int TankPieces => _tank != null ? _tank.childCount : 0;
 
@@ -52,12 +58,15 @@ namespace FrogTerrarium.Game
             _tank.SetParent(transform, false);
             MakeLights();
             MakeEffects();
+            Room = gameObject.AddComponent<RoomView>();
+            Room.backdrop = _backdrop;
         }
 
         private void Start() => SetUpCamera(Camera.main);
 
         private void LateUpdate()
         {
+            if (Room != null) Room.runner = runner;
             if (runner == null || runner.Sim == null) return;
             var world = runner.Sim.World;
             if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ))
@@ -275,7 +284,7 @@ namespace FrogTerrarium.Game
 
             // The frame: a deep rail round the bottom (it hides the bottom of the soil), a thin rail
             // round the top and a post at each corner.
-            const float rail = 0.14f, bottomRail = 0.38f, topRail = 0.16f;
+            const float rail = 0.14f, bottomRail = 0.38f, topRail = TopRail;
             for (int k = -1; k <= 1; k += 2)
             {
                 Box("Frame", _frame, new Vector3(0f, bottomRail * 0.5f, k * gz), new Vector3(gx * 2f + rail, bottomRail, rail));
@@ -286,8 +295,13 @@ namespace FrogTerrarium.Game
                     Box("Frame", _frame, new Vector3(k * gx, WallHeight * 0.5f, j * gz), new Vector3(rail, WallHeight, rail));
             }
 
-            // The wooden stand the tank sits on.
-            Box("Stand", _stand, new Vector3(0f, -0.18f, 0f), new Vector3(gx * 2f + 9f, 0.36f, gz * 2f + 7f));
+            // The wooden table the tank sits on: its top and four legs down to the room's floor.
+            float topX = gx + 4.5f, topZ = gz + 3.5f;
+            Box("Stand", _stand, new Vector3(0f, -0.18f, 0f), new Vector3(topX * 2f, 0.36f, topZ * 2f));
+            float legHeight = -0.36f - FloorHeight;
+            for (int k = -1; k <= 1; k += 2)
+                for (int j = -1; j <= 1; j += 2)
+                    Box("Stand", _stand, new Vector3(k * (topX - 1.2f), -0.36f - legHeight * 0.5f, j * (topZ - 1.2f)), new Vector3(1.1f, legHeight, 1.1f));
         }
 
         private void Glass(string name, Vector3 at, Vector3 outward, float halfWidth)
