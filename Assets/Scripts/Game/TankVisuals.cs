@@ -237,7 +237,7 @@ namespace FrogTerrarium.Game
         {
             if (cam == null) return;
             cam.clearFlags = CameraClearFlags.Skybox;
-            cam.nearClipPlane = 0.05f; // close enough to look a frog in the eye
+            cam.nearClipPlane = 0.03f; // close enough to look a frog in the eye, even at frog size in first person
             cam.farClipPlane = 300f;
             cam.allowHDR = true;
             cam.allowMSAA = true;
@@ -260,7 +260,7 @@ namespace FrogTerrarium.Game
         private void UpdateFocus()
         {
             if (_focus == null) return;
-            _focus.active = GameSettings.DepthOfField;
+            _focus.active = GameSettings.DepthOfField && !FirstPersonCamera.Active; // blur would hide what you are building up close
             var cam = Camera.main;
             var orbit = cam != null ? cam.GetComponent<OrbitCamera>() : null;
             if (orbit == null) return;

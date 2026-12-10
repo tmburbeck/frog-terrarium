@@ -232,6 +232,61 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator FirstPerson_WalksInTheTank_AimsAtParts_AndHandsBackToTheOrbitCamera()
+        {
+            // Infrastructure: first-person build mode goes in and out through the real game loop.
+            var boot = Boot(2, 0);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var fp = boot.FirstPerson;
+            Assert.IsNotNull(fp);
+            var orbit = Camera.main.GetComponent<OrbitCamera>();
+            world.Parts.Clear();
+
+            fp.SetActive(true);
+            Assert.IsTrue(FirstPersonCamera.Active);
+            Assert.IsFalse(orbit.enabled, "the orbit camera rests while you walk");
+            Assert.AreEqual(Tool.Build, boot.Tools.CurrentTool);
+            Assert.AreEqual(fp.Hotbar[0], boot.Tools.BuildKind);
+
+            // Find a dry, flat spot and stand there facing +Z, with a post one step ahead.
+            float sx = 0f, sz = 0f;
+            bool found = false;
+            for (float z = -3f; z < 3f && !found; z += 0.5f)
+                for (float x = -6f; x < 6f && !found; x += 0.5f)
+                {
+                    float h = world.Terrain.HeightAt(x, z);
+                    if (world.Terrain.IsWater(x, z) || world.Terrain.IsWater(x, z + 1f)) continue;
+                    if (Mathf.Abs(world.Terrain.HeightAt(x, z + 1f) - h) > 0.1f) continue;
+                    sx = x; sz = z; found = true;
+                }
+            Assert.IsTrue(found, "the starter tank has some flat dry ground");
+            var info = Parts.Info(PartKind.Pillar);
+            var post = world.Parts.Place(new PlacedPart { Kind = PartKind.Pillar, X = sx, Z = sz + 1f, Scale = 1f, R = info.R, G = info.G, B = info.B },
+                                         world.Terrain, out string why);
+            Assert.IsNotNull(post, why);
+            fp.Body.Place(world.Parts, world.Terrain, sx, sz);
+            fp.Yaw = 0f;
+            fp.Pitch = 0f;
+            for (int i = 0; i < 4; i++) yield return null;
+
+            var cam = Camera.main.transform.position;
+            Assert.AreEqual(sx, cam.x, 0.05f);
+            Assert.AreEqual(fp.Body.EyeY, cam.y, 0.05f, "the camera is at eye height");
+            Assert.Less(Mathf.Abs(cam.x), world.Terrain.HalfSizeX, "inside the glass");
+            Assert.AreEqual(post.Id, boot.Tools.LookPartId, "the crosshair is on the post");
+            Assert.IsTrue(boot.Tools.HasCursor);
+
+            fp.SetActive(false);
+            Assert.IsFalse(FirstPersonCamera.Active);
+            Assert.IsTrue(orbit.enabled);
+            Assert.AreEqual(sx, orbit.target.x, 0.05f, "the orbit camera looks at where you stood");
+            yield return null;
+            Assert.AreEqual(0, boot.Tools.LookPartId, "no crosshair outside first person");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator MoneyMode_MenusAndSellingWork()
         {
             // Phase 3 part 3: a new game keeps track of money; the Money menu, the inspector's Sell and
