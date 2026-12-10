@@ -114,6 +114,8 @@ namespace FrogTerrarium.Simulation
         public TankBuild Build { get; } = new TankBuild();
         /// <summary>Daily, weekly and live visitor requests (Phase 6). Saved from version 17.</summary>
         public RequestBoard Requests { get; } = new RequestBoard();
+        /// <summary>Play moments: highlights, choice events, star frogs, shows (Phase 6). Saved from version 18.</summary>
+        public MomentBoard Moments { get; } = new MomentBoard();
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>
         public System.Collections.Generic.List<EscapedFrog> Escaped { get; } = new System.Collections.Generic.List<EscapedFrog>();
 
@@ -286,6 +288,7 @@ namespace FrogTerrarium.Simulation
                 Economy.AddResearchPoints(2);
                 RewardDiscovery();
                 SetNews("New mutation! " + name + " was born with " + Mutations.Names(fresh).ToLowerInvariant() + ".", a.PosX[i], a.PosZ[i]);
+                Moments.NoteDiscovery(this, i, false, News);
             }
             if (g.IsHybrid && g.HybridSpecies != a.Species[i])
             {
@@ -298,6 +301,7 @@ namespace FrogTerrarium.Simulation
                     Economy.AddResearchPoints(2);
                     RewardDiscovery();
                     SetNews("First hybrid! " + name + " is a " + SpeciesCatalog.FrogOf(a, i).Name + ".", a.PosX[i], a.PosZ[i]);
+                    Moments.NoteDiscovery(this, i, true, News);
                 }
             }
         }
@@ -707,6 +711,7 @@ namespace FrogTerrarium.Simulation
         public void Escape(int index, string reason)
         {
             var a = Agents;
+            Moments.NoteEscape(this, index);
             // Visitors hear about it (less with Chaos nodes; not at all with the Open lid keystone).
             float lost = Build.Has(TankBuild.OpenLid) ? 0f : 5f * Build.Times(BuildStat.EscapeReputation);
             Economy.Reputation = System.Math.Max(0f, Economy.Reputation - lost);

@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 17;
+        public const int CurrentVersion = 18;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -269,6 +269,36 @@ namespace FrogTerrarium.Simulation
                     w.Write(q.Research);
                     w.Write(q.Giver ?? "");
                 }
+
+                // Version 18 addition: play moments (choice events, star frogs, shows, collection).
+                var m = world.Moments;
+                w.Write(m.ChoiceTimer);
+                w.Write(m.Pending != null);
+                if (m.Pending != null)
+                {
+                    w.Write((byte)m.Pending.Kind);
+                    w.Write(m.Pending.A);
+                    w.Write(m.Pending.Expires);
+                }
+                w.Write((byte)m.Marks.Length);
+                foreach (int mark in m.Marks) w.Write(mark);
+                var ids = new System.Collections.Generic.List<int>(m.Records.Keys);
+                ids.Sort();
+                w.Write(ids.Count);
+                foreach (int id in ids)
+                {
+                    var rec = m.Records[id];
+                    w.Write(rec.Id);
+                    w.Write(rec.Rides); w.Write(rec.Shows); w.Write(rec.Children);
+                    w.Write(rec.Discoveries); w.Write(rec.Wins); w.Write(rec.Escapes);
+                    w.Write(rec.StarSince);
+                }
+                w.Write(m.Favourite);
+                w.Write(m.HallOfFame.Count);
+                foreach (var line in m.HallOfFame) w.Write(line);
+                w.Write(m.ShowUntil);
+                w.Write(m.NextShowAt);
+                w.Write(m.SpeciesSeen);
             }
         }
 
@@ -309,6 +339,7 @@ namespace FrogTerrarium.Simulation
                         case 15: return ReadV13(r); // the same layout; the frog band and rec room pieces are allowed
                         case 16: return ReadV16(r);
                         case 17: return ReadV17(r);
+                        case 18: return ReadV18(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -554,6 +585,47 @@ namespace FrogTerrarium.Simulation
                     throw new SaveFormatException("Damaged save: bad request.");
                 board.Open.Add(q);
             }
+            return world;
+        }
+
+        /// <summary>Version 18: everything in version 17, then the play moments.</summary>
+        private static World ReadV18(BinaryReader r)
+        {
+            var world = ReadV17(r);
+            var m = world.Moments;
+            m.ChoiceTimer = r.ReadSingle();
+            if (float.IsNaN(m.ChoiceTimer)) throw new SaveFormatException("Damaged save: bad play moments.");
+            if (r.ReadBoolean())
+            {
+                byte kind = r.ReadByte();
+                if (kind > (byte)ChoiceKind.Journalist) throw new SaveFormatException("Damaged save: unknown choice event.");
+                var c = new Choice { Kind = (ChoiceKind)kind, A = r.ReadByte(), Expires = r.ReadDouble() };
+                if (c.A >= SpeciesCatalog.Frogs.Length || double.IsNaN(c.Expires)) throw new SaveFormatException("Damaged save: bad choice event.");
+                m.Pending = c;
+            }
+            int marks = r.ReadByte();
+            for (int k = 0; k < marks; k++)
+            {
+                int v = r.ReadInt32();
+                if (k < m.Marks.Length) m.Marks[k] = v;
+            }
+            int records = ReadCount(r, 100000);
+            for (int k = 0; k < records; k++)
+            {
+                var rec = new FrogRecord { Id = r.ReadInt32() };
+                rec.Rides = r.ReadInt32(); rec.Shows = r.ReadInt32(); rec.Children = r.ReadInt32();
+                rec.Discoveries = r.ReadInt32(); rec.Wins = r.ReadInt32(); rec.Escapes = r.ReadInt32();
+                rec.StarSince = r.ReadDouble();
+                if (double.IsNaN(rec.StarSince)) throw new SaveFormatException("Damaged save: bad frog record.");
+                m.Records[rec.Id] = rec;
+            }
+            m.Favourite = r.ReadInt32();
+            int hall = ReadCount(r, MomentBoard.MaxHallOfFame);
+            for (int k = 0; k < hall; k++) m.HallOfFame.Add(r.ReadString());
+            m.ShowUntil = r.ReadDouble();
+            m.NextShowAt = r.ReadDouble();
+            m.SpeciesSeen = r.ReadUInt32();
+            if (double.IsNaN(m.ShowUntil) || double.IsNaN(m.NextShowAt)) throw new SaveFormatException("Damaged save: bad show times.");
             return world;
         }
 

@@ -35,6 +35,11 @@ namespace FrogTerrarium.Game
                 OpenHealth(!ShowHealth);
                 e.Use();
             }
+            else if (GUIUtility.keyboardControl == 0 && GameSettings.IsKeyEvent(e, GameAction.Photo))
+            {
+                TakePhoto();
+                e.Use();
+            }
             else if (GameSettings.IsKeyEvent(e, GameAction.SettingsWindow))
             {
                 OpenSettings(!ShowSettings);

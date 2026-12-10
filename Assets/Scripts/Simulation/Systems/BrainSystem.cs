@@ -731,11 +731,13 @@ namespace FrogTerrarium.Simulation
             float hx = a.HomeX[owner], hz = a.HomeZ[owner];
             if (ownerStrength >= rivalStrength)
             {
+                c.World.Moments.NoteSquabble(c.World, owner, rival);
                 Defeat(c, rival, hx, hz);
             }
             else
             {
                 Takeovers++;
+                c.World.Moments.NoteSquabble(c.World, rival, owner);
                 a.HasHome[rival] = true;
                 a.HomeX[rival] = hx; a.HomeZ[rival] = hz;
                 a.HasHome[owner] = false;

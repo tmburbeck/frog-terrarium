@@ -51,6 +51,8 @@ namespace FrogTerrarium.Game
             {
                 GUILayout.Label("Three new requests arrive each day and stay for " + RequestBoard.StackDays + " days, so missing a day costs nothing. "
                     + "They finish by themselves as you play and pay a bonus. Finished so far: " + board.Completed + ".", _smallStyle);
+                DrawShowButton(world);
+                GUILayout.Space(4f);
                 _requestsScroll = GUILayout.BeginScrollView(_requestsScroll);
                 var live = board.LiveWish;
                 if (live != null)

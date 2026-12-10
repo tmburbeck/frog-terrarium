@@ -537,6 +537,7 @@ namespace FrogTerrarium.Simulation
             world.PlayRides[(int)p.Kind]++;
             if (share >= 1f)
             {
+                world.Moments.NoteRide(world, i, p);
                 world.Build.AddXp(world, TankBuild.XpPerRide);
                 world.Requests.Note(world, RequestKind.Rides);
             }
@@ -771,7 +772,9 @@ namespace FrogTerrarium.Simulation
                 {
                     if (a.RidePart[j] == 0) continue;
                     var q = a.RidePart[j] == p.Id ? p : world.Parts.Find(a.RidePart[j]);
-                    if (q != null && SameGroup(p, stage, q)) Land(world, j, q);
+                    if (q == null || !SameGroup(p, stage, q)) continue;
+                    world.Moments.NoteShowPlayed(world, j);
+                    Land(world, j, q);
                 }
                 world.PlaySessions++;
                 // The audience tips (Funhouse nodes), and the tank learns from the show.

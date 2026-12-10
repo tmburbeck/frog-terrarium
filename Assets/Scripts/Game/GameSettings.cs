@@ -14,6 +14,7 @@ namespace FrogTerrarium.Game
         Pause, Speed1, Speed2, Speed3,
         QuickSave, QuickLoad,
         HealthScreen, SettingsWindow, StatsOverlay, SpeedTest,
+        Photo,
     }
 
     /// <summary>
@@ -54,6 +55,7 @@ namespace FrogTerrarium.Game
                 case GameAction.SettingsWindow: return slot == 0 ? KeyCode.F1 : KeyCode.None;
                 case GameAction.StatsOverlay: return slot == 0 ? KeyCode.F3 : KeyCode.O;
                 case GameAction.SpeedTest: return slot == 0 ? KeyCode.F8 : KeyCode.B;
+                case GameAction.Photo: return slot == 0 ? KeyCode.K : KeyCode.F12;
                 default: return KeyCode.None;
             }
         }
@@ -82,6 +84,7 @@ namespace FrogTerrarium.Game
                 case GameAction.SettingsWindow: return "Settings window";
                 case GameAction.StatsOverlay: return "Stats overlay";
                 case GameAction.SpeedTest: return "Speed test";
+                case GameAction.Photo: return "Take a photo";
                 default: return a.ToString();
             }
         }

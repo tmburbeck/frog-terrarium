@@ -307,6 +307,43 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlayMoments_DrawInTheGame()
+        {
+            // Phase 6 part 3: a highlight ping (watched through the HUD), a choice card that is
+            // answered, a star frog in the inspector, a show, and every album page draw without errors.
+            var boot = Boot(4, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            int frog = -1;
+            for (int i = 0; i < world.Agents.Count; i++) if (world.Agents.IsLandFrog(i)) { frog = i; break; }
+            Assert.GreaterOrEqual(frog, 0);
+            for (int k = 0; k < 10; k++) world.Moments.NoteShowPlayed(world, frog);
+            var star = world.Moments.Find(world.Agents.Id[frog]);
+            Assert.IsTrue(star.IsStar);
+            var ping = world.Moments.Ping(world, HighlightKind.Squabble, "Test squabble", 0f, 0f, star.Id);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.WatchHighlight(world, ping);
+            Assert.IsTrue(ping.Watched);
+            for (int k = 0; k < 3; k++) yield return null;
+            world.Moments.Pending = new Choice { Kind = ChoiceKind.TappingKid, Expires = world.SimTime + 100.0 };
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsNotEmpty(world.Moments.Answer(world, 1));
+            world.Economy.Money = 500;
+            world.Parts.Place(new PlacedPart { Kind = PartKind.Slide, X = 0f, Z = 0f, Scale = 1f, R = 200, G = 80, B = 60 }, world.Terrain, out _);
+            boot.Hud.OpenRequests(true);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Moments.StartShow(world, out string why), why);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+            boot.Hud.OpenAlbum(true);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(boot.Hud.ShowAlbum);
+            boot.Hud.OpenAlbum(false);
+            yield return null;
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator HealthScreenAndSmartDevices_WorkInTheGame()
         {
             // Phase 3 part 4: the tank health screen, a smart controller, and the device inspector for

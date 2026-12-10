@@ -8,7 +8,8 @@ arrays. Unity code reads that data to draw it and never writes to it.
 Assets/
   Scripts/
     Simulation/        FrogTerrarium.Simulation  (no UnityEngine; testable with plain .NET)
-      Core/            SimulationLoop, World, AgentStore, SeededRandom, RandomService
+      Core/            SimulationLoop, World, AgentStore, SeededRandom, RandomService,
+                       Moments (highlights, choices, star frogs, shows; MomentSystem at 1 Hz)
       Terrain/         TerrainGrid (heightmap + paint), TerrainBrush (+ undo history), MapGenerator (biomes),
                        MapSettings (biome, seed, size, sliders, map codes)
       Environment/     EnvironmentField (temperature, humidity, water), DeviceStore (heater, mister, feeder)
@@ -576,3 +577,17 @@ one weekly request, using the "Requests" random stream and weighting kinds towar
 Counted kinds (visitors, rides, shows, froglets, orders) are bumped by `Requests.Note` from the
 systems where those things happen; kinds about the tank as it is (riders, parts, species, wishes) are
 checked once a second, and the healthy streak once a minute. Requests only run in money mode.
+
+## Play moments (Phase 6)
+
+`MomentBoard` (in `World.Moments`) holds the small optional fun things. Systems call its `Note...`
+methods when something happens (a ride ends, a band or match finishes, a froglet grows up, a new
+mutation or hybrid is born, a squabble, an escape). Those fill a `FrogRecord` per frog; a frog whose
+score reaches 30 becomes a star with a title and a life log, and stars that leave go into the hall of
+fame. Rare moments also add a `Highlight` (not saved, at most one per kind every 30 s) that the HUD
+shows as a ping the player can click to fly the camera there (`GameHud.Moments.cs`). `MomentSystem`
+offers a two-option `Choice` about every 10 minutes in money mode, using the "Moments" random stream;
+answers are counted in `Marks` for the story to come. `StartShow` runs a 3-minute show that adds
+visitors and ticket money in `EconomySystem`. Photos are taken by the game layer only
+(`GameHud.Album.cs`, PNGs in the album folder); the simulation just keeps `SpeciesSeen` for the
+collection page. Everything but highlights is saved from version 18.

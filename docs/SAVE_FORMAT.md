@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **17**. |
+| 4 | Format version (int32, little-endian). Currently **18**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -148,6 +148,17 @@ below 100 or 100 + a mutation), target (int32), progress (float), the day it was
 (one byte: 1 weekly, 2 live visitor wish), when a wish ends (double, simulation seconds), money
 reward (float), Mastery reward (int32), research reward (one byte) and who asked (text).
 
+**Version 18 body:** the same as version 17, then the play moments (Phase 6): seconds to the next
+choice event (float); whether a choice is waiting (bool) and if so its kind (one byte, see
+`ChoiceKind`), detail (one byte: the stray frog's species) and when it goes away (double); a count of
+answer marks (one byte, 12) and each mark (int32, index = kind x 2 + option); a count of frog records
+and for each, sorted by frog id: frog id, rides, shows, froglets, discoveries, fights won, escapes
+(seven int32) and when it became a star (double, negative if not a star); the favourite frog id
+(int32, 0 for none); a count of hall of fame lines and each line (text); when the show ends and when
+the next show may start (two doubles); and the species seen (uint32, one bit per species).
+Highlight pings are not saved. Loading a version 17 or earlier save gives no records, no waiting
+choice and no show.
+
 Loading a version 16 or earlier save gives no requests yet; today's three arrive as soon as it plays.
 
 Shared map files (`FTMF1:`) are now format 2 when the tank has a build: format 1, then the build's
@@ -179,10 +190,10 @@ destroys the previous save. Quick-saves go to Unity's `Application.persistentDat
 3. Keep a frozen sample of **every** version, including the current one. The samples are stored
    as text so both Unity and the plain .NET tests can read them: `Version1Sample` to
    `Version11Sample` in `Assets/Tests/EditMode/SaveSystemTests.cs`, and `Version12Sample`,
-   `Version13Sample` to `Version17Sample` (and later ones) in `Assets/Tests/EditMode/SaveCompatibilityTests.cs`. After bumping the version,
+   `Version13Sample` to `Version18Sample` (and later ones) in `Assets/Tests/EditMode/SaveCompatibilityTests.cs`. After bumping the version,
    save a small tank with the new game (`System.Convert.ToBase64String(SaveSystem.ToBytes(world))`),
-   add it as `Version18Sample` (and so on), add it to the `Samples` list, and write a short
-   `Version18Save_StillLoads` test for what is new.
+   add it as `Version19Sample` (and so on), add it to the `Samples` list, and write a short
+   `Version19Save_StillLoads` test for what is new.
 4. Files from a *newer* game are refused with a clear message instead of being misread.
 
 ### What the compatibility tests check

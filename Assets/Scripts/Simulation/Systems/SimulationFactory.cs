@@ -16,6 +16,7 @@ namespace FrogTerrarium.Simulation
             sim.AddSystem(new EconomySystem());
             sim.AddSystem(new BuildSystem());
             sim.AddSystem(new RequestSystem());
+            sim.AddSystem(new MomentSystem());
             sim.AddSystem(new AlertSystem());
             sim.AddSystem(new ScenarioSystem());
             return sim;
