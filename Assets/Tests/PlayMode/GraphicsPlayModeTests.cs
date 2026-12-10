@@ -109,6 +109,9 @@ namespace FrogTerrarium.Tests
             yield return null;
             var room = boot.Visuals.Room;
             var sky = RenderSettings.skybox;
+            // A new game starts in money mode; switch it off to see the sandbox room.
+            boot.Runner.Sim.World.Economy.Enabled = false;
+            yield return null;
             Assert.AreEqual(RoomKind.Home, room.Kind);
             Assert.AreEqual(1f, sky.GetFloat("_RoomOn"));
             Assert.AreEqual(0f, sky.GetFloat("_Kind"));
