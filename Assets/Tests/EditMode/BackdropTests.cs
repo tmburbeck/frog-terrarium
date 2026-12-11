@@ -93,7 +93,10 @@ namespace FrogTerrarium.Tests
             var text = MapFile.FromWorld(w, "Waterfall").ToText();
             Assert.AreEqual(4, FormatOf(text));
             var map = MapFile.FromText(text);
-            Assert.AreEqual((1, 9, 60, 1), (map.Table, map.BackWall, map.BackWallHeight, map.Room));
+            Assert.AreEqual(1, map.Table);
+            Assert.AreEqual(9, map.BackWall);
+            Assert.AreEqual(60, map.BackWallHeight);
+            Assert.AreEqual(1, map.Room);
             var fresh = map.CreateWorld(2, 2);
             fresh.Economy.StartMoneyMode();
             Assert.AreEqual(1, fresh.Table);

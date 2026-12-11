@@ -1428,7 +1428,10 @@ namespace FrogTerrarium.Tests
             var w = SaveSystem.FromBytes(Sample(29));
             Assert.AreEqual(2121UL, w.Seed);
             Assert.AreEqual(2, w.Table);
-            Assert.AreEqual((8, 70, false, 2), (w.BackWall, w.BackWallHeight, w.BackWallHidden, w.Room));
+            Assert.AreEqual(8, w.BackWall);
+            Assert.AreEqual(70, w.BackWallHeight);
+            Assert.IsFalse(w.BackWallHidden);
+            Assert.AreEqual(2, w.Room);
             Assert.AreEqual(1u << 8, w.Economy.BackWallsOwned);
         }
 
@@ -1436,7 +1439,10 @@ namespace FrogTerrarium.Tests
         public void Version28Save_LoadsWithTheStylesBackWall()
         {
             var w = SaveSystem.FromBytes(Sample(28));
-            Assert.AreEqual((0, 100, false, 0), (w.BackWall, w.BackWallHeight, w.BackWallHidden, w.Room));
+            Assert.AreEqual(0, w.BackWall);
+            Assert.AreEqual(100, w.BackWallHeight);
+            Assert.IsFalse(w.BackWallHidden);
+            Assert.AreEqual(0, w.Room);
             Assert.AreEqual(0u, w.Economy.BackWallsOwned);
         }
 

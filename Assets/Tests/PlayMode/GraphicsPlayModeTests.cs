@@ -190,7 +190,7 @@ namespace FrogTerrarium.Tests
             var world = boot.Runner.Sim.World;
             var wall = boot.Visuals.Room.BackWall;
             float fullHeight = wall.bounds.size.y;
-            Assert.IsTrue(TankLooks.UseBackWall(world, 8, out string why), why); // waterfall rock
+            Assert.IsTrue(TankLooks.UseBackWall(world, 9, out string why), why); // waterfall rock
             TankLooks.SetBackWallHeight(world, 50);
             yield return null;
             var mesh = wall.GetComponent<MeshFilter>().sharedMesh;
