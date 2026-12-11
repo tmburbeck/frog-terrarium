@@ -75,7 +75,7 @@ namespace FrogTerrarium.Tests
         {
             var w = new World(5);
             byte[] data = SaveSystem.ToBytes(w);
-            data[data.Length - 9] = 7; // the height: the hidden flag, the room, 4 bytes of back walls bought and version 30's two deep relief flags come after it
+            data[data.Length - 11] = 7; // the height: the hidden flag, the room, 4 bytes of back walls bought, version 30's two deep relief flags and version 31's table finish and add-ons come after it
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
         }
 

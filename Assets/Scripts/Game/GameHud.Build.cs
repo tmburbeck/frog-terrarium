@@ -309,6 +309,25 @@ namespace FrogTerrarium.Game
                 }
                 GUILayout.EndHorizontal();
             }
+            // Its finish and the things standing beside the tank (free: looks only).
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Finish", _smallStyle, GUILayout.Width(44f));
+            int finish = world.TableFinish < TableShapes.Finishes.Length ? world.TableFinish : 0;
+            int picked = GUILayout.SelectionGrid(finish, TableShapes.Finishes, 3, GUILayout.Width(290f));
+            if (picked != finish) TankLooks.SetTableFinish(world, picked);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("On the table beside the tank:", _smallStyle);
+            for (int k = 0; k < TableShapes.AddOnCount; k += 3)
+            {
+                GUILayout.BeginHorizontal();
+                for (int j = k; j < k + 3 && j < TableShapes.AddOnCount; j++)
+                {
+                    bool has = (world.TableAddOns & (1 << j)) != 0;
+                    bool want = GUILayout.Toggle(has, " " + TableShapes.AddOnNames[j], GUILayout.Width(110f));
+                    if (want != has) TankLooks.SetTableAddOn(world, j, want);
+                }
+                GUILayout.EndHorizontal();
+            }
 
             DrawBackdropSection(world);
         }

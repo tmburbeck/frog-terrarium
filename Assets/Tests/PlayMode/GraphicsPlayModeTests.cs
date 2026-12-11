@@ -97,6 +97,18 @@ namespace FrogTerrarium.Tests
             Assert.IsTrue(world.ResizeTank(16f, 10f));
             yield return null;
             Assert.Greater(boot.Visuals.TableMesh.bounds.size.x, width, "a bigger tank gets a longer table");
+
+            // Tables 2: the stack of books, a finish, and a desk lamp standing up beside the tank.
+            world.Economy.Money += 1000; // a new game here may be in money mode
+            Assert.IsTrue(TankLooks.UseTable(world, 4, out why), why);
+            yield return null;
+            Assert.AreEqual(4, boot.Visuals.BuiltTable);
+            int plainCorners = boot.Visuals.TableMesh.vertexCount;
+            TankLooks.SetTableFinish(world, 4);
+            TankLooks.SetTableAddOn(world, 0, true);
+            yield return null;
+            Assert.Greater(boot.Visuals.TableMesh.vertexCount, plainCorners, "the lamp was added");
+            Assert.Greater(boot.Visuals.TableMesh.bounds.max.y, 0.1f, "and stands up above the table top");
         }
 
         [UnityTest]

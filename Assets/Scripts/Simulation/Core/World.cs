@@ -107,6 +107,10 @@ namespace FrogTerrarium.Simulation
         public byte Style { get; set; }
         /// <summary>The table the tank stands on (see <see cref="TankLooks.Tables"/>). Saved from version 28.</summary>
         public byte Table { get; set; }
+        /// <summary>The table's finish (see <see cref="TableShapes.Finishes"/>; 0 its own colour). Saved from version 31.</summary>
+        public byte TableFinish { get; set; }
+        /// <summary>The add-ons on the table top, one bit each (see <see cref="TableShapes.AddOnNames"/>). Saved from version 31.</summary>
+        public byte TableAddOns { get; set; }
         /// <summary>The back wall choice (see <see cref="TankLooks.BackWalls"/>; 0 follows the style set). Saved from version 29.</summary>
         public byte BackWall { get; set; }
         /// <summary>How tall the back wall is, in percent of the glass (40 to 100). Saved from version 29.</summary>

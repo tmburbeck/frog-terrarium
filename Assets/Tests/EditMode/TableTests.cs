@@ -69,8 +69,8 @@ namespace FrogTerrarium.Tests
             byte[] data = SaveSystem.ToBytes(w);
             // The table byte comes before the tables bought (4 bytes) and version 29's back wall,
             // height, hidden flag, room (4 bytes), back walls bought (4 bytes) and version 30's deep
-            // relief flags (2 bytes).
-            data[data.Length - 15] = 200;
+            // relief flags (2 bytes) and version 31's finish and add-ons (2 bytes).
+            data[data.Length - 17] = 200;
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
         }
 
@@ -106,6 +106,80 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void Finishes_AndAddOns_AreSavedAndShared()
+        {
+            var w = World.CreateStarterTank(8, 2, 2);
+            Assert.IsTrue(TankLooks.UseTable(w, 4, out string why), why);
+            Assert.IsTrue(TankLooks.SetTableFinish(w, 3));
+            Assert.IsFalse(TankLooks.SetTableFinish(w, TableShapes.Finishes.Length), "no such finish");
+            Assert.IsTrue(TankLooks.SetTableAddOn(w, 0, true));
+            Assert.IsTrue(TankLooks.SetTableAddOn(w, 4, true));
+            Assert.IsTrue(TankLooks.SetTableAddOn(w, 2, true));
+            Assert.IsTrue(TankLooks.SetTableAddOn(w, 2, false));
+            Assert.AreEqual((1 << 0) | (1 << 4), (int)w.TableAddOns);
+
+            var loaded = SaveSystem.FromBytes(SaveSystem.ToBytes(w));
+            Assert.AreEqual(4, (int)loaded.Table);
+            Assert.AreEqual(3, (int)loaded.TableFinish);
+            Assert.AreEqual((1 << 0) | (1 << 4), (int)loaded.TableAddOns);
+
+            var map = MapFile.FromText(MapFile.FromWorld(w, "Books").ToText());
+            Assert.AreEqual(4, (int)map.Table);
+            Assert.AreEqual(3, (int)map.TableFinish);
+            var fresh = map.CreateWorld(2, 2);
+            Assert.AreEqual(4, (int)fresh.Table);
+            Assert.AreEqual((1 << 0) | (1 << 4), (int)fresh.TableAddOns);
+            Assert.IsTrue(TankLooks.TableOwned(fresh, 4));
+        }
+
+        [Test]
+        public void ASaveWithAnUnknownAddOn_IsRefused()
+        {
+            var w = new World(9);
+            byte[] data = SaveSystem.ToBytes(w);
+            data[data.Length - 1] = 0xFF;
+            Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
+            data[data.Length - 1] = 0;
+            data[data.Length - 2] = (byte)TableShapes.Finishes.Length;
+            Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
+        }
+
+        [Test]
+        public void Finishes_ChangeTheColour_AndAddOnsStandOnTheTopBesideTheGlass()
+        {
+            Assert.AreEqual(TableShapes.Finishes.Length, 5);
+            for (int t = 0; t < TankLooks.Tables.Length; t++)
+                for (int f = 1; f < TableShapes.Finishes.Length; f++)
+                {
+                    var own = TableShapes.BaseColour(t);
+                    var c = TableShapes.BaseColour(t, f);
+                    Assert.IsTrue(Math.Abs(c.X - own.X) + Math.Abs(c.Y - own.Y) + Math.Abs(c.Z - own.Z) > 0.02f || f == 2 && t == 3,
+                        TankLooks.Tables[t].Name + " looks different with " + TableShapes.Finishes[f]);
+                }
+
+            const float glassX = 10.03f, glassZ = 6.03f, height = 17f;
+            float gx = glassX / TableShapes.UnitsPerMetre, gz = glassZ / TableShapes.UnitsPerMetre;
+            TableShapes.TopHalf(glassX, glassZ, out float hx, out float hz);
+            float x = hx / TableShapes.UnitsPerMetre, z = hz / TableShapes.UnitsPerMetre;
+            var plain = TableShapes.Build(0, glassX, glassZ, height);
+            for (int k = 0; k < TableShapes.AddOnCount; k++)
+            {
+                var m = TableShapes.Build(0, glassX, glassZ, height, 1 << k);
+                Assert.Greater(m.Positions.Length, plain.Positions.Length, TableShapes.AddOnNames[k] + " adds something");
+                for (int i = plain.Positions.Length; i < m.Positions.Length; i++)
+                {
+                    var p = m.Positions[i];
+                    string name = TableShapes.AddOnNames[k];
+                    Assert.That(p.Y, Is.InRange(-0.001f, 0.45f), name + " stands on the table top");
+                    // Below the top of the glass (5.2 units) it is beside the tank; only the lamp's head leans out over it.
+                    if (p.Y < 5.3f / TableShapes.UnitsPerMetre) Assert.That(Math.Abs(p.X), Is.InRange(gx - 0.005f, x + 0.01f), name + " is beside the glass, on the table");
+                    else Assert.AreEqual(0, k, name + ": only the desk lamp is taller than the tank");
+                    Assert.LessOrEqual(Math.Abs(p.Z), z + 0.01f, name + " stays on the table");
+                }
+            }
+        }
+
+        [Test]
         public void BiggerTanks_GetLongerTablesWithMoreLegsAndDoors()
         {
             Assert.AreEqual(2, TableShapes.LegsAlong(1.3f));
@@ -115,7 +189,7 @@ namespace FrogTerrarium.Tests
                 Assert.AreEqual(0, TableShapes.Doors(len) % 2, "doors come in pairs");
             Assert.Greater(TableShapes.Doors(3f), TableShapes.Doors(1.3f));
 
-            foreach (int t in new[] { 0, 1, 2 })
+            foreach (int t in new[] { 0, 1, 2, 3, 4 })
             {
                 var small = TableShapes.Build(t, 10f, 6f, 17f);
                 var huge = TableShapes.Build(t, 16f, 10f, 17f);
