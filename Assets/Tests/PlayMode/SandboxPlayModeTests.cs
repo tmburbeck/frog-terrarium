@@ -777,7 +777,7 @@ namespace FrogTerrarium.Tests
         public IEnumerator SettingsWindow_OpensAndEveryOptionDraws()
         {
             // Keep the player's own settings: these tests use the same place on this computer.
-            string[] keys = { "Keys", "UiScale", "OrbitSpeed", "ZoomSpeed", "PanSpeed", "InvertY", "ColourBlind", "HighContrast", "Volume", "Ambience", "ShareStats", "MenuStyle" };
+            string[] keys = { "Keys", "UiScale", "OrbitSpeed", "ZoomSpeed", "PanSpeed", "InvertY", "ColourBlind", "HighContrast", "Volume", "Ambience", "ShareStats", "MenuStyle", "MenuSounds", "MenuMotion" };
             bool IsFloat(int k) => (k >= 1 && k <= 4) || k == 8 || k == 9;
             var before = new string[keys.Length];
             for (int k = 0; k < keys.Length; k++)

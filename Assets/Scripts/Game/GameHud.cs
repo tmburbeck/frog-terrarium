@@ -50,12 +50,21 @@ namespace FrogTerrarium.Game
             }
             HudSkin.Apply();
             EnsureStyles();
+            UiAudio.Ensure(gameObject);
+            var ev = Event.current;
+            bool mouseDown = ev.type == EventType.MouseDown;
             HandleEscape();
             _scale = Mathf.Max(1f, Screen.height / 1080f) * GameSettings.UiScale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1f));
             float w = Screen.width / _scale, h = Screen.height / _scale;
 
             var world = runner.Sim.World;
+            if (ev.type == EventType.Layout)
+            {
+                CollectToasts();
+                CollectMoneyPops(world);
+                CollectAlertSound(world);
+            }
             LayoutTopBar(w);
             LayoutBuildBar(w, h);
             // Which panels are open at the top right, so the alerts can keep out of their way.
@@ -73,6 +82,8 @@ namespace FrogTerrarium.Game
             DrawLegend(w, h);
             DrawAlerts(world, w, rightPanelLeft, leftMenuOpen);
             DrawMoneyBar(world);
+            DrawMoneyPops();
+            DrawToasts(w);
             if (ShowHealth) DrawHealthPanel(world, h);
             else if (ShowMoney) DrawMoneyPanel(world, h);
             else if (ShowRequests) DrawRequests(world, h);
@@ -98,10 +109,13 @@ namespace FrogTerrarium.Game
             DrawGuide(world, w, h); // the spotlight sits on top of everything but tips
             DrawTooltip(w, h);
             GUI.matrix = Matrix4x4.identity;
+            // A soft tap whenever a press lands on something in a menu (a button, a tick box, a slider).
+            if (mouseDown && ev.type == EventType.Used) UiAudio.Play(UiSound.Click);
         }
 
         private Rect Panel(Rect r)
         {
+            r = SlideIn(r);
             if (Event.current.type == EventType.Layout || Event.current.type == EventType.Repaint) _panels.Add(r);
             GUI.Box(r, GUIContent.none, _panelStyle);
             return r;
@@ -282,6 +296,8 @@ namespace FrogTerrarium.Game
             {
                 var al = alerts[k];
                 GUILayout.BeginHorizontal();
+                GUILayout.Space(8f);
+                GUILayout.Label(Icon(AlertIcon(al.Level)), GUILayout.Width(28f), GUILayout.Height(28f));
                 var old = GUI.color;
                 TintText(AlertColour(al.Level));
                 GUILayout.BeginVertical();
@@ -308,6 +324,9 @@ namespace FrogTerrarium.Game
                     Orbit.Focus(new Vector3(al.X, world.Terrain.HeightAt(al.X, al.Z), al.Z));
                 }
                 GUILayout.EndHorizontal();
+                // A coloured edge down the left of each alert: red for critical, amber for warnings.
+                var row = GUILayoutUtility.GetLastRect();
+                DrawStripe(new Rect(row.x, row.y + 3f, 4f, row.height - 6f), AlertColour(al.Level));
             }
             GUILayout.EndArea();
         }

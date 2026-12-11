@@ -240,9 +240,8 @@ namespace FrogTerrarium.Game
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
 
-            // The result of the last command (or why it was refused) for a few seconds, then the tool's hint.
-            bool recent = !string.IsNullOrEmpty(tools.LastAction) && Time.unscaledTime - tools.LastActionTime < 5f;
-            GUILayout.Label(recent ? tools.LastAction : Hint(), _smallStyle);
+            // How to use the current tool. What the last command did now pops up as a note above the bar.
+            GUILayout.Label(Hint(), _smallStyle);
             if (GUI.tooltip.Length > 0) _tip = GUI.tooltip;
             GUILayout.EndArea();
         }

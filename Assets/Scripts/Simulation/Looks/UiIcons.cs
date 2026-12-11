@@ -12,6 +12,7 @@ namespace FrogTerrarium.Simulation
         Save, Load, Menu, Frogs, Health, Species,
         Pause, Coin, Star, Visitors, Research, Album, Requests, Mastery,
         Settings, Files, NewGame, Stats, SpeedTest,
+        Warning, Critical, Info, Done,
     }
 
     /// <summary>
@@ -216,6 +217,22 @@ namespace FrogTerrarium.Simulation
                     c.Shape(Water).Box(0.12f, 0.5f, 0.3f, 0.88f, 0.03f);
                     c.Shape(Leaf).Box(0.41f, 0.26f, 0.59f, 0.88f, 0.03f);
                     c.Shape(Amber).Box(0.7f, 0.4f, 0.88f, 0.88f, 0.03f);
+                    break;
+                case UiIcon.Warning:
+                    c.Shape(Amber).Poly(0.5f, 0.08f, 0.94f, 0.88f, 0.06f, 0.88f);
+                    c.Shape(Ink, false).Line(0.5f, 0.36f, 0.5f, 0.6f, 0.055f).Circle(0.5f, 0.74f, 0.06f);
+                    break;
+                case UiIcon.Critical:
+                    c.Shape(Heart).Circle(0.5f, 0.5f, 0.4f);
+                    c.Shape(White, false).Line(0.5f, 0.28f, 0.5f, 0.54f, 0.06f).Circle(0.5f, 0.7f, 0.065f);
+                    break;
+                case UiIcon.Info:
+                    c.Shape(Water).Circle(0.5f, 0.5f, 0.4f);
+                    c.Shape(White, false).Line(0.5f, 0.46f, 0.5f, 0.72f, 0.06f).Circle(0.5f, 0.3f, 0.065f);
+                    break;
+                case UiIcon.Done:
+                    c.Shape(Leaf).Circle(0.5f, 0.5f, 0.4f);
+                    c.Shape(White, false).Line(0.3f, 0.52f, 0.44f, 0.66f, 0.06f).Line(0.44f, 0.66f, 0.72f, 0.36f, 0.06f);
                     break;
                 case UiIcon.SpeedTest:
                     c.Shape(Stone).Box(0.42f, 0.06f, 0.58f, 0.18f, 0.02f);

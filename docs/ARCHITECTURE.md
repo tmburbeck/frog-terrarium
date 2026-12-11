@@ -726,3 +726,14 @@ ground, Paint, Devices, Life, Tools); the pictures come from `UiIcons` (engine-f
 `DrawTooltip`. Rarely used windows (New game, Files, Settings, photo, Stats, Speed test) sit in the
 Menu button's pop-up list. On a narrow screen the bar folds: captions and button words go, and the
 rows split.
+
+Feedback (`GameHud.Feedback.cs`): whenever `ToolController.LastAction` changes, a short note pops up
+above the tool bar for 3.5 s, with a tick, an "i" or a warning sign (`UiFeedback.Classify` sorts the
+message by its wording; a new note within 0.6 s replaces the last, so the every-frame drag message
+stays one note). `MoneyTally` watches the money and floats "+$25" / "−$60" off the counter (spending
+always, earnings once they add up to $5). Alerts have an icon and a coloured edge. `Panel()` slides a
+menu up 14 px over 0.14 s when it wasn't showing the frame before (recognised by its x, y and width;
+Settings "Menus slide in"). `UiAudio` plays the menu sounds from `UiSounds` (made with maths, like
+`SoundSynth`): a tap when a press lands on a menu control, a chime for earnings of $20 or more, a bonk
+for a problem or a new critical alert, two notes for research and finished contracts (Settings
+"Menu sounds"). None of this is saved.
