@@ -205,27 +205,22 @@ namespace FrogTerrarium.Game
         private void DrawDeviceInspector(Device d, float w)
         {
             const float pw = DeviceInspectorWidth;
-            float ph = d.Kind == DeviceKind.Heater ? 220f : d.Kind == DeviceKind.Mister ? 250f : d.Kind == DeviceKind.Controller ? 230f : 310f;
+            float ph = 22f + (d.Kind == DeviceKind.Heater ? 220f : d.Kind == DeviceKind.Mister ? 250f : d.Kind == DeviceKind.Controller ? 230f : 310f);
             var world = runner.Sim.World;
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             if (TitleRow(d.DisplayName)) tools.SelectedDeviceId = 0;
+            DeviceHeader(world, d);
 
             switch (d.Kind)
             {
                 case DeviceKind.Heater:
-                    GUILayout.Label(!d.Enabled ? "Switched off" : d.Active ? "Heating" : "Warm enough, resting", _labelStyle);
                     DrawModeRow(world, d);
                     if (d.Mode == DeviceMode.Smart) GUILayout.Label(SmartNote(world, string.Format("Thermostat {0:0.0} °C", d.Setting)), _smallStyle);
                     else d.Setting = Stepper("Thermostat", d.Setting, 0.5f, "{0:0.0} °C");
                     GUILayout.Label(string.Format("Never heats above {0:0} °C.", DeviceStore.HeaterMaxTemperature), _smallStyle);
                     break;
                 case DeviceKind.Mister:
-                    if (d.Mode == DeviceMode.Basic)
-                        GUILayout.Label(!d.Enabled ? "Switched off" : d.Active ? "Spraying" : string.Format("Next spray in {0:0} s", d.Timer), _labelStyle);
-                    else
-                        GUILayout.Label(!d.Enabled ? "Switched off" : string.Format("{0}: air here {1:0}%", d.Active ? "Spraying" : "Damp enough, resting",
-                            EnvironmentSystem.AverageHumidity(world.Environment, d.X, d.Z, DeviceStore.SensorRadius)), _labelStyle);
                     DrawModeRow(world, d);
                     if (d.Mode == DeviceMode.Basic)
                     {
@@ -236,9 +231,6 @@ namespace FrogTerrarium.Game
                     else GUILayout.Label(SmartNote(world, string.Format("Keeps the air at {0:0}%", d.Target)), _smallStyle);
                     break;
                 case DeviceKind.Feeder:
-                    GUILayout.Label(!d.Enabled ? "Switched off" : d.Supply < 1f ? "Empty"
-                        : d.Mode == DeviceMode.Basic ? string.Format("Next release in {0:0} s", d.Timer)
-                        : string.Format("Checks the food in {0:0} s", d.Timer), _labelStyle);
                     Bar("Supply", d.Supply / DeviceStore.FeederCapacity, false, string.Format("{0:0} / {1}", d.Supply, DeviceStore.FeederCapacity));
                     DrawModeRow(world, d);
                     d.Setting = Stepper(d.Mode == DeviceMode.Basic ? "Release every" : "Check every", d.Setting, 10f, "{0:0} s");
@@ -520,114 +512,6 @@ namespace FrogTerrarium.Game
             words.Add(baseName);
             string name = string.Join(" ", words);
             return name.Length > World.MaxSpeciesNameLength ? name.Substring(0, World.MaxSpeciesNameLength) : name;
-        }
-
-        private void DrawFrogInspector(World world, int i, float w)
-        {
-            var a = world.Agents;
-            var sp = SpeciesCatalog.FrogOf(a, i);
-            var genes = a.Genes[i];
-            var stage = a.Stage[i];
-            int id = a.Id[i];
-            bool young = stage <= LifeStage.Tadpole;
-            const float pw = FrogInspectorWidth;
-            var record = world.Moments.Find(id);
-            bool star = record != null && record.IsStar;
-            float ph = (young ? 360f : 640f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f) + (star ? 70f : 0f);
-            var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
-            GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            if (TitleRow(SpeciesCatalog.FrogName(id))) tools.SelectedAgentId = 0;
-            var registered = world.RegisteredFor(i);
-            if (registered != null) GUILayout.Label(registered.Name + " (a new species you registered)", _smallStyle);
-            GUILayout.Label(genes.IsHybrid
-                ? string.Format("{0} ({1} × {2}, {3:0}% {4})", sp.Name, sp.LatinName, SpeciesCatalog.FrogOf(genes.HybridSpecies).LatinName,
-                    genes.HybridShare * 100f, SpeciesCatalog.FrogOf(genes.HybridSpecies).ShortName)
-                : string.Format("{0} ({1})", sp.Name, sp.LatinName), _smallStyle);
-            GUILayout.Label(string.Format("{0} {1}, {2} min old", a.Sex[i] == Sex.Female ? "Female" : "Male",
-                SpeciesCatalog.StageName(stage), Mathf.FloorToInt(a.Age[i] / 60f)), _smallStyle);
-            GUILayout.Label(Activity(world, i), _labelStyle);
-            if (a.Growth[i] < sp.AdultAt)
-                Bar("Growing", a.Growth[i] / sp.AdultAt, false, Mathf.RoundToInt(100f * a.Growth[i] / sp.AdultAt) + "% grown");
-            GUILayout.Space(4f);
-
-            if (young)
-            {
-                GUILayout.Label(stage == LifeStage.Egg
-                    ? "Eggs need to stay in water. They hatch faster in warm water."
-                    : "Tadpoles live in the water and graze. They leave it as froglets.", _smallStyle);
-            }
-            else
-            {
-                Bar("Hunger", a.Hunger[i], true, null);
-                Bar("Thirst", a.Thirst[i], true, null);
-                Bar("Tiredness", a.Fatigue[i], true, null);
-                Bar("Comfort", a.Comfort[i], false, null);
-                Bar("Stress", a.Stress[i], true, null);
-                if (sp.Sociability > 0f) Bar("Lonely", a.Social[i], true, null);
-                if (world.Parts.PlayPieces.Count > 0 || a.Play[i] > 0f) Bar("Bored", a.Play[i], true, a.Fun[i] > 0.05f ? "had fun" : null);
-                if (a.HasHome[i]) GUILayout.Label("Holds a territory and chases off rival males.", _smallStyle);
-                else if (a.Retreat[i] > 0f) GUILayout.Label("Just lost a squabble over territory.", _smallStyle);
-                if (a.Stress[i] >= NeedsSystem.WarnStress)
-                    GUILayout.Label("Stressed: " + AlertSystem.ProblemWords(world, i) + ". If this goes on it will try to escape.", _smallStyle);
-                float t = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]);
-                float h = world.Environment.HumidityAt(a.PosX[i], a.PosZ[i]);
-                GUILayout.Label(string.Format("Here: {0:0.0} °C, {1:0}% humidity", t, h), _smallStyle);
-                GUILayout.Label(string.Format("Likes {0:0}–{1:0} °C and {2:0}–{3:0}% humidity",
-                    sp.MinTemperature + genes.HeatShift, sp.MaxTemperature + genes.HeatShift,
-                    sp.MinHumidity + genes.DampShift, sp.MaxHumidity + genes.DampShift), _smallStyle);
-            }
-
-            GUILayout.Label("Genes: " + genes.Describe(), _smallStyle);
-            ushort muts = genes.Visible;
-            for (int m = 0; m < Mutations.Count; m++)
-                if ((muts & (1 << m)) != 0)
-                    GUILayout.Label("Mutation: " + Mutations.All[m].Name + " (" + Mutations.All[m].Effect + ")", _smallStyle);
-            string hidden = Mutations.Hidden(genes.Alleles);
-            if (hidden.Length > 0) GUILayout.Label("Carries a hidden copy of: " + hidden + " (could show up in its young)", _smallStyle);
-            if (Lineage.IsNewType(Lineage.TypeOf(a, i)) && genes.Generation > 0)
-                GUILayout.Label(string.Format("Its family has bred true for {0} generation{1}.", genes.Generation, genes.Generation == 1 ? "" : "s"), _smallStyle);
-            GUILayout.Label(FamilyLine(world, i), _smallStyle);
-            if (a.MateId[i] != 0)
-                GUILayout.Label("Carrying eggs (father: " + SpeciesCatalog.FrogName(a.MateId[i])
-                    + (a.MateSpecies[i] != a.Species[i] ? ", a " + SpeciesCatalog.FrogOf(a.MateSpecies[i]).Name.ToLowerInvariant() + ": they will be hybrids" : "") + ")", _smallStyle);
-
-            var brain = runner.Brain;
-            if (brain != null && !young)
-            {
-                // What the utility brain is weighing up right now (higher wins).
-                var ctx = brain.ContextFor(world, i);
-                var sb = new System.Text.StringBuilder("Thinking: ");
-                foreach (var g in brain.FrogPicker.Goals)
-                {
-                    float score = brain.FrogPicker.Score(ctx, g);
-                    if (score > 0f) sb.Append(GoalWord(g)).Append(' ').Append(score.ToString("0.00")).Append("   ");
-                }
-                GUILayout.Label(sb.ToString(), _smallStyle);
-            }
-
-            if (star) DrawStarLine(world, record);
-            GUILayout.FlexibleSpace();
-            GUILayout.BeginHorizontal();
-            int mother = a.MotherId[i] != 0 ? a.IndexOf(a.MotherId[i]) : -1;
-            int father = a.FatherId[i] != 0 ? a.IndexOf(a.FatherId[i]) : -1;
-            GUI.enabled = mother >= 0;
-            if (GUILayout.Button("Mother", GUILayout.Width(64f))) tools.SelectedAgentId = a.MotherId[i];
-            GUI.enabled = father >= 0;
-            if (GUILayout.Button("Father", GUILayout.Width(64f))) tools.SelectedAgentId = a.FatherId[i];
-            GUI.enabled = true;
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            var orbit = Orbit;
-            if (orbit != null)
-            {
-                orbit.following = GUILayout.Toggle(orbit.following, " Follow", GUILayout.Width(80f));
-                if (orbit.following) orbit.followPoint = RenderClock.PositionOf(a, i);
-            }
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Rehome", GUILayout.Width(80f))) tools.RehomeFrog(id);
-            GUILayout.EndHorizontal();
-            if (world.Economy.Enabled) DrawFrogSales(world, i, id);
-            GUILayout.EndArea();
         }
 
         /// <summary>"Mother Basil, father Pip. 4 young: 2 eggs, 2 juveniles", in plain words.</summary>

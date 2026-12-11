@@ -737,3 +737,10 @@ Settings "Menus slide in"). `UiAudio` plays the menu sounds from `UiSounds` (mad
 `SoundSynth`): a tap when a press lands on a menu control, a chime for earnings of $20 or more, a bonk
 for a problem or a new critical alert, two notes for research and finished contracts (Settings
 "Menu sounds"). None of this is saved.
+
+Cards (`GameHud.Cards.cs`): the frog card has a portrait from `FrogPortrait` (engine-free; a sticker
+face drawn from the same `SkinLook` as the 3D frog, plus visible mutations and life stage; kept as a
+texture per look, eyes shut while asleep and for a blink every few seconds), chips for sex, stage,
+hybrid, mutations, hidden genes, breeding true, territory and star (hover for what they mean), and
+tabs: Needs (bars with pictures), Family (genes, parents, young) and Mind (the brain's goal scores as
+bars). Device cards start with the device's picture and a coloured status chip (`DeviceStatus`).
