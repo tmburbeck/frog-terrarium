@@ -10,7 +10,9 @@ namespace FrogTerrarium.Simulation
     ///     base and a little blue filter light;
     ///   2 Rustic log table: thick rough planks on legs cut from whole logs, with log braces;
     ///   3 Modern white table: a glossy white slab on thin black steel legs, with a shelf below;
-    ///   4 Stack of books: a board laid across piles of old books.
+    ///   4 Stack of books: a board laid across piles of old books;
+    ///   5 to 10 the Mastery reward tables (see TableShapes.Rewards.cs): museum plinth, lab bench,
+    ///     tree stump, arcade cabinet, gear stand and frog statue.
     /// Each can have a finish (see <see cref="Finishes"/>) and add-ons standing on the table top
     /// beside the tank (see <see cref="AddOnNames"/>).
     /// Bigger tanks get longer tables: the basic and log tables add legs, and the cabinet adds doors.
@@ -20,7 +22,7 @@ namespace FrogTerrarium.Simulation
     /// is at y = 0 (where the tank stands), the floor is below it, and the front of the tank faces -z.
     /// Drawing only: nothing here changes the simulation.
     /// </summary>
-    public static class TableShapes
+    public static partial class TableShapes
     {
         /// <summary>The tank is about 20 units wide and 0.9 m in real life, so a metre is about 22 units.</summary>
         public const float UnitsPerMetre = 22f;
@@ -62,6 +64,12 @@ namespace FrogTerrarium.Simulation
                 case 2: own = new V3(0.6f, 0.43f, 0.28f); break;  // honey pine
                 case 3: own = new V3(0.92f, 0.92f, 0.9f); break;  // gloss white
                 case 4: own = new V3(0.55f, 0.4f, 0.27f); break;  // an old pine board
+                case 5: own = new V3(0.9f, 0.89f, 0.86f); break;  // white marble
+                case 6: own = new V3(0.62f, 0.66f, 0.68f); break; // grey steel
+                case 7: own = new V3(0.58f, 0.43f, 0.29f); break; // weathered oak
+                case 8: own = new V3(0.36f, 0.16f, 0.58f); break; // arcade purple
+                case 9: own = new V3(0.78f, 0.6f, 0.28f); break;  // brass
+                case 10: own = new V3(0.58f, 0.62f, 0.54f); break; // mossy stone
                 default: own = new V3(0.64f, 0.47f, 0.31f); break; // oak
             }
             switch (finish)
@@ -90,6 +98,12 @@ namespace FrogTerrarium.Simulation
                 case 2: LogTable(b, x, z, h); break;
                 case 3: Modern(b, x, z, h); break;
                 case 4: Books(b, x, z, h); break;
+                case 5: Plinth(b, x, z, h); break;
+                case 6: LabBench(b, x, z, h); break;
+                case 7: Stumps(b, x, z, h); break;
+                case 8: Arcade(b, x, z, h); break;
+                case 9: GearStand(b, x, z, h); break;
+                case 10: FrogStatues(b, x, z, h); break;
                 default: Basic(b, x, z, h); break;
             }
             if (addOns != 0) AddOns(b, glassX / UnitsPerMetre, glassZ / UnitsPerMetre, addOns);

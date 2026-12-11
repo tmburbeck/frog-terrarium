@@ -133,6 +133,68 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void RewardTables_OnePerSchool_EachUnlockedByItsKeystone()
+        {
+            var schools = new System.Collections.Generic.HashSet<BuildSchool>();
+            for (int t = TankLooks.FirstRewardTable; t < TankLooks.Tables.Length; t++)
+            {
+                Assert.IsTrue(TankLooks.IsRewardTable(t));
+                var node = TankBuild.All[TankLooks.Tables[t].Keystone];
+                Assert.IsTrue(node.Keystone, TankLooks.Tables[t].Name);
+                Assert.IsTrue(schools.Add(node.School), "one reward table per school");
+            }
+            Assert.AreEqual(6, schools.Count);
+            for (int t = 0; t < TankLooks.FirstRewardTable; t++) Assert.IsFalse(TankLooks.IsRewardTable(t));
+        }
+
+        [Test]
+        public void ARewardTable_IsLockedUntilItsKeystone_ThenFree()
+        {
+            var w = new World(21);
+            w.Economy.StartMoneyMode();
+            const int plinth = 5;
+            Assert.IsFalse(TankLooks.TableOwned(w, plinth));
+            Assert.IsFalse(TankLooks.UseTable(w, plinth, out string why));
+            StringAssert.Contains("Star frog", why);
+            Assert.AreEqual(0, w.Table);
+
+            w.Build.Nodes |= 1UL << TankBuild.StarFrog;
+            Assert.IsTrue(TankLooks.TableOwned(w, plinth));
+            Assert.IsTrue(TankLooks.UseTable(w, plinth, out why), why);
+            Assert.AreEqual(plinth, (int)w.Table);
+            Assert.AreEqual(Economy.StartingMoney, w.Economy.Money, 1e-6, "rewards cost nothing");
+        }
+
+        [Test]
+        public void AKeystone_UnlocksItsTableForGood_EvenAfterARespec()
+        {
+            var w = new World(22);
+            w.Economy.StartMoneyMode();
+            const int arcade = 8;
+            w.Build.Nodes |= 1UL << TankBuild.PartyTank;
+            new BuildSystem().Tick(w, 1f);
+            StringAssert.Contains("arcade cabinet", w.News);
+            w.Build.Nodes = 0; // given back
+            Assert.IsTrue(TankLooks.TableOwned(w, arcade), "still unlocked");
+            Assert.IsFalse(TankLooks.TableOwned(w, arcade + 1), "only its own school's table");
+
+            var loaded = SaveSystem.FromBytes(SaveSystem.ToBytes(w));
+            Assert.IsTrue(TankLooks.TableOwned(loaded, arcade), "and saved");
+        }
+
+        [Test]
+        public void ASharedMap_ShowsARewardTable_ButDoesNotGiveItAway()
+        {
+            var w = new World(23);
+            w.Table = 10; // the frog statue
+            var map = MapFile.FromText(MapFile.FromWorld(w, "Statues").ToText());
+            Assert.AreEqual(10, (int)map.Table);
+            var fresh = map.CreateWorld(2, 2);
+            Assert.AreEqual(10, (int)fresh.Table, "the map's tank stands on it");
+            Assert.AreEqual(0u, fresh.Economy.TablesOwned & (1u << 10), "but it is not unlocked");
+        }
+
+        [Test]
         public void ASaveWithAnUnknownAddOn_IsRefused()
         {
             var w = new World(9);

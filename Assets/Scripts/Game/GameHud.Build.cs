@@ -300,15 +300,18 @@ namespace FrogTerrarium.Game
                 {
                     var t = TankLooks.Tables[j];
                     bool owned = TankLooks.TableOwned(world, j);
-                    string label = owned ? t.Name : t.Name + " " + Economy.Format(t.Cost);
+                    bool reward = TankLooks.IsRewardTable(j);
+                    string label = owned ? t.Name : reward ? t.Name + " (keystone)" : t.Name + " " + Economy.Format(t.Cost);
                     bool on = table == j;
-                    GUI.enabled = on || owned || eco.CanAfford(t.Cost);
+                    GUI.enabled = on || owned || (!reward && eco.CanAfford(t.Cost));
                     if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(165f)) && !on)
                         tools.LastAction = TankLooks.UseTable(world, j, out string why) ? "The tank now stands on the " + t.Name.ToLowerInvariant() + "." : why;
                     GUI.enabled = true;
                 }
                 GUILayout.EndHorizontal();
             }
+            if (eco.Enabled)
+                GUILayout.Label("Tables marked (keystone) are Mastery rewards: taking a school's keystone unlocks its table for good.", _smallStyle);
             // Its finish and the things standing beside the tank (free: looks only).
             GUILayout.BeginHorizontal();
             GUILayout.Label("Finish", _smallStyle, GUILayout.Width(44f));

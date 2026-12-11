@@ -251,6 +251,11 @@ museum, cabin, beach house, Frog Fair tent; see `RoomLooks.RoomNames`): a versio
 holding one of them is refused as damaged. Map files need no new format: their room byte (format 4
 on) is checked against `RoomLooks.RoomNames`, so an older game refuses a map with a new room.
 
+**Version 33 body:** the same as version 31. The table may now be 5 to 10, the Mastery reward
+tables (see `TankLooks.FirstRewardTable`): a version 31 or 32 save standing on one is refused as
+damaged. Their unlocks are bits in the tables bought, as before. Map files need no new format: the
+table byte (format 4 on) is checked against `TankLooks.Tables`, so an older game refuses it.
+
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24) or 4 (wall-length, 64 × 28). This needed no new version:
 the tank's own half-sizes were always saved, so an older game that doesn't know these sizes still

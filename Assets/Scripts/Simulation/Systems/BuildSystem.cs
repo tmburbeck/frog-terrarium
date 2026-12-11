@@ -33,6 +33,15 @@ namespace FrogTerrarium.Simulation
                 build.StarId = build.Has(TankBuild.StarFrog) ? EconomySystem.FindStar(world) : 0;
             }
 
+            // A keystone unlocks its school's reward table for good.
+            if (world.Economy.Enabled && build.Nodes != 0)
+            {
+                var unlocked = TankLooks.UnlockRewardTables(world);
+                if (unlocked != null)
+                    foreach (var name in unlocked)
+                        world.Announce("Keystone reward: the " + name.ToLowerInvariant() + " is unlocked (Build menu, Tank section).");
+            }
+
             if (build.Has(TankBuild.OpenLid))
             {
                 for (int k = world.Escaped.Count - 1; k >= 0; k--)
