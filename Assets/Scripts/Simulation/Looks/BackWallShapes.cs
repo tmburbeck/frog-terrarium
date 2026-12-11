@@ -20,6 +20,8 @@ namespace FrogTerrarium.Simulation
     {
         /// <summary>How far the panel reaches back from the glass at its deepest.</summary>
         public const float Depth = 0.6f;
+        /// <summary>How far back the panel reaches in deep relief (bolder rock with big outcrops and hollows).</summary>
+        public const float DeepDepth = 1.4f;
         /// <summary>Distance between the corners of the panel's surface.</summary>
         public const float Step = 0.16f;
         /// <summary>How many kinds of panel there are.</summary>
@@ -76,8 +78,9 @@ namespace FrogTerrarium.Simulation
         /// A panel of the given kind, <paramref name="width"/> wide and <paramref name="height"/> tall,
         /// coloured for <paramref name="style"/> where the kind follows the style set.
         /// </summary>
-        public static MeshData Build(int kind, int style, float width, float height)
+        public static MeshData Build(int kind, int style, float width, float height, bool deep = false)
         {
+            float depth = deep ? DeepDepth : Depth;
             if (kind < 0 || kind >= KindCount) kind = RockFace;
             var b = new ShapeBuilder();
             int cols = Math.Max(2, (int)Math.Ceiling(width / Step) + 1);
@@ -102,10 +105,17 @@ namespace FrogTerrarium.Simulation
                 {
                     float x = Math.Min(width, j * Step) - width * 0.5f;
                     Relief(kind, seed, x, y, out float r, out float shade, width, height);
+                    if (deep)
+                    {
+                        // Deep relief: stronger shapes, plus big outcrops and hollows across the wall.
+                        float big = NatureShapes.Noise3(new V3(x * 0.32f, y * 0.32f, kind * 1.3f), seed + 5) - 0.5f;
+                        r = NatureShapes.Clamp01(0.5f + (r - 0.5f) * 1.4f + big * 0.7f);
+                        shade *= 0.88f + 0.24f * r; // hollows a little darker
+                    }
                     // Thin out the relief near the edges, so it meets the frame neatly.
                     float edge = Math.Min(Math.Min(x + width * 0.5f, width * 0.5f - x), y) / 0.5f;
                     r *= Math.Max(0f, Math.Min(1f, edge)) * 0.85f + 0.15f;
-                    float z = (1f - r) * Depth;
+                    float z = (1f - r) * depth;
                     front[i, j] = z;
                     var tint = new V3(shade, shade, shade);
                     if (kind == Sandstone) tint = new V3(shade * 1.04f, shade, shade * 0.95f);
@@ -117,7 +127,7 @@ namespace FrogTerrarium.Simulation
             b.Grid(first, rows, cols);
 
             // The top edge, the two sides and the flat back, so the panel looks solid from any angle.
-            const float back = Depth + 0.05f;
+            float back = depth + 0.05f;
             var plain = new V3(0.8f, 0.8f, 0.8f);
             b.BeginPiece();
             first = b.Count;

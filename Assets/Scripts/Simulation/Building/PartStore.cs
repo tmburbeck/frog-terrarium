@@ -216,6 +216,7 @@ namespace FrogTerrarium.Simulation
                     why = "It would stick out of the tank.";
                     return false;
                 }
+            if (p.Info.OnBackWall && !OnTheBackWall(p, terrain)) { why = "It hangs on the back wall, facing out."; return false; }
             if (p.OnPartId != 0)
             {
                 var below = Find(p.OnPartId);
@@ -250,10 +251,14 @@ namespace FrogTerrarium.Simulation
                 p.X = x; p.Z = z; p.Rotation = r;
             }
 
+            // Climbing wall pieces hang on the back wall: facing out, their back against the glass.
+            var info = p.Info;
+            p.OnPartId = 0;
+            if (info.OnBackWall) ToBackWall(p, terrain);
+
             // Stacking: the highest stackable part under the centre, or else under a corner (so a
             // platform or roof can span several columns or pillars).
-            p.OnPartId = 0;
-            for (int pass = 0; pass < 2 && p.OnPartId == 0; pass++)
+            for (int pass = 0; pass < 2 && p.OnPartId == 0 && !info.OnBackWall; pass++)
             {
                 float bestTop = float.MinValue;
                 foreach (var q in _parts)
@@ -266,7 +271,6 @@ namespace FrogTerrarium.Simulation
                 }
             }
 
-            var info = p.Info;
             if (info.Sockets.Length == 0) return p.OnPartId != 0;
             float myBase = BaseHeight(p, terrain);
             float bestD = Parts.SnapRadius;
@@ -276,7 +280,7 @@ namespace FrogTerrarium.Simulation
             {
                 if (q.Id == p.Id || q.Id == p.OnPartId) continue; // never snap sideways to the part it stands on
                 var qi = q.Info;
-                if (qi.Sockets.Length == 0) continue;
+                if (qi.Sockets.Length == 0 || qi.OnBackWall != info.OnBackWall) continue; // wall pieces line up only with each other
                 if (Math.Abs(BaseHeight(q, terrain) - myBase) > 0.05f) continue; // only parts at the same level
                 foreach (var b in qi.Sockets)
                 {
@@ -301,8 +305,22 @@ namespace FrogTerrarium.Simulation
                 }
             }
             if (snapped) { p.X = bx; p.Z = bz; p.Rotation = br; }
+            if (info.OnBackWall) ToBackWall(p, terrain);
             return snapped || p.OnPartId != 0;
         }
+
+        /// <summary>Turns a climbing wall piece to face out and pushes it back against the back glass.</summary>
+        public static void ToBackWall(PlacedPart p, TerrainGrid terrain)
+        {
+            p.Rotation = 0f;
+            p.OnPartId = 0;
+            p.Z = terrain.HalfSizeZ - 0.5f * p.SizeZ;
+        }
+
+        /// <summary>True if a climbing wall piece is facing out with its back against the back glass.</summary>
+        public static bool OnTheBackWall(PlacedPart p, TerrainGrid terrain) =>
+            Math.Abs(Parts.NormaliseAngle(p.Rotation + 0.5f) - 0.5f) < 0.01f && p.OnPartId == 0
+            && Math.Abs(p.Z + 0.5f * p.SizeZ - terrain.HalfSizeZ) < 0.02f;
 
         /// <summary>How far in from a part's corners it still counts as resting on what is under them.</summary>
         private const float CornerInset = 0.85f;

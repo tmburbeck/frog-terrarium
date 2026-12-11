@@ -164,6 +164,24 @@ namespace FrogTerrarium.Simulation
             return true;
         }
 
+        /// <summary>What deep relief for the back wall costs in money mode (once; then it can be switched on and off).</summary>
+        public const float DeepReliefCost = 200f;
+
+        public static bool DeepReliefOwned(World w) => !w.Economy.Enabled || w.Economy.DeepReliefOwned;
+
+        /// <summary>Switches deep relief on or off, buying it first in money mode if needed.</summary>
+        public static bool UseDeepRelief(World w, bool on, out string why)
+        {
+            why = "";
+            if (on && !DeepReliefOwned(w))
+            {
+                if (!w.Economy.Spend(DeepReliefCost, "Deep relief for the back wall", out why)) return false;
+                w.Economy.DeepReliefOwned = true;
+            }
+            w.BackWallDeep = on;
+            return true;
+        }
+
         /// <summary>Sets how tall the back wall is, in percent of the glass (rounded to tens, 40 to 100).</summary>
         public static void SetBackWallHeight(World w, int percent)
         {

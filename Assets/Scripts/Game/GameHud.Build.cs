@@ -355,6 +355,19 @@ namespace FrogTerrarium.Game
             GUI.enabled = true;
             GUILayout.EndHorizontal();
 
+            GUILayout.BeginHorizontal();
+            bool ownsDeep = TankLooks.DeepReliefOwned(world);
+            GUI.enabled = !world.BackWallHidden && (ownsDeep || world.BackWallDeep || eco.CanAfford(TankLooks.DeepReliefCost));
+            bool deep = GUILayout.Toggle(world.BackWallDeep, ownsDeep ? " Deep relief" : " Deep relief " + Economy.Format(TankLooks.DeepReliefCost), GUILayout.Width(150f));
+            if (deep != world.BackWallDeep)
+                tools.LastAction = TankLooks.UseDeepRelief(world, deep, out string why)
+                    ? (deep ? "The back wall now has deep relief: bolder rock with big outcrops and hollows." : "The back wall is flat relief again.")
+                    : why;
+            GUI.enabled = true;
+            GUILayout.Label(eco.Has(Research.ClimbingWall) ? "Climbing wall pieces are in the parts list above."
+                : "Research Climbing wall (Money menu) for ledges frogs climb.", _smallStyle);
+            GUILayout.EndHorizontal();
+
             GUILayout.Label("Room behind the glass (Automatic is the frog shop in money mode, a living room otherwise)", _smallStyle);
             int room = world.Room < RoomLooks.RoomNames.Length ? world.Room : 0;
             world.Room = (byte)GUILayout.Toolbar(room, RoomLooks.RoomNames);

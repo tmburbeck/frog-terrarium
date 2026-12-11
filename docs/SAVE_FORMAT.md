@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **29**. |
+| 4 | Format version (int32, little-endian). Currently **30**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -225,8 +225,17 @@ tables bought. Tables are looks only, and shared map files don't carry them yet.
 damaged. Older saves load with the style's own back wall at full height and the automatic room (these
 were computer settings before, not saved).
 
+**Version 30 body:** everything in version 29, then whether the back wall is in deep relief (one byte,
+0 or 1) and whether deep relief has been bought (one byte, 0 or 1; anything above 1 is refused as
+damaged). Part kinds 52 (wall ledge), 53 (vine net) and 54 (wall planter) are allowed: the climbing
+wall pieces, which always stand against the back glass facing out. A version 29 or earlier save
+holding one of them is refused as damaged. Older saves load with flat relief, not bought. The
+Climbing wall research (number 14) is just another bit in the researched bits.
+
 Shared map files are format 4 when the table, back wall or room is not a new tank's: format 3, then
-the table, back wall choice, height, no-back-wall flag and room (five bytes, as above).
+the table, back wall choice, height, no-back-wall flag and room (five bytes, as above). They are
+format 5 when the back wall is in deep relief: format 4, then one byte (1). A new game from such a
+map gets deep relief as bought.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24) or 4 (wall-length, 64 × 28). This needed no new version:

@@ -14,7 +14,7 @@ namespace FrogTerrarium.Game
     ///   wandering past (the shop is busiest in opening hours). It shifts as you orbit, like a real
     ///   room.
     /// - The back wall panel: a shaped rock, cork, sandstone, river stone or lava rock wall behind
-    ///   the back glass, matching the style set. It fades away as you swing round behind the tank,
+    ///   the back glass, matching the style set or chosen in the Build menu, flat or in deep relief. It fades away as you swing round behind the tank,
     ///   so you can always look in.
     /// Reads the simulation; never changes it.
     /// </summary>
@@ -35,6 +35,7 @@ namespace FrogTerrarium.Game
         private Material _wallMaterial;
         private float _builtX = -1f, _builtZ = -1f;
         private int _builtKind = -1, _builtStyle = -1, _builtHeight = -1;
+        private bool _builtDeep;
         private float _nextLook;
 
         private static readonly int RoomTimeId = Shader.PropertyToID("_RoomTime");
@@ -102,7 +103,7 @@ namespace FrogTerrarium.Game
             if (_wall.gameObject.activeSelf != want) _wall.gameObject.SetActive(want);
             if (!want) return;
             if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Style != _builtStyle
-                || TankLooks.BackWallKind(world) != _builtKind || world.BackWallHeight != _builtHeight)
+                || TankLooks.BackWallKind(world) != _builtKind || world.BackWallHeight != _builtHeight || world.BackWallDeep != _builtDeep)
                 BuildBackWall(world);
 
             var cam = Camera.main;
@@ -121,10 +122,11 @@ namespace FrogTerrarium.Game
             _builtStyle = world.Style;
             _builtKind = TankLooks.BackWallKind(world);
             _builtHeight = world.BackWallHeight;
+            _builtDeep = world.BackWallDeep;
             int style = world.Style < TankLooks.Styles.Length ? world.Style : 0;
             float gx = world.HalfSizeX + TankVisuals.GlassGap, gz = world.HalfSizeZ + TankVisuals.GlassGap;
             float height = (TankVisuals.WallHeight - TankVisuals.TopRail) * world.BackWallHeight / 100f;
-            var data = BackWallShapes.Build(_builtKind, style, gx * 2f, height);
+            var data = BackWallShapes.Build(_builtKind, style, gx * 2f, height, _builtDeep);
             if (_wallMesh.sharedMesh != null) Destroy(_wallMesh.sharedMesh);
             var mesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(_builtKind));
             _wallMesh.sharedMesh = mesh;

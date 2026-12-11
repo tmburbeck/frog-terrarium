@@ -234,6 +234,82 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // The climbing wall: pieces hanging on the back wall (the wall is behind them, at +Z).
+            new PlayInfo
+            {
+                Kind = PartKind.WallLedge, Capacity = 2, Relief = 0.3f, Doing = "Climbing up to the wall ledge",
+                Route = new[]
+                {
+                    new RidePoint(-0.32f, 0f, -0.75f, 0f),
+                    new RidePoint(-0.32f, 0.05f, 0.12f, 0f),          // to the foot of the vine
+                    new RidePoint(-0.32f, 1f, 0.14f, 0.3f),           // hand over hand up the vine
+                    new RidePoint(-0.3f, 1.96f, 0.12f, 0.3f),
+                    new RidePoint(0f, 1.97f, 0.1f, 0.3f),             // onto the shelf
+                    new RidePoint(0.05f, 1.97f, 0f, 0.2f, 5f),        // turn round and look out over the tank
+                    new RidePoint(0.1f, 1.3f, -0.6f, 2.5f),           // leap
+                    new RidePoint(0.15f, 0f, -0.95f, 2.5f),
+                },
+                JumpRoute = new[]
+                {
+                    new RidePoint(0f, 0f, -0.75f, 0f),
+                    new RidePoint(0f, 2.3f, -0.3f, 3f),               // who needs a vine?
+                    new RidePoint(0.05f, 1.97f, 0f, 2f, 4f),
+                    new RidePoint(0.1f, 1.3f, -0.6f, 2.5f),
+                    new RidePoint(0.15f, 0f, -0.95f, 2.5f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.VineNet, Capacity = 2, Relief = 0.3f, Doing = "Clambering across the vine net",
+                Route = new[]
+                {
+                    new RidePoint(-0.85f, 0f, -0.6f, 0f),
+                    new RidePoint(-0.85f, 0.05f, 0f, 0f),
+                    new RidePoint(-0.85f, 1.4f, 0f, 0.3f),            // up the left side
+                    new RidePoint(-0.4f, 1.5f, 0f, 0.35f),            // across the top
+                    new RidePoint(0f, 1.45f, 0f, 0.35f, 1.5f),
+                    new RidePoint(0.45f, 1.55f, 0f, 0.35f),
+                    new RidePoint(0.85f, 1.4f, 0f, 0.35f),
+                    new RidePoint(0.85f, 0.1f, 0f, 0.4f),             // down the right side
+                    new RidePoint(0.85f, 0f, -0.5f, 0f),
+                },
+                StickyRoute = new[]
+                {
+                    new RidePoint(-0.85f, 0f, -0.6f, 0f),
+                    new RidePoint(-0.85f, 0.05f, 0f, 0f),
+                    new RidePoint(-0.85f, 1.4f, 0f, 0.3f),
+                    new RidePoint(0.85f, 1.5f, 0f, 0.35f),            // sticky toes: all the way across...
+                    new RidePoint(-0.6f, 0.8f, 0f, 0.35f, 1f),        // ...back again lower down...
+                    new RidePoint(0.85f, 1.4f, 0f, 0.35f),            // ...and across once more
+                    new RidePoint(0.85f, 0.1f, 0f, 0.4f),
+                    new RidePoint(0.85f, 0f, -0.5f, 0f),
+                },
+                JumpRoute = new[]
+                {
+                    new RidePoint(0f, 0f, -0.6f, 0f),
+                    new RidePoint(0f, 1.2f, -0.1f, 3f),               // a bound into the middle of the net
+                    new RidePoint(0f, 1.45f, 0f, 2f, 1f),
+                    new RidePoint(0.45f, 1.55f, 0f, 0.35f),
+                    new RidePoint(0.85f, 1.4f, 0f, 0.35f),
+                    new RidePoint(0.85f, 0.1f, 0f, 0.4f),
+                    new RidePoint(0.85f, 0f, -0.5f, 0f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.WallPlanter, Capacity = 1, Relief = 0.25f, Doing = "Resting in the wall planter",
+                Route = new[]
+                {
+                    new RidePoint(-0.3f, 0f, -0.6f, 0f),
+                    new RidePoint(-0.3f, 0.05f, 0.05f, 0f),
+                    new RidePoint(-0.3f, 1.45f, 0.05f, 0.3f),         // up the twig ladder
+                    new RidePoint(0.05f, 1.42f, 0.1f, 0.3f),          // into the pocket
+                    new RidePoint(0.05f, 1.42f, 0.02f, 0.2f, 8f),     // a rest among the ferns, peeking out
+                    new RidePoint(0.1f, 0.9f, -0.6f, 2.5f),
+                    new RidePoint(0.12f, 0f, -0.85f, 2.5f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),

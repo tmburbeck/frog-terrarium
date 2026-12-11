@@ -70,6 +70,11 @@ namespace FrogTerrarium.Simulation
         Well = 49,
         Archway = 50,
         Tower = 51,
+        // Climbing wall (room upgrades, Backdrops 2). They hang on the back wall, inside the glass, and
+        // frogs climb up to them by themselves like playground pieces: see Playground.
+        WallLedge = 52,
+        VineNet = 53,
+        WallPlanter = 54,
     }
 
     /// <summary>
@@ -129,6 +134,11 @@ namespace FrogTerrarium.Simulation
         public float LightRange;
         /// <summary>How high the light itself is above the part's base, in metres at scale 1.</summary>
         public float LightY;
+        /// <summary>
+        /// It hangs on the back wall: it always faces out into the tank with its back against the back
+        /// glass (see <see cref="PartStore.Snap"/>), and cannot stand on other parts.
+        /// </summary>
+        public bool OnBackWall;
         /// <summary>Snap points on its sides.</summary>
         public Socket[] Sockets;
         /// <summary>What it costs at normal size in money mode. Bigger parts cost more (by area).</summary>
@@ -300,6 +310,12 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1f, SizeY = 1.2f, SizeZ = 0.3f, R = 160, G = 150, B = 135, Shade = 0.2f, Sockets = FenceEnds },
             new PartInfo { Kind = PartKind.Tower, Cost = 60f, Name = "Tower", Description = "A round castle tower with battlements, slit windows and a door. Tree frogs perch on it; stack a roof or a lamp on top.",
                 SizeX = 0.8f, SizeY = 1.8f, SizeZ = 0.8f, R = 150, G = 142, B = 128, Shade = 0.6f, Cover = true, Perch = true, Stackable = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.WallLedge, Cost = 40f, Name = "Wall ledge", Description = "Climbing wall. A mossy shelf high on the back wall with a vine up to it. Frogs climb up, sit and look out over the tank, then leap down.",
+                SizeX = 1f, SizeY = 2.2f, SizeZ = 0.6f, R = 128, G = 118, B = 104, Shade = 0.3f, OnBackWall = true, Sockets = new[] { new Socket(0.5f, 0f, 0f, 1f, 0f), new Socket(-0.5f, 0f, 0f, -1f, 0f) } },
+            new PartInfo { Kind = PartKind.VineNet, Cost = 45f, Name = "Vine net", Description = "Climbing wall. A net of vines across the back wall. Frogs climb up one side, clamber across and climb down the other.",
+                SizeX = 2f, SizeY = 1.8f, SizeZ = 0.3f, R = 112, G = 86, B = 58, Shade = 0.2f, OnBackWall = true, Sockets = new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) } },
+            new PartInfo { Kind = PartKind.WallPlanter, Cost = 35f, Name = "Wall planter", Description = "Climbing wall. A bark pocket of ferns on the back wall, with a twig ladder. Frogs climb in to rest hidden in the leaves. Keeps the air damp.",
+                SizeX = 0.9f, SizeY = 1.7f, SizeZ = 0.55f, R = 120, G = 88, B = 60, Shade = 0.4f, Damp = 2f, Cover = true, OnBackWall = true, Sockets = new[] { new Socket(0.45f, 0f, 0f, 1f, 0f), new Socket(-0.45f, 0f, 0f, -1f, 0f) } },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

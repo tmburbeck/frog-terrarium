@@ -196,6 +196,38 @@ namespace FrogTerrarium.Tests
             var mesh = wall.GetComponent<MeshFilter>().sharedMesh;
             StringAssert.Contains("Waterfall rock", mesh.name);
             Assert.Less(wall.bounds.size.y, fullHeight * 0.6f, "half height");
+
+            float flatDepth = wall.bounds.size.z;
+            world.Economy.Money += 1000; // a new game here may be in money mode
+            Assert.IsTrue(TankLooks.UseDeepRelief(world, true, out why), why);
+            yield return null;
+            Assert.Greater(wall.bounds.size.z, flatDepth + 0.4f, "deep relief reaches further back");
+        }
+
+        [UnityTest]
+        public IEnumerator ClimbingWallPieces_HangOnTheBackWall_WithTheirMadeShapes()
+        {
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            int placed = 0;
+            float x = -world.HalfSizeX + 1.5f;
+            foreach (var kind in new[] { PartKind.WallLedge, PartKind.VineNet, PartKind.WallPlanter })
+            {
+                for (; x < world.HalfSizeX - 1.5f; x += 0.5f)
+                {
+                    var ghost = new PlacedPart { Kind = kind, X = x, Z = 0f, Scale = 1f, R = 120, G = 100, B = 80 };
+                    world.Parts.Snap(ghost, world.Terrain, true);
+                    if (world.Parts.Place(ghost, world.Terrain, out _) == null) continue;
+                    placed++;
+                    x += 2.5f;
+                    break;
+                }
+            }
+            Assert.AreEqual(3, placed, "room along the back wall for all three");
+            yield return null;
+            yield return null;
+            Assert.GreaterOrEqual(boot.PartView.MadeDrawn, 3, "the climbing wall pieces get their made shapes");
         }
 
         [UnityTest]
