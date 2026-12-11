@@ -124,6 +124,11 @@ namespace FrogTerrarium.Simulation
         /// <see cref="BackWallShapes.Build"/>). Bought once in money mode. Saved from version 30.
         /// </summary>
         public bool BackWallDeep { get; set; }
+        /// <summary>
+        /// True when plants grow on the back wall (moss, ferns and trailing vines: the living wall, see
+        /// <see cref="BackWallShapes.Build"/>). Bought once in money mode. Saved from version 34.
+        /// </summary>
+        public bool BackWallLiving { get; set; }
         public DeviceStore Devices { get; }
         /// <summary>Building and decoration parts (rocks, logs, plants, walls, platforms...).</summary>
         public PartStore Parts { get; }

@@ -597,6 +597,16 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   coffee mug, cricket tub, spray bottle, built into the table mesh at `TableShapes.AddOnSpot`, on the
   overhang beside the glass) are free looks, saved from version 31 and in map format 6.
 
+## Living wall (room upgrades, backdrops level 4)
+
+* `BackWallShapes.Build(..., living: true)` grows plants over the panel: moss cushions (squashed
+  balls, more low down), fern clumps (blades fanning out from a crack) and vines trailing from the top
+  edge with leaves along them. Plant colours are their own (paint 0), whatever the rock. Everything
+  stays behind the glass (z above 0) and below the panel's top; the biggest deep, living wall still
+  fits one mesh.
+* `World.BackWallLiving` and `Economy.LivingWallOwned` ($300 once, `TankLooks.UseLivingWall`), saved
+  from version 34 and in map format 7. `RoomView` rebuilds the panel when it changes.
+
 ## Mastery reward tables
 
 * Tables 5 to 10 (`TankLooks.FirstRewardTable` on) are rewards, one per Mastery school: museum

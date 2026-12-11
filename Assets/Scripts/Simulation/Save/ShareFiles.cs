@@ -148,7 +148,7 @@ namespace FrogTerrarium.Simulation
     public sealed class MapFile
     {
         public const string TextPrefix = "FTMF1:";
-        public const int FormatVersion = 6;
+        public const int FormatVersion = 7;
 
         public string Name = "Untitled map";
         /// <summary>Who made it (optional, typed by the player).</summary>
@@ -169,6 +169,8 @@ namespace FrogTerrarium.Simulation
         public bool BackWallHidden;
         /// <summary>True when the back wall is in deep relief. From format 5.</summary>
         public bool BackWallDeep;
+        /// <summary>True when plants grow on the back wall. From format 7.</summary>
+        public bool BackWallLiving;
         /// <summary>The table's finish and add-on bits. From format 6.</summary>
         public byte TableFinish, TableAddOns;
         /// <summary>True when the map needs format 6 for its table.</summary>
@@ -210,7 +212,7 @@ namespace FrogTerrarium.Simulation
                 Style = world.Style,
                 BuildNodes = world.Build.Nodes,
                 Table = world.Table, BackWall = world.BackWall, BackWallHeight = world.BackWallHeight,
-                BackWallHidden = world.BackWallHidden, Room = world.Room, BackWallDeep = world.BackWallDeep, TableFinish = world.TableFinish, TableAddOns = world.TableAddOns,
+                BackWallHidden = world.BackWallHidden, Room = world.Room, BackWallDeep = world.BackWallDeep, BackWallLiving = world.BackWallLiving, TableFinish = world.TableFinish, TableAddOns = world.TableAddOns,
             };
             foreach (var d in world.Devices.All)
                 m.Devices.Add(new Device
@@ -240,7 +242,7 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    int version = HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
+                    int version = BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
                     w.Write(version);
                     w.Write(Name ?? "");
                     w.Write(Author ?? "");
@@ -285,6 +287,7 @@ namespace FrogTerrarium.Simulation
                     }
                     if (version >= 5) w.Write(BackWallDeep);
                     if (version >= 6) { w.Write(TableFinish); w.Write(TableAddOns); }
+                    if (version >= 7) w.Write(BackWallLiving);
                 }
                 return ms.ToArray();
             }
@@ -414,6 +417,12 @@ namespace FrogTerrarium.Simulation
                             throw new SaveFormatException("The map uses a table finish or add-on this game does not have.");
                     }
                     else if (m.Table >= 3) throw new SaveFormatException("The map is damaged.");
+                    if (version >= 7)
+                    {
+                        byte living = r.ReadByte();
+                        if (living > 1) throw new SaveFormatException("The map is damaged.");
+                        m.BackWallLiving = living == 1;
+                    }
                     return m;
                 }
             }
@@ -446,6 +455,8 @@ namespace FrogTerrarium.Simulation
             world.TableFinish = TableFinish;
             world.TableAddOns = TableAddOns;
             if (BackWallDeep) world.Economy.DeepReliefOwned = true;
+            world.BackWallLiving = BackWallLiving;
+            if (BackWallLiving) world.Economy.LivingWallOwned = true;
             foreach (var src in Devices)
             {
                 var d = world.Devices.Add(src.Kind, src.X, src.Z);

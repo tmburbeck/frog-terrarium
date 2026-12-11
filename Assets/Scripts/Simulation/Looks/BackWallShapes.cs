@@ -78,7 +78,7 @@ namespace FrogTerrarium.Simulation
         /// A panel of the given kind, <paramref name="width"/> wide and <paramref name="height"/> tall,
         /// coloured for <paramref name="style"/> where the kind follows the style set.
         /// </summary>
-        public static MeshData Build(int kind, int style, float width, float height, bool deep = false)
+        public static MeshData Build(int kind, int style, float width, float height, bool deep = false, bool living = false)
         {
             float depth = deep ? DeepDepth : Depth;
             if (kind < 0 || kind >= KindCount) kind = RockFace;
@@ -168,7 +168,95 @@ namespace FrogTerrarium.Simulation
                 case MushroomCave: Mushrooms(b, seed, width, height, FrontAt); break;
                 case WaterfallRock: Waterfalls(b, width, height, FrontAt); break;
             }
+            if (living) Living(b, seed, width, height, FrontAt);
             return b.Build();
+        }
+
+        /// <summary>
+        /// The living wall: cushions of moss, clumps of ferns and trailing vines growing all over the
+        /// panel. Everything stays behind the glass (z above 0) and below the panel's top. The colours
+        /// are the plants' own, whatever the rock.
+        /// </summary>
+        private static void Living(ShapeBuilder b, int seed, float width, float height, Func<float, float, float> frontAt)
+        {
+            seed += 333;
+            float left = -width * 0.5f + 0.3f, span = width - 0.6f;
+            // Moss: flattened cushions, more of them low down where it is damp.
+            int mosses = Math.Max(10, (int)(width * 2f));
+            for (int k = 0; k < mosses; k++)
+            {
+                float rx = 0.25f + 0.35f * NatureShapes.Hash(seed, k, 3), ry = rx * (0.45f + 0.3f * NatureShapes.Hash(seed, k, 4));
+                float x = -width * 0.5f + rx + 0.1f + (width - 2f * rx - 0.2f) * NatureShapes.Hash(seed, k, 1);
+                float t = NatureShapes.Hash(seed, k, 2);
+                float y = height * (0.08f + 0.8f * t * t);
+                y = Math.Min(height - ry - 0.02f, Math.Max(ry + 0.02f, y));
+                float z = Math.Max(0.08f, frontAt(x, y) + 0.02f);
+                var c = new V3(x, y, z);
+                const int rows = 6, cols = 10;
+                NatureShapes.Ball(b, rows, cols, u => c + new V3(u.X * rx, u.Y * ry, u.Z * 0.07f), Surface.Moss, 0f, seed + k);
+                float g = 0.85f + 0.3f * NatureShapes.Hash(seed, k, 5);
+                b.TintLast((rows + 1) * (cols + 1), new V3(0.3f * g, 0.5f * g, 0.18f * g), 0f);
+            }
+
+            // Ferns: clumps of fronds fanning out from a crack in the rock.
+            int ferns = Math.Max(4, (int)(width / 1.1f));
+            for (int k = 0; k < ferns; k++)
+            {
+                float x = -width * 0.5f + 1.3f + (width - 2.6f) * (k + 0.2f + 0.6f * NatureShapes.Hash(seed, k, 11)) / ferns;
+                float y = Math.Max(0.3f, Math.Min(height - 1.2f, height * (0.25f + 0.5f * NatureShapes.Hash(seed, k, 12))));
+                float baseZ = Math.Max(0.12f, frontAt(x, y));
+                var at = new V3(x, y, baseZ);
+                int fronds = 8 + (int)(4f * NatureShapes.Hash(seed, k, 13));
+                for (int f = 0; f < fronds; f++)
+                {
+                    // Spread over the top half of a circle, so they arch up and out and droop at the tips.
+                    double a = Math.PI * (0.08 + 0.84 * (f + 0.5) / fronds) + (NatureShapes.Hash(seed, k * 17 + f, 14) - 0.5) * 0.3;
+                    float len = 0.6f + 0.45f * NatureShapes.Hash(seed, k * 17 + f, 15);
+                    float outward = Math.Min(0.35f, (baseZ - 0.08f) / len);
+                    var along = new V3((float)Math.Cos(a), (float)Math.Sin(a) * 0.9f, -outward).Normalised;
+                    var across = V3.Cross(along, new V3(0f, 0f, -1f)).Normalised;
+                    var up = V3.Cross(across, along).Normalised;
+                    if (up.Z > 0f) up = up * -1f; // the leaf's face looks out into the tank
+                    float shade = 0.85f + 0.3f * NatureShapes.Hash(seed, k * 17 + f, 16);
+                    NatureShapes.Blade(b, at, along, across, up, len, len * 0.3f, 0.12f, 0.04f, new V3(1f, 1f, 1f), Surface.Fern, 0.1f, 0.9f, false);
+                    b.TintLast(4 * 3, new V3(0.28f * shade, 0.52f * shade, 0.2f * shade), 0f);
+                }
+            }
+
+            // Vines: trailing down from the top edge, with leaves along them.
+            int vines = Math.Max(4, (int)(width / 1.8f));
+            for (int k = 0; k < vines; k++)
+            {
+                float x0 = left + span * (k + 0.5f) / vines + 0.6f * (NatureShapes.Hash(seed, k, 21) - 0.5f);
+                float drop = height * (0.35f + 0.45f * NatureShapes.Hash(seed, k, 22));
+                var line = new System.Collections.Generic.List<V3>();
+                var radius = new System.Collections.Generic.List<float>();
+                const int steps = 12;
+                for (int i = 0; i <= steps; i++)
+                {
+                    float t = (float)i / steps;
+                    float y = height - 0.06f - drop * t;
+                    float x = x0 + 0.25f * (float)Math.Sin(t * 4f + k);
+                    x = Math.Max(left, Math.Min(left + span, x));
+                    line.Add(new V3(x, y, Math.Max(0.06f, frontAt(x, y) - 0.02f)));
+                    radius.Add(0.022f * (1f - 0.5f * t));
+                }
+                NatureShapes.Tube(b, line, radius, 6, seed + k, 0f, 0f, false, false, Surface.Stem, new V3(0.4f, 0.5f, 0.25f), 0.6f, Surface.Stem, 0f);
+                for (int i = 1; i <= steps; i++)
+                {
+                    var p = line[i];
+                    float side = i % 2 == 0 ? 1f : -1f;
+                    float len = 0.17f + 0.08f * NatureShapes.Hash(seed, k * 31 + i, 23);
+                    float outward = Math.Min(0.4f, (p.Z - 0.05f) / len);
+                    var along = new V3(side * 0.8f, -0.45f, -outward).Normalised;
+                    var across = V3.Cross(along, new V3(0f, 0f, -1f)).Normalised;
+                    var up = V3.Cross(across, along).Normalised;
+                    if (up.Z > 0f) up = up * -1f;
+                    float shade = 0.85f + 0.3f * NatureShapes.Hash(seed, k * 31 + i, 24);
+                    NatureShapes.Blade(b, p, along, across, up, len, len * 0.7f, 0.05f, 0.03f, new V3(1f, 1f, 1f), Surface.Leaf, 0.3f, 0.9f, false);
+                    b.TintLast(4 * 3, new V3(0.25f * shade, 0.48f * shade, 0.18f * shade), 0f);
+                }
+            }
         }
 
         /// <summary>Where the waterfalls run: one for about every 12 units of wall, evenly spread.</summary>
