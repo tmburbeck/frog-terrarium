@@ -17,7 +17,7 @@ namespace FrogTerrarium.Game
         /// <summary>Whether the Album window is showing.</summary>
         public bool ShowAlbum;
         private int _albumTab;
-        /// <summary>Which page of the album is open (0 photos, 1 collection, 2 star frogs).</summary>
+        /// <summary>Which page of the album is open (0 photos, 1 photo journal, 2 collection, 3 star frogs).</summary>
         public int AlbumTab { get => _albumTab; set => _albumTab = value; }
         private Vector2 _albumScroll;
         private string _albumMessage = "";
@@ -48,10 +48,15 @@ namespace FrogTerrarium.Game
         /// <summary>Takes a photo of the tank without the menus.</summary>
         public void TakePhoto()
         {
-            if (!_hideForPhoto) StartCoroutine(PhotoRoutine());
+            if (_hideForPhoto) return;
+            // Judge the shot as it is now, the moment the button is pressed.
+            var world = runner != null && runner.Sim != null ? runner.Sim.World : null;
+            var result = world != null ? PhotoJudge.Judge(FindSubjects(world)) : new PhotoResult();
+            UiAudio.Play(UiSound.Shutter);
+            StartCoroutine(PhotoRoutine(world, result));
         }
 
-        private IEnumerator PhotoRoutine()
+        private IEnumerator PhotoRoutine(World world, PhotoResult result)
         {
             _hideForPhoto = true;
             yield return null; // one frame drawn without the menus
@@ -67,7 +72,7 @@ namespace FrogTerrarium.Game
                 File.WriteAllBytes(path, png);
                 PhotosTaken++;
                 _photos = null;
-                message = "Photo saved to the album.";
+                message = world != null ? FileInJournal(world, result, Path.GetFileName(path)) : "Photo saved to the album.";
             }
             catch (System.Exception e)
             {
@@ -75,8 +80,57 @@ namespace FrogTerrarium.Game
                 Debug.LogWarning(message);
             }
             _hideForPhoto = false;
+            _flashAt = Time.unscaledTime;
             if (tools != null) tools.LastAction = message;
             _albumMessage = message;
+        }
+
+        /// <summary>
+        /// A small copy of a full-screen photo for the album pages (made on the processor, no extra
+        /// render targets, which some laptop graphics chips struggle with). The big one is freed.
+        /// </summary>
+        private Texture2D Shrink(Texture2D big, int width)
+        {
+            if (big.width <= width) return big;
+            int w = width, h = Mathf.Max(1, Mathf.RoundToInt(big.height * (float)width / big.width));
+            var src = big.GetPixels32();
+            var dst = new Color32[w * h];
+            int bw = big.width, bh = big.height;
+            for (int y = 0; y < h; y++)
+            {
+                int y0 = y * bh / h, y1 = Mathf.Max(y0 + 1, (y + 1) * bh / h);
+                for (int x = 0; x < w; x++)
+                {
+                    int x0 = x * bw / w, x1 = Mathf.Max(x0 + 1, (x + 1) * bw / w);
+                    // Average a few samples across the block (enough for a thumbnail).
+                    int r = 0, g = 0, b = 0, n = 0;
+                    for (int sy = y0; sy < y1; sy += Mathf.Max(1, (y1 - y0) / 2))
+                    for (int sx = x0; sx < x1; sx += Mathf.Max(1, (x1 - x0) / 2))
+                    {
+                        var c = src[sy * bw + sx];
+                        r += c.r; g += c.g; b += c.b; n++;
+                    }
+                    dst[y * w + x] = new Color32((byte)(r / n), (byte)(g / n), (byte)(b / n), 255);
+                }
+            }
+            var small = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            small.SetPixels32(dst);
+            small.Apply(false, true);
+            Destroy(big);
+            return small;
+        }
+
+        /// <summary>Up to three stars in a row (the empty ones faint).</summary>
+        private void DrawStarRow(Rect first, int stars)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var old = GUI.color;
+            for (int k = 0; k < 3; k++)
+            {
+                GUI.color = k < stars ? old : new Color(old.r, old.g, old.b, old.a * 0.3f);
+                GUI.DrawTexture(new Rect(first.x + k * (first.width + 2f), first.y, first.width, first.height), Icon(UiIcon.Star));
+            }
+            GUI.color = old;
         }
 
         private void FreeThumbs()
@@ -92,7 +146,7 @@ namespace FrogTerrarium.Game
             try
             {
                 var tex = new Texture2D(2, 2);
-                if (tex.LoadImage(File.ReadAllBytes(path))) t = tex;
+                if (tex.LoadImage(File.ReadAllBytes(path))) t = Shrink(tex, 384);
                 else Destroy(tex);
             }
             catch (System.Exception) { t = null; }
@@ -110,22 +164,24 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             GUILayout.Label("Frog album", _headerStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Take a photo (" + GameSettings.KeyFor(GameAction.Photo) + ")", GUILayout.Width(170f)))
+            if (GUILayout.Button("Camera (" + GameSettings.KeyFor(GameAction.Photo) + ")", GUILayout.Width(130f)))
             {
                 OpenAlbum(false);
-                TakePhoto();
+                OpenSnapMode(true);
             }
             if (HudSkin.CloseButton()) OpenAlbum(false);
             GUILayout.EndHorizontal();
             if (!ShowAlbum) { GUILayout.EndArea(); return; }
-            _albumTab = GUILayout.Toolbar(_albumTab, new[] { "Photos", "Collection", "Star frogs" });
+            _albumTab = GUILayout.Toolbar(_albumTab, new[] { "Photos", "Photo journal", "Collection", "Star frogs" });
             GUILayout.Space(4f);
             _albumScroll = GUILayout.BeginScrollView(_albumScroll);
             if (_albumTab == 0) DrawPhotos();
-            else if (_albumTab == 1) DrawCollection(world);
+            else if (_albumTab == 1) DrawJournal(world);
+            else if (_albumTab == 2) DrawCollection(world);
             else DrawStars(world);
             GUILayout.EndScrollView();
             if (_albumMessage.Length > 0) GUILayout.Label(_albumMessage, _smallStyle);
+            if (GUI.tooltip.Length > 0) _tip = GUI.tooltip;
             GUILayout.EndArea();
         }
 
@@ -138,7 +194,7 @@ namespace FrogTerrarium.Game
                 _photos.Sort((a, b) => string.CompareOrdinal(b, a)); // newest first (names carry the time)
             }
             GUILayout.BeginHorizontal();
-            GUILayout.Label(_photos.Count == 0 ? "No photos yet. Frame a nice moment and press " + GameSettings.KeyFor(GameAction.Photo) + " (the menus hide for the picture)."
+            GUILayout.Label(_photos.Count == 0 ? "No photos yet. Press " + GameSettings.KeyFor(GameAction.Photo) + " to get the camera out, frame a frog and click."
                                               : _photos.Count + " photos. They are ordinary pictures you can share.", _smallStyle);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Open folder", GUILayout.Width(100f)))
@@ -159,6 +215,11 @@ namespace FrogTerrarium.Game
                     var rect = GUILayoutUtility.GetRect(tw, th, GUILayout.Width(tw), GUILayout.Height(th));
                     if (tex != null) GUI.DrawTexture(rect, tex, ScaleMode.ScaleAndCrop);
                     else GUI.Label(rect, "(can't open)", _smallStyle);
+                    if (Journal.Photos.TryGetValue(Path.GetFileName(_photos[j]), out var graded))
+                    {
+                        DrawStarRow(new Rect(rect.x + 6f, rect.yMax - 24f, 18f, 18f), graded.Key);
+                        if (graded.Value.Length > 0) GUI.Label(rect, new GUIContent("", graded.Value));
+                    }
                     GUILayout.Space(8f);
                 }
                 GUILayout.EndHorizontal();

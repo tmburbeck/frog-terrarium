@@ -750,3 +750,14 @@ Mutations, Yours; cards with portraits, "???" grey faces for what isn't found ye
 Camera, Sound, Keys, Help and testing), Build (Parts, Tank, Blueprints) and the album (Photos,
 Collection with portraits, Star frogs). `BookTab`, `SettingsTab`, `BuildTab` and `AlbumTab` are public
 so play-mode tests can draw every page.
+
+Photo journal (`GameHud.Snap.cs`, `GameHud.Journal.cs`, engine-free `PhotoJudge` and `PhotoJournal` in
+`Simulation/Looks`). The photo key opens the camera viewfinder (`SnapMode`: other menus hidden, clicks
+go to the camera, `IsPointerOverUi` is true); click or the key again takes the picture. At that moment
+`FindSubjects` lists every frog and tadpole in view (viewport position, size in the frame, what it is
+doing: eating, mid-leap from `FrogRenderer.IsAirborne`, asleep, swimming, playing, chasing, by a light
+at night) and `PhotoJudge` grades it 0-3 stars (size and centring, plus bonuses for action, company,
+mutations and lights) and lists its journal pages (species, mutation, moment). `PhotoJournal` keeps the
+best shot per page and three wanted shots (fixed order, no randomness; $40 each in money mode) in
+`album/journal.txt` beside the photos: per computer, like the photos, so no save version. Album
+thumbnails are shrunk on the processor (no render textures).

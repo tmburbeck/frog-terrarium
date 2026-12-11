@@ -51,6 +51,18 @@ namespace FrogTerrarium.Game
             public bool HasHeading;
             /// <summary>How far ahead of its simulated spot the frog is drawn (eased, so a sudden turn never makes it jump).</summary>
             public float LeadX, LeadZ;
+            /// <summary>Hopping on land (not swimming, riding or asleep) when last drawn.</summary>
+            public bool Hopping;
+        }
+
+        /// <summary>
+        /// True if the frog is in the air partway through a hop, as drawn this frame (for photos: the
+        /// simulation moves frogs at a steady speed, the hop arc is only in the drawing).
+        /// </summary>
+        public bool IsAirborne(int id)
+        {
+            if (!_anims.TryGetValue(id, out var anim) || !anim.Hopping || anim.SeenFrame < _frame - 2) return false;
+            return anim.Phase > 0.12f && anim.Phase < FrogMoves.AirShare * 0.88f;
         }
 
         // How briskly frogs turn to face where they are going (see SmoothMotion.TurnToward).
@@ -260,6 +272,7 @@ namespace FrogTerrarium.Game
             else if (goal == Goal.Escape && speed < 0.01f) pose = new FrogPose { Pitch = -70f, Reach = 1f, Stretch = 0.3f, Lift = 0.25f + 0.1f * Mathf.Abs(Mathf.Sin(t * 5f + id)) };
             else pose = FrogMoves.Hop(anim.Phase);
             bool hopping = !riding && !anim.Swimming && goal != Goal.Sleep && !(goal == Goal.Escape && speed < 0.01f);
+            anim.Hopping = hopping && speed > 0.03f;
             if (hopping) pose.Lift *= legScale; // long legs fly further, so they fly higher too
 
             // Hops travel through the air: the frog surges ahead while airborne and waits in the

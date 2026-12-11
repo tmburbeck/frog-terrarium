@@ -531,6 +531,96 @@ def settings_tabs(p, x0, y0):
     p.button(x0 + w - 232, y0 + h - 34, 220, "Reset look, camera and sound")
 
 
+def viewfinder(p, W, H):
+    """Snap mode: dark edges, corner marks, centre cross, a box round the frog, stars and a caption."""
+    dr = ImageDraw.Draw(p.c, "RGBA")
+    m = min(W, H) * 0.06
+    shade = (0, 0, 0, 72)
+    dr.rectangle([0, 0, W, m], fill=shade)
+    dr.rectangle([0, H - m, W, H], fill=shade)
+    dr.rectangle([0, m, m, H - m], fill=shade)
+    dr.rectangle([W - m, m, W, H - m], fill=shade)
+    L, t = min(W, H) * 0.07, 3
+    white = (255, 255, 255, 230)
+    for (cx, cy, sx, sy) in [(m, m, 1, 1), (W - m, m, -1, 1), (m, H - m, 1, -1), (W - m, H - m, -1, -1)]:
+        dr.rectangle([min(cx, cx + sx * L), min(cy, cy + sy * t), max(cx, cx + sx * L), max(cy, cy + sy * t)], fill=white)
+        dr.rectangle([min(cx, cx + sx * t), min(cy, cy + sy * L), max(cx, cx + sx * t), max(cy, cy + sy * L)], fill=white)
+    cx, cy = W / 2, H / 2
+    dr.rectangle([cx - 14, cy - 1, cx + 14, cy + 1], fill=white)
+    dr.rectangle([cx - 1, cy - 14, cx + 1, cy + 14], fill=white)
+    # The frog's box (where the judge found the star of the shot).
+    bx, by, bw, bh = cx - 120, cy + 20, 220, 180
+    dr.rectangle([bx, by, bx + bw, by + bh], outline=(255, 230, 128, 230), width=2)
+    sy0 = H - m - 96
+    for k in range(3):
+        im = p.icons["Star"].resize((30, 30), Image.LANCZOS)
+        if k == 2:
+            a = im.split()[3].point(lambda v: v * 0.3)
+            im.putalpha(a)
+        p.c.alpha_composite(im, (int(cx - 51 + k * 36), int(sy0)))
+    f = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 16)
+    cap = "A white's tree frog in mid-leap"
+    tw = f.getlength(cap)
+    dr.text((cx - tw / 2 + 1.5, sy0 + 38 + 1.5), cap, font=f, fill=(0, 0, 0, 200))
+    dr.text((cx - tw / 2, sy0 + 38), cap, font=f, fill=(255, 255, 255, 255))
+    hint = "Click or press K to snap.   Right mouse turns the camera.   Esc to put the camera away."
+    tw = p.small.getlength(hint)
+    dr.text((cx - tw / 2 + 1, sy0 + 64 + 1), hint, font=p.small, fill=(0, 0, 0, 200))
+    dr.text((cx - tw / 2, sy0 + 64), hint, font=p.small, fill=(255, 255, 255, 220))
+
+
+def journal(p, x0, y0, bg):
+    pal = p.pal
+    w, h = 900, 640
+    p.nine("panel", x0, y0, w, h)
+    p.title(x0 + 12, y0 + 8, "Frog album")
+    p.button(x0 + w - 180, y0 + 9, 130, "Camera (K)")
+    p.cross(x0 + w - 40, y0 + 9)
+    y = y0 + 42
+    tabs = ["Photos", "Photo journal", "Collection", "Star frogs"]
+    tw = (w - 24) / 4
+    for i, t in enumerate(tabs):
+        p.button(x0 + 12 + i * tw, y, tw - 2, t, on=(i == 1))
+    y += 34
+    p.text(x0 + 12, y, "Wanted shots", p.body14)
+    s = "7 of 25 pages filled.   Wanted shots finished: 2"
+    p.text(x0 + w - 12 - p.small.getlength(s), y + 2, s, p.small, col(pal["muted"]))
+    y += 20
+    p.text(x0 + 12, y, "Get one of these with at least 2 stars for $40 each.", p.small, col(pal["muted"]))
+    y += 20
+    bold = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 13)
+    f12 = ImageFont.truetype(os.path.join(FONTS, "Nunito-Medium.ttf"), 12)
+    for k, (t, hnt) in enumerate([("Mid-leap", "Snap a frog in the air, mid-hop."), ("Under the lights", "A frog by a lamp after dark."),
+                                  ("Red-eyed tree frog", "A good, close shot of a red-eyed tree frog.")]):
+        x = x0 + 12 + k * 280
+        p.nine("pill", x, y, 272, 54, tint=col(CHIP_PLAIN, 1))
+        p.text(x + 8, y + 6, t, bold, INK)
+        p.text(x + 8, y + 26, hnt, f12, (59, 40, 20, 200))
+    y += 66
+    crops = [(300, 200), (700, 350), (900, 500), (500, 420), (1100, 300), (400, 600)]
+    def section(title, items, y):
+        p.text(x0 + 12, y, title, p.body14)
+        y += 22
+        for k, (name, stars, crop) in enumerate(items):
+            x = x0 + 12 + k * 210
+            if crop is None:
+                p.nine("pill", x, y, 196, 110, tint=col((0.9, 0.88, 0.82), 1))
+                p.text(x, y, "?", ImageFont.truetype(os.path.join(FONTS, "Fredoka-SemiBold.ttf"), 34), (59, 40, 20, 120), centre_w=196, h=110)
+            else:
+                cx, cy = crops[crop]
+                im = bg.crop((cx, cy, cx + 392, cy + 220)).resize((196, 110), Image.LANCZOS)
+                p.c.alpha_composite(im, (int(x), int(y)))
+                for s in range(3):
+                    st = p.icons["Star"].resize((16, 16), Image.LANCZOS)
+                    if s >= stars:
+                        st.putalpha(st.split()[3].point(lambda v: v * 0.3))
+                    p.c.alpha_composite(st, (int(x + 6 + s * 18), int(y + 88)))
+            p.text(x, y + 114, name, p.small, col(pal["text"]))
+        return y + 140
+    y = section("Species", [("White's tree frog", 3, 0), ("Red-eyed tree frog", 0, None), ("Oriental fire-bellied toad", 2, 1), ("White-lipped tree frog", 1, 2)], y)
+    y = section("Moments", [("Snack time", 2, 3), ("Mid-leap", 0, None), ("Fast asleep", 3, 4), ("Two's company", 2, 5)], y)
+
+
 def main():
     dump, bg_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(out, exist_ok=True)
@@ -563,6 +653,14 @@ def main():
         mutation_page(p, 120, 530)
         settings_tabs(p, 760, 70)
         canvas.convert("RGB").save(os.path.join(out, "windows-" + name + ".png"))
+    canvas = bg.copy()
+    p = Painter(canvas, pics, pals["1"], "1")
+    viewfinder(p, 1920, 1080)
+    canvas.convert("RGB").save(os.path.join(out, "snap-viewfinder.png"))
+    canvas = bg.copy()
+    p = Painter(canvas, pics, pals["1"], "1")
+    journal(p, 510, 140, bg)
+    canvas.convert("RGB").save(os.path.join(out, "photo-journal.png"))
     # Portrait sheet.
     names = [n for (k, n) in pics if k == "portrait"]
     sheet = Image.new("RGBA", (7 * 136 + 8, ((len(names) + 6) // 7) * 136 + 8), (245, 236, 214, 255))
