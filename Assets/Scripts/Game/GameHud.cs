@@ -55,6 +55,7 @@ namespace FrogTerrarium.Game
 
             var world = runner.Sim.World;
             LayoutTopBar(w);
+            LayoutBuildBar(w, h);
             // Which panels are open at the top right, so the alerts can keep out of their way.
             var device = world.Devices.Find(tools.SelectedDeviceId);
             int frog = tools.SelectedAgentId != 0 ? world.Agents.IndexOf(tools.SelectedAgentId) : -1;
@@ -102,10 +103,46 @@ namespace FrogTerrarium.Game
             return r;
         }
 
+        /// <summary>
+        /// How much of the bottom of the screen the tool bar takes (its height plus the gap under it), so
+        /// other panels and the first-person hotbar can sit above it.
+        /// </summary>
+        public static float BuildBarSpace { get; private set; } = 104f;
+
+        private const float BuildBarWidth = 1400f;
+        // Where the tool bar is this frame. On a narrow screen (or with a big menu size) it folds its two
+        // rows of buttons into four, so none of them fall off the edges.
+        private bool _buildBarFolded;
+        private float _buildBarWidth = BuildBarWidth, _buildBarHeight = 96f;
+        // Bottom left, just above the tool bar: the cursor readout, then the heat/humidity legend, then highlights.
+        // The menus on the left end above these too.
+        private float _readoutY, _legendY, _highlightsBottom;
+
+        private void LayoutBuildBar(float w, float h)
+        {
+            _buildBarFolded = w - 24f < BuildBarWidth;
+            _buildBarWidth = _buildBarFolded ? w - 24f : BuildBarWidth;
+            _buildBarHeight = _buildBarFolded ? 152f : 96f;
+            BuildBarSpace = _buildBarHeight + 8f;
+            _readoutY = h - BuildBarSpace - 8f - 28f;
+            _legendY = _readoutY - 6f - 34f;
+            bool legend = terrainView != null && terrainView.mode != TerrainViewMode.Normal;
+            _highlightsBottom = (legend ? _legendY : _readoutY) - 8f;
+        }
+
+        /// <summary>The top of the tool bar, for panels that sit just above it.</summary>
+        private float AboveBuildBar(float h) => h - BuildBarSpace;
+
+        private void BuildBarNextRow()
+        {
+            if (!_buildBarFolded) return;
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+        }
+
         private void DrawBuildBar(float w, float h)
         {
-            const float barW = 1400f, barH = 96f;
-            var r = Panel(new Rect((w - barW) * 0.5f, h - barH - 8f, barW, barH));
+            var r = Panel(new Rect((w - _buildBarWidth) * 0.5f, h - _buildBarHeight - 8f, _buildBarWidth, _buildBarHeight));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 6f, r.width - 16f, r.height - 12f));
             _anchorOrigin = new Vector2(r.x + 8f, r.y + 6f);
 
@@ -125,6 +162,7 @@ namespace FrogTerrarium.Game
             ToolButton("+ Mister", Tool.PlaceMister);
             ToolButton("+ Feeder", Tool.PlaceFeeder);
             ToolButton("+ Controller", Tool.PlaceController);
+            BuildBarNextRow();
             GUILayout.Space(8f);
             ToolButton("+ Frog", Tool.AddFrog);
             // Which species "+ Frog" adds; click to switch to the next one.
@@ -164,6 +202,7 @@ namespace FrogTerrarium.Game
             ViewButton("Ground", TerrainViewMode.Normal);
             ViewButton("Heat", TerrainViewMode.Temperature);
             ViewButton("Humidity", TerrainViewMode.Humidity);
+            BuildBarNextRow();
             GUILayout.Space(10f);
             // Buttons for the F-key shortcuts, because many laptops use F keys for volume,
             // brightness and so on unless you also hold Fn.
@@ -272,7 +311,7 @@ namespace FrogTerrarium.Game
             string text = string.Format("{0:0.0} °C   {1:0}% humidity   {2}", env.TemperatureAt(p.x, p.z), env.HumidityAt(p.x, p.z),
                 world.Terrain.IsWater(p.x, p.z) ? string.Format("water {0:0.00} m deep", world.Terrain.WaterDepthAt(p.x, p.z))
                                                 : world.Terrain.LayerAt(p.x, p.z).ToString());
-            var r = new Rect(12f, h - 40f, 380f, 28f);
+            var r = new Rect(12f, _readoutY, 380f, 28f);
             GUI.Box(r, GUIContent.none, _panelStyle);
             GUI.Label(new Rect(r.x + 8f, r.y + 4f, r.width - 16f, r.height - 8f), text, _labelStyle);
         }
@@ -281,7 +320,7 @@ namespace FrogTerrarium.Game
         {
             if (terrainView == null || terrainView.mode == TerrainViewMode.Normal) return;
             bool heat = terrainView.mode == TerrainViewMode.Temperature;
-            var r = new Rect(12f, h - 80f, 380f, 34f);
+            var r = new Rect(12f, _legendY, 380f, 34f);
             GUI.Box(r, GUIContent.none, _panelStyle);
             const int steps = 20;
             float barX = r.x + 8f, barW = 220f;

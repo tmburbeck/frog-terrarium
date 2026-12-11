@@ -90,7 +90,7 @@ namespace FrogTerrarium.Game
             if (beat.Choice != null)
                 for (int k = 0; k < 2; k++) ph += 30f + _smallStyle.CalcHeight(new GUIContent(beat.Choice.Hints[k]), inner) + 4f;
             ph += 30f;
-            var rect = new Rect(w - pw2 - 12f, h - 104f - ph - 14f, pw2, ph);
+            var rect = new Rect(w - pw2 - 12f, AboveBuildBar(h) - ph - 14f, pw2, ph);
             foreach (var other in _panels)
                 if (other.Overlaps(rect) && other.x > w * 0.5f) rect.x = other.x - pw2 - 10f;
             var box = Panel(rect);

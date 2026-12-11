@@ -47,7 +47,7 @@ namespace FrogTerrarium.Game
         private void DrawBuildMenu(World world, float h)
         {
             const float pw = 380f;
-            float ph = Mathf.Min(720f, h - 136f - BelowTopBar);
+            float ph = Mathf.Min(720f, _highlightsBottom - BelowTopBar);
             var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
             AnchorRect("panel:build", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));

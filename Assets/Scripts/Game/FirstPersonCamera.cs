@@ -215,7 +215,7 @@ namespace FrogTerrarium.Game
 
             // The hotbar, above the tool bar.
             const float slotW = 104f, slotH = 44f;
-            float x0 = (w - HotbarSlots * (slotW + 4f)) * 0.5f, y = h - 96f - 8f - slotH - 10f;
+            float x0 = (w - HotbarSlots * (slotW + 4f)) * 0.5f, y = h - GameHud.BuildBarSpace - slotH - 10f;
             var eco = runner.Sim.World.Economy;
             for (int k = 0; k < HotbarSlots; k++)
             {

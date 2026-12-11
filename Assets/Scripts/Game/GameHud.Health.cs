@@ -60,7 +60,7 @@ namespace FrogTerrarium.Game
             }
             var r0 = _health;
             const float pw = 460f;
-            float ph = Mathf.Min(760f, h - 136f - BelowTopBar);
+            float ph = Mathf.Min(760f, _highlightsBottom - BelowTopBar);
             var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
             AnchorRect("panel:health", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));

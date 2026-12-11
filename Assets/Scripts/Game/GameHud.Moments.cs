@@ -34,7 +34,7 @@ namespace FrogTerrarium.Game
             if (LeftPanelOpen || m.Highlights.Count == 0) return;
             const float hw = 470f, rowH = 30f;
             int n = m.Highlights.Count;
-            var box = Panel(new Rect(12f, h - 112f - n * rowH - 12f, hw, n * rowH + 8f));
+            var box = Panel(new Rect(12f, _highlightsBottom - n * rowH - 8f, hw, n * rowH + 8f));
             GUILayout.BeginArea(new Rect(box.x + 6f, box.y + 4f, box.width - 12f, box.height - 6f));
             foreach (var hl in m.Highlights.ToArray())
             {
