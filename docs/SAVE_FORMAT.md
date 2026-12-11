@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **30**. |
+| 4 | Format version (int32, little-endian). Currently **31**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -232,10 +232,19 @@ wall pieces, which always stand against the back glass facing out. A version 29 
 holding one of them is refused as damaged. Older saves load with flat relief, not bought. The
 Climbing wall research (number 14) is just another bit in the researched bits.
 
+**Version 31 body:** everything in version 30, then the table's finish (one byte, see
+`TableShapes.Finishes`: 0 natural, 1 dark stain, 2 light wash, 3 painted sage, 4 painted black) and
+the add-ons on the table top (one byte, one bit each, see `TableShapes.AddOnNames`: desk lamp, potted
+plant, coffee mug, cricket tub, spray bottle). Anything out of range is refused as damaged. Tables 3
+(modern white table) and 4 (stack of books) are allowed: a version 30 or earlier save standing on one
+is refused as damaged. Older saves load with the natural finish and nothing on the table.
+
 Shared map files are format 4 when the table, back wall or room is not a new tank's: format 3, then
 the table, back wall choice, height, no-back-wall flag and room (five bytes, as above). They are
 format 5 when the back wall is in deep relief: format 4, then one byte (1). A new game from such a
-map gets deep relief as bought.
+map gets deep relief as bought. They are format 6 when the table has a finish or add-ons or is
+table 3 or 4: format 5 (its deep relief byte may be 0), then the finish and add-on bytes. A map
+older than format 6 on table 3 or 4 is refused as damaged.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24) or 4 (wall-length, 64 × 28). This needed no new version:

@@ -106,8 +106,9 @@ A tank can grow from 20 × 12 m to 26 × 16 m and 32 × 20 m, and (room upgrades
 44 × 24 m and a wall-length 64 × 28 m tank that runs along most of the room's back wall; everything stays where it is and new
 flat ground is added around it. Six style sets (classic, rainforest, desert, riverbank, volcanic,
 moonlit) change the ground and backdrop colours and add matching part colours. The same section
-picks the **table** the tank stands on: the basic wooden table (free), an aquarium cabinet or a
-rustic log table; bigger tanks get longer tables with more legs or doors. Below that, the **back
+picks the **table** the tank stands on: the basic wooden table (free), an aquarium cabinet, a
+rustic log table, a modern white table or a stack of books, in any of five finishes, with a desk lamp,
+potted plant, coffee mug, cricket tub or spray bottle standing beside the tank if you like; bigger tanks get longer tables with more legs or doors. Below that, the **back
 wall** behind the glass (the style's own, any of the five stone and cork panels, or jungle roots,
 temple ruins, a mushroom cave or waterfall rock), how tall it is, whether it is in **deep relief**
 (bolder rock with big outcrops and hollows), and the **room** behind the tank. The **climbing wall**

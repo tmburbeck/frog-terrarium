@@ -51,6 +51,7 @@ namespace FrogTerrarium.Game
         private Material _tableMaterial;
         private Mesh _tableMesh;
         private float _tableX = -1f, _tableZ = -1f;
+        private int _tableFinish = -1, _tableAddOns = -1;
         private DepthOfField _focus;
         private Cubemap _room;
         private Mesh _cube;
@@ -85,8 +86,13 @@ namespace FrogTerrarium.Game
             if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ))
                 BuildTank(world.HalfSizeX, world.HalfSizeZ);
             int table = world.Table < TankLooks.Tables.Length ? world.Table : 0;
-            if (!Mathf.Approximately(world.HalfSizeX, _tableX) || !Mathf.Approximately(world.HalfSizeZ, _tableZ) || table != BuiltTable)
+            if (!Mathf.Approximately(world.HalfSizeX, _tableX) || !Mathf.Approximately(world.HalfSizeZ, _tableZ) || table != BuiltTable
+                || world.TableFinish != _tableFinish || world.TableAddOns != _tableAddOns)
+            {
+                _tableFinish = world.TableFinish;
+                _tableAddOns = world.TableAddOns;
                 BuildTable(world.HalfSizeX, world.HalfSizeZ, table);
+            }
             if (world.Style != _builtStyle) ApplyStyle(world.Style);
             UpdateFocus();
             GraphicsSafety.Watch();
@@ -354,7 +360,7 @@ namespace FrogTerrarium.Game
 
             if (_tableMaterial != null)
             {
-                var data = TableShapes.Build(table, gx, gz, -FloorHeight);
+                var data = TableShapes.Build(table, gx, gz, -FloorHeight, Mathf.Max(0, _tableAddOns));
                 _tableMesh = PartView.ToNatureMesh(data, TankLooks.Tables[table].Name);
                 var go = new GameObject("Table");
                 go.transform.SetParent(_tableRoot, false);
@@ -363,7 +369,7 @@ namespace FrogTerrarium.Game
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterial = _tableMaterial;
                 r.shadowCastingMode = ShadowCastingMode.On;
-                var c = TableShapes.BaseColour(table);
+                var c = TableShapes.BaseColour(table, Mathf.Max(0, _tableFinish));
                 _tableMaterial.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
                 return;
             }

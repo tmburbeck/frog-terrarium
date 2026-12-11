@@ -584,6 +584,16 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
 * `RoomView` rebuilds the panel when the kind, style, size or height changes. Shared map files are
   format 4 when these (or the table) differ from a new tank's.
 
+## More tables, finishes and add-ons (room upgrades, tables 2)
+
+* `TankLooks.Tables` gains the modern white table (glossy slab, black steel legs, a shelf) and the
+  stack of books (a board across piles of old books, made from boxes in `TableShapes.Books`).
+* `World.TableFinish` (`TableShapes.Finishes`: a colour for the table's paintable parts, through
+  `TableShapes.BaseColour(table, finish)`) and `World.TableAddOns` (bits: desk lamp, potted plant,
+  coffee mug, cricket tub, spray bottle, built into the table mesh at `TableShapes.AddOnSpot`, on the
+  overhang beside the glass) are free looks, saved from version 31 and in map format 6.
+  `TankVisuals` rebuilds the table when either changes.
+
 ## Deep relief and the climbing wall (room upgrades, backdrops 2)
 
 * `BackWallShapes.Build(kind, style, width, height, deep)`: deep relief reaches `DeepDepth` (1.4 m)

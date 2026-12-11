@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 30;
+        public const int CurrentVersion = 31;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -355,6 +355,10 @@ namespace FrogTerrarium.Simulation
                 // Version 30: deep relief for the back wall (on, and bought). The climbing wall pieces are allowed.
                 w.Write(world.BackWallDeep);
                 w.Write(world.Economy.DeepReliefOwned);
+
+                // Version 31: the table's finish and the add-ons on the table top.
+                w.Write(world.TableFinish);
+                w.Write(world.TableAddOns);
             }
         }
 
@@ -405,9 +409,10 @@ namespace FrogTerrarium.Simulation
                         case 25: return OnlyPartsBefore(ReadV21(r), PartKind.Brick);
                         case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
                         case 27: return OnlyPartsBefore(ReadV27(r), PartKind.WallLedge);
-                        case 28: return OnlyPartsBefore(ReadV28(r), PartKind.WallLedge);
-                        case 29: return OnlyPartsBefore(ReadV29(r), PartKind.WallLedge);
-                        case 30: return ReadV30(r);
+                        case 28: return OnlyTablesBefore(OnlyPartsBefore(ReadV28(r), PartKind.WallLedge), 3);
+                        case 29: return OnlyTablesBefore(OnlyPartsBefore(ReadV29(r), PartKind.WallLedge), 3);
+                        case 30: return OnlyTablesBefore(ReadV30(r), 3);
+                        case 31: return ReadV31(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -801,6 +806,24 @@ namespace FrogTerrarium.Simulation
             var world = ReadV29(r);
             world.BackWallDeep = ReadFlag(r);
             world.Economy.DeepReliefOwned = ReadFlag(r);
+            return world;
+        }
+
+        private static World ReadV31(BinaryReader r)
+        {
+            var world = ReadV30(r);
+            byte finish = r.ReadByte(), addOns = r.ReadByte();
+            if (finish >= TableShapes.Finishes.Length || addOns > TableShapes.AllAddOns)
+                throw new SaveFormatException("Damaged save: unknown table finish or add-on.");
+            world.TableFinish = finish;
+            world.TableAddOns = addOns;
+            return world;
+        }
+
+        /// <summary>The newer tables (from version 31) in an older save mean the save is damaged.</summary>
+        private static World OnlyTablesBefore(World world, int firstNew)
+        {
+            if (world.Table >= firstNew) throw new SaveFormatException("Damaged save: unknown table.");
             return world;
         }
 

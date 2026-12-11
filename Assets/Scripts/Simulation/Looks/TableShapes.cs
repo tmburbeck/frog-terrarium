@@ -8,7 +8,11 @@ namespace FrogTerrarium.Simulation
     ///   0 Basic table: a plank top, a rail under it, square legs and low rails near the floor;
     ///   1 Aquarium cabinet: a closed cabinet with doors and steel handles along the front, a dark
     ///     base and a little blue filter light;
-    ///   2 Rustic log table: thick rough planks on legs cut from whole logs, with log braces.
+    ///   2 Rustic log table: thick rough planks on legs cut from whole logs, with log braces;
+    ///   3 Modern white table: a glossy white slab on thin black steel legs, with a shelf below;
+    ///   4 Stack of books: a board laid across piles of old books.
+    /// Each can have a finish (see <see cref="Finishes"/>) and add-ons standing on the table top
+    /// beside the tank (see <see cref="AddOnNames"/>).
     /// Bigger tanks get longer tables: the basic and log tables add legs, and the cabinet adds doors.
     ///
     /// The shape is built in real metres (so wood grain and bark come out the right size) and
@@ -40,14 +44,33 @@ namespace FrogTerrarium.Simulation
             return n % 2 == 0 ? n : n + 1;
         }
 
-        /// <summary>The colour the shape's paintable parts take (sRGB, 0 to 1): the wood.</summary>
-        public static V3 BaseColour(int table)
+        /// <summary>The finishes a table can have. 0 keeps the table's own colour. Never reorder: saves store the number.</summary>
+        public static readonly string[] Finishes = { "Natural", "Dark stain", "Light wash", "Painted sage", "Painted black" };
+
+        /// <summary>The add-ons that can stand on the table top beside the tank, one bit each. Never reorder: saves store the bits.</summary>
+        public static readonly string[] AddOnNames = { "Desk lamp", "Potted plant", "Coffee mug", "Cricket tub", "Spray bottle" };
+        public const int AddOnCount = 5;
+        public const int AllAddOns = (1 << AddOnCount) - 1;
+
+        /// <summary>The colour the shape's paintable parts take (sRGB, 0 to 1): the wood, or its finish.</summary>
+        public static V3 BaseColour(int table, int finish = 0)
         {
+            V3 own;
             switch (table)
             {
-                case 1: return new V3(0.27f, 0.18f, 0.13f); // dark walnut
-                case 2: return new V3(0.6f, 0.43f, 0.28f);  // honey pine
-                default: return new V3(0.64f, 0.47f, 0.31f); // oak
+                case 1: own = new V3(0.27f, 0.18f, 0.13f); break; // dark walnut
+                case 2: own = new V3(0.6f, 0.43f, 0.28f); break;  // honey pine
+                case 3: own = new V3(0.92f, 0.92f, 0.9f); break;  // gloss white
+                case 4: own = new V3(0.55f, 0.4f, 0.27f); break;  // an old pine board
+                default: own = new V3(0.64f, 0.47f, 0.31f); break; // oak
+            }
+            switch (finish)
+            {
+                case 1: return new V3(0.22f, 0.14f, 0.1f);
+                case 2: return (own + new V3(0.9f, 0.86f, 0.78f)) * 0.5f;
+                case 3: return new V3(0.55f, 0.64f, 0.52f);
+                case 4: return new V3(0.1f, 0.1f, 0.11f);
+                default: return own;
             }
         }
 
@@ -56,7 +79,7 @@ namespace FrogTerrarium.Simulation
         /// (half sizes, in units) and whose floor is <paramref name="height"/> units below the top.
         /// The result is in metres: scale it by <see cref="UnitsPerMetre"/>.
         /// </summary>
-        public static MeshData Build(int table, float glassX, float glassZ, float height)
+        public static MeshData Build(int table, float glassX, float glassZ, float height, int addOns = 0)
         {
             TopHalf(glassX, glassZ, out float hx, out float hz);
             float x = hx / UnitsPerMetre, z = hz / UnitsPerMetre, h = height / UnitsPerMetre;
@@ -65,8 +88,11 @@ namespace FrogTerrarium.Simulation
             {
                 case 1: Cabinet(b, x, z, h); break;
                 case 2: LogTable(b, x, z, h); break;
+                case 3: Modern(b, x, z, h); break;
+                case 4: Books(b, x, z, h); break;
                 default: Basic(b, x, z, h); break;
             }
+            if (addOns != 0) AddOns(b, glassX / UnitsPerMetre, glassZ / UnitsPerMetre, addOns);
             return b.Build();
         }
 
@@ -176,6 +202,182 @@ namespace FrogTerrarium.Simulation
             // One long brace down the middle, joining the end braces.
             var along = new List<V3> { new V3(xs[0], -h + 0.16f + brace * 1.6f, 0f), new V3(xs[xs.Count - 1], -h + 0.16f + brace * 1.6f, 0f) };
             NatureShapes.Tube(b, along, new List<float> { brace, brace }, 10, seed + 9, 0.1f, 0f, false, false, Surface.Bark, bark, 0f, Surface.CutWood, 1f);
+        }
+
+        private static void Modern(ShapeBuilder b, float x, float z, float h)
+        {
+            const float top = 0.03f, leg = 0.025f, inset = 0.05f;
+            var steel = new V3(0.07f, 0.07f, 0.08f);
+            // A glossy slab (it takes the table's colour, white unless refinished).
+            b.Box(new V3(0f, -top * 0.5f, 0f), new V3(x * 2f, top, z * 2f), Surface.Plastic, White, 1f, 0);
+            // A black steel frame just under the slab, thin square legs, and a shelf low down.
+            float lx = x - inset, lz = z - inset;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Box(new V3(0f, -top - 0.015f, s * lz), new V3(lx * 2f, 0.03f, leg), Surface.Metal, steel, 0f, 0);
+                b.Box(new V3(s * lx, -top - 0.015f, 0f), new V3(leg, 0.03f, lz * 2f), Surface.Metal, steel, 0f, 2);
+            }
+            var xs = LegXs(x, inset);
+            float legH = h - top;
+            foreach (float px in xs)
+                for (int s = -1; s <= 1; s += 2)
+                    b.Box(new V3(px, -top - legH * 0.5f, s * lz), new V3(leg, legH, leg), Surface.Metal, steel, 0f, 1);
+            float shelfY = -h + 0.16f;
+            b.Box(new V3(0f, shelfY, 0f), new V3(lx * 2f - leg, 0.02f, lz * 2f - leg), Surface.Plastic, new V3(0.96f, 0.96f, 0.96f), 1f, 0);
+            foreach (float px in xs)
+                b.Box(new V3(px, shelfY - 0.015f, 0f), new V3(leg, 0.012f, lz * 2f), Surface.Metal, steel, 0f, 2);
+        }
+
+        /// <summary>Old cloth and leather colours for book covers.</summary>
+        private static readonly V3[] BookColours =
+        {
+            new V3(0.45f, 0.12f, 0.1f), new V3(0.12f, 0.22f, 0.4f), new V3(0.16f, 0.32f, 0.2f), new V3(0.55f, 0.42f, 0.22f),
+            new V3(0.3f, 0.18f, 0.12f), new V3(0.62f, 0.55f, 0.42f), new V3(0.2f, 0.2f, 0.22f), new V3(0.5f, 0.28f, 0.35f),
+        };
+
+        private static void Books(ShapeBuilder b, float x, float z, float h)
+        {
+            const float top = 0.03f, inset = 0.2f;
+            // The board across the piles.
+            b.Box(new V3(0f, -top * 0.5f, 0f), new V3(x * 2f, top, z * 2f), Surface.Planks, White, 1f, 0, 0.2f);
+            var xs = LegXs(x, inset);
+            float lz = z - inset;
+            int pile = 0;
+            foreach (float px in xs)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    pile++;
+                    float y = -h;
+                    int k = 0;
+                    while (y < -top - 0.005f && k < 60)
+                    {
+                        float r1 = NatureShapes.Hash(7300 + pile, k, 1), r2 = NatureShapes.Hash(7300 + pile, k, 2), r3 = NatureShapes.Hash(7300 + pile, k, 3);
+                        float thick = 0.025f + 0.035f * r1;
+                        if (y + thick > -top) thick = -top - y; // the last book fills the gap to the board
+                        float w = 0.2f + 0.1f * r2, d = 0.15f + 0.08f * r3;
+                        if (k % 2 == 1) { float t = w; w = d + 0.04f; d = t - 0.04f; } // every other book lies the other way
+                        double turn = (NatureShapes.Hash(7300 + pile, k, 4) - 0.5f) * 0.25f;
+                        var ax = new V3((float)Math.Cos(turn), 0f, (float)Math.Sin(turn));
+                        var az = new V3(-(float)Math.Sin(turn), 0f, (float)Math.Cos(turn));
+                        var c = new V3(px + (r2 - 0.5f) * 0.02f, y + thick * 0.5f, s * lz + (r3 - 0.5f) * 0.02f);
+                        var cover = BookColours[(int)(NatureShapes.Hash(7300 + pile, k, 5) * BookColours.Length) % BookColours.Length];
+                        // The cover all round, and the cream page block showing on three sides.
+                        b.Box(c, ax, new V3(0f, 1f, 0f), az, new V3(w * 0.5f, thick * 0.5f, d * 0.5f), Surface.Plastic, cover, 0f, 0);
+                        b.Box(c + ax * 0.006f, ax, new V3(0f, 1f, 0f), az, new V3(w * 0.5f - 0.002f, thick * 0.5f - 0.004f, d * 0.5f + 0.002f), Surface.Planks, new V3(0.88f, 0.84f, 0.72f), 0f, 0);
+                        y += thick;
+                        k++;
+                    }
+                }
+        }
+
+        /// <summary>
+        /// Where each add-on stands, on the table top beside the glass (metres, in the table's space):
+        /// left and right of the tank, near the back or the front.
+        /// </summary>
+        public static V3 AddOnSpot(int addOn, float glassX, float glassZ)
+        {
+            float side = OverhangX / UnitsPerMetre * 0.5f;
+            float back = glassZ - 0.08f, front = -glassZ + 0.08f;
+            switch (addOn)
+            {
+                case 0: return new V3(-glassX - side, 0f, back);          // desk lamp, left at the back
+                case 1: return new V3(glassX + side, 0f, back);           // potted plant, right at the back
+                case 2: return new V3(glassX + side, 0f, front);          // coffee mug, right at the front
+                case 3: return new V3(-glassX - side, 0f, front);         // cricket tub, left at the front
+                default: return new V3(glassX + side, 0f, front + 0.17f); // spray bottle, right, behind the mug
+            }
+        }
+
+        private static void AddOns(ShapeBuilder b, float glassX, float glassZ, int addOns)
+        {
+            for (int k = 0; k < AddOnCount; k++)
+            {
+                if ((addOns & (1 << k)) == 0) continue;
+                var at = AddOnSpot(k, glassX, glassZ);
+                switch (k)
+                {
+                    case 0: Lamp(b, at); break;
+                    case 1: Plant(b, at); break;
+                    case 2: Mug(b, at); break;
+                    case 3: Tub(b, at); break;
+                    default: Spray(b, at); break;
+                }
+            }
+        }
+
+        private static void Cylinder(ShapeBuilder b, V3 bottom, float height, float r0, float r1, Surface surface, V3 tint, int seed, bool capTop = true)
+        {
+            var line = new List<V3> { bottom, bottom + new V3(0f, height, 0f) };
+            NatureShapes.Tube(b, line, new List<float> { r0, r1 }, 16, seed, 0f, 0f, true, capTop, surface, tint, 0f, surface, 0f);
+        }
+
+        private static void Lamp(ShapeBuilder b, V3 at)
+        {
+            var black = new V3(0.08f, 0.08f, 0.09f);
+            Cylinder(b, at, 0.015f, 0.055f, 0.05f, Surface.Metal, black, 1);
+            // The arm: up, then leaning over towards the tank.
+            var arm = new List<V3> { at + new V3(0f, 0.01f, 0f), at + new V3(0f, 0.26f, 0f), at + new V3(0.06f, 0.33f, -0.02f), at + new V3(0.13f, 0.34f, -0.04f) };
+            NatureShapes.Tube(b, arm, new List<float> { 0.007f, 0.007f, 0.007f, 0.007f }, 8, 2, 0f, 0f, false, false, Surface.Metal, black, 0f, Surface.Metal, 0f);
+            // The shade, a cone opening downwards, with a warm bulb glowing inside.
+            var tip = at + new V3(0.15f, 0.345f, -0.045f);
+            var shade = new List<V3> { tip + new V3(0f, 0.02f, 0f), tip + new V3(0f, -0.06f, 0f) };
+            NatureShapes.Tube(b, shade, new List<float> { 0.015f, 0.055f }, 16, 3, 0f, 0f, true, false, Surface.Metal, new V3(0.15f, 0.35f, 0.3f), 0f, Surface.Metal, 0f);
+            Cylinder(b, tip + new V3(0f, -0.055f, 0f), 0.03f, 0.02f, 0.02f, Surface.Glow, new V3(1f, 0.85f, 0.55f), 4);
+        }
+
+        private static void Plant(ShapeBuilder b, V3 at)
+        {
+            Cylinder(b, at, 0.12f, 0.05f, 0.065f, Surface.Plastic, new V3(0.62f, 0.32f, 0.2f), 5); // terracotta
+            b.Box(at + new V3(0f, 0.115f, 0f), new V3(0.1f, 0.01f, 0.1f), Surface.Stone, new V3(0.16f, 0.12f, 0.09f), 0f);
+            for (int k = 0; k < 9; k++)
+            {
+                double a = k * 2.39996;
+                var outDir = new V3((float)Math.Cos(a), 0f, (float)Math.Sin(a));
+                var along = (outDir * 0.4f + new V3(0f, 0.9f, 0f)).Normalised;
+                var across = V3.Cross(new V3(0f, 1f, 0f), outDir).Normalised;
+                var up = V3.Cross(along, across).Normalised;
+                if (up.Y < 0f) up = up * -1f;
+                int before = b.Count;
+                float len = 0.08f + 0.05f * NatureShapes.Hash(6, k, 1);
+                NatureShapes.Blade(b, at + new V3(outDir.X * 0.01f, 0.12f, outDir.Z * 0.01f), along, across, up, len, len * 0.6f, 0.3f, 0.1f, White, Surface.Leaf, 0.2f, 0.5f, true);
+                float g = 0.85f + 0.3f * NatureShapes.Hash(6, k, 2);
+                b.TintLast(b.Count - before, new V3(0.22f * g, 0.45f * g, 0.16f * g), 0f);
+            }
+        }
+
+        private static void Mug(ShapeBuilder b, V3 at)
+        {
+            var glaze = new V3(0.2f, 0.42f, 0.55f);
+            Cylinder(b, at, 0.09f, 0.04f, 0.042f, Surface.Plastic, glaze, 7, false);
+            b.Box(at + new V3(0f, 0.075f, 0f), new V3(0.06f, 0.004f, 0.06f), Surface.Plastic, new V3(0.18f, 0.1f, 0.05f), 0f); // the coffee
+            var handle = new List<V3>();
+            for (int k = 0; k <= 8; k++)
+            {
+                double a = -Math.PI / 2 + Math.PI * k / 8;
+                handle.Add(at + new V3(0.042f + 0.025f * (float)Math.Cos(a), 0.045f + 0.025f * (float)Math.Sin(a), 0f));
+            }
+            var r = new List<float>();
+            foreach (var _ in handle) r.Add(0.007f);
+            NatureShapes.Tube(b, handle, r, 8, 8, 0f, 0f, false, false, Surface.Plastic, glaze, 0f, Surface.Plastic, 0f);
+        }
+
+        private static void Tub(ShapeBuilder b, V3 at)
+        {
+            // A clear tub of crickets with an air-holed lid, and feeding tweezers beside it.
+            b.Box(at + new V3(0f, 0.04f, 0f), new V3(0.11f, 0.08f, 0.08f), Surface.Plastic, new V3(0.75f, 0.8f, 0.78f), 0f);
+            b.Box(at + new V3(0f, 0.084f, 0f), new V3(0.115f, 0.01f, 0.085f), Surface.Plastic, new V3(0.15f, 0.45f, 0.25f), 0f);
+            for (int k = 0; k < 4; k++)
+                b.Box(at + new V3(-0.03f + 0.02f * k, 0.03f, -0.043f), new V3(0.012f, 0.006f, 0.008f), Surface.Chitin, new V3(0.35f, 0.25f, 0.15f), 0f);
+            // The tweezers lie in front of the tub.
+            b.Box(at + new V3(0f, 0.003f, -0.065f), new V3(0.12f, 0.004f, 0.01f), Surface.Metal, new V3(0.7f, 0.7f, 0.72f), 0f);
+        }
+
+        private static void Spray(ShapeBuilder b, V3 at)
+        {
+            Cylinder(b, at, 0.15f, 0.035f, 0.033f, Surface.Plastic, new V3(0.65f, 0.82f, 0.85f), 9);
+            b.Box(at + new V3(0f, 0.175f, 0f), new V3(0.03f, 0.05f, 0.045f), Surface.Plastic, new V3(0.9f, 0.9f, 0.88f), 0f);
+            b.Box(at + new V3(0f, 0.19f, -0.035f), new V3(0.012f, 0.012f, 0.04f), Surface.Plastic, new V3(0.9f, 0.9f, 0.88f), 0f);
+            b.Box(at + new V3(0f, 0.155f, -0.03f), new V3(0.012f, 0.04f, 0.012f), Surface.Plastic, new V3(0.85f, 0.2f, 0.2f), 0f); // the trigger
         }
     }
 }

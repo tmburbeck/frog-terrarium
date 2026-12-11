@@ -99,7 +99,27 @@ namespace FrogTerrarium.Simulation
             new TankTable { Name = "Basic table", Cost = 0f, Description = "A plain wooden table. It gets longer, with more legs, as the tank grows." },
             new TankTable { Name = "Aquarium cabinet", Cost = 150f, Description = "A closed dark wood cabinet with doors, steel handles and a little blue filter light." },
             new TankTable { Name = "Rustic log table", Cost = 150f, Description = "Thick rough planks on legs cut from whole logs, bark and all." },
+            // Room upgrades, tables 2.
+            new TankTable { Name = "Modern white table", Cost = 200f, Description = "A glossy white slab on thin black steel legs, with a shelf underneath." },
+            new TankTable { Name = "Stack of books", Cost = 120f, Description = "A board laid across piles of old books. Very scholarly." },
         };
+
+        /// <summary>Gives the table a finish (see <see cref="TableShapes.Finishes"/>). Free: it is only paint.</summary>
+        public static bool SetTableFinish(World w, int finish)
+        {
+            if (finish < 0 || finish >= TableShapes.Finishes.Length) return false;
+            w.TableFinish = (byte)finish;
+            return true;
+        }
+
+        /// <summary>Puts an add-on on the table top beside the tank, or takes it off (see <see cref="TableShapes.AddOnNames"/>). Free.</summary>
+        public static bool SetTableAddOn(World w, int addOn, bool on)
+        {
+            if (addOn < 0 || addOn >= TableShapes.AddOnCount) return false;
+            int bits = on ? w.TableAddOns | (1 << addOn) : w.TableAddOns & ~(1 << addOn);
+            w.TableAddOns = (byte)bits;
+            return true;
+        }
 
         public static bool TableOwned(World w, int table) =>
             table == 0 || !w.Economy.Enabled || (w.Economy.TablesOwned & (1u << table)) != 0;
