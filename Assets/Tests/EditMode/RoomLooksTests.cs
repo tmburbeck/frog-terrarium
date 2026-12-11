@@ -114,10 +114,11 @@ namespace FrogTerrarium.Tests
             {
                 foreach (var size in TankLooks.Sizes)
                     foreach (float height in new[] { 5f, 2f })
+                    foreach (bool living in new[] { false, true })
                     {
                         float width = size.HalfX * 2f;
-                        var m = BackWallShapes.Build(kind, 0, width, height);
-                        string name = BackWallShapes.Name(kind) + " " + size.Name + " " + height;
+                        var m = BackWallShapes.Build(kind, 0, width, height, living, living);
+                        string name = BackWallShapes.Name(kind) + " " + size.Name + " " + height + (living ? " deep and living" : "");
                         Assert.Greater(m.TriangleCount, 100, name);
                         Assert.Less(m.Positions.Length, 65000, name + " fits Unity's 16-bit index meshes");
                         Assert.AreEqual(m.Positions.Length, m.Normals.Length, name);

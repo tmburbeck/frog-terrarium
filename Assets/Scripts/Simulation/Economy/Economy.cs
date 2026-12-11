@@ -65,6 +65,8 @@ namespace FrogTerrarium.Simulation
         public uint BackWallsOwned;
         /// <summary>True once deep relief for the back wall has been bought (see <see cref="TankLooks.UseDeepRelief"/>). Saved from version 30.</summary>
         public bool DeepReliefOwned;
+        /// <summary>True once the living wall has been bought (see <see cref="TankLooks.UseLivingWall"/>). Saved from version 34.</summary>
+        public bool LivingWallOwned;
         /// <summary>Visitors so far.</summary>
         public long Visitors;
         /// <summary>Frogs sold so far.</summary>

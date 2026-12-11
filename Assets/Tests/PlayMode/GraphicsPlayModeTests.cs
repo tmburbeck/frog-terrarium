@@ -225,6 +225,11 @@ namespace FrogTerrarium.Tests
             Assert.IsTrue(TankLooks.UseDeepRelief(world, true, out why), why);
             yield return null;
             Assert.Greater(wall.bounds.size.z, flatDepth + 0.4f, "deep relief reaches further back");
+
+            int bareCorners = wall.GetComponent<MeshFilter>().sharedMesh.vertexCount;
+            Assert.IsTrue(TankLooks.UseLivingWall(world, true, out why), why);
+            yield return null;
+            Assert.Greater(wall.GetComponent<MeshFilter>().sharedMesh.vertexCount, bareCorners + 1000, "the living wall grows plants");
         }
 
         [UnityTest]

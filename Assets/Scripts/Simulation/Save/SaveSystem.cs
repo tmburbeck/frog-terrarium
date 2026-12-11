@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 33;
+        public const int CurrentVersion = 34;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -362,6 +362,10 @@ namespace FrogTerrarium.Simulation
 
                 // Version 32: nothing new is written; the new rooms behind the glass (classroom and on) are allowed.
                 // Version 33: nothing new is written; the Mastery reward tables (5 and on) are allowed.
+
+                // Version 34: the living wall (on, and bought).
+                w.Write(world.BackWallLiving);
+                w.Write(world.Economy.LivingWallOwned);
             }
         }
 
@@ -418,6 +422,7 @@ namespace FrogTerrarium.Simulation
                         case 31: return OnlyTablesBefore(OnlyRoomsBefore(ReadV31(r), FirstNewRoom), TankLooks.FirstRewardTable);
                         case 32: return OnlyTablesBefore(ReadV31(r), TankLooks.FirstRewardTable); // the same layout; the new rooms are allowed
                         case 33: return ReadV31(r); // the same layout; the reward tables are allowed
+                        case 34: return ReadV34(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -822,6 +827,14 @@ namespace FrogTerrarium.Simulation
                 throw new SaveFormatException("Damaged save: unknown table finish or add-on.");
             world.TableFinish = finish;
             world.TableAddOns = addOns;
+            return world;
+        }
+
+        private static World ReadV34(BinaryReader r)
+        {
+            var world = ReadV31(r);
+            world.BackWallLiving = ReadFlag(r);
+            world.Economy.LivingWallOwned = ReadFlag(r);
             return world;
         }
 

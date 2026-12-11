@@ -256,6 +256,13 @@ tables (see `TankLooks.FirstRewardTable`): a version 31 or 32 save standing on o
 damaged. Their unlocks are bits in the tables bought, as before. Map files need no new format: the
 table byte (format 4 on) is checked against `TankLooks.Tables`, so an older game refuses it.
 
+**Version 34 body:** everything in version 31 (and 33), then whether the living wall is on (one byte,
+0 or 1) and whether it has been bought (one byte, 0 or 1; anything above 1 is refused as damaged).
+Older saves load with no living wall, not bought.
+
+Shared map files are format 7 when the back wall is a living wall: format 6, then one byte (1). A
+new game from such a map gets the living wall as bought, like deep relief.
+
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
 the tank's own half-sizes were always saved, so an older game that doesn't know these sizes still

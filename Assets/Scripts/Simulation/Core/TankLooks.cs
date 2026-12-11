@@ -247,6 +247,24 @@ namespace FrogTerrarium.Simulation
             return true;
         }
 
+        /// <summary>What the living wall (plants growing on the back wall) costs in money mode, once.</summary>
+        public const float LivingWallCost = 300f;
+
+        public static bool LivingWallOwned(World w) => !w.Economy.Enabled || w.Economy.LivingWallOwned;
+
+        /// <summary>Switches the living wall on or off, buying it first in money mode if needed.</summary>
+        public static bool UseLivingWall(World w, bool on, out string why)
+        {
+            why = "";
+            if (on && !LivingWallOwned(w))
+            {
+                if (!w.Economy.Spend(LivingWallCost, "A living back wall", out why)) return false;
+                w.Economy.LivingWallOwned = true;
+            }
+            w.BackWallLiving = on;
+            return true;
+        }
+
         /// <summary>Sets how tall the back wall is, in percent of the glass (rounded to tens, 40 to 100).</summary>
         public static void SetBackWallHeight(World w, int percent)
         {

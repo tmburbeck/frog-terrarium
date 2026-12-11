@@ -35,7 +35,7 @@ namespace FrogTerrarium.Game
         private Material _wallMaterial;
         private float _builtX = -1f, _builtZ = -1f;
         private int _builtKind = -1, _builtStyle = -1, _builtHeight = -1;
-        private bool _builtDeep;
+        private bool _builtDeep, _builtLiving;
         private float _nextLook;
 
         private static readonly int RoomTimeId = Shader.PropertyToID("_RoomTime");
@@ -104,7 +104,8 @@ namespace FrogTerrarium.Game
             if (_wall.gameObject.activeSelf != want) _wall.gameObject.SetActive(want);
             if (!want) return;
             if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Style != _builtStyle
-                || TankLooks.BackWallKind(world) != _builtKind || world.BackWallHeight != _builtHeight || world.BackWallDeep != _builtDeep)
+                || TankLooks.BackWallKind(world) != _builtKind || world.BackWallHeight != _builtHeight || world.BackWallDeep != _builtDeep
+                || world.BackWallLiving != _builtLiving)
                 BuildBackWall(world);
 
             var cam = Camera.main;
@@ -124,10 +125,11 @@ namespace FrogTerrarium.Game
             _builtKind = TankLooks.BackWallKind(world);
             _builtHeight = world.BackWallHeight;
             _builtDeep = world.BackWallDeep;
+            _builtLiving = world.BackWallLiving;
             int style = world.Style < TankLooks.Styles.Length ? world.Style : 0;
             float gx = world.HalfSizeX + TankVisuals.GlassGap, gz = world.HalfSizeZ + TankVisuals.GlassGap;
             float height = (TankVisuals.WallHeight - TankVisuals.TopRail) * world.BackWallHeight / 100f;
-            var data = BackWallShapes.Build(_builtKind, style, gx * 2f, height, _builtDeep);
+            var data = BackWallShapes.Build(_builtKind, style, gx * 2f, height, _builtDeep, _builtLiving);
             if (_wallMesh.sharedMesh != null) Destroy(_wallMesh.sharedMesh);
             var mesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(_builtKind));
             _wallMesh.sharedMesh = mesh;

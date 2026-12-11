@@ -385,6 +385,13 @@ namespace FrogTerrarium.Game
                 tools.LastAction = TankLooks.UseDeepRelief(world, deep, out string why)
                     ? (deep ? "The back wall now has deep relief: bolder rock with big outcrops and hollows." : "The back wall is flat relief again.")
                     : why;
+            bool ownsLiving = TankLooks.LivingWallOwned(world);
+            GUI.enabled = !world.BackWallHidden && (ownsLiving || world.BackWallLiving || eco.CanAfford(TankLooks.LivingWallCost));
+            bool living = GUILayout.Toggle(world.BackWallLiving, ownsLiving ? " Living wall" : " Living wall " + Economy.Format(TankLooks.LivingWallCost), GUILayout.Width(150f));
+            if (living != world.BackWallLiving)
+                tools.LastAction = TankLooks.UseLivingWall(world, living, out string whyNot)
+                    ? (living ? "Moss, ferns and vines now grow on the back wall." : "The plants on the back wall are cleared away.")
+                    : whyNot;
             GUI.enabled = true;
             GUILayout.Label(eco.Has(Research.ClimbingWall) ? "Climbing wall pieces are in the parts list above."
                 : "Research Climbing wall (Money menu) for ledges frogs climb.", _smallStyle);
