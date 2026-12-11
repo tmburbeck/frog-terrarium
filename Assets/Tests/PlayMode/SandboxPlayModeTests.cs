@@ -205,6 +205,7 @@ namespace FrogTerrarium.Tests
                         for (float x = -8.5f; x < 8.5f && !placed; x += 0.25f)
                         {
                             p.X = x; p.Z = z;
+                            if (info.OnBackWall) PartStore.ToBackWall(p, world.Terrain); // climbing wall pieces hang on the back wall
                             placed = world.Parts.Place(p, world.Terrain, out _) != null;
                         }
                     Assert.IsTrue(placed, info.Name + " found a spot");

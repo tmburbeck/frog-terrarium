@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 29;
+        public const int CurrentVersion = 30;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -351,6 +351,10 @@ namespace FrogTerrarium.Simulation
                 w.Write(world.BackWallHidden);
                 w.Write(world.Room);
                 w.Write(world.Economy.BackWallsOwned);
+
+                // Version 30: deep relief for the back wall (on, and bought). The climbing wall pieces are allowed.
+                w.Write(world.BackWallDeep);
+                w.Write(world.Economy.DeepReliefOwned);
             }
         }
 
@@ -400,9 +404,10 @@ namespace FrogTerrarium.Simulation
                         case 24: return OnlyPartsBefore(ReadV21(r), PartKind.TallWall);
                         case 25: return OnlyPartsBefore(ReadV21(r), PartKind.Brick);
                         case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
-                        case 27: return ReadV27(r);
-                        case 28: return ReadV28(r);
-                        case 29: return ReadV29(r);
+                        case 27: return OnlyPartsBefore(ReadV27(r), PartKind.WallLedge);
+                        case 28: return OnlyPartsBefore(ReadV28(r), PartKind.WallLedge);
+                        case 29: return OnlyPartsBefore(ReadV29(r), PartKind.WallLedge);
+                        case 30: return ReadV30(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -789,6 +794,21 @@ namespace FrogTerrarium.Simulation
             world.Room = room;
             world.Economy.BackWallsOwned = r.ReadUInt32();
             return world;
+        }
+
+        private static World ReadV30(BinaryReader r)
+        {
+            var world = ReadV29(r);
+            world.BackWallDeep = ReadFlag(r);
+            world.Economy.DeepReliefOwned = ReadFlag(r);
+            return world;
+        }
+
+        private static bool ReadFlag(BinaryReader r)
+        {
+            byte b = r.ReadByte();
+            if (b > 1) throw new SaveFormatException("Damaged save: bad back wall setting.");
+            return b == 1;
         }
 
         /// <summary>Weathering 0..1 as a byte.</summary>

@@ -584,6 +584,20 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
 * `RoomView` rebuilds the panel when the kind, style, size or height changes. Shared map files are
   format 4 when these (or the table) differ from a new tank's.
 
+## Deep relief and the climbing wall (room upgrades, backdrops 2)
+
+* `BackWallShapes.Build(kind, style, width, height, deep)`: deep relief reaches `DeepDepth` (1.4 m)
+  back instead of `Depth` (0.6 m), with stronger shapes and big outcrops and hollows. Looks only.
+  `World.BackWallDeep` and `Economy.DeepReliefOwned` (bought once, $200, `TankLooks.UseDeepRelief`)
+  are saved from version 30; `RoomView` rebuilds the panel when it changes.
+* Three new part kinds hang on the back wall, inside the glass: `WallLedge`, `VineNet` and
+  `WallPlanter` (`PartInfo.OnBackWall`). `PartStore.Snap` turns them to face out and pushes them back
+  against the glass (`ToBackWall`), they only snap side by side to each other, and `Check` refuses
+  one that is anywhere else (`OnTheBackWall`). `World.ResizeTank` moves them back with the wall.
+* They are playground pieces (`Playground.All`): bored frogs climb the vine, net or twig ladder, sit
+  or rest up high, and leap down in front, using the same routes, rides, chains and fun as slides.
+  Their shapes are in `MadeShapes.Climbing.cs`. In money mode they need the Climbing wall research.
+
 ## Bigger tanks (room upgrades, bigger tanks 1)
 
 * `TankLooks.Sizes` gains Grand (44 × 24, $2,500) and Wall-length (64 × 28, $5,000). Frog capacity

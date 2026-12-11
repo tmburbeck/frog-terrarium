@@ -115,6 +115,11 @@ namespace FrogTerrarium.Simulation
         public bool BackWallHidden { get; set; }
         /// <summary>The room behind the glass (see <see cref="RoomLooks.RoomNames"/>; 0 picks itself). Saved from version 29.</summary>
         public byte Room { get; set; }
+        /// <summary>
+        /// True when the back wall is built in deep relief (bolder, deeper rock: see
+        /// <see cref="BackWallShapes.Build"/>). Bought once in money mode. Saved from version 30.
+        /// </summary>
+        public bool BackWallDeep { get; set; }
         public DeviceStore Devices { get; }
         /// <summary>Building and decoration parts (rocks, logs, plants, walls, platforms...).</summary>
         public PartStore Parts { get; }
@@ -727,6 +732,9 @@ namespace FrogTerrarium.Simulation
             Environment = e;
             HalfSizeX = halfX;
             HalfSizeZ = halfZ;
+            // Climbing wall pieces stay on the back wall, which has moved back (the new strip behind is empty).
+            foreach (var p in Parts.All)
+                if (p.Info.OnBackWall) PartStore.ToBackWall(p, t);
             Parts.Changed();
             return true;
         }

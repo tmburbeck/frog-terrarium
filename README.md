@@ -109,7 +109,10 @@ moonlit) change the ground and backdrop colours and add matching part colours. T
 picks the **table** the tank stands on: the basic wooden table (free), an aquarium cabinet or a
 rustic log table; bigger tanks get longer tables with more legs or doors. Below that, the **back
 wall** behind the glass (the style's own, any of the five stone and cork panels, or jungle roots,
-temple ruins, a mushroom cave or waterfall rock), how tall it is, and the **room** behind the tank.
+temple ruins, a mushroom cave or waterfall rock), how tall it is, whether it is in **deep relief**
+(bolder rock with big outcrops and hollows), and the **room** behind the tank. The **climbing wall**
+(a research in money mode) adds a wall ledge, a vine net and a wall planter to the parts list: they
+hang on the back wall, and frogs climb up to them by themselves to sit, clamber about or rest.
 
 Phase 3 part 4 adds **automation** and the **tank health screen**. Each device can run on its
 basic setting (thermostat or timer), on a **sensor** (misters spray when the air gets too dry,

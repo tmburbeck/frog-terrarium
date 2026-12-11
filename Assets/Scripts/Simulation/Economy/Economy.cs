@@ -20,6 +20,7 @@ namespace FrogTerrarium.Simulation
         Teleporters = 11,
         FrogBand = 12,
         RecRoom = 13,
+        ClimbingWall = 14,
     }
 
     public sealed class ResearchInfo
@@ -62,6 +63,8 @@ namespace FrogTerrarium.Simulation
         public uint TablesOwned;
         /// <summary>Back walls bought, one bit each (see <see cref="TankLooks.BackWalls"/>). Saved from version 29.</summary>
         public uint BackWallsOwned;
+        /// <summary>True once deep relief for the back wall has been bought (see <see cref="TankLooks.UseDeepRelief"/>). Saved from version 30.</summary>
+        public bool DeepReliefOwned;
         /// <summary>Visitors so far.</summary>
         public long Visitors;
         /// <summary>Frogs sold so far.</summary>
@@ -221,6 +224,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A stage, a microphone, guitars and drums. When every instrument has a frog, the band plays a song, and frogs nearby gather to listen." },
             new ResearchInfo { Id = Research.RecRoom, Name = "Rec room", Points = 3, Money = 150f,
                 Description = "Air hockey, foosball, ping pong, cup pong and skee-ball. Frogs pair up and play; others stop to watch." },
+            new ResearchInfo { Id = Research.ClimbingWall, Name = "Climbing wall", Points = 3, Money = 200f,
+                Description = "Ledges, vine nets and planters that hang on the back wall. Frogs climb up to them by themselves." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -295,6 +300,10 @@ namespace FrogTerrarium.Simulation
                 case PartKind.CupPong:
                 case PartKind.SkeeBall:
                     return Has(Research.RecRoom);
+                case PartKind.WallLedge:
+                case PartKind.VineNet:
+                case PartKind.WallPlanter:
+                    return Has(Research.ClimbingWall);
                 default: return true;
             }
         }
@@ -366,6 +375,10 @@ namespace FrogTerrarium.Simulation
                 case PartKind.CupPong:
                 case PartKind.SkeeBall:
                     return InfoOf(Research.RecRoom).Name;
+                case PartKind.WallLedge:
+                case PartKind.VineNet:
+                case PartKind.WallPlanter:
+                    return InfoOf(Research.ClimbingWall).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

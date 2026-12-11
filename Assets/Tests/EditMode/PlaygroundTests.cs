@@ -60,12 +60,13 @@ namespace FrogTerrarium.Tests
                 Assert.AreEqual(0f, info.Route[0].Y, part.Name + " starts on its base");
                 var end = info.ExitRoute ?? info.Route;
                 Assert.AreEqual(0f, end[end.Length - 1].Y, part.Name + " ends on the ground");
-                Assert.AreEqual(-0.5f * part.SizeZ, info.Route[0].Z, 1e-4f, part.Name + " is entered at the back");
-                Assert.AreEqual(2, part.Sockets.Length, part.Name + " snaps end to end");
+                if (part.OnBackWall) Assert.Less(info.Route[0].Z, -0.5f * part.SizeZ, part.Name + " is entered from the front (it hangs on the back wall)");
+                else Assert.AreEqual(-0.5f * part.SizeZ, info.Route[0].Z, 1e-4f, part.Name + " is entered at the back");
+                Assert.AreEqual(2, part.Sockets.Length, part.Name + (part.OnBackWall ? " snaps side by side" : " snaps end to end"));
                 if (info.Elevator) continue; // the car carries the frogs: see the elevator test
 
                 var w = Flat();
-                var p = Place(w, info.Kind, 0f, 0f);
+                var p = Place(w, info.Kind, 0f, part.OnBackWall ? w.HalfSizeZ - 0.5f * part.SizeZ : 0f);
                 if (info.Kind == PartKind.Teleporter) Place(w, PartKind.Teleporter, 4f, 2f);
                 var path = new RidePath();
                 path.Build(w, p);
