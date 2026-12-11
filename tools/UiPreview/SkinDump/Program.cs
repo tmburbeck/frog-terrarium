@@ -42,6 +42,8 @@ public static class Program
                  .Append("\"roundTitles\":").Append(p.RoundTitles ? "true" : "false").Append(',')
                  .Append("\"lip\":").Append(F(p.ButtonLipHeight)).Append("}}\n");
         }
+        foreach (UiIcon icon in Enum.GetValues(typeof(UiIcon)))
+            Write(dir, index, "icon", icon.ToString(), UiIcons.Draw(icon, 56));
         File.WriteAllText(Path.Combine(dir, "index.jsonl"), index.ToString());
     }
 

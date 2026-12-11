@@ -42,6 +42,10 @@ class Painter:
         self.small = ImageFont.truetype(os.path.join(FONTS, "Nunito-Medium.ttf"), 12)
         self.bold = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 15)
         self.round = ImageFont.truetype(os.path.join(FONTS, "Fredoka-SemiBold.ttf"), 18)
+        self.tiny = ImageFont.truetype(os.path.join(FONTS, "Nunito-Medium.ttf"), 11)
+        self.caption = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 10)
+        self.bold14 = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 14)
+        self.icons = {n: d["img"] for (k, n), d in pics.items() if k == "icon"}
         if "hc" in key:
             self.body14 = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 14)
             self.body = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 13)
@@ -98,6 +102,35 @@ class Painter:
         self.text(x, y - 1, label, self.body, c, centre_w=w, h=h)
         return w
 
+    def icon(self, name, x, y, size):
+        im = self.icons[name].resize((int(size), int(size)), Image.LANCZOS)
+        self.c.alpha_composite(im, (int(x), int(y)))
+
+    def small_button(self, x, y, w, label, icon=None, on=False, hover=False, h=22):
+        name = ("buttonOn" if on else "button") + ("Hover" if hover else "")
+        self.nine(name, x, y, w, h)
+        c = col(self.pal["onText"]) if on else col(self.pal["text"])
+        if label:
+            if icon:
+                self.icon(icon, x + 5, y + 3, 16)
+            self.text(x + 24, y - 1, label, self.body, c, h=h)
+        elif icon:
+            self.icon(icon, x + (w - 16) / 2, y + 3, 16)
+
+    def big_button(self, x, y, w, h, label, icon, on=False, compact=False, hover=False):
+        name = ("buttonOn" if on else "button") + ("Hover" if hover else "")
+        self.nine(name, x, y, w, h)
+        c = col(self.pal["onText"]) if on else col(self.pal["text"])
+        if compact:
+            self.icon(icon, x + (w - 26) / 2, y + (h - 26) / 2, 26)
+            return
+        if h < 45:  # folded, wide: words only
+            self.text(x, y, label, self.tiny, c, centre_w=w, h=h)
+            return
+        size = 22 if w > 60 else 28
+        self.icon(icon, x + (w - size) / 2, y + 4, size)
+        self.text(x, y + h - 17, label, self.tiny, c, centre_w=w)
+
     def toggle(self, x, y, label, on):
         self.c.alpha_composite(self.pic("checkOn" if on else "checkOff")["img"].resize((18, 18)), (int(x), int(y)))
         if on:
@@ -124,95 +157,116 @@ class Painter:
             self.text(x, y + 2, s, self.bold, col(self.pal["title"]))
 
 
-def hud(p, W, H):
+def hud(p, W, H, folded=False):
     pal = p.pal
-    # Top bar (money, speed, menus).
-    p.nine("panel", 12, 10, 1080, 36)
-    p.text(20, 14, "$2,480", p.round if pal["roundTitles"] else p.bold, col(pal["money"]))
-    p.text(110, 20, "Reputation 72   3.4 visitors/min   costs $12/min   14 research pts", p.small, col(pal["muted"]))
-    x = 520
-    for lab, on in [("||", False), ("1x", True), ("2x", False), ("4x", False)]:
-        p.button(x, 16, 34, lab, on)
-        x += 40
+    muted = col(pal["muted"])
+    # Top bar (money, stats, speed, menus).
+    tw = min(690, W - 24) if folded else 1100
+    th = 66 if folded else 36
+    p.nine("panel", 12, 10, tw, th)
+    x = 20
+    p.icon("Coin", x, 19, 16)
+    p.text(x + 20, 14, "$2,480", p.round if pal["roundTitles"] else p.bold, col(pal["money"]))
+    x += 118
+    for ic, t, wd in [("Star", "72", 56), ("Visitors", "3.4/min", 84), (None, "-$12/min", 84), ("Research", "14", 56)]:
+        if ic:
+            p.icon(ic, x, 19, 16)
+            p.text(x + 20, 18, t, p.body14)
+        else:
+            p.text(x, 19, t, p.small, muted)
+        x += wd + 8
+    if folded:
+        x, y = 20, 46
+    else:
+        x, y = 12 + tw - 8 - (4 * 42 + 34 + 92 + 138 + 126 + 106 + 8), 16
+    p.small_button(x, y, 34, "", "Pause"); x += 42
+    for lab, on in [("1x", True), ("2x", False), ("4x", False)]:
+        p.button(x, y, 34, lab, on); x += 42
     x += 8
-    p.button(x, 16, 26, "?")
-    x += 32
-    for lab, w in [("Album", 70), ("Requests (2)", 116), ("Tank build", 104), ("Money", 84)]:
-        p.button(x, 16, w, lab, hover=(lab == "Requests (2)"))
-        x += w + 6
-
-    # Device inspector (a feeder), top right.
-    x0, y0, w = W - 320 - 12, 12, 320
-    p.nine("panel", x0, y0, w, 300)
-    p.title(x0 + 12, y0 + 8, "Feeder")
-    p.cross(x0 + w - 34, y0 + 9, hover=True)
-    p.text(x0 + 12, y0 + 40, "Next release in 34 s", p.body14)
-    p.text(x0 + 12, y0 + 66, "Supply", p.body14)
-    p.bar(x0 + 96, y0 + 70, 140, 0.35, (232, 163, 58, 255))
-    p.text(x0 + 244, y0 + 68, "14 / 40", p.small, col(pal["muted"]))
-    p.text(x0 + 12, y0 + 96, "Runs on", p.body14)
-    bx = x0 + 74
-    for lab, on in [("Timer", False), ("Sensor", False), ("Smart", True)]:
-        p.button(bx, y0 + 94, 70, lab, on)
-        bx += 76
-    for i, (lab, val) in enumerate([("Check every", "60 s"), ("Crickets each", "4"), ("Keep per frog", "2.0")]):
-        yy = y0 + 126 + i * 28
-        p.text(x0 + 12, yy + 2, lab, p.body14)
-        p.button(x0 + 114, yy, 28, "-")
-        p.text(x0 + 150, yy + 2, val, p.body14)
-        p.button(x0 + 218, yy, 28, "+")
-    p.text(x0 + 12, y0 + 214, "Refills itself when low ($6 each time).", p.small, col(pal["muted"]))
-    p.button(x0 + 12, y0 + 236, w - 24, "Refill to full ($6)")
-    p.toggle(x0 + 12, y0 + 272, "On", True)
-    p.button(x0 + w - 92, y0 + 268, 80, "Remove")
-
-    # Cursor readout above the tool bar.
-    bw, bh = 1400, 96
-    bx0, by0 = (W - bw) / 2, H - bh - 8
-    p.nine("panel", 12, by0 - 8 - 28 - 8 + 8, 380, 28)
-    p.text(20, by0 - 8 - 28 - 8 + 12, "24.0 °C   80% humidity   Moss", p.body14)
+    p.button(x, y, 26, "?"); x += 34
+    for ic, lab, w in [("Album", "Album", 84), ("Requests", "Requests (2)", 130), ("Mastery", "Mastery", 118), ("Coin", "Money", 98)]:
+        p.small_button(x, y, w, lab, ic, hover=(lab == "Requests (2)"))
+        x += w + 8
 
     # Tool bar.
+    bw, bh = (W - 24, 190) if folded else (1250, 140)
+    bx0, by0 = (W - bw) / 2, H - bh - 8
+    # Cursor readout above the tool bar.
+    p.nine("panel", 12, by0 - 8 - 28, 380, 28)
+    p.text(20, by0 - 8 - 28 + 4, "24.0 °C   80% humidity   Moss", p.body14)
     p.nine("panel", bx0, by0, bw, bh)
-    x, y = bx0 + 10, by0 + 8
+    groups = [("Pick", [("Select", "Select", False)]),
+              ("Shape ground", [("Raise", "Raise", False), ("Lower", "Lower", True), ("Smooth", "Smooth", False)]),
+              ("Paint", [("Soil", "Soil", False), ("Moss", "Moss", False), ("Sand", "Sand", False), ("Rock", "Rock", False)]),
+              ("Devices", [("Heater", "Heater", False), ("Mister", "Mister", False), ("Feeder", "Feeder", False), ("Controller", "Smart", False)]),
+              ("Life", [("Frog", "Frog", False), ("Species", "Green tree $25", False), ("Crickets", "Crickets", False)]),
+              ("Tools", [("Remove", "Remove", False), ("Build", "Build", False), ("Walk", "Walk in", False)])]
+    x, y = bx0 + 12, by0 + 8
+    bwid, bhgt = (40, 38) if folded else (54, 52)
+    hover_pos = None
+    for gi, (cap, items) in enumerate(groups):
+        if folded and gi == 3:
+            x, y = bx0 + 12, y + bhgt + 8
+        if not folded:
+            p.text(x + 3, y, cap.upper(), p.caption, muted)
+        yy = y if folded else y + 14
+        for ic, lab, on in items:
+            w = 92 if ic == "Species" else bwid
+            p.big_button(x, yy, w, bhgt, lab, ic, on, compact=folded and ic != "Species", hover=(lab == "Mister"))
+            if lab == "Mister":
+                hover_pos = (x + w / 2, yy + 10)
+            x += w + 8
+        x += 10 if not folded else 6
+    y = (y + bhgt + 12) if folded else (y + 14 + bhgt + 8)
+    x = bx0 + 12
+    p.text(x, y + 3, "Brush", p.small, muted); x += 46
+    p.slider(x, y + 2, 90, 0.4); x += 98
+    p.text(x, y + 3, "Strength", p.small, muted); x += 60
+    p.slider(x, y + 2, 90, 0.7); x += 106
+    p.small_button(x, y, 34, "", "Undo"); x += 42
+    p.small_button(x, y, 34, "", "Redo"); x += 50
+    for ic, lab, w, on in [("Ground", "Ground", 74, True), ("Heat", "Heat", 74, False), ("Humidity", "Humidity", 90, False)]:
+        p.small_button(x, y, w, lab, ic, on); x += w + 8
+    if folded:
+        x, y = bx0 + 12, y + 30
+    else:
+        x += 8
+    for ic, lab, w in [("Save", "Save", 66), ("Load", "Load", 66), (None, None, 8), ("Frogs", "Frogs", 74), ("Health", "Health", 78), ("Species", "Species", 86), (None, None, 8), ("Menu", "Menu", 74)]:
+        if ic is None:
+            x += w; continue
+        p.small_button(x, y, w, lab, ic, on=(lab == "Menu" and not folded))
+        if lab == "Menu":
+            menu_at = (x, y)
+        x += w + 8
+    p.text(bx0 + 12, y + 30, "Click to place a mister. It sprays on a timer and raises humidity.", p.small, muted)
+    return hover_pos, (menu_at[0], by0)
 
-    def tb(label, w, on=False, hover=False, gap=0):
-        nonlocal x
-        x += gap
-        p.button(x, y, w, label, on, hover)
-        x += w + 6
 
-    tb("Select", 54)
-    tb("Raise", 54, gap=8)
-    tb("Lower", 54, on=True)
-    tb("Smooth", 58)
-    for i, lab in enumerate(["Soil", "Moss", "Sand", "Rock"]):
-        tb(lab, 48, gap=8 if i == 0 else 0)
-    for i, lab in enumerate(["+ Heater", "+ Mister", "+ Feeder", "+ Controller"]):
-        tb(lab, 76 if lab != "+ Controller" else 88, gap=8 if i == 0 else 0, hover=(lab == "+ Mister"))
-    tb("+ Frog", 60, gap=8)
-    tb("Green tree $25", 110)
-    tb("+ 10 Crickets", 96)
-    tb("Remove", 62, gap=8)
-    tb("Build", 64, gap=8)
-    tb("Walk in (F)", 84)
-    x, y = bx0 + 10, by0 + 38
-    p.text(x, y + 2, "Brush size", p.small, col(pal["muted"]))
-    p.slider(x + 66, y + 2, 110, 0.4)
-    p.text(x + 184, y + 2, "Strength", p.small, col(pal["muted"]))
-    p.slider(x + 242, y + 2, 110, 0.7)
-    x += 364
-    tb("Undo", 56, gap=10)
-    tb("Redo", 56)
-    p.text(x + 10, y + 4, "Show", p.small, col(pal["muted"]))
-    x += 46
-    tb("Ground", 60, on=True)
-    tb("Heat", 60)
-    tb("Humidity", 66)
-    x += 10
-    for lab, w in [("Save", 48), ("Load", 48), ("New", 48), ("Files", 48), ("Settings", 64), ("Stats", 48), ("Frogs", 56), ("Health", 60), ("Species", 64), ("Speed test", 80)]:
-        tb(lab, w)
-    p.text(bx0 + 12, by0 + 68, "Hold left mouse to dig. Dig below the water line to make a pool.", p.small, col(pal["muted"]))
+def menu_popup(p, mx, bar_top):
+    rows = [("NewGame", "New game"), ("Files", "Files"), ("Settings", "Settings (F1)"), ("Album", "Take a photo (K)"), ("Stats", "Stats (F3)"), ("SpeedTest", "Speed test (F8)")]
+    ph = 16 + len(rows) * 28
+    x0, y0 = mx, bar_top - ph - 8
+    p.nine("panel", x0, y0, 190, ph)
+    for i, (ic, lab) in enumerate(rows):
+        p.small_button(x0 + 8, y0 + 8 + i * 28 + 3, 174, lab, ic, hover=(i == 2))
+
+
+def tooltip(p, mx, my, title, body):
+    tw = 250
+    lines, cur = [], ""
+    for word in body.split():
+        if p.small.getlength((cur + " " + word).strip()) > tw - 20:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = (cur + " " + word).strip()
+    lines.append(cur)
+    th = 14 + 18 + 16 * len(lines)
+    x, y = mx + 14, my - th - 12
+    p.nine("panel", x, y, tw, th)
+    p.text(x + 10, y + 7, title, p.bold14, col(p.pal["text"]))
+    for i, l in enumerate(lines):
+        p.text(x + 10, y + 7 + 18 + i * 16, l.strip(), p.small, col(p.pal["muted"]))
 
 
 def settings(p, x0, y0, which):
@@ -255,12 +309,18 @@ def main():
     os.makedirs(out, exist_ok=True)
     pics, pals = load(dump)
     bg = Image.open(bg_path).convert("RGBA").resize((1920, 1080))
-    for key, name in [("0", "moss-glass"), ("1", "field-journal"), ("2", "lab-console"), ("0hc", "moss-glass-high-contrast")]:
+    for key, name in [("1", "field-journal"), ("0", "moss-glass"), ("2", "lab-console")]:
         canvas = bg.copy()
         p = Painter(canvas, pics, pals[key], key)
-        hud(p, 1920, 1080)
-        settings(p, 760, 330, int(key[0]))
-        canvas.convert("RGB").save(os.path.join(out, "part1-" + name + ".png"))
+        hover, menu = hud(p, 1920, 1080)
+        menu_popup(p, *menu)
+        tooltip(p, hover[0], hover[1], "Mister", "Sprays water on a timer and raises the humidity.")
+        canvas.convert("RGB").save(os.path.join(out, "toolbar-" + name + ".png"))
+    # A narrow screen (or a big menu size): 1920x1080 at 200% is 960x540 in menu units.
+    canvas = bg.resize((960, 540))
+    p = Painter(canvas, pics, pals["1"], "1")
+    hud(p, 960, 540, folded=True)
+    canvas.resize((1920, 1080), Image.LANCZOS).convert("RGB").save(os.path.join(out, "toolbar-field-journal-200.png"))
 
 
 if __name__ == "__main__":

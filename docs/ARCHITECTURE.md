@@ -718,3 +718,11 @@ High contrast keeps the shapes but makes panels solid and writing stronger. Wind
 with a ✕ (`TitleRow`), and Esc closes the window on top. On the pale Field journal panels, coloured
 writing (warnings, good news) changes the ink colour (`TintText`/`EndTint`) instead of tinting,
 because a tint can only darken dark ink. `tools/UiPreview` draws a rough preview without Unity.
+
+The tool bar (`GameHud.Toolbar.cs`) groups big picture buttons under small captions (Pick, Shape
+ground, Paint, Devices, Life, Tools); the pictures come from `UiIcons` (engine-free, drawn once at
+56 px and shown smaller, so they stay crisp at big menu sizes). Every button carries a tip
+(`GUIContent` tooltip, "Title\nwhat it does", with its key when it has one), drawn last by
+`DrawTooltip`. Rarely used windows (New game, Files, Settings, photo, Stats, Speed test) sit in the
+Menu button's pop-up list. On a narrow screen the bar folds: captions and button words go, and the
+rows split.

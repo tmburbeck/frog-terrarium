@@ -12,9 +12,9 @@ namespace FrogTerrarium.Game
     {
         /// <summary>Whether the Money menu is showing.</summary>
         public bool ShowMoney;
-        private const float MoneyBarWidth = 1080f;
+        private const float MoneyBarWidth = 1100f;
         /// <summary>The bar's width when it is folded into two rows on a narrow screen.</summary>
-        private const float FoldedBarWidth = 640f;
+        private const float FoldedBarWidth = 690f;
         // Panel widths, shared so the top bar and the alerts can keep out of their way.
         private const float DeviceInspectorWidth = 320f, FrogInspectorWidth = 320f, PartInspectorWidth = 380f;
         /// <summary>The widest menu on the left (Health and Requests).</summary>
@@ -57,6 +57,7 @@ namespace FrogTerrarium.Game
         private void DrawMoneyBar(World world)
         {
             var eco = world.Economy;
+            EnsureToolStyles();
             var r = Panel(new Rect(12f, 10f, _topBarWidth, _topBarBottom - 10f));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 5f, r.width - 16f, r.height - 8f));
             _anchorOrigin = new Vector2(r.x + 8f, r.y + 5f);
@@ -65,10 +66,12 @@ namespace FrogTerrarium.Game
             {
                 var old = GUI.color;
                 if (eco.Money < 0) TintText(GameSettings.Bad);
-                GUILayout.Label(Economy.Format(eco.Money), _headerStyle, GUILayout.Width(90f));
+                IconLabel(UiIcon.Coin, Economy.Format(eco.Money), Tip("Money", "What you have to spend. Visitors and sales bring more in."), _headerStyle, 110f);
                 EndTint(old);
-                GUILayout.Label(string.Format("Reputation {0:0}   {1:0.0} visitors/min   costs {2}/min   {3} research pts",
-                    eco.Reputation, eco.VisitorsPerMinute, Economy.Format(eco.CostPerMinute), eco.ResearchPoints), _smallStyle, GUILayout.Width(380f));
+                IconLabel(UiIcon.Star, eco.Reputation.ToString("0"), Tip("Reputation", "How well known your frog shop is. Happy, healthy, unusual frogs raise it."), _labelStyle, 56f);
+                IconLabel(UiIcon.Visitors, eco.VisitorsPerMinute.ToString("0.0") + "/min", Tip("Visitors", "People coming to look each minute. Each one pays a little."), _labelStyle, 84f);
+                GUILayout.Label(new GUIContent("-" + Economy.Format(eco.CostPerMinute) + "/min", Tip("Running costs", "What the devices and food cost each minute.")), _smallStyle, GUILayout.Width(84f));
+                IconLabel(UiIcon.Research, eco.ResearchPoints.ToString(), Tip("Research points", "Spend them in the Money menu to unlock new things."), _labelStyle, 56f);
             }
             else
             {
@@ -77,39 +80,43 @@ namespace FrogTerrarium.Game
             if (_topBarFolded) { GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
             else GUILayout.FlexibleSpace();
             // Game speed, also on keys (1, 2, 3 and P unless changed in Settings).
-            SpeedButton("||", 0f);
+            bool paused = Mathf.Approximately(runner.Sim.TimeScale, 0f);
+            if (SmallToggle(paused, UiIcon.Pause, "", Tip("Pause", GameAction.Pause, "Stops time. You can still build."), 34f) && !paused) runner.Sim.TimeScale = 0f;
             SpeedButton("1x", 1f);
             SpeedButton("2x", 2f);
             SpeedButton("4x", 4f);
             Anchor("speed");
             GUILayout.Space(8f);
-            if (GUILayout.Toggle(ShowHelp, "?", GUI.skin.button, GUILayout.Width(26f)) != ShowHelp) OpenHelp(!ShowHelp);
+            if (GUILayout.Toggle(ShowHelp, new GUIContent("?", Tip("Tips", "See the mini tutorials again.")), GUI.skin.button, GUILayout.Width(26f)) != ShowHelp) OpenHelp(!ShowHelp);
             Anchor("help");
-            bool album = GUILayout.Toggle(ShowAlbum, "Album", GUI.skin.button, GUILayout.Width(70f));
+            bool album = SmallToggle(ShowAlbum, UiIcon.Album, "Album", Tip("Frog album", GameAction.Photo, "Your photos. The key takes a new one."), 84f);
             if (album != ShowAlbum) OpenAlbum(album);
             Anchor("album");
-            bool requests = GUILayout.Toggle(ShowRequests, RequestsLabel(world), GUI.skin.button, GUILayout.Width(116f));
+            bool requests = SmallToggle(ShowRequests, UiIcon.Requests, RequestsLabel(world), Tip("Requests", "Wishes from visitors and buyers, with rewards."), 130f);
             if (requests != ShowRequests) OpenRequests(requests);
             Anchor("requests");
             if (world.Story == null || world.Story.MasteryOpen)
             {
-                bool mastery = GUILayout.Toggle(ShowMastery, MasteryLabel(world), GUI.skin.button, GUILayout.Width(104f));
+                bool mastery = SmallToggle(ShowMastery, UiIcon.Mastery, MasteryLabel(world), Tip("Mastery", "Spend build points on your tank's own skill tree."), 118f);
                 if (mastery != ShowMastery) OpenMastery(mastery);
                 Anchor("mastery");
             }
-            else GUILayout.Space(108f); // the story opens Mastery at the end of chapter 2
+            else GUILayout.Space(126f); // the story opens Mastery at the end of chapter 2
             string label = eco.Contracts.Count > 0 && eco.Enabled ? "Money (" + eco.Contracts.Count + ")" : "Money";
-            bool show = GUILayout.Toggle(ShowMoney, label, GUI.skin.button, GUILayout.Width(84f));
+            bool show = SmallToggle(ShowMoney, UiIcon.Coin, label, Tip("Money", "Totals, orders from buyers and research."), 98f);
             if (show != ShowMoney) OpenMoneyMenu(show);
             Anchor("money");
             GUILayout.EndHorizontal();
+            if (GUI.tooltip.Length > 0) _tip = GUI.tooltip;
             GUILayout.EndArea();
         }
 
         private void SpeedButton(string label, float scale)
         {
             bool on = Mathf.Approximately(runner.Sim.TimeScale, scale);
-            if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(34f)) && !on) runner.Sim.TimeScale = scale;
+            string tip = Tip(label == "1x" ? "Normal speed" : label + " speed", scale <= 1f ? GameAction.Speed1 : scale <= 2f ? GameAction.Speed2 : GameAction.Speed3,
+                             scale <= 1f ? "Time runs normally." : "Time runs faster: good for waiting on eggs and growing.");
+            if (GUILayout.Toggle(on, new GUIContent(label, tip), GUI.skin.button, GUILayout.Width(34f)) && !on) runner.Sim.TimeScale = scale;
         }
 
         private void DrawMoneyPanel(World world, float h)
