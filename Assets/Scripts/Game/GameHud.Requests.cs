@@ -39,8 +39,8 @@ namespace FrogTerrarium.Game
         {
             var board = world.Requests;
             const float pw = 460f;
-            float ph = Mathf.Min(640f, h - 190f);
-            var r = Panel(new Rect(12f, 54f, pw, ph));
+            float ph = Mathf.Min(640f, h - 136f - BelowTopBar);
+            var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
             AnchorRect("panel:requests", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label("Requests", _headerStyle);

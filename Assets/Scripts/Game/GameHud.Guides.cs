@@ -220,7 +220,7 @@ namespace FrogTerrarium.Game
         {
             const float pw = 420f;
             float ph = 90f + 28f * Guides.All.Length;
-            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(54f, (h - ph) * 0.4f), pw, ph));
+            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.4f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             GUILayout.BeginHorizontal();
             GUILayout.Label("Tips", _headerStyle);

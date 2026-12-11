@@ -106,7 +106,7 @@ namespace FrogTerrarium.Game
         {
             if (diagnostics == null || diagnostics.LastReport == null || Time.unscaledTime - diagnostics.LastReportTime > 30f) return;
             const float pw = 520f, ph = 64f;
-            var r = Panel(new Rect((w - pw) * 0.5f, 60f, pw, ph));
+            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(60f, BelowTopBar), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 6f, r.width - 20f, r.height - 12f));
             var old = GUI.color;
             GUI.color = GameSettings.Warn;

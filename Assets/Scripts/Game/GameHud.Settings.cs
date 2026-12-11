@@ -62,8 +62,8 @@ namespace FrogTerrarium.Game
         {
             HandleCaptureKey();
             const float pw = 820f;
-            float ph = Mathf.Min(640f, h - 130f);
-            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(20f, (h - ph) * 0.5f - 40f), pw, ph));
+            float ph = Mathf.Min(640f, h - 110f - BelowTopBar);
+            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             GUILayout.Label("Settings", _headerStyle);
             GUILayout.BeginHorizontal();

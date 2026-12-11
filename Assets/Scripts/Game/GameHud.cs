@@ -54,11 +54,21 @@ namespace FrogTerrarium.Game
             float w = Screen.width / _scale, h = Screen.height / _scale;
 
             var world = runner.Sim.World;
+            LayoutTopBar(w);
+            // Which panels are open at the top right, so the alerts can keep out of their way.
+            var device = world.Devices.Find(tools.SelectedDeviceId);
+            int frog = tools.SelectedAgentId != 0 ? world.Agents.IndexOf(tools.SelectedAgentId) : -1;
+            var part = world.Parts.Find(tools.SelectedPartId);
+            bool showPart = part != null && device == null && frog < 0 && tools.CurrentTool != Tool.MovePart;
+            float rightPanelW = Mathf.Max(device != null ? DeviceInspectorWidth : 0f, frog >= 0 ? FrogInspectorWidth : 0f, showPart ? PartInspectorWidth : 0f);
+            float rightPanelLeft = rightPanelW > 0f ? w - rightPanelW - 12f : w;
+            bool leftMenuOpen = ShowHealth || ShowMoney || ShowRequests || ShowBuild || ShowPopulation;
+
             HandleHealthKey();
             DrawBuildBar(w, h);
             DrawCursorReadout(world, h);
             DrawLegend(w, h);
-            DrawAlerts(world, w);
+            DrawAlerts(world, w, rightPanelLeft, leftMenuOpen);
             DrawMoneyBar(world);
             if (ShowHealth) DrawHealthPanel(world, h);
             else if (ShowMoney) DrawMoneyPanel(world, h);
@@ -66,13 +76,10 @@ namespace FrogTerrarium.Game
             else if (ShowBuild) DrawBuildMenu(world, h);
             else if (ShowPopulation) DrawPopulation(world, h);
             if (ShowSpeciesBook) DrawSpeciesBook(world, w, h);
-            var device = world.Devices.Find(tools.SelectedDeviceId);
             if (device != null) DrawDeviceInspector(device, w);
-            int frog = tools.SelectedAgentId != 0 ? world.Agents.IndexOf(tools.SelectedAgentId) : -1;
             if (frog >= 0) DrawFrogInspector(world, frog, w);
             else if (Orbit != null) Orbit.following = false;
-            var part = world.Parts.Find(tools.SelectedPartId);
-            if (part != null && device == null && frog < 0 && tools.CurrentTool != Tool.MovePart) DrawPartInspector(world, part, w);
+            if (showPart) DrawPartInspector(world, part, w);
             DrawScenario(world, w, h);
             DrawTutorial(world, w, h);
             DrawStory(world, w, h);
@@ -293,10 +300,10 @@ namespace FrogTerrarium.Game
 
         private void DrawDeviceInspector(Device d, float w)
         {
-            const float pw = 320f;
+            const float pw = DeviceInspectorWidth;
             float ph = d.Kind == DeviceKind.Heater ? 220f : d.Kind == DeviceKind.Mister ? 250f : d.Kind == DeviceKind.Controller ? 230f : 310f;
             var world = runner.Sim.World;
-            var r = Panel(new Rect(w - pw - 12f, 12f, pw, ph));
+            var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label(d.DisplayName, _headerStyle);
 
@@ -363,14 +370,24 @@ namespace FrogTerrarium.Game
             }
         }
 
-        private void DrawAlerts(World world, float w)
+        private void DrawAlerts(World world, float w, float rightPanelLeft, bool leftMenuOpen)
         {
             var alerts = world.Alerts.All;
             if (alerts.Count == 0) return;
-            const float aw = 520f;
             int shown = Mathf.Min(alerts.Count, 5);
-            // Centred, but never over the money bar at the top left.
-            var r = Panel(new Rect(Mathf.Max((w - aw) * 0.5f, MoneyBarWidth + 20f), 10f, aw, 14f + shown * 44f));
+            // Centred, but never over the top bar or a panel at the top right. If there isn't room beside
+            // the top bar, they go under it instead (to the right of a menu on the left, if one is open).
+            const float maxW = 520f, minW = 360f;
+            float left = 12f + _topBarWidth + 8f, right = rightPanelLeft - 8f, y = 10f;
+            if (right - left < minW)
+            {
+                left = leftMenuOpen ? 12f + LeftMenuWidth + 8f : 12f;
+                y = BelowTopBar;
+                if (right - left < minW) { left = 12f; right = w - 12f; } // too cramped: overlap rather than squash
+            }
+            float aw = Mathf.Min(maxW, right - left);
+            float x = Mathf.Clamp((w - aw) * 0.5f, left, right - aw);
+            var r = Panel(new Rect(x, y, aw, 14f + shown * 44f));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 6f, r.width - 16f, r.height - 10f));
             for (int k = 0; k < shown; k++)
             {
@@ -426,7 +443,7 @@ namespace FrogTerrarium.Game
             }
 
             const float pw = 400f, ph = 470f;
-            var r = Panel(new Rect(12f, Mathf.Max(12f, (h - ph) * 0.5f - 60f), pw, ph));
+            var r = Panel(new Rect(12f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 60f), pw, ph));
             AnchorRect("panel:frogs", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label("Frogs in the tank", _headerStyle);
@@ -497,8 +514,8 @@ namespace FrogTerrarium.Game
         {
             var a = world.Agents;
             const float pw = 560f;
-            float ph = Mathf.Min(640f, h - 140f);
-            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(12f, (h - ph) * 0.5f - 40f), pw, ph));
+            float ph = Mathf.Min(640f, h - 116f - BelowTopBar);
+            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             AnchorRect("panel:species", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label("Species book", _headerStyle);
@@ -613,11 +630,11 @@ namespace FrogTerrarium.Game
             var stage = a.Stage[i];
             int id = a.Id[i];
             bool young = stage <= LifeStage.Tadpole;
-            const float pw = 320f;
+            const float pw = FrogInspectorWidth;
             var record = world.Moments.Find(id);
             bool star = record != null && record.IsStar;
             float ph = (young ? 360f : 640f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f) + (star ? 70f : 0f);
-            var r = Panel(new Rect(w - pw - 12f, 12f, pw, ph));
+            var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label(SpeciesCatalog.FrogName(id), _headerStyle);
             var registered = world.RegisteredFor(i);

@@ -73,7 +73,7 @@ namespace FrogTerrarium.Game
             {
                 const float pw = 560f;
                 float th = _smallStyle.CalcHeight(new GUIContent(_storySaid), pw - 24f) + 20f;
-                var r = Panel(new Rect((w - pw) * 0.5f, 96f, pw, th));
+                var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(96f, BelowTopBar), pw, th));
                 GUI.Label(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, th - 16f), _storySaid, _smallStyle);
             }
 
