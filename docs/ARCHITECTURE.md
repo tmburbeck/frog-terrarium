@@ -704,3 +704,17 @@ The HUD draws it in `GameHud.Story.cs`, and the Story tab of the New game window
 each naming an anchor (a button or panel). The HUD records where those are drawn (`Anchor` and
 `AnchorRect` in `GameHud.Guides.cs`), dims the screen around the one a step names, and moves on when
 the player opens it or clicks Next. Seen tips are kept in PlayerPrefs; the ? button replays them.
+
+## Menu look (UI skin)
+
+The menus are drawn with Unity's immediate-mode GUI. `HudSkin.Apply()` (called first in every
+`OnGUI`) swaps Unity's grey default skin for one built in code: rounded panels with a soft shadow,
+buttons with resting, hover, pressed and switched-on looks, check boxes, slider knobs, scroll bars and
+text boxes, plus the game's fonts (Nunito for writing, Fredoka for window titles, in
+`Resources/FrogTerrarium/Fonts`). The pictures come from `Simulation/Looks/UiLooks.cs`
+(`UiShapes`, engine-free and tested), in one of three styles (`UiTheme`): Field journal (the
+default: paper and wood), Moss glass and Lab console, picked in Settings and kept in PlayerPrefs.
+High contrast keeps the shapes but makes panels solid and writing stronger. Windows have a title row
+with a ✕ (`TitleRow`), and Esc closes the window on top. On the pale Field journal panels, coloured
+writing (warnings, good news) changes the ink colour (`TintText`/`EndTint`) instead of tinting,
+because a tint can only darken dark ink. `tools/UiPreview` draws a rough preview without Unity.

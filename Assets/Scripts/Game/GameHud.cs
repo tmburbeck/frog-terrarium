@@ -48,7 +48,9 @@ namespace FrogTerrarium.Game
                 _panelsLastFrame.AddRange(_panels);
                 _panels.Clear();
             }
+            HudSkin.Apply();
             EnsureStyles();
+            HandleEscape();
             _scale = Mathf.Max(1f, Screen.height / 1080f) * GameSettings.UiScale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1f));
             float w = Screen.width / _scale, h = Screen.height / _scale;
@@ -344,7 +346,7 @@ namespace FrogTerrarium.Game
             var world = runner.Sim.World;
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            GUILayout.Label(d.DisplayName, _headerStyle);
+            if (TitleRow(d.DisplayName)) tools.SelectedDeviceId = 0;
 
             switch (d.Kind)
             {
@@ -395,7 +397,6 @@ namespace FrogTerrarium.Game
             d.Enabled = GUILayout.Toggle(d.Enabled, d.Enabled ? " On" : " Off", GUILayout.Width(70f));
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Remove", GUILayout.Width(80f))) tools.RemoveDevice(d.Id);
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) tools.SelectedDeviceId = 0;
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
@@ -433,10 +434,10 @@ namespace FrogTerrarium.Game
                 var al = alerts[k];
                 GUILayout.BeginHorizontal();
                 var old = GUI.color;
-                GUI.color = AlertColour(al.Level);
+                TintText(AlertColour(al.Level));
                 GUILayout.BeginVertical();
                 GUILayout.Label(al.Text, _labelStyle);
-                GUI.color = old;
+                EndTint(old);
                 if (!string.IsNullOrEmpty(al.Fix)) GUILayout.Label(al.Fix, _smallStyle);
                 GUILayout.EndVertical();
                 GUILayout.FlexibleSpace();
@@ -485,7 +486,7 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect(12f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 60f), pw, ph));
             AnchorRect("panel:frogs", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            GUILayout.Label("Frogs in the tank", _headerStyle);
+            if (TitleRow("Frogs in the tank")) ShowPopulation = false;
             for (int s = 0; s < n; s++)
             {
                 int total = counts[s, 0] + counts[s, 1] + counts[s, 2] + counts[s, 3];
@@ -537,10 +538,6 @@ namespace FrogTerrarium.Game
             if (!string.IsNullOrEmpty(tools.LastAction)) GUILayout.Label(tools.LastAction, _smallStyle);
 
             GUILayout.FlexibleSpace();
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) ShowPopulation = false;
-            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 
@@ -557,7 +554,7 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             AnchorRect("panel:species", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            GUILayout.Label("Species book", _headerStyle);
+            if (TitleRow("Species book")) ShowSpeciesBook = false;
             _bookScroll = GUILayout.BeginScrollView(_bookScroll);
 
             var ready = world.TypesReadyToRegister();
@@ -630,10 +627,6 @@ namespace FrogTerrarium.Game
             }
 
             GUILayout.EndScrollView();
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) ShowSpeciesBook = false;
-            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 
@@ -675,7 +668,7 @@ namespace FrogTerrarium.Game
             float ph = (young ? 360f : 640f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f) + (star ? 70f : 0f);
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            GUILayout.Label(SpeciesCatalog.FrogName(id), _headerStyle);
+            if (TitleRow(SpeciesCatalog.FrogName(id))) tools.SelectedAgentId = 0;
             var registered = world.RegisteredFor(i);
             if (registered != null) GUILayout.Label(registered.Name + " (a new species you registered)", _smallStyle);
             GUILayout.Label(genes.IsHybrid
@@ -764,7 +757,6 @@ namespace FrogTerrarium.Game
             }
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Rehome", GUILayout.Width(80f))) tools.RehomeFrog(id);
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) tools.SelectedAgentId = 0;
             GUILayout.EndHorizontal();
             if (world.Economy.Enabled) DrawFrogSales(world, i, id);
             GUILayout.EndArea();
@@ -877,14 +869,10 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, _labelStyle, GUILayout.Width(84f));
             var rect = GUILayoutUtility.GetRect(150f, 16f, GUILayout.ExpandWidth(true));
-            rect.y += 4f;
-            var old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.5f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            rect.y += 5f;
+            rect.height = 12f;
             float good = fullIsBad ? 1f - value : value;
-            GUI.color = GameSettings.BarColour(good);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * value, rect.height), Texture2D.whiteTexture);
-            GUI.color = old;
+            HudSkin.DrawBar(rect, value, GameSettings.BarColour(good));
             GUILayout.Label(text ?? Mathf.RoundToInt(value * 100f) + "%", _smallStyle, GUILayout.Width(70f));
             GUILayout.EndHorizontal();
         }
@@ -900,33 +888,80 @@ namespace FrogTerrarium.Game
             return value;
         }
 
-        private bool _stylesHighContrast;
-        private Texture2D _solidPanel;
+        private int _stylesVersion = -1;
 
-        /// <summary>Makes the text styles, again whenever the high-contrast setting changes.</summary>
+        /// <summary>Makes the text styles, again whenever the menu style or the high-contrast setting changes (see <see cref="HudSkin"/>).</summary>
         private void EnsureStyles()
         {
-            bool contrast = GameSettings.HighContrast;
-            if (_panelStyle != null && _stylesHighContrast == contrast) return;
-            _stylesHighContrast = contrast;
+            if (_panelStyle != null && _stylesVersion == HudSkin.Version) return;
+            _stylesVersion = HudSkin.Version;
+            var p = HudSkin.Palette;
             _panelStyle = new GUIStyle(GUI.skin.box);
-            if (contrast)
-            {
-                // A solid, nearly black panel instead of the see-through grey one.
-                if (_solidPanel == null)
-                {
-                    _solidPanel = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
-                    _solidPanel.SetPixel(0, 0, new Color(0.03f, 0.03f, 0.03f, 0.97f));
-                    _solidPanel.Apply();
-                }
-                _panelStyle.normal.background = _solidPanel;
-            }
             _labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 14 };
-            _labelStyle.normal.textColor = Color.white;
-            if (contrast) _labelStyle.fontStyle = FontStyle.Bold;
-            _headerStyle = new GUIStyle(_labelStyle) { fontSize = 17, fontStyle = FontStyle.Bold };
-            _smallStyle = new GUIStyle(_labelStyle) { fontSize = contrast ? 13 : 12, fontStyle = FontStyle.Normal };
-            _smallStyle.normal.textColor = contrast ? Color.white : new Color(0.85f, 0.85f, 0.85f);
+            _labelStyle.normal.textColor = HudSkin.Colour(p.Text);
+            _headerStyle = new GUIStyle(HudSkin.Title) { fontSize = p.RoundTitles ? 18 : 15, alignment = TextAnchor.UpperLeft };
+            _smallStyle = new GUIStyle(GUI.skin.label) { fontSize = GameSettings.HighContrast ? 13 : 12 };
+            _smallStyle.normal.textColor = HudSkin.Colour(p.Muted);
+        }
+
+        /// <summary>
+        /// Colours the writing that follows (warnings, good news, who is speaking) until <see cref="EndTint"/>.
+        /// On dark menus that is a tint, as before; on the paper-coloured Field journal menus a tint would
+        /// only darken the dark ink, so the ink itself changes to a deeper shade of the colour instead.
+        /// </summary>
+        private void TintText(Color c)
+        {
+            if (!HudSkin.LightPanels) { GUI.color = c; return; }
+            var ink = HudSkin.Ink(c);
+            _labelStyle.normal.textColor = _smallStyle.normal.textColor = _headerStyle.normal.textColor = ink;
+        }
+
+        private void EndTint(Color old)
+        {
+            GUI.color = old;
+            if (!HudSkin.LightPanels) return;
+            var p = HudSkin.Palette;
+            _labelStyle.normal.textColor = HudSkin.Colour(p.Text);
+            _smallStyle.normal.textColor = HudSkin.Colour(p.Muted);
+            _headerStyle.normal.textColor = HudSkin.Colour(p.Title);
+        }
+
+        /// <summary>A window's title with a close cross at the right. True when the cross was clicked.</summary>
+        private bool TitleRow(string title)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(title, _headerStyle);
+            GUILayout.FlexibleSpace();
+            bool close = HudSkin.CloseButton();
+            GUILayout.EndHorizontal();
+            return close;
+        }
+
+        /// <summary>
+        /// Esc closes the window on top (Settings, Files, the album and so on, then the menus on the left).
+        /// It also still drops the current tool and selection, as before.
+        /// </summary>
+        private void HandleEscape()
+        {
+            var e = Event.current;
+            if (e.type != EventType.KeyDown || e.keyCode != KeyCode.Escape) return;
+            if (GameSettings.Capturing || FirstPersonCamera.Active) return;
+            if (GUIUtility.keyboardControl != 0) { GUIUtility.keyboardControl = 0; e.Use(); return; } // first Esc leaves a text box
+            bool used = true;
+            if (ShowSettings) OpenSettings(false);
+            else if (ShowFiles) OpenFiles(false);
+            else if (ShowNewGame) OpenNewGame(false);
+            else if (ShowAlbum) OpenAlbum(false);
+            else if (ShowMastery) ShowMastery = false;
+            else if (ShowHelp) OpenHelp(false);
+            else if (ShowSpeciesBook) ShowSpeciesBook = false;
+            else if (ShowBuild) OpenBuildMenu(false);
+            else if (ShowHealth) ShowHealth = false;
+            else if (ShowMoney) ShowMoney = false;
+            else if (ShowRequests) ShowRequests = false;
+            else if (ShowPopulation) ShowPopulation = false;
+            else used = false;
+            if (used) e.Use();
         }
 
         private static Color AlertColour(AlertLevel level) =>

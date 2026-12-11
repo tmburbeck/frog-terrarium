@@ -117,9 +117,9 @@ namespace FrogTerrarium.Game
                                   : g.Kind == GoalKind.HealthFor || g.Kind == GoalKind.Survive ? TimeText(now) + " / " + TimeText(target)
                                   : Mathf.FloorToInt(now) + " / " + Mathf.RoundToInt(target);
                     var old = GUI.color;
-                    if (done) GUI.color = GameSettings.Good;
+                    if (done) TintText(GameSettings.Good);
                     GUILayout.Label((done ? "[done] " : "[  ] ") + g.Describe() + (done ? "" : "   (" + amount + ")"), _smallStyle);
-                    GUI.color = old;
+                    EndTint(old);
                 }
                 if (info.MaxEscapes >= 0) GUILayout.Label("Escapes: " + s.Escapes + " of " + info.MaxEscapes + " allowed", _smallStyle);
                 if (!string.IsNullOrEmpty(info.Hint)) GUILayout.Label("Tip: " + info.Hint, _smallStyle);

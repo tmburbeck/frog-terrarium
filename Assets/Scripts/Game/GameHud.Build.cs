@@ -55,6 +55,7 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Build", _headerStyle);
             GUILayout.FlexibleSpace();
             GUILayout.Label(world.Parts.Count + " / " + PartStore.MaxParts + " parts", _smallStyle);
+            if (HudSkin.CloseButton()) OpenBuildMenu(false);
             GUILayout.EndHorizontal();
             _buildScroll = GUILayout.BeginScrollView(_buildScroll);
 
@@ -119,10 +120,6 @@ namespace FrogTerrarium.Game
 
             GUILayout.EndScrollView();
             if (!string.IsNullOrEmpty(tools.LastAction)) GUILayout.Label(tools.LastAction, _smallStyle);
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) OpenBuildMenu(false);
-            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 
@@ -504,7 +501,7 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
-            GUILayout.Label(info.Name, _headerStyle);
+            if (TitleRow(info.Name)) { _partMessage = ""; tools.SelectedPartId = 0; }
             GUILayout.Label(info.Description + Effects(info), _smallStyle);
             var below = world.Parts.Find(p.OnPartId);
             int onTop = world.Parts.StackFrom(p.Id).Count - 1;
@@ -557,10 +554,6 @@ namespace FrogTerrarium.Game
             }
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Delete", GUILayout.Width(60f))) { _partMessage = ""; tools.RemovePart(p.Id); }
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) { _partMessage = ""; tools.SelectedPartId = 0; }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }

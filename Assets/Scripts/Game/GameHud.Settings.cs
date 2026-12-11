@@ -1,3 +1,4 @@
+using FrogTerrarium.Simulation;
 using UnityEngine;
 
 namespace FrogTerrarium.Game
@@ -18,6 +19,9 @@ namespace FrogTerrarium.Game
 
         /// <summary>The menu size being dragged: it only takes effect when the slider is let go, so the window does not move under the mouse.</summary>
         private float _uiScaleDraft = -1f;
+
+        private static readonly string[] MenuStyleNames =
+            { UiPalette.NameOf(UiTheme.MossGlass), UiPalette.NameOf(UiTheme.FieldJournal), UiPalette.NameOf(UiTheme.LabConsole) };
 
         public void OpenSettings(bool open)
         {
@@ -65,7 +69,7 @@ namespace FrogTerrarium.Game
             float ph = Mathf.Min(640f, h - 110f - BelowTopBar);
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
-            GUILayout.Label("Settings", _headerStyle);
+            if (TitleRow("Settings")) OpenSettings(false);
             GUILayout.BeginHorizontal();
 
             // Left: how the game looks and how the camera moves.
@@ -73,6 +77,9 @@ namespace FrogTerrarium.Game
             _settingsScroll = GUILayout.BeginScrollView(_settingsScroll, GUILayout.Width(384f));
             GUILayout.BeginVertical(GUILayout.Width(360f));
             GUILayout.Label("Display and accessibility", _labelStyle);
+            GUILayout.Label("Menu style", _smallStyle);
+            GameSettings.MenuStyle = (UiTheme)GUILayout.Toolbar((int)GameSettings.MenuStyle, MenuStyleNames);
+            GUILayout.Space(4f);
             if (_uiScaleDraft < 0f) _uiScaleDraft = GameSettings.UiScale;
             _uiScaleDraft = SettingSlider("Menu and text size", _uiScaleDraft, GameSettings.MinUiScale, GameSettings.MaxUiScale, 0.05f);
             if (GUIUtility.hotControl == 0 && !Mathf.Approximately(_uiScaleDraft, GameSettings.UiScale)) GameSettings.UiScale = _uiScaleDraft;
@@ -192,7 +199,6 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             GUILayout.Label("Settings are kept on this computer, not in your saves.   Version " + Application.version, _smallStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(70f))) OpenSettings(false);
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }

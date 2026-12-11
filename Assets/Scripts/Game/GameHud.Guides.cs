@@ -194,9 +194,9 @@ namespace FrogTerrarium.Game
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 8f, r.width - 24f, r.height - 14f));
             GUILayout.BeginHorizontal();
             var c = GUI.color;
-            GUI.color = GameSettings.Info;
+            TintText(GameSettings.Info);
             GUILayout.Label(who + ": " + g.Title, _labelStyle);
-            GUI.color = c;
+            EndTint(c);
             GUILayout.FlexibleSpace();
             GUILayout.Label((ActiveGuideStep + 1) + "/" + g.Steps.Length, _smallStyle);
             GUILayout.EndHorizontal();
@@ -225,7 +225,7 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             GUILayout.Label("Tips", _headerStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) OpenHelp(false);
+            if (HudSkin.CloseButton()) OpenHelp(false);
             GUILayout.EndHorizontal();
             GUILayout.Label("Click one to see it again.", _smallStyle);
             LoadGuides();

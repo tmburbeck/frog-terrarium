@@ -109,9 +109,9 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(60f, BelowTopBar), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 6f, r.width - 20f, r.height - 12f));
             var old = GUI.color;
-            GUI.color = GameSettings.Warn;
+            TintText(GameSettings.Warn);
             GUILayout.Label("Something went wrong, but the game is still running. A crash report was saved.", _labelStyle);
-            GUI.color = old;
+            EndTint(old);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Sharing it helps fix the problem.", _smallStyle);
             GUILayout.FlexibleSpace();
@@ -172,9 +172,9 @@ namespace FrogTerrarium.Game
             GUILayout.Label(string.Format("Tutorial, step {0} of {1}", t.Step + 1, Simulation.Tutorial.Steps.Length), _smallStyle);
             GUILayout.Label(title, _headerStyle);
             var old = GUI.color;
-            if (t.ShowingPraise) GUI.color = GameSettings.Good;
+            if (t.ShowingPraise) TintText(GameSettings.Good);
             GUILayout.Label(body, bodyStyle);
-            GUI.color = old;
+            EndTint(old);
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Skip tutorial", GUILayout.Width(100f)))

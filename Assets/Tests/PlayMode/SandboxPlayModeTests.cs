@@ -777,7 +777,7 @@ namespace FrogTerrarium.Tests
         public IEnumerator SettingsWindow_OpensAndEveryOptionDraws()
         {
             // Keep the player's own settings: these tests use the same place on this computer.
-            string[] keys = { "Keys", "UiScale", "OrbitSpeed", "ZoomSpeed", "PanSpeed", "InvertY", "ColourBlind", "HighContrast", "Volume", "Ambience", "ShareStats" };
+            string[] keys = { "Keys", "UiScale", "OrbitSpeed", "ZoomSpeed", "PanSpeed", "InvertY", "ColourBlind", "HighContrast", "Volume", "Ambience", "ShareStats", "MenuStyle" };
             bool IsFloat(int k) => (k >= 1 && k <= 4) || k == 8 || k == 9;
             var before = new string[keys.Length];
             for (int k = 0; k < keys.Length; k++)
@@ -797,6 +797,7 @@ namespace FrogTerrarium.Tests
                 GameSettings.HighContrast = true;
                 GameSettings.UiScale = 1.5f;
                 GameSettings.InvertY = true;
+                GameSettings.MenuStyle = UiTheme.LabConsole;
                 boot.Hud.terrainView.mode = TerrainViewMode.Temperature;
                 for (int i = 0; i < 10; i++) yield return null;
                 Assert.IsTrue(boot.Hud.ShowSettings);
@@ -804,6 +805,7 @@ namespace FrogTerrarium.Tests
                 GameSettings.Reload();
                 Assert.IsTrue(GameSettings.ColourBlind, "settings are remembered");
                 Assert.AreEqual(1.5f, GameSettings.UiScale, 0.001f);
+                Assert.AreEqual(UiTheme.LabConsole, GameSettings.MenuStyle, "the menu style is remembered");
                 Assert.AreNotEqual(GameSettings.Good, GameSettings.Bad);
                 for (int i = 0; i < 5; i++) yield return null;
                 Assert.Greater(boot.Runner.Sim.World.Agents.Count, 0);

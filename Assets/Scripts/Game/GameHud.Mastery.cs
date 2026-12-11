@@ -56,7 +56,7 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             GUILayout.Label("Tank build: " + build.Badge, _headerStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(70f))) ShowMastery = false;
+            if (HudSkin.CloseButton()) ShowMastery = false;
             GUILayout.EndHorizontal();
 
             // Level and points.

@@ -64,9 +64,9 @@ namespace FrogTerrarium.Game
             if (eco.Enabled)
             {
                 var old = GUI.color;
-                if (eco.Money < 0) GUI.color = GameSettings.Bad;
+                if (eco.Money < 0) TintText(GameSettings.Bad);
                 GUILayout.Label(Economy.Format(eco.Money), _headerStyle, GUILayout.Width(90f));
-                GUI.color = old;
+                EndTint(old);
                 GUILayout.Label(string.Format("Reputation {0:0}   {1:0.0} visitors/min   costs {2}/min   {3} research pts",
                     eco.Reputation, eco.VisitorsPerMinute, Economy.Format(eco.CostPerMinute), eco.ResearchPoints), _smallStyle, GUILayout.Width(380f));
             }
@@ -120,7 +120,7 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
             AnchorRect("panel:money", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            GUILayout.Label("Money", _headerStyle);
+            if (TitleRow("Money")) ShowMoney = false;
 
             bool storyRunning = world.Story != null && world.Story.Active;
             GUI.enabled = !world.InScenario && !storyRunning; // a scenario or the story decides whether money counts
@@ -189,10 +189,6 @@ namespace FrogTerrarium.Game
             }
             GUILayout.EndScrollView();
             if (!string.IsNullOrEmpty(tools.LastAction) && Time.unscaledTime - tools.LastActionTime < 8f) GUILayout.Label(tools.LastAction, _smallStyle);
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) ShowMoney = false;
-            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 

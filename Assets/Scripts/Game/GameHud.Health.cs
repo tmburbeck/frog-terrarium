@@ -68,10 +68,10 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Tank health", _headerStyle);
             GUILayout.FlexibleSpace();
             var old = GUI.color;
-            if (r0.Frogs > 0) GUI.color = ScoreColour(r0.Score);
+            if (r0.Frogs > 0) TintText(ScoreColour(r0.Score));
             GUILayout.Label(r0.Frogs > 0 ? r0.Score + " / 100: " + r0.Word : r0.Word, _headerStyle);
-            GUI.color = old;
-            if (GUILayout.Button("Close", GUILayout.Width(56f))) ShowHealth = false;
+            EndTint(old);
+            if (HudSkin.CloseButton()) ShowHealth = false;
             GUILayout.EndHorizontal();
             _healthScroll = GUILayout.BeginScrollView(_healthScroll);
 
@@ -99,10 +99,10 @@ namespace FrogTerrarium.Game
                 foreach (var s in r0.Species)
                 {
                     old = GUI.color;
-                    if (s.Unhappy > 0) GUI.color = GameSettings.Warn;
+                    if (s.Unhappy > 0) TintText(GameSettings.Warn);
                     GUILayout.Label(string.Format("{0} × {1}: comfort {2:0}%{3}", s.Name, s.Count, s.Comfort * 100f,
                         s.Unhappy > 0 ? ", " + s.Unhappy + " uncomfortable" : ""), _smallStyle);
-                    GUI.color = old;
+                    EndTint(old);
                     GUILayout.Label(string.Format("   Like {0:0}–{1:0} °C and {2:0}–{3:0}%. Sitting in {4:0}–{5:0} °C and {6:0}–{7:0}%.",
                         s.LikesMinTemperature, s.LikesMaxTemperature, s.LikesMinHumidity, s.LikesMaxHumidity,
                         s.MinTemperature, s.MaxTemperature, s.MinHumidity, s.MaxHumidity), _smallStyle);
@@ -164,10 +164,10 @@ namespace FrogTerrarium.Game
                     if (!header) { GUILayout.Label(CategoryName(c), _smallStyle); header = true; }
                     GUILayout.BeginHorizontal();
                     var old = GUI.color;
-                    GUI.color = AlertColour(al.Level);
+                    TintText(AlertColour(al.Level));
                     GUILayout.BeginVertical();
                     GUILayout.Label("  " + al.Text, _smallStyle);
-                    GUI.color = old;
+                    EndTint(old);
                     if (!string.IsNullOrEmpty(al.Fix)) GUILayout.Label("  " + al.Fix, _smallStyle);
                     GUILayout.EndVertical();
                     GUILayout.FlexibleSpace();
