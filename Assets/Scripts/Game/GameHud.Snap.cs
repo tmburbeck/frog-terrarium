@@ -19,8 +19,8 @@ namespace FrogTerrarium.Game
 
         private PhotoJournal _journal;
         private readonly List<PhotoSubject> _subjects = new List<PhotoSubject>();
-        private PhotoResult _preview;
-        private float _previewAt = -1f, _flashAt = -10f;
+        private PhotoResult _snapPreview;
+        private float _snapPreviewAt = -1f, _flashAt = -10f;
         private GUIStyle _snapCaption;
         private int _snapStylesVersion = -1;
 
@@ -58,8 +58,8 @@ namespace FrogTerrarium.Game
         public void OpenSnapMode(bool open)
         {
             SnapMode = open;
-            _preview = null;
-            _previewAt = -1f;
+            _snapPreview = null;
+            _snapPreviewAt = -1f;
             if (open)
             {
                 ShowGameMenu = false;
@@ -134,10 +134,10 @@ namespace FrogTerrarium.Game
             else if (GUIUtility.keyboardControl == 0 && GameSettings.IsKeyEvent(e, GameAction.Photo)) { TakePhoto(); e.Use(); }
 
             float now = Time.unscaledTime;
-            if (e.type == EventType.Layout && now - _previewAt > PreviewEvery)
+            if (e.type == EventType.Layout && now - _snapPreviewAt > PreviewEvery)
             {
-                _previewAt = now;
-                _preview = PhotoJudge.Judge(FindSubjects(world));
+                _snapPreviewAt = now;
+                _snapPreview = PhotoJudge.Judge(FindSubjects(world));
             }
             if (e.type != EventType.Repaint) return;
 
@@ -165,9 +165,9 @@ namespace FrogTerrarium.Game
             GUI.DrawTexture(new Rect(cx - 1f, cy - r, 2f, r * 2f), Texture2D.whiteTexture);
 
             // A box round the star of the shot.
-            if (_preview != null && _preview.Main >= 0 && _preview.Main < _subjects.Count)
+            if (_snapPreview != null && _snapPreview.Main >= 0 && _snapPreview.Main < _subjects.Count)
             {
-                var s = _subjects[_preview.Main];
+                var s = _subjects[_snapPreview.Main];
                 float bh = Mathf.Max(28f, s.Size * h * 1.3f), bw = bh * 1.2f;
                 float bx = s.X * w - bw * 0.5f, by = (1f - s.Y) * h - bh * 0.6f;
                 GUI.color = new Color(1f, 0.9f, 0.5f, 0.9f);
@@ -179,7 +179,7 @@ namespace FrogTerrarium.Game
 
             // Bottom: the stars it would get, what's in the shot, and how to snap or leave.
             GUI.color = old;
-            int stars = _preview != null ? _preview.Stars : 0;
+            int stars = _snapPreview != null ? _snapPreview.Stars : 0;
             float starSize = 30f, sy0 = frame.yMax - 96f;
             for (int k = 0; k < 3; k++)
             {
@@ -187,7 +187,7 @@ namespace FrogTerrarium.Game
                 GUI.DrawTexture(new Rect(cx - 1.5f * starSize - 6f + k * (starSize + 6f), sy0, starSize, starSize), Icon(UiIcon.Star));
             }
             GUI.color = old;
-            string caption = _preview == null || _preview.Main < 0 ? "No frog in the shot yet. Get closer!" : _preview.Caption;
+            string caption = _snapPreview == null || _snapPreview.Main < 0 ? "No frog in the shot yet. Get closer!" : _snapPreview.Caption;
             DrawShadowed(new Rect(cx - 300f, sy0 + 34f, 600f, 26f), caption, _snapCaption);
             DrawShadowed(new Rect(cx - 300f, sy0 + 60f, 600f, 22f),
                 "Click or press " + GameSettings.KeyFor(GameAction.Photo) + " to snap.   Right mouse turns the camera.   Esc to put the camera away.", _smallStyle, true);
