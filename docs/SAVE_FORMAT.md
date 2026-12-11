@@ -257,7 +257,7 @@ damaged. Their unlocks are bits in the tables bought, as before. Map files need 
 table byte (format 4 on) is checked against `TankLooks.Tables`, so an older game refuses it.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
-map files) may also be 3 (grand, 44 × 24) or 4 (wall-length, 64 × 28). This needed no new version:
+map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
 the tank's own half-sizes were always saved, so an older game that doesn't know these sizes still
 loads the right tank and only names its map size "standard".
 

@@ -311,6 +311,9 @@ namespace FrogTerrarium.Game
             var cam = Camera.main;
             var orbit = cam != null ? cam.GetComponent<OrbitCamera>() : null;
             if (orbit == null) return;
+            // Zoom out far enough to see the whole of a big tank (the room tank is 80 units long).
+            if (runner != null && runner.Sim != null)
+                orbit.maxDistance = Mathf.Max(60f, runner.Sim.World.HalfSizeX * 1.75f);
             _focus.focusDistance.value = Mathf.Max(0.1f, orbit.distance);
             _focus.aperture.value = ApertureFor(orbit.distance);
         }
