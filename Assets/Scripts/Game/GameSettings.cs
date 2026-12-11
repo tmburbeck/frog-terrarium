@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using FrogTerrarium.Simulation;
 using UnityEngine;
 
 namespace FrogTerrarium.Game
@@ -264,7 +265,9 @@ namespace FrogTerrarium.Game
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f;
         private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true;
-        private static int _tankNight;
+        private static int _tankNight, _menuStyle = (int)DefaultMenuStyle;
+        /// <summary>The menu look a new player gets: the cosy paper and wood one Tim picked.</summary>
+        public const UiTheme DefaultMenuStyle = UiTheme.FieldJournal;
 
         public const float MinUiScale = 0.75f, MaxUiScale = 2f;
         public const float MinSpeed = 0.25f, MaxSpeed = 3f;
@@ -286,6 +289,9 @@ namespace FrogTerrarium.Game
         public static bool ColourBlind { get { Load(); return _colourBlind; } set => _colourBlind = value; }
         /// <summary>Solid dark menus with bright text, easier to read over a busy tank.</summary>
         public static bool HighContrast { get { Load(); return _highContrast; } set => _highContrast = value; }
+
+        /// <summary>The look of the menus (see <see cref="UiTheme"/>): field journal (normal), moss glass or lab console.</summary>
+        public static UiTheme MenuStyle { get { Load(); return (UiTheme)_menuStyle; } set => _menuStyle = Math.Max(0, Math.Min(UiPalette.Count - 1, (int)value)); }
 
         /// <summary>The camera keeps what it looks at sharp and blurs things nearer or further away, like a close-up photo.</summary>
         public static bool DepthOfField { get { Load(); return _depthOfField; } set => _depthOfField = value; }
@@ -322,6 +328,7 @@ namespace FrogTerrarium.Game
             _invertY = PlayerPrefs.GetInt(Prefix + "InvertY", 0) != 0;
             _colourBlind = PlayerPrefs.GetInt(Prefix + "ColourBlind", 0) != 0;
             _highContrast = PlayerPrefs.GetInt(Prefix + "HighContrast", 0) != 0;
+            _menuStyle = Math.Max(0, Math.Min(UiPalette.Count - 1, PlayerPrefs.GetInt(Prefix + "MenuStyle", (int)DefaultMenuStyle)));
             _depthOfField = PlayerPrefs.GetInt(Prefix + "DepthOfField", 1) != 0;
             _tips = PlayerPrefs.GetInt(Prefix + "Tips", 1) != 0;
             _decorations = PlayerPrefs.GetInt(Prefix + "Decorations", 1) != 0;
@@ -344,6 +351,7 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetInt(Prefix + "InvertY", _invertY ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "ColourBlind", _colourBlind ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "HighContrast", _highContrast ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "MenuStyle", _menuStyle);
             PlayerPrefs.SetInt(Prefix + "DepthOfField", _depthOfField ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "Tips", _tips ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "Decorations", _decorations ? 1 : 0);
@@ -365,6 +373,7 @@ namespace FrogTerrarium.Game
             _tips = true;
             _decorations = _nightDims = true;
             _tankNight = 0;
+            _menuStyle = (int)DefaultMenuStyle;
             _volume = DefaultVolume;
             _ambience = DefaultAmbience;
         }

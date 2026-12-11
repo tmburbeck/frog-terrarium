@@ -39,7 +39,7 @@ namespace FrogTerrarium.Game
             float ph = Mathf.Min(680f, h - 140f);
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
-            GUILayout.Label("Files", _headerStyle);
+            if (TitleRow("Files")) ShowFiles = false;
             GUILayout.Label("Share maps, species and blueprints as small text files. Send one to a friend, or paste theirs here.", _smallStyle);
 
             GUILayout.BeginHorizontal();
@@ -121,7 +121,6 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             GUILayout.Label("Folder: " + SharedFiles.Folder, _smallStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(70f))) ShowFiles = false;
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }

@@ -113,7 +113,7 @@ namespace FrogTerrarium.Game
                 OpenAlbum(false);
                 TakePhoto();
             }
-            if (GUILayout.Button("Close", GUILayout.Width(70f))) OpenAlbum(false);
+            if (HudSkin.CloseButton()) OpenAlbum(false);
             GUILayout.EndHorizontal();
             if (!ShowAlbum) { GUILayout.EndArea(); return; }
             _albumTab = GUILayout.Toolbar(_albumTab, new[] { "Photos", "Collection", "Star frogs" });

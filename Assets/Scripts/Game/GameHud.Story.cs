@@ -100,9 +100,9 @@ namespace FrogTerrarium.Game
             if (speaker.Length > 0)
             {
                 var old = GUI.color;
-                GUI.color = GameSettings.Info;
+                TintText(GameSettings.Info);
                 GUILayout.Label(speaker, _labelStyle);
-                GUI.color = old;
+                EndTint(old);
             }
             GUILayout.Label(text, _smallStyle);
             GUILayout.Space(4f);
@@ -110,9 +110,9 @@ namespace FrogTerrarium.Game
             {
                 bool done = Story.Done(world, g);
                 var old = GUI.color;
-                if (done) GUI.color = GameSettings.Good;
+                if (done) TintText(GameSettings.Good);
                 GUILayout.Label((done ? "✓ " : "○ ") + Story.Describe(world, g), _smallStyle);
-                GUI.color = old;
+                EndTint(old);
             }
             if (beat.Hint.Length > 0) GUILayout.Label("Tip: " + beat.Hint, _smallStyle);
             if (beat.Choice != null)
@@ -154,9 +154,9 @@ namespace FrogTerrarium.Game
             if (first && beat.Speaker.Length > 0)
             {
                 var old = GUI.color;
-                GUI.color = GameSettings.Info;
+                TintText(GameSettings.Info);
                 GUILayout.Label(beat.Speaker, _labelStyle);
-                GUI.color = old;
+                EndTint(old);
             }
             GUILayout.Label(text, _labelStyle);
             GUILayout.FlexibleSpace();

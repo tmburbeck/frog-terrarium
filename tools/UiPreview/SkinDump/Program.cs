@@ -1,0 +1,60 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using FrogTerrarium.Simulation;
+
+// Writes every menu picture for each style (and high contrast) as raw RGBA bytes plus a JSON line
+// with its size, nine-slice edges and colours, mirroring what Game/HudSkin.cs builds in Unity.
+public static class Program
+{
+    public static void Main(string[] args)
+    {
+        string dir = args.Length > 0 ? args[0] : "uiprev";
+        Directory.CreateDirectory(dir);
+        var index = new StringBuilder();
+        for (int t = 0; t < UiPalette.Count; t++)
+        foreach (bool hc in new[] { false, true })
+        {
+            var p = UiPalette.For((UiTheme)t, hc);
+            string key = t + (hc ? "hc" : "");
+            bool lip = p.ButtonLipHeight > 0f;
+            Write(dir, index, key, "panel", UiShapes.Box(UiShapes.PanelLook(p)));
+            Write(dir, index, key, "button", UiShapes.Box(UiShapes.ButtonLook(p, p.Button, p.ButtonBottom, p.ButtonEdge, lip)));
+            Write(dir, index, key, "buttonHover", UiShapes.Box(UiShapes.ButtonLook(p, p.ButtonHover, p.ButtonHover, p.ButtonEdge, lip)));
+            Write(dir, index, key, "buttonOn", UiShapes.Box(UiShapes.ButtonLook(p, p.OnTop, p.OnBottom, p.OnEdge, lip)));
+            Write(dir, index, key, "buttonOnHover", UiShapes.Box(UiShapes.ButtonLook(p, p.OnHover, p.OnBottom, p.OnEdge, lip)));
+            Write(dir, index, key, "field", UiShapes.Box(new BoxLook { Top = p.Field, Bottom = p.Field, Edge = p.FieldEdge, Radius = Math.Max(3f, p.ButtonRadius - 2f), EdgeWidth = 1f }));
+            Write(dir, index, key, "checkOff", UiShapes.Box(new BoxLook { Top = p.Field, Bottom = p.Field, Edge = p.FieldEdge, Radius = Math.Max(3f, p.ButtonRadius - 3f), EdgeWidth = 1.2f }));
+            Write(dir, index, key, "checkOn", UiShapes.Box(new BoxLook { Top = p.OnTop, Bottom = p.OnBottom, Edge = p.OnEdge, Radius = Math.Max(3f, p.ButtonRadius - 3f), EdgeWidth = 1.2f }));
+            Write(dir, index, key, "tick", UiShapes.Tick(18, p.OnText));
+            Write(dir, index, key, "track", UiShapes.Track(18, 6f, p.Track, p.FieldEdge.WithAlpha(p.FieldEdge.A * 0.6f)));
+            Write(dir, index, key, "knob", UiShapes.Knob(18, p.Knob, p.OnEdge.WithAlpha(0.9f), new Rgba(0f, 0f, 0f, 0.45f)));
+            Write(dir, index, key, "cross", UiShapes.Cross(22, p.Text, 2.2f));
+            Write(dir, index, key, "scrollTrack", UiShapes.Box(new BoxLook { Top = p.Track, Bottom = p.Track, Radius = 5f }));
+            Write(dir, index, key, "scrollThumb", UiShapes.Box(new BoxLook { Top = p.Knob.WithAlpha(0.55f), Bottom = p.Knob.WithAlpha(0.45f), Radius = 4f }));
+            Write(dir, index, key, "pill", UiShapes.Box(new BoxLook { Top = new Rgba(1f, 1f, 1f), Bottom = new Rgba(0.86f, 0.86f, 0.86f), Radius = 5f }));
+            index.Append("{\"key\":\"").Append(key).Append("\",\"palette\":{")
+                 .Append("\"name\":\"").Append(p.Name).Append("\",")
+                 .Append(C("text", p.Text)).Append(',').Append(C("muted", p.Muted)).Append(',').Append(C("title", p.Title)).Append(',')
+                 .Append(C("money", p.Money)).Append(',').Append(C("onText", p.OnText)).Append(',').Append(C("track", p.Track)).Append(',')
+                 .Append(C("separator", p.Separator)).Append(',')
+                 .Append("\"roundTitles\":").Append(p.RoundTitles ? "true" : "false").Append(',')
+                 .Append("\"lip\":").Append(F(p.ButtonLipHeight)).Append("}}\n");
+        }
+        File.WriteAllText(Path.Combine(dir, "index.jsonl"), index.ToString());
+    }
+
+    private static string F(float v) => v.ToString("0.####", CultureInfo.InvariantCulture);
+    private static string C(string name, Rgba c) => "\"" + name + "\":[" + F(c.R) + "," + F(c.G) + "," + F(c.B) + "," + F(c.A) + "]";
+
+    private static void Write(string dir, StringBuilder index, string key, string name, UiImage img)
+    {
+        var bytes = new byte[img.Width * img.Height * 4];
+        for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)Math.Round(Math.Clamp(img.Pixels[i], 0f, 1f) * 255f);
+        File.WriteAllBytes(Path.Combine(dir, key + "_" + name + ".rgba"), bytes);
+        index.Append("{\"key\":\"").Append(key).Append("\",\"name\":\"").Append(name).Append("\",\"w\":").Append(img.Width).Append(",\"h\":").Append(img.Height)
+             .Append(",\"border\":[").Append(img.Left).Append(',').Append(img.Right).Append(',').Append(img.Top).Append(',').Append(img.Bottom).Append(']')
+             .Append(",\"out\":[").Append(img.OutLeft).Append(',').Append(img.OutRight).Append(',').Append(img.OutTop).Append(',').Append(img.OutBottom).Append("]}\n");
+    }
+}

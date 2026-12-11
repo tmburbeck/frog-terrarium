@@ -50,6 +50,7 @@ namespace FrogTerrarium.Game
         private float _eyeY;
         private float _lastHop = -1f;
         private GUIStyle _small, _slot;
+        private int _stylesVersion = -1;
 
         private void Awake() { Instance = this; }
         private void OnDestroy() { if (Instance == this) Instance = null; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
@@ -194,6 +195,7 @@ namespace FrogTerrarium.Game
         private void OnGUI()
         {
             if (!_active || tools == null) return;
+            HudSkin.Apply();
             EnsureStyles();
             float scale = Mathf.Max(1f, Screen.height / 1080f) * GameSettings.UiScale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
@@ -240,7 +242,8 @@ namespace FrogTerrarium.Game
 
         private void EnsureStyles()
         {
-            if (_small != null) return;
+            if (_small != null && _stylesVersion == HudSkin.Version) return;
+            _stylesVersion = HudSkin.Version;
             _small = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 13 };
             _small.normal.textColor = Color.white;
             _slot = new GUIStyle(GUI.skin.button) { fontSize = 12, wordWrap = true };

@@ -40,9 +40,9 @@ namespace FrogTerrarium.Game
             {
                 GUILayout.BeginHorizontal(GUILayout.Height(rowH - 4f));
                 var old = GUI.color;
-                if (!hl.Watched) GUI.color = GameSettings.Info;
+                if (!hl.Watched) TintText(GameSettings.Info);
                 GUILayout.Label("● " + hl.Text, _smallStyle, GUILayout.Width(hw - 110f));
-                GUI.color = old;
+                EndTint(old);
                 if (GUILayout.Button("Watch", GUILayout.Width(56f))) WatchHighlight(world, hl);
                 if (GUILayout.Button("x", GUILayout.Width(24f))) m.Dismiss(hl.Id);
                 GUILayout.EndHorizontal();
@@ -103,9 +103,9 @@ namespace FrogTerrarium.Game
         private void DrawStarLine(World world, FrogRecord record)
         {
             var old = GUI.color;
-            GUI.color = GameSettings.Warn;
+            TintText(GameSettings.Warn);
             GUILayout.Label("★ " + MomentBoard.StarName(record), _labelStyle);
-            GUI.color = old;
+            EndTint(old);
             GUILayout.Label("This frog " + record.Log + ".", _smallStyle);
             var m = world.Moments;
             bool fav = m.Favourite == record.Id;

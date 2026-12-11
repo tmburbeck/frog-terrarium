@@ -43,7 +43,7 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
             AnchorRect("panel:requests", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            GUILayout.Label("Requests", _headerStyle);
+            if (TitleRow("Requests")) ShowRequests = false;
             if (!world.Economy.Enabled)
             {
                 GUILayout.Label("Requests come in money mode: small jobs from regulars, visitors and buyers that pay a bonus.", _smallStyle);
@@ -61,9 +61,9 @@ namespace FrogTerrarium.Game
                     float left = (float)Math.Max(0.0, live.Deadline - world.SimTime);
                     GUILayout.Label("Visitor wish", _labelStyle);
                     var old = GUI.color;
-                    GUI.color = GameSettings.Warn;
+                    TintText(GameSettings.Warn);
                     GUILayout.Label(live.Giver + " " + live.Describe() + "!", _labelStyle);
-                    GUI.color = old;
+                    EndTint(old);
                     GUILayout.Label(string.Format("{0}:{1:00} left. Pays {2}.", (int)(left / 60f), (int)(left % 60f), live.RewardText()), _smallStyle);
                     GUILayout.Space(6f);
                 }
@@ -87,10 +87,6 @@ namespace FrogTerrarium.Game
                 GUILayout.Label(board.RerollUsedToday ? "Today's free swap is used." : "You can swap one request a day for free.", _smallStyle);
             }
             if (_requestsMessage.Length > 0) GUILayout.Label(_requestsMessage, _smallStyle);
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(60f))) ShowRequests = false;
-            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 
