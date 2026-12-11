@@ -16,7 +16,7 @@ namespace FrogTerrarium.Game
         /// <summary>The bar's width when it is folded into two rows on a narrow screen.</summary>
         private const float FoldedBarWidth = 690f;
         // Panel widths, shared so the top bar and the alerts can keep out of their way.
-        private const float DeviceInspectorWidth = 320f, FrogInspectorWidth = 320f, PartInspectorWidth = 380f;
+        private const float DeviceInspectorWidth = 320f, FrogInspectorWidth = 340f, PartInspectorWidth = 380f;
         /// <summary>The widest menu on the left (Health and Requests).</summary>
         private const float LeftMenuWidth = 460f;
         /// <summary>Room kept beside the one-row bar for the widest panel at the top right (the part inspector).</summary>

@@ -44,6 +44,31 @@ public static class Program
         }
         foreach (UiIcon icon in Enum.GetValues(typeof(UiIcon)))
             Write(dir, index, "icon", icon.ToString(), UiIcons.Draw(icon, 56));
+        // Frog card portraits: every species, then a few mutations, stages and closed eyes.
+        for (int k = 0; k < SpeciesCatalog.Frogs.Length; k++)
+        {
+            var g = new Genome();
+            Write(dir, index, "portrait", k.ToString(), FrogPortrait.Draw(FrogSkin.For(SpeciesCatalog.Frogs[k], g, 7 + k, false),
+                new PortraitPose { Stage = LifeStage.Adult }, 128));
+        }
+        var sp0 = SpeciesCatalog.Frogs[0];
+        void Extra(string name, int id, LifeStage stage, bool shut, params Mutation[] muts)
+        {
+            ushort m = 0;
+            foreach (var mu in muts) m |= (ushort)(1 << (int)mu);
+            var look = stage == LifeStage.Tadpole || stage == LifeStage.Egg ? FrogSkin.Tadpole(id) : FrogSkin.For(sp0, new Genome(), id, false);
+            if (Array.IndexOf(muts, Mutation.Albino) >= 0) { look.Back = new Rgb(0.96f, 0.92f, 0.86f); look.Iris = new Rgb(0.95f, 0.35f, 0.4f); }
+            if (Array.IndexOf(muts, Mutation.Blue) >= 0) look.Back = new Rgb(0.27f, 0.56f, 0.92f);
+            Write(dir, index, "portrait", name, FrogPortrait.Draw(look, new PortraitPose { Stage = stage, EyesShut = shut, Mutations = m }, 128));
+        }
+        Extra("teeth", 3, LifeStage.Adult, false, Mutation.Teeth, Mutation.Claws);
+        Extra("giant", 4, LifeStage.Adult, false, Mutation.GiantEyes, Mutation.LongLegs);
+        Extra("albino", 5, LifeStage.Adult, false, Mutation.Albino);
+        Extra("blue", 6, LifeStage.Adult, false, Mutation.Blue, Mutation.StubbyLegs);
+        Extra("sleep", 7, LifeStage.Adult, true);
+        Extra("froglet", 8, LifeStage.Froglet, false);
+        Extra("tadpole", 9, LifeStage.Tadpole, false);
+        Extra("eggs", 10, LifeStage.Egg, false);
         File.WriteAllText(Path.Combine(dir, "index.jsonl"), index.ToString());
     }
 

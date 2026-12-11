@@ -13,6 +13,7 @@ namespace FrogTerrarium.Simulation
         Pause, Coin, Star, Visitors, Research, Album, Requests, Mastery,
         Settings, Files, NewGame, Stats, SpeedTest,
         Warning, Critical, Info, Done,
+        Sleep, Stress, Play,
     }
 
     /// <summary>
@@ -234,6 +235,24 @@ namespace FrogTerrarium.Simulation
                     c.Shape(Leaf).Circle(0.5f, 0.5f, 0.4f);
                     c.Shape(White, false).Line(0.3f, 0.52f, 0.44f, 0.66f, 0.06f).Line(0.44f, 0.66f, 0.72f, 0.36f, 0.06f);
                     break;
+                case UiIcon.Sleep:
+                    // A crescent moon (a full moon with a bite taken out by the sky) and a small "z".
+                    c.Shape(Gold).Circle(0.44f, 0.56f, 0.32f);
+                    c.Shape(Paper, false).Circle(0.62f, 0.44f, 0.26f);
+                    c.Shape(Blue, false).Line(0.66f, 0.14f, 0.86f, 0.14f, 0.035f).Line(0.86f, 0.14f, 0.66f, 0.34f, 0.035f).Line(0.66f, 0.34f, 0.86f, 0.34f, 0.035f);
+                    break;
+                case UiIcon.Stress:
+                    // A jagged lightning bolt.
+                    c.Shape(Amber).Poly(0.58f, 0.06f, 0.24f, 0.54f, 0.46f, 0.54f, 0.36f, 0.94f, 0.78f, 0.4f, 0.54f, 0.4f, 0.66f, 0.06f);
+                    break;
+                case UiIcon.Play:
+                    // A beach ball.
+                    c.Shape(White).Circle(0.5f, 0.5f, 0.38f);
+                    c.Shape(Red, false).Poly(0.5f, 0.5f, 0.5f, 0.12f, 0.2f, 0.28f);
+                    c.Shape(Blue, false).Poly(0.5f, 0.5f, 0.86f, 0.62f, 0.62f, 0.86f);
+                    c.Shape(Gold, false).Poly(0.5f, 0.5f, 0.14f, 0.64f, 0.34f, 0.86f);
+                    c.Shape(Ink, false).Circle(0.5f, 0.5f, 0.05f);
+                    break;
                 case UiIcon.SpeedTest:
                     c.Shape(Stone).Box(0.42f, 0.06f, 0.58f, 0.18f, 0.02f);
                     c.Shape(Paper).Circle(0.5f, 0.56f, 0.36f);
@@ -259,7 +278,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>A list of shapes, painted in order; each is the union of its parts, filled and optionally inked round the edge.</summary>
-        private sealed class Canvas
+        internal sealed class Canvas
         {
             public bool MirrorX;
             private readonly List<Shape> _shapes = new List<Shape>();
@@ -271,10 +290,11 @@ namespace FrogTerrarium.Simulation
                 return s;
             }
 
-            public UiImage Render(int size)
+            /// <summary>Paints it <paramref name="size"/> pixels square; the ink edge is <paramref name="inkShare"/> of the size (at least 1.2 px).</summary>
+            public UiImage Render(int size, float inkShare = 0.05f)
             {
                 var img = new UiImage(size, size);
-                float ink = Math.Max(1.2f, size * 0.05f);
+                float ink = Math.Max(1.2f, size * inkShare);
                 for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
@@ -300,9 +320,9 @@ namespace FrogTerrarium.Simulation
             private static float Cover(float d) => d <= -0.5f ? 1f : d >= 0.5f ? 0f : 0.5f - d;
         }
 
-        private delegate float Sdf(float x, float y);
+        internal delegate float Sdf(float x, float y);
 
-        private sealed class Shape
+        internal sealed class Shape
         {
             public Rgba Fill;
             public bool Outline;

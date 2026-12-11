@@ -363,6 +363,84 @@ def feedback(p, W, H, bar_top):
         p.button(ax + aw - 16 - bw, ry + 8, bw, btn)
 
 
+CHIP_PLAIN, CHIP_GENE, CHIP_GOOD = (0.96, 0.93, 0.84), (1.0, 0.85, 0.55), (0.72, 0.9, 0.62)
+INK = (59, 40, 20, 255)
+
+
+def chip(p, x, y, text, c):
+    f = p.caption if False else ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 12)
+    w = f.getlength(text) + 16
+    p.nine("pill", x, y, w, 20, tint=col(c, 1))
+    p.text(x, y - 1, text, f, INK, centre_w=w, h=20)
+    return w + 4
+
+
+def need_row(p, x, y, w, icon, label, frac, bad):
+    p.icon(icon, x, y, 20)
+    p.text(x + 26, y + 1, label, p.body14)
+    good = 1 - frac if bad else frac
+    fill = (0.9, 0.35, 0.3) if good < 0.35 else (0.95, 0.75, 0.3) if good < 0.65 else (0.4, 0.75, 0.35)
+    p.bar(x + 100, y + 5, w - 100 - 50, frac, col(fill, 1))
+    p.text(x + w - 42, y + 3, "%d%%" % round(frac * 100), p.small, col(p.pal["muted"]))
+
+
+def frog_card(p, x0, y0, portrait, name="Pickles"):
+    pal = p.pal
+    w, h = 340, 462
+    p.nine("panel", x0, y0, w, h)
+    p.title(x0 + 12, y0 + 8, name)
+    p.cross(x0 + w - 34, y0 + 9)
+    y = y0 + 42
+    p.nine("pill", x0 + 10, y, 92, 92, tint=col(CHIP_PLAIN, 1))
+    im = p.pics[("portrait", portrait)]["img"].resize((88, 88), Image.LANCZOS)
+    p.c.alpha_composite(im, (x0 + 12, y + 2))
+    tx = x0 + 110
+    p.text(tx, y + 2, "Green tree frog (Ranoidea caerulea)", p.small, col(pal["muted"]))
+    p.text(tx, y + 20, "34 min old", p.small, col(pal["muted"]))
+    p.text(tx, y + 40, "Stalking a cricket", p.bold14)
+    y += 100
+    x = x0 + 10
+    for t, c in [("Female", CHIP_PLAIN), ("Adult", CHIP_PLAIN), ("Teeth", CHIP_GENE), ("Claws", CHIP_GENE), ("Territory", CHIP_GOOD)]:
+        x += chip(p, x, y, t, c)
+    y += 28
+    tw = (w - 20) / 3
+    for i, t in enumerate(["Needs", "Family", "Mind"]):
+        p.button(x0 + 10 + i * tw, y, tw - 2, t, on=(i == 0))
+    y += 32
+    for icon, label, frac, bad in [("Crickets", "Hunger", 0.62, True), ("Humidity", "Thirst", 0.2, True), ("Sleep", "Tiredness", 0.35, True),
+                                   ("Health", "Comfort", 0.82, False), ("Stress", "Stress", 0.12, True), ("Frogs", "Lonely", 0.4, True), ("Play", "Bored", 0.7, True)]:
+        need_row(p, x0 + 10, y, w - 20, icon, label, frac, bad)
+        y += 24
+    y += 4
+    p.text(x0 + 10, y, "Here: 24.0 °C, 80% humidity. Likes 20–30 °C, 60–90%.", p.small, col(pal["muted"]))
+    y = y0 + h - 40
+    p.toggle(x0 + 10, y + 3, "Follow", False)
+    p.button(x0 + w - 90, y, 80, "Rehome")
+
+
+def device_card(p, x0, y0):
+    pal = p.pal
+    w, h = 320, 262
+    p.nine("panel", x0, y0, w, h)
+    p.title(x0 + 12, y0 + 8, "Mister 2")
+    p.cross(x0 + w - 34, y0 + 9)
+    y = y0 + 42
+    p.icon("Mister", x0 + 10, y, 40)
+    chip(p, x0 + 58, y + 10, "Spraying", CHIP_GOOD)
+    y += 48
+    p.text(x0 + 10, y, "Mode", p.body14)
+    for i, t in enumerate(["Basic", "Sensor", "Smart"]):
+        p.button(x0 + 70 + i * 78, y - 2, 74, t, on=(i == 1))
+    y += 30
+    p.text(x0 + 10, y, "Keep air at", p.body14)
+    p.button(x0 + 110, y - 2, 28, "-")
+    p.text(x0 + 150, y, "80%", p.body14)
+    p.button(x0 + 210, y - 2, 28, "+")
+    y = y0 + h - 40
+    p.toggle(x0 + 10, y + 3, "On", True)
+    p.button(x0 + w - 90, y, 80, "Remove")
+
+
 def main():
     dump, bg_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(out, exist_ok=True)
@@ -381,6 +459,19 @@ def main():
         _, menu = hud(p, 1920, 1080)
         feedback(p, 1920, 1080, menu[1])
         canvas.convert("RGB").save(os.path.join(out, "feedback-" + name + ".png"))
+    for key, name in [("1", "field-journal"), ("0", "moss-glass")]:
+        canvas = bg.copy()
+        p = Painter(canvas, pics, pals[key], key)
+        _, menu = hud(p, 1920, 1080)
+        frog_card(p, 1920 - 340 - 12, 58, "teeth")
+        device_card(p, 1920 - 340 - 12 - 320 - 12, 58)
+        canvas.convert("RGB").save(os.path.join(out, "cards-" + name + ".png"))
+    # Portrait sheet.
+    names = [n for (k, n) in pics if k == "portrait"]
+    sheet = Image.new("RGBA", (7 * 136 + 8, ((len(names) + 6) // 7) * 136 + 8), (245, 236, 214, 255))
+    for i, n in enumerate(names):
+        sheet.alpha_composite(pics[("portrait", n)]["img"], (8 + (i % 7) * 136, 8 + (i // 7) * 136))
+    sheet.convert("RGB").save(os.path.join(out, "portraits.png"))
     # A narrow screen (or a big menu size): 1920x1080 at 200% is 960x540 in menu units.
     canvas = bg.resize((960, 540))
     p = Painter(canvas, pics, pals["1"], "1")
