@@ -172,8 +172,6 @@ namespace FrogTerrarium.Game
             RenderSettings.ambientIntensity = 1f;
             // What shiny things reflect: the same room, with the lamp as a bright soft patch.
             if (_room != null) Destroy(_room);
-            if (_tableMesh != null) Destroy(_tableMesh);
-            if (_tableMaterial != null) Destroy(_tableMaterial);
             _room = MakeRoomReflection(top, middle, bottom, -(Lamp.transform.rotation * Vector3.forward));
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = _room;
@@ -417,6 +415,8 @@ namespace FrogTerrarium.Game
         private void OnDestroy()
         {
             if (_room != null) Destroy(_room);
+            if (_tableMesh != null) Destroy(_tableMesh);
+            if (_tableMaterial != null) Destroy(_tableMaterial);
             if (Effects != null && Effects.sharedProfile != null) Destroy(Effects.sharedProfile);
         }
     }
