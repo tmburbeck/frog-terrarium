@@ -111,7 +111,8 @@ rustic log table, a modern white table or a stack of books, in any of five finis
 potted plant, coffee mug, cricket tub or spray bottle standing beside the tank if you like; bigger tanks get longer tables with more legs or doors. Below that, the **back
 wall** behind the glass (the style's own, any of the five stone and cork panels, or jungle roots,
 temple ruins, a mushroom cave or waterfall rock), how tall it is, whether it is in **deep relief**
-(bolder rock with big outcrops and hollows), and the **room** behind the tank. The **climbing wall**
+(bolder rock with big outcrops and hollows), and the **room** behind the tank: a living room, the frog shop, or a classroom, a science lab, a
+museum, a log cabin, a beach house or the Frog Fair tent. The **climbing wall**
 (a research in money mode) adds a wall ledge, a vine net and a wall planter to the parts list: they
 hang on the back wall, and frogs climb up to them by themselves to sit, clamber about or rest.
 

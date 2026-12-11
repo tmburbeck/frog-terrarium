@@ -156,6 +156,11 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(RoomKind.Shop, room.Kind, "money mode moves the tank into the frog shop");
             Assert.AreEqual(1f, sky.GetFloat("_Kind"));
 
+            boot.Runner.Sim.World.Room = 6;
+            yield return null;
+            Assert.AreEqual(RoomKind.Museum, room.Kind, "the museum is one of the new rooms");
+            Assert.AreEqual(4f, sky.GetFloat("_Kind"));
+
             boot.Runner.Sim.World.Room = 3;
             yield return null;
             Assert.IsNull(room.Kind);

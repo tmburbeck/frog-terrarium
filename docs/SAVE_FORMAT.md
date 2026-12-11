@@ -246,6 +246,11 @@ map gets deep relief as bought. They are format 6 when the table has a finish or
 table 3 or 4: format 5 (its deep relief byte may be 0), then the finish and add-on bytes. A map
 older than format 6 on table 3 or 4 is refused as damaged.
 
+**Version 32 body:** the same as version 31. The room choice may now be 4 to 9 (classroom, lab,
+museum, cabin, beach house, Frog Fair tent; see `RoomLooks.RoomNames`): a version 29 to 31 save
+holding one of them is refused as damaged. Map files need no new format: their room byte (format 4
+on) is checked against `RoomLooks.RoomNames`, so an older game refuses a map with a new room.
+
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24) or 4 (wall-length, 64 × 28). This needed no new version:
 the tank's own half-sizes were always saved, so an older game that doesn't know these sizes still

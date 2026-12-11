@@ -12,7 +12,7 @@ Shader "FrogTerrarium/Backdrop"
         _Horizon ("Middle", Color) = (0.12, 0.16, 0.14, 1)
         _Bottom ("Bottom", Color) = (0.04, 0.05, 0.045, 1)
         _RoomOn ("Room", Float) = 0
-        _Kind ("Home 0, shop 1", Float) = 0
+        _Kind ("Home 0, shop 1, classroom 2, lab 3, museum 4, cabin 5, beach house 6, fair tent 7", Float) = 0
         _Season ("Season", Float) = 0
         _Holiday ("Holiday", Float) = 0
         _Daylight ("Daylight", Float) = 1

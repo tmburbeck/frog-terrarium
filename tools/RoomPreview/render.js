@@ -6,6 +6,7 @@
 //   dotnet run --project tools/RoomPreview/MeshDump -- /tmp/roomprev
 //   node tools/RoomPreview/render.js /tmp/roomprev out.png [scene ...]
 //
+// kind is home, shop, classroom, lab, museum, cabin, beach or tent.
 // A scene is kind:style:month:day:hour:yaw:pitch:distance, for example home:0:12:10:15:0:20:24.
 const fs = require('fs');
 const path = require('path');
@@ -14,7 +15,7 @@ const { chromium } = require('playwright');
 const [dataDir, outFile, ...sceneArgs] = process.argv.slice(2);
 const scenes = (sceneArgs.length ? sceneArgs : ['home:0:12:10:14:0:22:26']).map(s => {
   const [kind, style, month, day, hour, yaw, pitch, dist] = s.split(':');
-  return { kind: kind === 'shop' ? 1 : 0, style: +style, month: +month, day: +day, hour: +hour, yaw: +yaw, pitch: +pitch, dist: +dist, label: s };
+  return { kind: Math.max(0, ['home', 'shop', 'classroom', 'lab', 'museum', 'cabin', 'beach', 'tent'].indexOf(kind)), style: +style, month: +month, day: +day, hour: +hour, yaw: +yaw, pitch: +pitch, dist: +dist, label: s };
 });
 
 const hlsl = fs.readFileSync(path.join(__dirname, '../../Assets/Shaders/RoomBackdrop.hlsl'), 'utf8');
@@ -40,9 +41,12 @@ function roomLook(kind, month, day, hour) {
   return {
     season, holiday, daylight: light, lamps: 0.3 + 0.7 * (1 - light), sky,
     ground: grounds[season].map(v => v * dim), trees: trees[season].map(v => v * dim),
-    busy: kind === 1 ? 0.15 + 0.85 * open : 0.35 * awake,
+    busy: (kind === 0 || kind === 5 || kind === 6) ? 0.35 * awake : 0.15 + 0.85 * open,
   };
 }
+
+// Wall colours per room kind, the same as RoomLooks.WallColour (C#).
+const wallColours = [[0.8, 0.72, 0.6], [0.8, 0.86, 0.83], [0.86, 0.82, 0.62], [0.88, 0.9, 0.92], [0.62, 0.22, 0.2], [0.55, 0.38, 0.24], [0.62, 0.8, 0.84], [0.9, 0.86, 0.8]];
 
 // Style backdrop colours and accent (palette colour 4) from TankLooks.
 const styles = [
@@ -59,7 +63,7 @@ const styles = [
   const images = [];
   for (const sc of scenes) {
     const look = roomLook(sc.kind, sc.month, sc.day, sc.hour);
-    const png = await page.evaluate(draw, { hlsl, wall: walls[sc.style], sc, look, style: styles[sc.style] });
+    const png = await page.evaluate(draw, { hlsl, wall: walls[sc.style], sc: { ...sc, wallColour: wallColours[sc.kind] }, look, style: styles[sc.style] });
     images.push(png);
   }
   // Put the scenes in a grid of two columns.
@@ -176,7 +180,7 @@ void main() {
     gl.uniform1f(u('_RoomTime'), 37.0); gl.uniform1f(u('_FrogSimple'), 0);
     gl.uniform4fv(u('_Sky'), [...linF(look.sky), 1]); gl.uniform4fv(u('_Ground'), [...linF(look.ground), 1]);
     gl.uniform4fv(u('_Trees'), [...linF(look.trees), 1]);
-    gl.uniform4fv(u('_Wall'), [...linF(sc.kind === 1 ? [0.8, 0.86, 0.83] : [0.8, 0.72, 0.6]), 1]);
+    gl.uniform4fv(u('_Wall'), [...linF(sc.wallColour), 1]);
     const acc = style.accent.map((v, i) => v / 255 + ([0.55, 0.5, 0.45][i] - v / 255) * 0.3);
     gl.uniform4fv(u('_Accent'), [...linF(acc), 1]);
   }

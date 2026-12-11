@@ -389,7 +389,7 @@ namespace FrogTerrarium.Game
 
             GUILayout.Label("Room behind the glass (Automatic is the frog shop in money mode, a living room otherwise)", _smallStyle);
             int room = world.Room < RoomLooks.RoomNames.Length ? world.Room : 0;
-            world.Room = (byte)GUILayout.Toolbar(room, RoomLooks.RoomNames);
+            world.Room = (byte)GUILayout.SelectionGrid(room, RoomLooks.RoomNames, 5);
         }
 
         private void DrawBlueprintSection(World world)

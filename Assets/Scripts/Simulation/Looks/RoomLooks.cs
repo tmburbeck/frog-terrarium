@@ -9,6 +9,18 @@ namespace FrogTerrarium.Simulation
         Home = 0,
         /// <summary>A frog shop: shelves of glowing tanks, a counter, a shop window and customers.</summary>
         Shop = 1,
+        /// <summary>A school classroom: a chalkboard, a clock, children's frog drawings and a nature shelf.</summary>
+        Classroom = 2,
+        /// <summary>A science lab: shelves of glowing flasks, a fume hood, charts and a microscope bench.</summary>
+        Lab = 3,
+        /// <summary>A natural history museum: a frog skeleton, glass cases, framed prints and visitors.</summary>
+        Museum = 4,
+        /// <summary>A log cabin: a stone fireplace, a window on the woods, a braided rug.</summary>
+        Cabin = 5,
+        /// <summary>A beach house: a wide window on the sea, pale boards, shells and a fan.</summary>
+        BeachHouse = 6,
+        /// <summary>The Frog Fair tent: striped canvas, prize ribbons, other show tanks and string lights.</summary>
+        FairTent = 7,
     }
 
     public enum Season { Winter = 0, Spring = 1, Summer = 2, Autumn = 3 }
@@ -57,7 +69,10 @@ namespace FrogTerrarium.Simulation
         public const float RoomHalfX = 60f, RoomHalfZ = 52f;
 
         /// <summary>The choices for the room behind the glass (<see cref="World.Room"/>): see <see cref="KindFor"/>.</summary>
-        public static readonly string[] RoomNames = { "Automatic", "Home", "Shop", "Plain" };
+        public static readonly string[] RoomNames =
+        {
+            "Automatic", "Home", "Shop", "Plain", "Classroom", "Lab", "Museum", "Cabin", "Beach house", "Frog Fair tent",
+        };
 
         /// <summary>The season in the northern half of the world (where most players are).</summary>
         public static Season SeasonOf(int month)
@@ -123,13 +138,33 @@ namespace FrogTerrarium.Simulation
             // wanders through now and then while people are up.
             float open = Smooth(8.5f, 9.5f, hour) * (1f - Smooth(17.5f, 18.5f, hour));
             float awake = Smooth(6.5f, 8f, hour) * (1f - Smooth(22.5f, 23.5f, hour));
-            look.Busy = kind == RoomKind.Shop ? 0.15f + 0.85f * open : 0.35f * awake;
+            look.Busy = IsHomely(kind) ? 0.35f * awake : 0.15f + 0.85f * open;
             return look;
+        }
+
+        /// <summary>Rooms people live in (quiet, someone up and about now and then); the rest keep opening hours.</summary>
+        public static bool IsHomely(RoomKind kind) => kind == RoomKind.Home || kind == RoomKind.Cabin || kind == RoomKind.BeachHouse;
+
+        /// <summary>The colour of the room's walls (0 to 1, sRGB). Must match wallColours in tools/RoomPreview/render.js.</summary>
+        public static V3 WallColour(RoomKind kind)
+        {
+            switch (kind)
+            {
+                case RoomKind.Shop: return new V3(0.8f, 0.86f, 0.83f);
+                case RoomKind.Classroom: return new V3(0.86f, 0.82f, 0.62f);
+                case RoomKind.Lab: return new V3(0.88f, 0.9f, 0.92f);
+                case RoomKind.Museum: return new V3(0.62f, 0.22f, 0.2f);
+                case RoomKind.Cabin: return new V3(0.55f, 0.38f, 0.24f);
+                case RoomKind.BeachHouse: return new V3(0.62f, 0.8f, 0.84f);
+                case RoomKind.FairTent: return new V3(0.9f, 0.86f, 0.8f);
+                default: return new V3(0.8f, 0.72f, 0.6f);
+            }
         }
 
         /// <summary>
         /// The room for the tank's "Room behind the glass" choice: 0 picks itself (the shop in money mode,
-        /// home otherwise), 1 home, 2 shop. 3 (plain) has no room and returns null.
+        /// home otherwise), 1 home, 2 shop. 3 (plain) has no room and returns null. 4 to 9 are the classroom,
+        /// lab, museum, cabin, beach house and Frog Fair tent.
         /// </summary>
         public static RoomKind? KindFor(int setting, bool moneyMode)
         {
@@ -138,6 +173,7 @@ namespace FrogTerrarium.Simulation
                 case 1: return RoomKind.Home;
                 case 2: return RoomKind.Shop;
                 case 3: return null;
+                case 4: case 5: case 6: case 7: case 8: case 9: return (RoomKind)(setting - 2);
                 default: return moneyMode ? RoomKind.Shop : RoomKind.Home;
             }
         }
