@@ -142,7 +142,7 @@ namespace FrogTerrarium.Game
             var bodyStyle = !finishing && t.ShowingPraise ? _labelStyle : _smallStyle;
             float ph = 16f + 18f + _headerStyle.CalcHeight(new GUIContent(title), inner) + 4f
                 + bodyStyle.CalcHeight(new GUIContent(body), inner) + 20f + 26f;
-            var rect = new Rect(w - pw - 12f, h - 104f - ph - 14f, pw, ph);
+            var rect = new Rect(w - pw - 12f, AboveBuildBar(h) - ph - 14f, pw, ph);
             // Slide left of anything on the right (the inspectors) rather than cover it.
             foreach (var other in _panels)
                 if (other.Overlaps(rect) && other.x > w * 0.5f) rect.x = other.x - pw - 10f;
