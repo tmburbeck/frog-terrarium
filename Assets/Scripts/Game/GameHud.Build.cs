@@ -47,8 +47,8 @@ namespace FrogTerrarium.Game
         private void DrawBuildMenu(World world, float h)
         {
             const float pw = 380f;
-            float ph = Mathf.Min(720f, h - 190f);
-            var r = Panel(new Rect(12f, 54f, pw, ph));
+            float ph = Mathf.Min(720f, h - 136f - BelowTopBar);
+            var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
             AnchorRect("panel:build", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.BeginHorizontal();
@@ -492,9 +492,9 @@ namespace FrogTerrarium.Game
 
         private void DrawPartInspector(World world, PlacedPart p, float w)
         {
-            const float pw = 380f;
+            const float pw = PartInspectorWidth;
             float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f);
-            var r = Panel(new Rect(w - pw - 12f, 12f, pw, ph));
+            var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
             GUILayout.Label(info.Name, _headerStyle);

@@ -37,7 +37,7 @@ namespace FrogTerrarium.Game
         {
             const float pw = 780f;
             float ph = Mathf.Min(680f, h - 140f);
-            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(54f, (h - ph) * 0.5f - 40f), pw, ph));
+            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             GUILayout.Label("Files", _headerStyle);
             GUILayout.Label("Share maps, species and blueprints as small text files. Send one to a friend, or paste theirs here.", _smallStyle);

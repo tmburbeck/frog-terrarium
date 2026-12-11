@@ -44,7 +44,7 @@ namespace FrogTerrarium.Game
         private void DrawNewGame(float w, float h)
         {
             const float pw = 760f, ph = 630f;
-            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(54f, (h - ph) * 0.5f - 40f), pw, ph));
+            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             GUILayout.Label("New game", _headerStyle);
             if (DrawNewGameTabs() && _storyTab)

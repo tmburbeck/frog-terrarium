@@ -13,7 +13,36 @@ namespace FrogTerrarium.Game
         /// <summary>Whether the Money menu is showing.</summary>
         public bool ShowMoney;
         private const float MoneyBarWidth = 1080f;
+        /// <summary>The bar's width when it is folded into two rows on a narrow screen.</summary>
+        private const float FoldedBarWidth = 640f;
+        // Panel widths, shared so the top bar and the alerts can keep out of their way.
+        private const float DeviceInspectorWidth = 320f, FrogInspectorWidth = 320f, PartInspectorWidth = 380f;
+        /// <summary>The widest menu on the left (Health and Requests).</summary>
+        private const float LeftMenuWidth = 460f;
+        /// <summary>Room kept beside the one-row bar for the widest panel at the top right (the part inspector).</summary>
+        private const float TopRightPanelRoom = PartInspectorWidth + 32f;
         private Vector2 _moneyScroll;
+
+        // Where the top bar is this frame. Worked out before anything is drawn, so other panels can keep clear of it.
+        private bool _topBarFolded;
+        private float _topBarWidth = MoneyBarWidth, _topBarBottom = 46f;
+
+        /// <summary>The top edge for panels that sit under the top bar.</summary>
+        private float BelowTopBar => _topBarBottom + 8f;
+
+        /// <summary>
+        /// On a wide screen the bar is one long row. When the screen (after "Menu and text size") is too narrow for
+        /// that and a panel at the top right, the bar folds into two shorter rows so it doesn't cover that panel.
+        /// </summary>
+        private void LayoutTopBar(float w)
+        {
+            _topBarFolded = w < 12f + MoneyBarWidth + TopRightPanelRoom;
+            _topBarWidth = _topBarFolded ? Mathf.Min(FoldedBarWidth, w - 24f) : MoneyBarWidth;
+            _topBarBottom = 10f + (_topBarFolded ? 66f : 36f);
+        }
+
+        /// <summary>The top edge for a panel at the top right that starts at x: beside the bar if it fits, otherwise under it.</summary>
+        private float TopRightY(float x) => x >= 12f + _topBarWidth + 8f ? 12f : BelowTopBar;
 
         public void OpenMoneyMenu(bool open)
         {
@@ -28,7 +57,7 @@ namespace FrogTerrarium.Game
         private void DrawMoneyBar(World world)
         {
             var eco = world.Economy;
-            var r = Panel(new Rect(12f, 10f, MoneyBarWidth, 36f));
+            var r = Panel(new Rect(12f, 10f, _topBarWidth, _topBarBottom - 10f));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 5f, r.width - 16f, r.height - 8f));
             _anchorOrigin = new Vector2(r.x + 8f, r.y + 5f);
             GUILayout.BeginHorizontal();
@@ -45,7 +74,8 @@ namespace FrogTerrarium.Game
             {
                 GUILayout.Label(world.Story != null && world.Story.Active ? "Uncle Ferris's frog shop (closed for now)" : "Sandbox: everything is free", _labelStyle, GUILayout.Width(470f));
             }
-            GUILayout.FlexibleSpace();
+            if (_topBarFolded) { GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
+            else GUILayout.FlexibleSpace();
             // Game speed, also on keys (1, 2, 3 and P unless changed in Settings).
             SpeedButton("||", 0f);
             SpeedButton("1x", 1f);
@@ -86,8 +116,8 @@ namespace FrogTerrarium.Game
         {
             var eco = world.Economy;
             const float pw = 420f;
-            float ph = Mathf.Min(720f, h - 190f);
-            var r = Panel(new Rect(12f, 54f, pw, ph));
+            float ph = Mathf.Min(720f, h - 136f - BelowTopBar);
+            var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
             AnchorRect("panel:money", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             GUILayout.Label("Money", _headerStyle);

@@ -95,7 +95,7 @@ namespace FrogTerrarium.Game
             // The tracker hides while a menu on the left is open, so they don't overlap.
             if (ShowHealth || ShowMoney || ShowBuild || ShowPopulation || ShowNewGame || ShowFiles || ShowSettings) return;
             float ph = _trackerOpen ? 60f + 22f * info.Goals.Length + (string.IsNullOrEmpty(info.Hint) ? 0f : 44f) : 34f;
-            var r = Panel(new Rect(12f, 54f, 435f, ph));
+            var r = Panel(new Rect(12f, BelowTopBar, 435f, ph));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 5f, r.width - 16f, r.height - 10f));
             GUILayout.BeginHorizontal();
             string status = s.Status == ScenarioStatus.Won ? "won " + StarText(Scenarios.Stars(world))
@@ -138,7 +138,7 @@ namespace FrogTerrarium.Game
             var s = world.Scenario;
             var info = s.Info;
             const float pw = 460f, ph = 220f;
-            var r = Panel(new Rect((w - pw) * 0.5f, (h - ph) * 0.4f, pw, ph));
+            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.4f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 14f, r.y + 10f, r.width - 28f, r.height - 20f));
             bool won = s.Status == ScenarioStatus.Won;
             GUILayout.Label(won ? "Scenario complete!" : "Scenario lost", _headerStyle);
