@@ -94,7 +94,9 @@ namespace FrogTerrarium.Game
             if (ShowNewGame) DrawNewGame(w, h);
             if (ShowSettings) DrawSettings(w, h);
             if (ShowHelp) DrawHelp(world, w, h);
-            DrawGuide(world, w, h); // last, so the spotlight sits on top of everything
+            DrawGameMenu();
+            DrawGuide(world, w, h); // the spotlight sits on top of everything but tips
+            DrawTooltip(w, h);
             GUI.matrix = Matrix4x4.identity;
         }
 
@@ -111,139 +113,9 @@ namespace FrogTerrarium.Game
         /// </summary>
         public static float BuildBarSpace { get; private set; } = 104f;
 
-        private const float BuildBarWidth = 1400f;
-        // Where the tool bar is this frame. On a narrow screen (or with a big menu size) it folds its two
-        // rows of buttons into four, so none of them fall off the edges.
-        private bool _buildBarFolded;
-        private float _buildBarWidth = BuildBarWidth, _buildBarHeight = 96f;
         // Bottom left, just above the tool bar: the cursor readout, then the heat/humidity legend, then highlights.
         // The menus on the left end above these too.
         private float _readoutY, _legendY, _highlightsBottom;
-
-        private void LayoutBuildBar(float w, float h)
-        {
-            _buildBarFolded = w - 24f < BuildBarWidth;
-            _buildBarWidth = _buildBarFolded ? w - 24f : BuildBarWidth;
-            _buildBarHeight = _buildBarFolded ? 152f : 96f;
-            BuildBarSpace = _buildBarHeight + 8f;
-            _readoutY = h - BuildBarSpace - 8f - 28f;
-            _legendY = _readoutY - 6f - 34f;
-            bool legend = terrainView != null && terrainView.mode != TerrainViewMode.Normal;
-            _highlightsBottom = (legend ? _legendY : _readoutY) - 8f;
-        }
-
-        /// <summary>The top of the tool bar, for panels that sit just above it.</summary>
-        private float AboveBuildBar(float h) => h - BuildBarSpace;
-
-        private void BuildBarNextRow()
-        {
-            if (!_buildBarFolded) return;
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-        }
-
-        private void DrawBuildBar(float w, float h)
-        {
-            var r = Panel(new Rect((w - _buildBarWidth) * 0.5f, h - _buildBarHeight - 8f, _buildBarWidth, _buildBarHeight));
-            GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 6f, r.width - 16f, r.height - 12f));
-            _anchorOrigin = new Vector2(r.x + 8f, r.y + 6f);
-
-            GUILayout.BeginHorizontal();
-            ToolButton("Select", Tool.Select);
-            GUILayout.Space(8f);
-            ToolButton("Raise", Tool.Raise);
-            ToolButton("Lower", Tool.Lower);
-            ToolButton("Smooth", Tool.Smooth);
-            GUILayout.Space(8f);
-            PaintButton("Soil", GroundLayer.Soil);
-            PaintButton("Moss", GroundLayer.Moss);
-            PaintButton("Sand", GroundLayer.Sand);
-            PaintButton("Rock", GroundLayer.Rock);
-            GUILayout.Space(8f);
-            ToolButton("+ Heater", Tool.PlaceHeater);
-            ToolButton("+ Mister", Tool.PlaceMister);
-            ToolButton("+ Feeder", Tool.PlaceFeeder);
-            ToolButton("+ Controller", Tool.PlaceController);
-            BuildBarNextRow();
-            GUILayout.Space(8f);
-            ToolButton("+ Frog", Tool.AddFrog);
-            // Which species "+ Frog" adds; click to switch to the next one.
-            var eco = runner.Sim.World.Economy;
-            string speciesLabel = SpeciesCatalog.FrogOf(tools.FrogSpecies).ShortName
-                + (!eco.SpeciesUnlocked(tools.FrogSpecies) ? " (locked)" : eco.Enabled ? " " + Economy.Format(Economy.FrogCost(tools.FrogSpecies)) : "");
-            if (GUILayout.Button(speciesLabel, GUILayout.MinWidth(86f))) tools.NextFrogSpecies();
-            ToolButton("+ 10 Crickets", Tool.AddCrickets);
-            GUILayout.Space(8f);
-            ToolButton("Remove", Tool.Remove);
-            GUILayout.Space(8f);
-            bool build = GUILayout.Toggle(ShowBuild, "Build", GUI.skin.button, GUILayout.MinWidth(64f));
-            if (build != ShowBuild) OpenBuildMenu(build);
-            Anchor("build");
-            var firstPerson = FirstPersonCamera.Instance;
-            if (firstPerson != null)
-            {
-                bool walk = GUILayout.Toggle(FirstPersonCamera.Active, "Walk in (" + GameSettings.KeyFor(GameAction.FirstPerson) + ")",
-                                             GUI.skin.button, GUILayout.MinWidth(84f));
-                if (walk != FirstPersonCamera.Active) firstPerson.SetActive(walk);
-            }
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Brush size", _smallStyle, GUILayout.Width(64f));
-            tools.BrushRadius = GUILayout.HorizontalSlider(tools.BrushRadius, ToolController.MinBrushRadius, ToolController.MaxBrushRadius, GUILayout.Width(110f));
-            GUILayout.Label("Strength", _smallStyle, GUILayout.Width(56f));
-            tools.BrushStrength = GUILayout.HorizontalSlider(tools.BrushStrength, 0.05f, 1f, GUILayout.Width(110f));
-            GUILayout.Space(10f);
-            GUI.enabled = tools.History != null && tools.History.UndoCount > 0;
-            if (GUILayout.Button("Undo", GUILayout.Width(56f))) tools.Undo();
-            GUI.enabled = tools.History != null && tools.History.RedoCount > 0;
-            if (GUILayout.Button("Redo", GUILayout.Width(56f))) tools.Redo();
-            GUI.enabled = true;
-            GUILayout.Space(10f);
-            GUILayout.Label("Show", _smallStyle, GUILayout.Width(36f));
-            ViewButton("Ground", TerrainViewMode.Normal);
-            ViewButton("Heat", TerrainViewMode.Temperature);
-            ViewButton("Humidity", TerrainViewMode.Humidity);
-            BuildBarNextRow();
-            GUILayout.Space(10f);
-            // Buttons for the F-key shortcuts, because many laptops use F keys for volume,
-            // brightness and so on unless you also hold Fn.
-            if (GUILayout.Button("Save", GUILayout.Width(48f))) runner.QuickSave();
-            Anchor("save");
-            if (GUILayout.Button("Load", GUILayout.Width(48f))) runner.QuickLoad();
-            bool newGame = GUILayout.Toggle(ShowNewGame, "New", GUI.skin.button, GUILayout.Width(48f));
-            if (newGame != ShowNewGame) OpenNewGame(newGame);
-            bool files = GUILayout.Toggle(ShowFiles, "Files", GUI.skin.button, GUILayout.Width(48f));
-            if (files != ShowFiles) OpenFiles(files);
-            bool settings = GUILayout.Toggle(ShowSettings, "Settings", GUI.skin.button, GUILayout.Width(64f));
-            if (settings != ShowSettings) OpenSettings(settings);
-            if (overlay != null && GUILayout.Button("Stats", GUILayout.Width(48f))) overlay.visible = !overlay.visible;
-            bool population = GUILayout.Toggle(ShowPopulation, "Frogs", GUI.skin.button, GUILayout.Width(56f));
-            if (population != ShowPopulation)
-            {
-                ShowPopulation = population;
-                if (population && ShowBuild) OpenBuildMenu(false);
-                if (population) { ShowMoney = false; ShowHealth = false; ShowRequests = false; }
-            }
-            Anchor("frogs");
-            bool health = GUILayout.Toggle(ShowHealth, "Health", GUI.skin.button, GUILayout.Width(60f));
-            if (health != ShowHealth) OpenHealth(health);
-            Anchor("health");
-            ShowSpeciesBook = GUILayout.Toggle(ShowSpeciesBook, "Species", GUI.skin.button, GUILayout.Width(64f));
-            Anchor("species");
-            if (benchmark != null)
-            {
-                GUI.enabled = !benchmark.Running;
-                if (GUILayout.Button("Speed test", GUILayout.Width(80f))) benchmark.Begin();
-                GUI.enabled = true;
-            }
-            GUILayout.EndHorizontal();
-
-            // The result of the last command (or why it was refused) for a few seconds, then the tool's hint.
-            bool recent = !string.IsNullOrEmpty(tools.LastAction) && Time.unscaledTime - tools.LastActionTime < 5f;
-            GUILayout.Label(recent ? tools.LastAction : Hint(), _smallStyle);
-            GUILayout.EndArea();
-        }
 
         private string Hint()
         {
@@ -280,29 +152,6 @@ namespace FrogTerrarium.Game
                     + " pans, scroll zooms. " + GameSettings.KeyFor(GameAction.FirstPerson) + " walks in first person. "
                     + GameSettings.KeyFor(GameAction.SettingsWindow) + " for settings and keys.";
             }
-        }
-
-        private void ToolButton(string label, Tool tool)
-        {
-            bool on = tools.CurrentTool == tool;
-            if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.MinWidth(54f)) && !on) tools.SetTool(tool);
-        }
-
-        private void PaintButton(string label, GroundLayer layer)
-        {
-            bool on = tools.CurrentTool == Tool.Paint && tools.PaintLayer == layer;
-            if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.MinWidth(48f)) && !on)
-            {
-                tools.SetTool(Tool.Paint);
-                tools.PaintLayer = layer;
-            }
-        }
-
-        private void ViewButton(string label, TerrainViewMode mode)
-        {
-            if (terrainView == null) return;
-            bool on = terrainView.mode == mode;
-            if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.MinWidth(60f)) && !on) terrainView.mode = mode;
         }
 
         private void DrawCursorReadout(World world, float h)
@@ -948,7 +797,8 @@ namespace FrogTerrarium.Game
             if (GameSettings.Capturing || FirstPersonCamera.Active) return;
             if (GUIUtility.keyboardControl != 0) { GUIUtility.keyboardControl = 0; e.Use(); return; } // first Esc leaves a text box
             bool used = true;
-            if (ShowSettings) OpenSettings(false);
+            if (ShowGameMenu) ShowGameMenu = false;
+            else if (ShowSettings) OpenSettings(false);
             else if (ShowFiles) OpenFiles(false);
             else if (ShowNewGame) OpenNewGame(false);
             else if (ShowAlbum) OpenAlbum(false);
