@@ -289,6 +289,26 @@ namespace FrogTerrarium.Game
                 }
                 GUILayout.EndHorizontal();
             }
+
+            // The table the tank stands on: looks only.
+            int table = world.Table < TankLooks.Tables.Length ? world.Table : 0;
+            GUILayout.Label("Table: " + TankLooks.Tables[table].Name + ". " + TankLooks.Tables[table].Description, _smallStyle);
+            for (int k = 0; k < TankLooks.Tables.Length; k += 2)
+            {
+                GUILayout.BeginHorizontal();
+                for (int j = k; j < k + 2 && j < TankLooks.Tables.Length; j++)
+                {
+                    var t = TankLooks.Tables[j];
+                    bool owned = TankLooks.TableOwned(world, j);
+                    string label = owned ? t.Name : t.Name + " " + Economy.Format(t.Cost);
+                    bool on = table == j;
+                    GUI.enabled = on || owned || eco.CanAfford(t.Cost);
+                    if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(165f)) && !on)
+                        tools.LastAction = TankLooks.UseTable(world, j, out string why) ? "The tank now stands on the " + t.Name.ToLowerInvariant() + "." : why;
+                    GUI.enabled = true;
+                }
+                GUILayout.EndHorizontal();
+            }
         }
 
         private void DrawBlueprintSection(World world)

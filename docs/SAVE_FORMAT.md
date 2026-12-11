@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **27**. |
+| 4 | Format version (int32, little-endian). Currently **28**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -211,6 +211,11 @@ height is just where they were), so nothing else changes.
 parts list) two bytes: its weathering (0 = new, 255 = fully mossy or rusty; see `Ageing`) and a flag
 (1 = the player kept its look, so it no longer weathers; anything above 1 is refused as damaged).
 Older saves load with every part as new.
+
+**Version 28 body:** everything in version 27, then the table the tank stands on (one byte, see
+`TankLooks.Tables`: 0 basic table, 1 aquarium cabinet, 2 rustic log table; any other number is refused
+as damaged) and the tables bought (uint32, one bit each). Older saves load on the basic table with no
+tables bought. Tables are looks only, and shared map files don't carry them yet.
 
 Shared map files are format 3 when some part is not classic: format 2 (the build's nodes, even if 0),
 then each part's material and pattern (two bytes). Blueprints (`FTBP1:`) are format 2 in the same

@@ -105,6 +105,8 @@ namespace FrogTerrarium.Simulation
         public EnvironmentField Environment { get; private set; }
         /// <summary>The style set in use (see <see cref="TankLooks.Styles"/>). Saved from version 9.</summary>
         public byte Style { get; set; }
+        /// <summary>The table the tank stands on (see <see cref="TankLooks.Tables"/>). Saved from version 28.</summary>
+        public byte Table { get; set; }
         public DeviceStore Devices { get; }
         /// <summary>Building and decoration parts (rocks, logs, plants, walls, platforms...).</summary>
         public PartStore Parts { get; }

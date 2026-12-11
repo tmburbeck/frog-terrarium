@@ -556,6 +556,21 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   render textures or new effects. Simple graphics (`_FrogSimple`) skips the falling snow and
   leaves.
 
+## Tables (room upgrades, tables 1)
+
+* `TankLooks.Tables` lists the tables the tank can stand on (0 basic table, 1 aquarium cabinet,
+  2 rustic log table; add new ones to the end). `World.Table` and `Economy.TablesOwned` are saved
+  from version 28. `TankLooks.UseTable` buys a table in money mode (once) and switches to it; in the
+  sandbox every table is free. Tables are looks only.
+* `Simulation/Looks/TableShapes` builds each table in real metres (so the Nature shader's wood grain
+  and bark come out the right size) from the top, where the tank stands, down to the room's floor.
+  Longer tables get more legs (`LegsAlong`) or more cabinet doors (`Doors`).
+* `TankVisuals.BuildTable` draws it with its own copy of the Nature material, scaled by
+  `TableShapes.UnitsPerMetre`, and rebuilds it when the tank grows or another table is chosen. If the
+  Nature shader can't run, the old plain box table stands in. One mesh of a few hundred to a few
+  thousand corners: nothing new for weak chips.
+* The Build menu's Tank section has the table buttons, under the style sets.
+
 ## Tank builds (Phase 6)
 
 `TankBuild` (in `World.Build`, saved from version 16) holds the tank's Mastery and the build tree

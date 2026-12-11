@@ -38,11 +38,19 @@ namespace FrogTerrarium.Game
         public RoomView Room { get; private set; }
         /// <summary>How many glass walls, frame pieces and stand pieces are standing (for tests).</summary>
         public int TankPieces => _tank != null ? _tank.childCount : 0;
+        /// <summary>The table drawn under the tank (see <see cref="TankLooks.Tables"/>), or -1 before the first frame.</summary>
+        public int BuiltTable { get; private set; } = -1;
+        /// <summary>The table's mesh, or null when the plain stand-in is drawn (for tests).</summary>
+        public Mesh TableMesh => _tableMesh;
 
         private Transform _tank;
         private float _builtX = -1f, _builtZ = -1f;
         private int _builtStyle = -1;
         private Material _glass, _frame, _stand, _backdrop;
+        private Transform _tableRoot;
+        private Material _tableMaterial;
+        private Mesh _tableMesh;
+        private float _tableX = -1f, _tableZ = -1f;
         private DepthOfField _focus;
         private Cubemap _room;
         private Mesh _cube;
@@ -56,6 +64,11 @@ namespace FrogTerrarium.Game
             _cube = DeviceView.PrimitiveMesh(PrimitiveType.Cube);
             _tank = new GameObject("Glass Tank").transform;
             _tank.SetParent(transform, false);
+            _tableRoot = new GameObject("Tank Table").transform;
+            _tableRoot.SetParent(transform, false);
+            var nature = GameMaterials.Load("Nature");
+            if (nature != null && nature.shader != null && nature.shader.isSupported)
+                _tableMaterial = new Material(nature) { name = "Table" };
             MakeLights();
             MakeEffects();
             Room = gameObject.AddComponent<RoomView>();
@@ -71,6 +84,9 @@ namespace FrogTerrarium.Game
             var world = runner.Sim.World;
             if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ))
                 BuildTank(world.HalfSizeX, world.HalfSizeZ);
+            int table = world.Table < TankLooks.Tables.Length ? world.Table : 0;
+            if (!Mathf.Approximately(world.HalfSizeX, _tableX) || !Mathf.Approximately(world.HalfSizeZ, _tableZ) || table != BuiltTable)
+                BuildTable(world.HalfSizeX, world.HalfSizeZ, table);
             if (world.Style != _builtStyle) ApplyStyle(world.Style);
             UpdateFocus();
             GraphicsSafety.Watch();
@@ -319,14 +335,46 @@ namespace FrogTerrarium.Game
                 for (int j = -1; j <= 1; j += 2)
                     Box("Frame", _frame, new Vector3(k * gx, WallHeight * 0.5f, j * gz), new Vector3(rail, WallHeight, rail));
             }
+        }
 
-            // The wooden table the tank sits on: its top and four legs down to the room's floor.
-            float topX = gx + 4.5f, topZ = gz + 3.5f;
-            Box("Stand", _stand, new Vector3(0f, -0.18f, 0f), new Vector3(topX * 2f, 0.36f, topZ * 2f));
+        // ---------------------------------------------------------------- the table
+
+        /// <summary>
+        /// The table the tank stands on, down to the room's floor (see <see cref="TableShapes"/>).
+        /// If the nature shader can't run, a plain box table stands in.
+        /// </summary>
+        private void BuildTable(float halfX, float halfZ, int table)
+        {
+            _tableX = halfX;
+            _tableZ = halfZ;
+            BuiltTable = table;
+            for (int i = _tableRoot.childCount - 1; i >= 0; i--) Destroy(_tableRoot.GetChild(i).gameObject);
+            if (_tableMesh != null) { Destroy(_tableMesh); _tableMesh = null; }
+            float gx = halfX + GlassGap, gz = halfZ + GlassGap;
+
+            if (_tableMaterial != null)
+            {
+                var data = TableShapes.Build(table, gx, gz, -FloorHeight);
+                _tableMesh = PartView.ToNatureMesh(data, TankLooks.Tables[table].Name);
+                var go = new GameObject("Table");
+                go.transform.SetParent(_tableRoot, false);
+                go.transform.localScale = Vector3.one * TableShapes.UnitsPerMetre;
+                go.AddComponent<MeshFilter>().sharedMesh = _tableMesh;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = _tableMaterial;
+                r.shadowCastingMode = ShadowCastingMode.On;
+                var c = TableShapes.BaseColour(table);
+                _tableMaterial.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
+                return;
+            }
+
+            // The plain stand-in: a top and four legs.
+            TableShapes.TopHalf(gx, gz, out float topX, out float topZ);
+            Box("Stand", _stand, new Vector3(0f, -0.18f, 0f), new Vector3(topX * 2f, 0.36f, topZ * 2f), _tableRoot);
             float legHeight = -0.36f - FloorHeight;
             for (int k = -1; k <= 1; k += 2)
                 for (int j = -1; j <= 1; j += 2)
-                    Box("Stand", _stand, new Vector3(k * (topX - 1.2f), -0.36f - legHeight * 0.5f, j * (topZ - 1.2f)), new Vector3(1.1f, legHeight, 1.1f));
+                    Box("Stand", _stand, new Vector3(k * (topX - 1.2f), -0.36f - legHeight * 0.5f, j * (topZ - 1.2f)), new Vector3(1.1f, legHeight, 1.1f), _tableRoot);
         }
 
         private void Glass(string name, Vector3 at, Vector3 outward, float halfWidth)
@@ -352,10 +400,10 @@ namespace FrogTerrarium.Game
             r.receiveShadows = false;
         }
 
-        private void Box(string name, Material material, Vector3 centre, Vector3 size)
+        private void Box(string name, Material material, Vector3 centre, Vector3 size, Transform parent = null)
         {
             var go = new GameObject(name);
-            go.transform.SetParent(_tank, false);
+            go.transform.SetParent(parent != null ? parent : _tank, false);
             go.transform.localPosition = centre;
             go.transform.localScale = size;
             go.AddComponent<MeshFilter>().sharedMesh = _cube;
@@ -367,6 +415,8 @@ namespace FrogTerrarium.Game
         private void OnDestroy()
         {
             if (_room != null) Destroy(_room);
+            if (_tableMesh != null) Destroy(_tableMesh);
+            if (_tableMaterial != null) Destroy(_tableMaterial);
             if (Effects != null && Effects.sharedProfile != null) Destroy(Effects.sharedProfile);
         }
     }

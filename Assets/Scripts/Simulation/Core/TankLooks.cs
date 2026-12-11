@@ -29,6 +29,18 @@ namespace FrogTerrarium.Simulation
         public byte[] Palette;
     }
 
+    /// <summary>
+    /// A table (stand) the tank can sit on. Purely looks: it never changes how the tank works.
+    /// See <see cref="TableShapes"/> for how each one is drawn.
+    /// </summary>
+    public sealed class TankTable
+    {
+        public string Name;
+        public string Description;
+        /// <summary>Price in money mode.</summary>
+        public float Cost;
+    }
+
     public static class TankLooks
     {
         /// <summary>The sizes, smallest first. A new tank is the first one.</summary>
@@ -61,6 +73,31 @@ namespace FrogTerrarium.Simulation
                 Ground = new byte[] { 40, 44, 62, 40, 110, 100, 170, 178, 190, 84, 92, 110 }, BackR = 10, BackG = 14, BackB = 34,
                 Palette = new byte[] { 70, 80, 120, 40, 120, 110, 190, 195, 210, 120, 90, 170, 30, 34, 50, 230, 230, 170 } },
         };
+
+        /// <summary>The tables the tank can stand on. Never reorder: saves store the number. Add new ones to the end.</summary>
+        public static readonly TankTable[] Tables =
+        {
+            new TankTable { Name = "Basic table", Cost = 0f, Description = "A plain wooden table. It gets longer, with more legs, as the tank grows." },
+            new TankTable { Name = "Aquarium cabinet", Cost = 150f, Description = "A closed dark wood cabinet with doors, steel handles and a little blue filter light." },
+            new TankTable { Name = "Rustic log table", Cost = 150f, Description = "Thick rough planks on legs cut from whole logs, bark and all." },
+        };
+
+        public static bool TableOwned(World w, int table) =>
+            table == 0 || !w.Economy.Enabled || (w.Economy.TablesOwned & (1u << table)) != 0;
+
+        /// <summary>Puts the tank on another table, buying it first in money mode if needed.</summary>
+        public static bool UseTable(World w, int table, out string why)
+        {
+            why = "";
+            if (table < 0 || table >= Tables.Length) { why = "No such table."; return false; }
+            if (!TableOwned(w, table))
+            {
+                if (!w.Economy.Spend(Tables[table].Cost, "The " + Tables[table].Name.ToLowerInvariant(), out why)) return false;
+                w.Economy.TablesOwned |= 1u << table;
+            }
+            w.Table = (byte)table;
+            return true;
+        }
 
         /// <summary>The biggest listed size the tank already is (0 for smaller tanks).</summary>
         public static int SizeIndex(World w)

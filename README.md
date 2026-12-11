@@ -104,7 +104,9 @@ marketing.
 Phase 3 part 3b adds **bigger tanks** and **style sets**, both in the Build menu's Tank section.
 A tank can grow from 20 × 12 m to 26 × 16 m and 32 × 20 m; everything stays where it is and new
 flat ground is added around it. Six style sets (classic, rainforest, desert, riverbank, volcanic,
-moonlit) change the ground and backdrop colours and add matching part colours.
+moonlit) change the ground and backdrop colours and add matching part colours. The same section
+picks the **table** the tank stands on: the basic wooden table (free), an aquarium cabinet or a
+rustic log table; bigger tanks get longer tables with more legs or doors.
 
 Phase 3 part 4 adds **automation** and the **tank health screen**. Each device can run on its
 basic setting (thermostat or timer), on a **sensor** (misters spray when the air gets too dry,
