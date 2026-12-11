@@ -43,7 +43,7 @@ namespace FrogTerrarium.Game
 
         private void DrawNewGame(float w, float h)
         {
-            const float pw = 760f, ph = 600f;
+            const float pw = 760f, ph = 630f;
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(54f, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             GUILayout.Label("New game", _headerStyle);
@@ -106,15 +106,19 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Any word or number. The same seed and settings always make the same map.", _smallStyle);
             GUILayout.Space(4f);
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Tank size", _labelStyle, GUILayout.Width(80f));
-            for (int k = 0; k < TankLooks.Sizes.Length; k++)
+            // Three sizes to a row (five sizes since the room upgrades).
+            for (int row = 0; row < TankLooks.Sizes.Length; row += 3)
             {
-                var size = TankLooks.Sizes[k];
-                string label = size.Name + " " + (size.HalfX * 2f).ToString("0") + "×" + (size.HalfZ * 2f).ToString("0") + " m";
-                if (GUILayout.Toggle(_newMap.Size == k, label, GUI.skin.button, GUILayout.Width(118f))) _newMap.Size = (byte)k;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(row == 0 ? "Tank size" : "", _labelStyle, GUILayout.Width(80f));
+                for (int k = row; k < row + 3 && k < TankLooks.Sizes.Length; k++)
+                {
+                    var size = TankLooks.Sizes[k];
+                    string label = size.Name + " " + (size.HalfX * 2f).ToString("0") + "×" + (size.HalfZ * 2f).ToString("0") + " m";
+                    if (GUILayout.Toggle(_newMap.Size == k, label, GUI.skin.button, GUILayout.Width(150f))) _newMap.Size = (byte)k;
+                }
+                GUILayout.EndHorizontal();
             }
-            GUILayout.EndHorizontal();
             _newMap.Hills = Slider("Hills", _newMap.Hills);
             _newMap.Water = Slider("Water", _newMap.Water);
             _newMap.Plants = Slider("Plants", _newMap.Plants);

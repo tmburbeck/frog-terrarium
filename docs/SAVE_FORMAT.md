@@ -217,6 +217,11 @@ Older saves load with every part as new.
 as damaged) and the tables bought (uint32, one bit each). Older saves load on the basic table with no
 tables bought. Tables are looks only, and shared map files don't carry them yet.
 
+Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
+map files) may also be 3 (grand, 44 × 24) or 4 (wall-length, 64 × 28). This needed no new version:
+the tank's own half-sizes were always saved, so an older game that doesn't know these sizes still
+loads the right tank and only names its map size "standard".
+
 Shared map files are format 3 when some part is not classic: format 2 (the build's nodes, even if 0),
 then each part's material and pattern (two bytes). Blueprints (`FTBP1:`) are format 2 in the same
 case: format 1, then each part's material and pattern. Classic-only maps and blueprints keep the

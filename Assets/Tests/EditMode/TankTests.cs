@@ -50,8 +50,12 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(13f, loaded.HalfSizeX);
             Assert.AreEqual(w.Terrain.HeightAt(11f, 7f), loaded.Terrain.HeightAt(11f, 7f), 1e-4f);
 
-            Assert.IsTrue(TankLooks.Upgrade(w, out why), why);
-            Assert.IsFalse(TankLooks.Upgrade(w, out why), "Huge is the biggest");
+            for (int k = 2; k < TankLooks.Sizes.Length; k++)
+            {
+                Assert.IsTrue(TankLooks.Upgrade(w, out why), why);
+                Assert.AreEqual(k, TankLooks.SizeIndex(w));
+            }
+            Assert.IsFalse(TankLooks.Upgrade(w, out why), "the wall-length tank is the biggest");
             Assert.IsFalse(w.ResizeTank(5f, 5f), "tanks never shrink");
         }
 
@@ -92,6 +96,47 @@ namespace FrogTerrarium.Tests
                 Assert.AreEqual(18, s.Palette.Length, s.Name);
                 Assert.IsNotEmpty(s.Description);
             }
+        }
+    
+        [Test]
+        public void EverySize_FitsInTheRoom_WithSpaceToWalkRound()
+        {
+            foreach (var size in TankLooks.Sizes)
+            {
+                TableShapes.TopHalf(size.HalfX + 0.03f, size.HalfZ + 0.03f, out float x, out float z);
+                Assert.LessOrEqual(x + 15f, RoomLooks.RoomHalfX, size.Name);
+                Assert.LessOrEqual(z + 15f, RoomLooks.RoomHalfZ, size.Name);
+            }
+        }
+
+        [Test]
+        public void TheBiggestTank_BackWallStaysOneMesh()
+        {
+            var big = TankLooks.Sizes[TankLooks.Sizes.Length - 1];
+            for (int style = 0; style < TankLooks.Styles.Length; style++)
+            {
+                var m = BackWallShapes.Build(style, big.HalfX * 2f + 0.06f, 5.2f - 0.16f);
+                Assert.Less(m.Positions.Length, 65535, "a Unity mesh with 16-bit indices holds up to 65,535 corners");
+            }
+        }
+
+        [Test]
+        public void AWallLengthTank_FromAMap_PlaysFullOfAnimals_AndSaves()
+        {
+            Assert.IsTrue(MapSettings.TryParse("FTMAP1:classic:7:wall-length", out var map, out string why), why);
+            Assert.AreEqual(4, map.Size);
+            var w = World.CreateTank(map, 4, 4);
+            Assert.AreEqual(32f, w.HalfSizeX);
+            Assert.AreEqual(14f, w.HalfSizeZ);
+            Assert.Greater(w.FrogCapacity, 100, "room for lots of frogs");
+            w = World.CreateTank(map, w.FrogCapacity, LifecycleSystem.InsectCapacity(w));
+            var loop = SimulationFactory.CreateDefault(w);
+            for (int i = 0; i < 150; i++) loop.Advance(1.0 / 30.0);
+            Assert.Greater(w.Agents.Count, 500);
+            var loaded = SaveSystem.FromBytes(SaveSystem.ToBytes(w));
+            Assert.AreEqual(32f, loaded.HalfSizeX);
+            Assert.AreEqual(4, loaded.Map.Size);
+            StringAssert.Contains(":wall-length:", loaded.Map.ToCode());
         }
     }
 }

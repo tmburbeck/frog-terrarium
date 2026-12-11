@@ -102,7 +102,8 @@ species, orders and visitors unlock more species, parts, the feeder, the mutatio
 marketing.
 
 Phase 3 part 3b adds **bigger tanks** and **style sets**, both in the Build menu's Tank section.
-A tank can grow from 20 × 12 m to 26 × 16 m and 32 × 20 m; everything stays where it is and new
+A tank can grow from 20 × 12 m to 26 × 16 m and 32 × 20 m, and (room upgrades) on to a grand
+44 × 24 m and a wall-length 64 × 28 m tank that runs along most of the room's back wall; everything stays where it is and new
 flat ground is added around it. Six style sets (classic, rainforest, desert, riverbank, volcanic,
 moonlit) change the ground and backdrop colours and add matching part colours. The same section
 picks the **table** the tank stands on: the basic wooden table (free), an aquarium cabinet or a

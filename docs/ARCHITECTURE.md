@@ -571,6 +571,17 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   thousand corners: nothing new for weak chips.
 * The Build menu's Tank section has the table buttons, under the style sets.
 
+## Bigger tanks (room upgrades, bigger tanks 1)
+
+* `TankLooks.Sizes` gains Grand (44 × 24, $2,500) and Wall-length (64 × 28, $5,000). Frog capacity
+  (`World.FrogCapacity`) and cricket capacity (`LifecycleSystem.InsectCapacity`) already grow with
+  the floor, so a full wall-length tank holds about 120 frogs and 600 crickets; the plain .NET run
+  takes well under a millisecond a tick for that.
+* `RoomLooks.RoomHalfX/RoomHalfZ` copy the room's size from `RoomBackdrop.hlsl`; a test checks every
+  size's table leaves space round it. The back wall panel of the biggest tank stays under 65,535
+  corners (one mesh).
+* The New game window shows the sizes three to a row.
+
 ## Tank builds (Phase 6)
 
 `TankBuild` (in `World.Build`, saved from version 16) holds the tank's Mastery and the build tree

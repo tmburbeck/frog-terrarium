@@ -50,6 +50,12 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class RoomLooks
     {
+        /// <summary>
+        /// Half the room's width and depth in tank units, centred on the tank. Must match ROOM_X and
+        /// ROOM_Z in Shaders/RoomBackdrop.hlsl. The biggest tank's table has to fit well inside.
+        /// </summary>
+        public const float RoomHalfX = 60f, RoomHalfZ = 52f;
+
         /// <summary>The season in the northern half of the world (where most players are).</summary>
         public static Season SeasonOf(int month)
         {
