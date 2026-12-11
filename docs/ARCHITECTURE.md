@@ -541,7 +541,11 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   (northern hemisphere), holiday (winter lights 1 Dec to 6 Jan, Halloween 15 to 31 Oct),
   daylight, lamps, sky, ground and tree colours, and how busy the room is (the shop is busiest
   9 to 18). `RoomLooks.KindFor` reads the "Room behind the glass" setting: Automatic is the shop
-  in money mode, home otherwise.
+  in money mode, home otherwise. Since save version 32 there are six more rooms (`_Kind` 2 to 7):
+  classroom, lab, museum, cabin, beach house and Frog Fair tent, each drawn by its own function in
+  `RoomBackdrop.hlsl` with its own floor and ceiling. `RoomLooks.WallColour` gives each its wall
+  colour and `RoomLooks.IsHomely` says which keep home hours (home, cabin, beach house) rather than
+  opening hours.
 * `Simulation/Looks/BackWallShapes` builds the panel behind the back glass, shaped in depth, one
   kind per style set (rock face, cork bark, sandstone layers, river stones, lava rock). It sits
   just outside the glass, so frogs and parts never touch it.

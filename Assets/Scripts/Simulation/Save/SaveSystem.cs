@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 31;
+        public const int CurrentVersion = 32;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -359,6 +359,8 @@ namespace FrogTerrarium.Simulation
                 // Version 31: the table's finish and the add-ons on the table top.
                 w.Write(world.TableFinish);
                 w.Write(world.TableAddOns);
+
+                // Version 32: nothing new is written; the new rooms behind the glass (classroom and on) are allowed.
             }
         }
 
@@ -410,9 +412,10 @@ namespace FrogTerrarium.Simulation
                         case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
                         case 27: return OnlyPartsBefore(ReadV27(r), PartKind.WallLedge);
                         case 28: return OnlyTablesBefore(OnlyPartsBefore(ReadV28(r), PartKind.WallLedge), 3);
-                        case 29: return OnlyTablesBefore(OnlyPartsBefore(ReadV29(r), PartKind.WallLedge), 3);
-                        case 30: return OnlyTablesBefore(ReadV30(r), 3);
-                        case 31: return ReadV31(r);
+                        case 29: return OnlyRoomsBefore(OnlyTablesBefore(OnlyPartsBefore(ReadV29(r), PartKind.WallLedge), 3), FirstNewRoom);
+                        case 30: return OnlyRoomsBefore(OnlyTablesBefore(ReadV30(r), 3), FirstNewRoom);
+                        case 31: return OnlyRoomsBefore(ReadV31(r), FirstNewRoom);
+                        case 32: return ReadV31(r); // the same layout; the new rooms are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -821,6 +824,15 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>The newer tables (from version 31) in an older save mean the save is damaged.</summary>
+        /// <summary>The first room choice added in version 32 (the classroom): older saves only hold 0 to 3.</summary>
+        private const int FirstNewRoom = 4;
+
+        private static World OnlyRoomsBefore(World world, int firstNew)
+        {
+            if (world.Room >= firstNew) throw new SaveFormatException("Damaged save: unknown room.");
+            return world;
+        }
+
         private static World OnlyTablesBefore(World world, int firstNew)
         {
             if (world.Table >= firstNew) throw new SaveFormatException("Damaged save: unknown table.");

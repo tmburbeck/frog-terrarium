@@ -88,7 +88,8 @@ namespace FrogTerrarium.Game
             backdrop.SetColor("_Sky", ToColour(look.Sky));
             backdrop.SetColor("_Ground", ToColour(look.Ground));
             backdrop.SetColor("_Trees", ToColour(look.Trees));
-            backdrop.SetColor("_Wall", look.Kind == RoomKind.Shop ? new Color(0.8f, 0.86f, 0.83f) : new Color(0.8f, 0.72f, 0.6f));
+            var wall = RoomLooks.WallColour(look.Kind);
+            backdrop.SetColor("_Wall", ToColour(wall));
             var style = TankLooks.Styles[world.Style < TankLooks.Styles.Length ? world.Style : 0];
             // The sofa, curtains and rug take the style's accent colour, softened.
             var accent = new Color(style.Palette[9] / 255f, style.Palette[10] / 255f, style.Palette[11] / 255f);

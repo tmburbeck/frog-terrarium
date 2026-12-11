@@ -74,6 +74,25 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(RoomKind.Home, RoomLooks.KindFor(1, true));
             Assert.AreEqual(RoomKind.Shop, RoomLooks.KindFor(2, false));
             Assert.IsNull(RoomLooks.KindFor(3, false), "plain has no room");
+            Assert.AreEqual(RoomKind.Classroom, RoomLooks.KindFor(4, true));
+            Assert.AreEqual(RoomKind.FairTent, RoomLooks.KindFor(9, false));
+        }
+
+        [Test]
+        public void NewRooms_EachHaveANameAWallColourAndTheirOwnHours()
+        {
+            Assert.AreEqual(10, RoomLooks.RoomNames.Length);
+            var colours = new System.Collections.Generic.HashSet<(float, float, float)>();
+            for (int setting = 4; setting < RoomLooks.RoomNames.Length; setting++)
+            {
+                var kind = RoomLooks.KindFor(setting, false).Value;
+                var c = RoomLooks.WallColour(kind);
+                Assert.IsTrue(colours.Add((c.X, c.Y, c.Z)), RoomLooks.RoomNames[setting] + " has its own wall colour");
+            }
+            // The museum keeps opening hours; the cabin is lived in.
+            Assert.Greater(RoomLooks.For(RoomKind.Museum, 5, 3, 13f, true).Busy, 0.9f);
+            Assert.Less(RoomLooks.For(RoomKind.Museum, 5, 3, 23f, true).Busy, 0.2f);
+            Assert.Less(RoomLooks.For(RoomKind.Cabin, 5, 3, 13f, true).Busy, 0.4f);
         }
 
         [Test]
