@@ -87,6 +87,8 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Good and bad show as blue and orange instead of green and red, in menus, bars and the heat view.", _smallStyle);
             GameSettings.HighContrast = GUILayout.Toggle(GameSettings.HighContrast, " High-contrast menus");
             GUILayout.Label("Solid dark menus with brighter, bolder text.", _smallStyle);
+            GameSettings.MenuMotion = GUILayout.Toggle(GameSettings.MenuMotion, " Menus slide in");
+            GUILayout.Label("Menus glide into place as they open. Switch off for menus that simply appear.", _smallStyle);
             GameSettings.DepthOfField = GUILayout.Toggle(GameSettings.DepthOfField, " Camera focus blur");
             GUILayout.Label("Keeps what the camera looks at sharp and softly blurs the rest, like a close-up photo.", _smallStyle);
             bool simple = GraphicsSafety.Level >= GraphicsSafety.Simple;
@@ -119,6 +121,8 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Sound", _labelStyle);
             GameSettings.Volume = SettingSlider("Volume", GameSettings.Volume, 0f, 1f, 0.05f);
             GameSettings.Ambience = SettingSlider("Background", GameSettings.Ambience, 0f, 1f, 0.05f);
+            GameSettings.MenuSounds = GUILayout.Toggle(GameSettings.MenuSounds, " Menu sounds");
+            GUILayout.Label("A soft tap when you press a button, a chime when money comes in, a bonk when something can't be done.", _smallStyle);
             GUILayout.Space(8f);
             GUILayout.Label("Helping test the game", _labelStyle);
             GameSettings.ShareStats = GUILayout.Toggle(GameSettings.ShareStats, " Record playtest stats");

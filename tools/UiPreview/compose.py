@@ -6,6 +6,7 @@ Settings window. Spacing is close to the game's but not exact. See README.md.
 
     python3 compose.py <dump folder> <background.png> <out folder>
 """
+import colorsys
 import json
 import os
 import sys
@@ -304,6 +305,64 @@ def settings(p, x0, y0, which):
     p.text(x0 + 118, y, "Pickles", p.body14)
 
 
+GOOD, WARN, BAD, INFO = (0.5, 0.95, 0.5), (1.0, 0.85, 0.4), (1.0, 0.45, 0.4), (0.75, 0.9, 1.0)
+
+
+def ink(p, c):
+    """Like HudSkin.Ink: on the paper-coloured menus a colour becomes a deeper ink, not a tint."""
+    if not p.pal["text"][0] + p.pal["text"][1] + p.pal["text"][2] < 1.5:
+        return col(c, 1)
+    h, s, v = colorsys.rgb_to_hsv(*c)
+    return col(colorsys.hsv_to_rgb(h, max(s, 0.75), min(v, 0.55)), 1)
+
+
+def stripe(p, x, y, h, c):
+    ImageDraw.Draw(p.c).rectangle([x, y, x + 3, y + h], fill=col(c, 1))
+
+
+def feedback(p, W, H, bar_top):
+    """Part 3: notes above the tool bar, money floating off the counter, alert cards with icons."""
+    pal = p.pal
+    # Notes after actions, newest at the bottom, just above the tool bar.
+    notes = [("Done", GOOD, "Placed a mister. It sprays every 2 minutes."),
+             ("Info", INFO, "12 pieces, $36. Let go to build."),
+             ("Warning", BAD, "Not enough money for a heater: it costs $60 and you have $48.")]
+    tw = 520
+    y = bar_top - 8
+    for i, (ic, c, text) in enumerate(reversed(notes)):
+        th = 44
+        y -= th
+        x = (W - tw) / 2
+        p.nine("panel", x, y, tw, th)
+        stripe(p, x + 6, y + 8, th - 16, c)
+        p.icon(ic, x + 16, y + 7, 30)
+        p.text(x + 54, y, text, p.body14, h=th)
+        y -= 6
+    # Money pops just under the money counter.
+    for i, (amt, c, yy) in enumerate([("+$25", GOOD, 50), ("\u2212$60", BAD, 72)]):
+        f = p.bold14
+        wd = f.getlength(amt) + 16
+        p.nine("pill", 30, yy, wd, 22)
+        p.text(30, yy - 1, amt, f, ink(p, c), centre_w=wd, h=22)
+    # Alert cards: an icon and a coloured edge per alert.
+    alerts = [("Critical", BAD, "Pickles is too cold (14 \u00b0C).", "Add a heater near the pond.", "Show"),
+              ("Warning", WARN, "The feeder is nearly empty.", "Refill it from its menu.", "Show"),
+              ("Info", INFO, "A new hybrid is ready to name.", "", "Name it")]
+    aw = 520
+    ax = max((W - aw) / 2, 12 + 1100 + 8)  # centred, but beside the top bar (as DrawAlerts)
+    ah = 14 + len(alerts) * 44
+    p.nine("panel", ax, 10, aw, ah)
+    for i, (ic, c, text, fix, btn) in enumerate(alerts):
+        ry = 16 + i * 44
+        stripe(p, ax + 8, ry + 3, 36, c)
+        p.icon(ic, ax + 20, ry + 6, 28)
+        p.text(ax + 56, ry + 2, text, p.body14, ink(p, c))
+        if fix:
+            p.text(ax + 56, ry + 22, fix, p.small, col(pal["muted"]))
+        bw = 70 if btn == "Name it" else 52
+        p.button(ax + aw - 16 - bw, ry + 8, bw, btn)
+
+
 def main():
     dump, bg_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(out, exist_ok=True)
@@ -316,6 +375,12 @@ def main():
         menu_popup(p, *menu)
         tooltip(p, hover[0], hover[1], "Mister", "Sprays water on a timer and raises the humidity.")
         canvas.convert("RGB").save(os.path.join(out, "toolbar-" + name + ".png"))
+    for key, name in [("1", "field-journal"), ("2", "lab-console")]:
+        canvas = bg.copy()
+        p = Painter(canvas, pics, pals[key], key)
+        _, menu = hud(p, 1920, 1080)
+        feedback(p, 1920, 1080, menu[1])
+        canvas.convert("RGB").save(os.path.join(out, "feedback-" + name + ".png"))
     # A narrow screen (or a big menu size): 1920x1080 at 200% is 960x540 in menu units.
     canvas = bg.resize((960, 540))
     p = Painter(canvas, pics, pals["1"], "1")
