@@ -4,17 +4,17 @@ namespace FrogTerrarium.Simulation
 {
     /// <summary>
     /// The decorated panel standing behind the back glass of the tank, like the foam rock and cork
-    /// backgrounds real terrarium keepers fit. Each style set has its own:
-    ///   Classic and Moonlit: a rock face with ledges;
-    ///   Rainforest: slabs of cork bark with moss;
-    ///   Desert: layered sandstone;
-    ///   Riverbank: rounded river stones;
-    ///   Volcanic: rough, ridged lava rock.
+    /// backgrounds real terrarium keepers fit. There are nine kinds (see <see cref="Name"/>):
+    ///   0 rock face with ledges, 1 slabs of cork bark with moss, 2 layered sandstone,
+    ///   3 rounded river stones, 4 rough ridged lava rock (each style set has one of these five),
+    ///   and, from the room upgrades, 5 jungle roots over dark earth, 6 temple ruins (stone blocks,
+    ///   pillars and a carved frog face), 7 a dark cave with glowing mushrooms, and 8 a rock face
+    ///   with waterfalls running down it.
     /// The panel's front is shaped in depth (it is not a flat picture), so it shifts and catches
     /// the light differently as the camera turns. In the shape's own space x runs along the back
     /// glass (centred), y goes up from the bottom of the tank, and z goes back away from the glass
     /// (0 = touching the glass).
-    /// Drawing only: nothing here changes the simulation or the save file.
+    /// Drawing only: nothing here changes the simulation.
     /// </summary>
     public static class BackWallShapes
     {
@@ -22,42 +22,74 @@ namespace FrogTerrarium.Simulation
         public const float Depth = 0.6f;
         /// <summary>Distance between the corners of the panel's surface.</summary>
         public const float Step = 0.16f;
+        /// <summary>How many kinds of panel there are.</summary>
+        public const int KindCount = 9;
+        public const int RockFace = 0, CorkBark = 1, Sandstone = 2, RiverStones = 3, LavaRock = 4,
+            JungleRoots = 5, TempleRuins = 6, MushroomCave = 7, WaterfallRock = 8;
 
-        /// <summary>What the panel is called in the style menus.</summary>
-        public static string Name(int style)
+        /// <summary>The panel kind each style set comes with (Moonlit has the rock face).</summary>
+        public static int ForStyle(int style) => style >= 1 && style <= 4 ? style : RockFace;
+
+        /// <summary>What the panel is called in the menus.</summary>
+        public static string Name(int kind)
         {
-            switch (style)
+            switch (kind)
             {
-                case 1: return "Cork bark";
-                case 2: return "Sandstone layers";
-                case 3: return "River stones";
-                case 4: return "Lava rock";
+                case CorkBark: return "Cork bark";
+                case Sandstone: return "Sandstone layers";
+                case RiverStones: return "River stones";
+                case LavaRock: return "Lava rock";
+                case JungleRoots: return "Jungle roots";
+                case TempleRuins: return "Temple ruins";
+                case MushroomCave: return "Mushroom cave";
+                case WaterfallRock: return "Waterfall rock";
                 default: return "Rock face";
             }
         }
 
-        /// <summary>The panel's main colour (sRGB, 0 to 1): the style's stone, or cork brown.</summary>
-        public static V3 BaseColour(int style)
+        /// <summary>
+        /// The panel's main colour (sRGB, 0 to 1). The rock face, sandstone, river stones and lava rock
+        /// take the style set's stone colour; cork and the newer kinds have their own.
+        /// </summary>
+        public static V3 BaseColour(int kind, int style)
         {
-            if (style == 1) return new V3(0.36f, 0.25f, 0.17f);
+            switch (kind)
+            {
+                case CorkBark: return new V3(0.36f, 0.25f, 0.17f);
+                case JungleRoots: return new V3(0.27f, 0.2f, 0.14f);   // dark earth
+                case TempleRuins: return new V3(0.66f, 0.58f, 0.45f);  // weathered sandstone blocks
+                case MushroomCave: return new V3(0.2f, 0.2f, 0.24f);   // dark cave rock
+            }
             var styles = TankLooks.Styles;
             var s = styles[style >= 0 && style < styles.Length ? style : 0];
             var c = new V3(s.Ground[9] / 255f, s.Ground[10] / 255f, s.Ground[11] / 255f);
-            if (style == 2) return (c + new V3(0.86f, 0.62f, 0.42f)) * 0.5f; // sandstone: lighter and warmer
-            if (style == 4) return (c + new V3(0.12f, 0.11f, 0.11f)) * 0.5f; // lava rock: nearly black
+            if (kind == Sandstone) return (c + new V3(0.86f, 0.62f, 0.42f)) * 0.5f; // lighter and warmer
+            if (kind == LavaRock) return (c + new V3(0.12f, 0.11f, 0.11f)) * 0.5f;  // nearly black
             return c;
         }
 
-        /// <summary>The panel for a style set, <paramref name="width"/> wide and <paramref name="height"/> tall.</summary>
-        public static MeshData Build(int style, float width, float height)
+        /// <summary>The surface the panel itself is made of.</summary>
+        private static Surface SurfaceOf(int kind) =>
+            kind == CorkBark ? Surface.Bark : kind == TempleRuins ? Surface.Blocks : Surface.Stone;
+
+        /// <summary>
+        /// A panel of the given kind, <paramref name="width"/> wide and <paramref name="height"/> tall,
+        /// coloured for <paramref name="style"/> where the kind follows the style set.
+        /// </summary>
+        public static MeshData Build(int kind, int style, float width, float height)
         {
+            if (kind < 0 || kind >= KindCount) kind = RockFace;
             var b = new ShapeBuilder();
             int cols = Math.Max(2, (int)Math.Ceiling(width / Step) + 1);
             int rows = Math.Max(2, (int)Math.Ceiling(height / Step) + 1);
             var toTank = new V3(0f, 0f, -1f);
-            var surface = style == 1 ? Surface.Bark : Surface.Stone;
-            float w = style == 1 ? 0.55f : style == 2 ? 0.05f : style == 4 ? 0.1f : 0.35f;
-            int seed = 7919 + style * 131;
+            var surface = SurfaceOf(kind);
+            // The last number: moss (cork), lichen (stone), or the block pattern (temple: running bond, dry stone).
+            float w = kind == CorkBark ? 0.55f : kind == Sandstone ? 0.05f : kind == LavaRock ? 0.1f
+                : kind == TempleRuins ? 0f : kind == JungleRoots || kind == MushroomCave ? 0.6f : 0.35f;
+            // Temple blocks are laid in "metres" by the shader: scale the wall down so blocks come out big.
+            float uv = kind == TempleRuins ? 0.3f : 1f;
+            int seed = 7919 + kind * 131;
 
             // The shaped front.
             b.BeginPiece();
@@ -69,17 +101,17 @@ namespace FrogTerrarium.Simulation
                 for (int j = 0; j < cols; j++)
                 {
                     float x = Math.Min(width, j * Step) - width * 0.5f;
-                    Relief(style, seed, x, y, out float r, out float shade);
+                    Relief(kind, seed, x, y, out float r, out float shade, width, height);
                     // Thin out the relief near the edges, so it meets the frame neatly.
                     float edge = Math.Min(Math.Min(x + width * 0.5f, width * 0.5f - x), y) / 0.5f;
                     r *= Math.Max(0f, Math.Min(1f, edge)) * 0.85f + 0.15f;
                     float z = (1f - r) * Depth;
                     front[i, j] = z;
                     var tint = new V3(shade, shade, shade);
-                    if (style == 2) tint = new V3(shade * 1.04f, shade, shade * 0.95f);
+                    if (kind == Sandstone) tint = new V3(shade * 1.04f, shade, shade * 0.95f);
                     // Damp at the bottom: a little moss (cork) or lichen (stone) low down.
-                    float damp = w * (0.6f + 0.4f * (1f - Math.Min(1f, y / height)));
-                    b.Add(new V3(x, y, z), toTank, tint, surface, x, y, damp);
+                    float damp = surface == Surface.Blocks ? w : w * (0.6f + 0.4f * (1f - Math.Min(1f, y / height)));
+                    b.Add(new V3(x, y, z), toTank, tint, surface, x * uv, y * uv, damp);
                 }
             }
             b.Grid(first, rows, cols);
@@ -92,8 +124,8 @@ namespace FrogTerrarium.Simulation
             for (int j = 0; j < cols; j++)
             {
                 float x = Math.Min(width, j * Step) - width * 0.5f;
-                b.Add(new V3(x, height, front[rows - 1, j]), new V3(0f, 1f, 0f), plain, surface, x, 0f, w);
-                b.Add(new V3(x, height, back), new V3(0f, 1f, 0f), plain, surface, x, back, w);
+                b.Add(new V3(x, height, front[rows - 1, j]), new V3(0f, 1f, 0f), plain, surface, x * uv, 0f, w);
+                b.Add(new V3(x, height, back), new V3(0f, 1f, 0f), plain, surface, x * uv, back * uv, w);
             }
             b.Grid(first, cols, 2);
             for (int side = 0; side < 2; side++)
@@ -106,22 +138,162 @@ namespace FrogTerrarium.Simulation
                 for (int i = 0; i < rows; i++)
                 {
                     float y = Math.Min(height, i * Step);
-                    b.Add(new V3(x, y, front[i, j]), outward, plain, surface, 0f, y, w);
-                    b.Add(new V3(x, y, back), outward, plain, surface, back, y, w);
+                    b.Add(new V3(x, y, front[i, j]), outward, plain, surface, 0f, y * uv, w);
+                    b.Add(new V3(x, y, back), outward, plain, surface, back * uv, y * uv, w);
                 }
                 b.Grid(first, rows, 2);
             }
             b.Box(new V3(0f, height * 0.5f, back + 0.02f), new V3(width, height, 0.04f), Surface.Stone, new V3(0.5f, 0.5f, 0.5f));
+
+            // Things standing out from the panel.
+            float FrontAt(float x, float y)
+            {
+                int j = Math.Max(0, Math.Min(cols - 1, (int)Math.Round((x + width * 0.5f) / Step)));
+                int i = Math.Max(0, Math.Min(rows - 1, (int)Math.Round(y / Step)));
+                return front[i, j];
+            }
+            switch (kind)
+            {
+                case JungleRoots: Roots(b, seed, width, height, FrontAt); break;
+                case MushroomCave: Mushrooms(b, seed, width, height, FrontAt); break;
+                case WaterfallRock: Waterfalls(b, width, height, FrontAt); break;
+            }
             return b.Build();
+        }
+
+        /// <summary>Where the waterfalls run: one for about every 12 units of wall, evenly spread.</summary>
+        public static float[] WaterfallXs(float width)
+        {
+            int n = Math.Max(1, (int)Math.Round(width / 12f));
+            var xs = new float[n];
+            for (int k = 0; k < n; k++) xs[k] = -width * 0.5f + width * (k + 0.5f) / n;
+            return xs;
+        }
+
+        /// <summary>
+        /// Roots hanging from the top of the wall and snaking down it, thick at the top and thinning
+        /// out, with a few side roots. They lie half sunk into the earth behind them.
+        /// </summary>
+        private static void Roots(ShapeBuilder b, int seed, float width, float height, Func<float, float, float> frontAt)
+        {
+            var bark = new V3(0.36f, 0.27f, 0.19f);
+            int count = Math.Max(3, (int)Math.Round(width / 1.6f));
+            for (int k = 0; k < count; k++)
+            {
+                float x0 = -width * 0.5f + width * (k + 0.2f + 0.6f * NatureShapes.Hash(seed, k, 1)) / count;
+                float reach = height * (0.55f + 0.45f * NatureShapes.Hash(seed, k, 2));
+                float thick = 0.09f + 0.08f * NatureShapes.Hash(seed, k, 3);
+                var line = new System.Collections.Generic.List<V3>();
+                var radius = new System.Collections.Generic.List<float>();
+                const int steps = 16;
+                for (int i = 0; i <= steps; i++)
+                {
+                    float t = (float)i / steps;
+                    float y = height - reach * t;
+                    float x = x0 + 0.5f * (float)Math.Sin(t * 5f + k) * t + 0.25f * (NatureShapes.Noise3(new V3(k * 3.1f, t * 3f, 0f), seed) - 0.5f);
+                    x = Math.Max(-width * 0.5f + 0.2f, Math.Min(width * 0.5f - 0.2f, x));
+                    float rr = thick * (1f - 0.65f * t);
+                    float z = Math.Max(rr + 0.03f, frontAt(x, y) - rr * 0.4f);
+                    line.Add(new V3(x, Math.Min(height - rr * 1.3f - 0.01f, y), z));
+                    radius.Add(rr);
+                }
+                NatureShapes.Tube(b, line, radius, 9, seed + k, 0.15f, 0.45f, false, true, Surface.Bark, bark, 0f, Surface.Bark, 0f);
+                // One side root branching off part way down.
+                float at = 0.3f + 0.4f * NatureShapes.Hash(seed, k, 4);
+                int from = (int)(at * steps);
+                var start = line[from];
+                float dir = NatureShapes.Hash(seed, k, 5) < 0.5f ? -1f : 1f;
+                var side = new System.Collections.Generic.List<V3>();
+                var sideR = new System.Collections.Generic.List<float>();
+                for (int i = 0; i <= 6; i++)
+                {
+                    float t = i / 6f;
+                    float x = start.X + dir * 0.9f * t;
+                    float y = start.Y - 0.7f * t * t;
+                    x = Math.Max(-width * 0.5f + 0.2f, Math.Min(width * 0.5f - 0.2f, x));
+                    float rr = radius[from] * 0.55f * (1f - 0.6f * t);
+                    side.Add(new V3(x, Math.Max(0.05f, y), Math.Max(rr + 0.03f, frontAt(x, y) - rr * 0.4f)));
+                    sideR.Add(rr);
+                }
+                NatureShapes.Tube(b, side, sideR, 7, seed + 50 + k, 0.15f, 0.45f, false, true, Surface.Bark, bark, 0f, Surface.Bark, 0f);
+            }
+        }
+
+        /// <summary>Clusters of mushrooms growing out of the cave wall, their caps glowing teal, violet or amber.</summary>
+        private static void Mushrooms(ShapeBuilder b, int seed, float width, float height, Func<float, float, float> frontAt)
+        {
+            var glows = new[] { new V3(0.3f, 1f, 0.85f), new V3(0.75f, 0.45f, 1f), new V3(1f, 0.7f, 0.25f) };
+            var stalk = new V3(0.85f, 0.83f, 0.78f);
+            int clusters = Math.Max(2, (int)Math.Round(width / 2.2f));
+            for (int c = 0; c < clusters; c++)
+            {
+                float cx = -width * 0.5f + width * (c + 0.15f + 0.7f * NatureShapes.Hash(seed, c, 11)) / clusters;
+                float cy = height * (0.08f + 0.55f * NatureShapes.Hash(seed, c, 12));
+                var colour = glows[(int)(NatureShapes.Hash(seed, c, 13) * glows.Length) % glows.Length];
+                int count = 3 + (int)(NatureShapes.Hash(seed, c, 14) * 4f);
+                for (int m = 0; m < count; m++)
+                {
+                    float size = 1f + 0.9f * NatureShapes.Hash(seed, c * 7 + m, 15);
+                    float x = cx + (NatureShapes.Hash(seed, c * 7 + m, 16) - 0.5f) * 1.4f;
+                    float y = Math.Max(0.15f, Math.Min(height - 1.2f, cy + (NatureShapes.Hash(seed, c * 7 + m, 17) - 0.5f) * 0.9f));
+                    float wall = frontAt(x, y) + 0.04f;
+                    // The stalk grows out from the wall towards the glass and curls upward.
+                    var tip = new V3(x, y + 0.16f * size, Math.Max(0.18f * size + 0.04f, wall - 0.2f * size));
+                    NatureShapes.Tube(b, new System.Collections.Generic.List<V3> { new V3(x, y, wall), new V3(x, y + 0.06f * size, (wall + tip.Z) * 0.5f), tip },
+                        new System.Collections.Generic.List<float> { 0.035f * size, 0.03f * size, 0.028f * size }, 7, seed + m, 0f, 0f, false, false,
+                        Surface.Plastic, stalk, 0f, Surface.Plastic, 0f);
+                    // The cap: a dome on the end of the stalk, facing out and up.
+                    var axis = new V3(0f, 0.8f, -0.6f);
+                    var line = new System.Collections.Generic.List<V3>();
+                    var r = new System.Collections.Generic.List<float>();
+                    float[] profile = { 0.6f, 1f, 0.95f, 0.7f, 0.001f };
+                    for (int i = 0; i < profile.Length; i++)
+                    {
+                        line.Add(tip + axis * (0.035f * size * i));
+                        r.Add(0.11f * size * profile[i]);
+                    }
+                    NatureShapes.Tube(b, line, r, 10, seed + 3 * m, 0f, 0f, true, false, Surface.Glow, colour, 0f, Surface.Glow, 0f);
+                }
+            }
+        }
+
+        /// <summary>Sheets of water running down the channels in the rock, with white water at the foot.</summary>
+        private static void Waterfalls(ShapeBuilder b, float width, float height, Func<float, float, float> frontAt)
+        {
+            var water = new V3(0.72f, 0.86f, 0.95f);
+            var foam = new V3(0.95f, 0.97f, 1f);
+            foreach (float cx in WaterfallXs(width))
+            {
+                const int across = 7;
+                int down = Math.Max(2, (int)Math.Ceiling(height / Step) + 1);
+                b.BeginPiece();
+                int first = b.Count;
+                for (int i = 0; i < down; i++)
+                {
+                    float y = Math.Min(height - 0.05f, i * Step);
+                    for (int j = 0; j < across; j++)
+                    {
+                        float t = j / (float)(across - 1);
+                        float spread = 0.45f + 0.25f * (1f - y / height); // wider at the foot
+                        float x = cx + (t - 0.5f) * 2f * spread;
+                        float bulge = (float)Math.Sin(t * Math.PI) * 0.05f;
+                        float z = Math.Max(0.02f, frontAt(x, y) - 0.05f - bulge);
+                        bool white = y < 0.35f;
+                        float ripple = 0.92f + 0.08f * (float)Math.Sin(y * 9f + t * 11f + cx);
+                        b.Add(new V3(x, y, z), new V3(0f, 0f, -1f), white ? foam : water * ripple, Surface.Plastic, x, y, 0f, 0f);
+                    }
+                }
+                b.Grid(first, down, across);
+            }
         }
 
         /// <summary>
         /// How far forward the panel comes at (x, y), 0 (flat at the back) to 1 (touching the glass),
         /// and how light or dark it is there (a colour multiplier around 1).
         /// </summary>
-        public static void Relief(int style, int seed, float x, float y, out float r, out float shade)
+        public static void Relief(int kind, int seed, float x, float y, out float r, out float shade, float width = 20f, float height = 5f)
         {
-            switch (style)
+            switch (kind)
             {
                 case 1:
                 {
@@ -178,6 +350,59 @@ namespace FrogTerrarium.Simulation
                     float holes = Smooth(0.62f, 0.75f, Fbm(x * 1.7f, y * 1.7f, seed + 3, 2));
                     r = 0.15f + 0.8f * ridge * ridge * (1f - holes * 0.6f);
                     shade = (0.7f + 0.5f * ridge) * (1f - holes * 0.5f);
+                    break;
+                }
+                case JungleRoots:
+                {
+                    // Dark earth: soft, low swells, so the roots stand out in front of it.
+                    float n = Fbm(x * 0.35f, y * 0.35f, seed, 3);
+                    r = 0.05f + 0.55f * Smooth(0.25f, 0.75f, n) + 0.08f * Fbm(x * 2.2f, y * 2.2f, seed + 4, 2);
+                    shade = 0.75f + 0.35f * Fbm(x * 0.8f, y * 0.8f, seed + 6, 2);
+                    break;
+                }
+                case TempleRuins:
+                {
+                    // A flat stone wall with pillars every 7 units, a ledge along the top, a carved frog
+                    // face between each pair of pillars, and holes where the stones have fallen out.
+                    float px = x / 7f + 0.5f;
+                    float inPillar = Math.Abs(px - (float)Math.Round(px)) * 7f; // distance to the nearest pillar
+                    float pillar = 1f - Smooth(0.45f, 0.6f, inPillar);
+                    float ledge = Smooth(height - 0.55f, height - 0.45f, y) * (1f - Smooth(height - 0.2f, height - 0.1f, y));
+                    // The frog face: a round head with two bulging eyes, halfway between pillars.
+                    float fx = x - ((float)Math.Floor(x / 7f) * 7f + 3.5f) + 0f;
+                    float fy = y - height * 0.55f;
+                    float face = 1f - Smooth(0.7f, 0.9f, (float)Math.Sqrt(fx * fx + fy * fy * 1.4f));
+                    float eyeL = 1f - Smooth(0.18f, 0.26f, (float)Math.Sqrt((fx + 0.38f) * (fx + 0.38f) + (fy - 0.45f) * (fy - 0.45f)));
+                    float eyeR = 1f - Smooth(0.18f, 0.26f, (float)Math.Sqrt((fx - 0.38f) * (fx - 0.38f) + (fy - 0.45f) * (fy - 0.45f)));
+                    float mouth = (1f - Smooth(0.02f, 0.06f, Math.Abs(fy + 0.25f + fx * fx * 0.25f))) * (1f - Smooth(0.4f, 0.5f, Math.Abs(fx)));
+                    float carving = Math.Max(face * 0.35f, Math.Max(eyeL, eyeR) * 0.55f) - mouth * 0.25f;
+                    float fallen = Smooth(0.6f, 0.66f, Fbm(x * 0.45f, y * 0.45f, seed, 3)) * (1f - pillar);
+                    r = 0.2f + 0.65f * pillar + 0.35f * ledge + 1.4f * carving * (1f - pillar) - 0.2f * fallen;
+                    shade = (0.85f + 0.2f * Fbm(x * 0.6f, y * 0.6f, seed + 2, 2)) * (1f - 0.3f * fallen);
+                    break;
+                }
+                case MushroomCave:
+                {
+                    // A cave wall: deep hollows and rounded bulges.
+                    float n = Fbm(x * 0.3f, y * 0.3f, seed, 4);
+                    float hollow = Smooth(0.45f, 0.3f, n);
+                    r = 0.2f + 0.65f * Smooth(0.3f, 0.75f, n) - 0.1f * hollow + 0.06f * Fbm(x * 2f, y * 2f, seed + 5, 2);
+                    shade = (0.7f + 0.45f * n) * (1f - 0.35f * hollow);
+                    break;
+                }
+                case WaterfallRock:
+                {
+                    // A rock face like the first kind, with a smooth worn channel under each waterfall.
+                    float n = Fbm(x * 0.4f, y * 0.4f, seed, 4);
+                    r = 0.2f + 0.7f * n + 0.08f * Fbm(x * 1.8f, y * 1.8f, seed + 7, 2);
+                    shade = 0.8f + 0.3f * Fbm(x * 0.9f, y * 0.9f, seed + 9, 2);
+                    foreach (float cx in WaterfallXs(width))
+                    {
+                        float d = Math.Abs(x - cx);
+                        float channel = 1f - Smooth(0.6f, 1.1f, d);
+                        r = r * (1f - channel) + 0.2f * channel;
+                        shade *= 1f - 0.25f * channel; // wet rock is darker
+                    }
                     break;
                 }
                 default:

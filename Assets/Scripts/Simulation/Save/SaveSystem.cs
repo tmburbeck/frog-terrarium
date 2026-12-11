@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 28;
+        public const int CurrentVersion = 29;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -344,6 +344,13 @@ namespace FrogTerrarium.Simulation
                 // Version 28: the table the tank stands on, and the tables bought.
                 w.Write(world.Table);
                 w.Write(world.Economy.TablesOwned);
+
+                // Version 29: the back wall (choice, height, hidden), the room behind the glass, and the back walls bought.
+                w.Write(world.BackWall);
+                w.Write(world.BackWallHeight);
+                w.Write(world.BackWallHidden);
+                w.Write(world.Room);
+                w.Write(world.Economy.BackWallsOwned);
             }
         }
 
@@ -395,6 +402,7 @@ namespace FrogTerrarium.Simulation
                         case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
                         case 27: return ReadV27(r);
                         case 28: return ReadV28(r);
+                        case 29: return ReadV29(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -763,6 +771,23 @@ namespace FrogTerrarium.Simulation
             if (table >= TankLooks.Tables.Length) throw new SaveFormatException("Damaged save: unknown table.");
             world.Table = table;
             world.Economy.TablesOwned = r.ReadUInt32();
+            return world;
+        }
+
+        private static World ReadV29(BinaryReader r)
+        {
+            var world = ReadV28(r);
+            byte wall = r.ReadByte(), height = r.ReadByte();
+            bool hidden = r.ReadBoolean();
+            byte room = r.ReadByte();
+            if (wall >= TankLooks.BackWalls.Length || height < TankLooks.MinBackWallHeight || height > TankLooks.MaxBackWallHeight
+                || room >= RoomLooks.RoomNames.Length)
+                throw new SaveFormatException("Damaged save: unknown back wall or room.");
+            world.BackWall = wall;
+            world.BackWallHeight = height;
+            world.BackWallHidden = hidden;
+            world.Room = room;
+            world.Economy.BackWallsOwned = r.ReadUInt32();
             return world;
         }
 

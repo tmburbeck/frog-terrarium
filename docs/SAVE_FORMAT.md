@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **28**. |
+| 4 | Format version (int32, little-endian). Currently **29**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -216,6 +216,17 @@ Older saves load with every part as new.
 `TankLooks.Tables`: 0 basic table, 1 aquarium cabinet, 2 rustic log table; any other number is refused
 as damaged) and the tables bought (uint32, one bit each). Older saves load on the basic table with no
 tables bought. Tables are looks only, and shared map files don't carry them yet.
+
+**Version 29 body:** everything in version 28, then the back wall choice (one byte, see
+`TankLooks.BackWalls`: 0 follows the style set, 1 to 5 the style sets' own panels, 6 jungle roots,
+7 temple ruins, 8 mushroom cave, 9 waterfall rock), its height (one byte, percent of the glass, 40 to
+100), whether there is no back wall (bool), the room behind the glass (one byte: 0 automatic, 1 home,
+2 shop, 3 plain) and the back walls bought (uint32, one bit each). Anything out of range is refused as
+damaged. Older saves load with the style's own back wall at full height and the automatic room (these
+were computer settings before, not saved).
+
+Shared map files are format 4 when the table, back wall or room is not a new tank's: format 3, then
+the table, back wall choice, height, no-back-wall flag and room (five bytes, as above).
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24) or 4 (wall-length, 64 × 28). This needed no new version:

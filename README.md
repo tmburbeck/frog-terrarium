@@ -107,7 +107,9 @@ A tank can grow from 20 × 12 m to 26 × 16 m and 32 × 20 m, and (room upgrades
 flat ground is added around it. Six style sets (classic, rainforest, desert, riverbank, volcanic,
 moonlit) change the ground and backdrop colours and add matching part colours. The same section
 picks the **table** the tank stands on: the basic wooden table (free), an aquarium cabinet or a
-rustic log table; bigger tanks get longer tables with more legs or doors.
+rustic log table; bigger tanks get longer tables with more legs or doors. Below that, the **back
+wall** behind the glass (the style's own, any of the five stone and cork panels, or jungle roots,
+temple ruins, a mushroom cave or waterfall rock), how tall it is, and the **room** behind the tank.
 
 Phase 3 part 4 adds **automation** and the **tank health screen**. Each device can run on its
 basic setting (thermostat or timer), on a **sensor** (misters spray when the air gets too dry,

@@ -107,6 +107,14 @@ namespace FrogTerrarium.Simulation
         public byte Style { get; set; }
         /// <summary>The table the tank stands on (see <see cref="TankLooks.Tables"/>). Saved from version 28.</summary>
         public byte Table { get; set; }
+        /// <summary>The back wall choice (see <see cref="TankLooks.BackWalls"/>; 0 follows the style set). Saved from version 29.</summary>
+        public byte BackWall { get; set; }
+        /// <summary>How tall the back wall is, in percent of the glass (40 to 100). Saved from version 29.</summary>
+        public byte BackWallHeight { get; set; } = 100;
+        /// <summary>True when the tank has no back wall panel. Saved from version 29.</summary>
+        public bool BackWallHidden { get; set; }
+        /// <summary>The room behind the glass (see <see cref="RoomLooks.RoomNames"/>; 0 picks itself). Saved from version 29.</summary>
+        public byte Room { get; set; }
         public DeviceStore Devices { get; }
         /// <summary>Building and decoration parts (rocks, logs, plants, walls, platforms...).</summary>
         public PartStore Parts { get; }

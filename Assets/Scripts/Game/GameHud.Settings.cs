@@ -87,12 +87,9 @@ namespace FrogTerrarium.Game
             if (wantSimple != simple) GraphicsSafety.Level = wantSimple ? GraphicsSafety.Simple : GraphicsSafety.Full;
             GUILayout.Label("Turns off the camera effects for graphics chips that struggle. Now: " + GraphicsSafety.LevelName(GraphicsSafety.Level) + ".", _smallStyle);
             GUILayout.Space(4f);
-            GUILayout.Label("Room behind the glass", _smallStyle);
-            GameSettings.Room = GUILayout.Toolbar(GameSettings.Room, GameSettings.RoomNames);
-            GUILayout.Label("Automatic shows the frog shop in money mode and a living room otherwise. "
-                + "The room follows your computer's clock and calendar: day and night, and the seasons.", _smallStyle);
             GameSettings.Decorations = GUILayout.Toggle(GameSettings.Decorations, " Seasonal decorations");
-            GameSettings.BackWall = GUILayout.Toggle(GameSettings.BackWall, " Back wall panel behind the tank");
+            GUILayout.Label("The room behind the glass follows your computer's clock and calendar: day and night, and the seasons. "
+                + "Each tank's room and back wall are chosen in the Build menu's Tank section.", _smallStyle);
             GUILayout.Label("Night in the tank", _smallStyle);
             GameSettings.TankNight = GUILayout.Toolbar(GameSettings.TankNight, GameSettings.TankNightNames);
             GameSettings.NightDims = GUILayout.Toggle(GameSettings.NightDims, " The tank lamp dims at night");

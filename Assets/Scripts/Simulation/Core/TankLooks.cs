@@ -1,3 +1,5 @@
+using System;
+
 namespace FrogTerrarium.Simulation
 {
     /// <summary>A tank size the player can upgrade to.</summary>
@@ -39,6 +41,20 @@ namespace FrogTerrarium.Simulation
         public string Description;
         /// <summary>Price in money mode.</summary>
         public float Cost;
+    }
+
+    /// <summary>
+    /// A choice for the panel behind the back glass: "match the style set" or one of the panel
+    /// kinds (see <see cref="BackWallShapes"/>). Purely looks.
+    /// </summary>
+    public sealed class BackWallTheme
+    {
+        public string Name;
+        public string Description;
+        /// <summary>Price in money mode.</summary>
+        public float Cost;
+        /// <summary>The panel kind (see <see cref="BackWallShapes"/>), or -1 for "match the style set".</summary>
+        public int Kind;
     }
 
     public static class TankLooks
@@ -100,6 +116,59 @@ namespace FrogTerrarium.Simulation
             }
             w.Table = (byte)table;
             return true;
+        }
+
+        /// <summary>
+        /// The back wall choices. Never reorder: saves store the number. Add new ones to the end.
+        /// The first follows the style set; the next five are the style sets' own panels (free);
+        /// the rest are bought in money mode.
+        /// </summary>
+        public static readonly BackWallTheme[] BackWalls =
+        {
+            new BackWallTheme { Name = "Match the style", Kind = -1, Description = "The panel that goes with the style set." },
+            new BackWallTheme { Name = "Rock face", Kind = BackWallShapes.RockFace, Description = "Broad lumps of rock broken into ledges." },
+            new BackWallTheme { Name = "Cork bark", Kind = BackWallShapes.CorkBark, Description = "Upright slabs of cork bark with moss low down." },
+            new BackWallTheme { Name = "Sandstone layers", Kind = BackWallShapes.Sandstone, Description = "Warm layers of sandstone with soft ledges." },
+            new BackWallTheme { Name = "River stones", Kind = BackWallShapes.RiverStones, Description = "Rounded river stones packed together." },
+            new BackWallTheme { Name = "Lava rock", Kind = BackWallShapes.LavaRock, Description = "Sharp black ridges and deep holes." },
+            new BackWallTheme { Name = "Jungle roots", Kind = BackWallShapes.JungleRoots, Cost = 120f, Description = "Mossy roots hanging down over dark earth." },
+            new BackWallTheme { Name = "Temple ruins", Kind = BackWallShapes.TempleRuins, Cost = 150f, Description = "Old stone blocks and pillars, with a carved frog face." },
+            new BackWallTheme { Name = "Mushroom cave", Kind = BackWallShapes.MushroomCave, Cost = 150f, Description = "A dark cave wall with glowing mushrooms." },
+            new BackWallTheme { Name = "Waterfall rock", Kind = BackWallShapes.WaterfallRock, Cost = 150f, Description = "Rock with waterfalls running down worn channels." },
+        };
+
+        /// <summary>The back wall's height choices, in percent of the glass.</summary>
+        public const int MinBackWallHeight = 40, MaxBackWallHeight = 100;
+
+        /// <summary>The panel kind the tank's back wall shows now.</summary>
+        public static int BackWallKind(World w)
+        {
+            var theme = BackWalls[w.BackWall < BackWalls.Length ? w.BackWall : 0];
+            return theme.Kind >= 0 ? theme.Kind : BackWallShapes.ForStyle(w.Style);
+        }
+
+        public static bool BackWallOwned(World w, int theme) =>
+            theme >= 0 && theme < BackWalls.Length && (BackWalls[theme].Cost <= 0f || !w.Economy.Enabled || (w.Economy.BackWallsOwned & (1u << theme)) != 0);
+
+        /// <summary>Changes the back wall, buying it first in money mode if needed.</summary>
+        public static bool UseBackWall(World w, int theme, out string why)
+        {
+            why = "";
+            if (theme < 0 || theme >= BackWalls.Length) { why = "No such back wall."; return false; }
+            if (!BackWallOwned(w, theme))
+            {
+                if (!w.Economy.Spend(BackWalls[theme].Cost, "The " + BackWalls[theme].Name.ToLowerInvariant() + " back wall", out why)) return false;
+                w.Economy.BackWallsOwned |= 1u << theme;
+            }
+            w.BackWall = (byte)theme;
+            return true;
+        }
+
+        /// <summary>Sets how tall the back wall is, in percent of the glass (rounded to tens, 40 to 100).</summary>
+        public static void SetBackWallHeight(World w, int percent)
+        {
+            percent = (int)Math.Round(percent / 10.0) * 10;
+            w.BackWallHeight = (byte)Math.Max(MinBackWallHeight, Math.Min(MaxBackWallHeight, percent));
         }
 
         /// <summary>The biggest listed size the tank already is (0 for smaller tanks).</summary>

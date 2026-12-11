@@ -571,6 +571,19 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   thousand corners: nothing new for weak chips.
 * The Build menu's Tank section has the table buttons, under the style sets.
 
+## Back walls and the room, per tank (room upgrades, backdrops 1)
+
+* `BackWallShapes` now has nine panel kinds: the five style-set panels plus jungle roots (bark tubes
+  over dark earth), temple ruins (Nature `Blocks` with pillars, a ledge and a carved frog face),
+  mushroom cave (glowing `Glow` caps on `Plastic` stalks) and waterfall rock (shiny `Plastic` water
+  sheets in worn channels). `Build(kind, style, width, height)`; `ForStyle` picks a style's own.
+* `TankLooks.BackWalls` is the menu list (0 "Match the style", then one per kind; the four new ones
+  cost money in money mode, `Economy.BackWallsOwned`). `World.BackWall`, `BackWallHeight` (40 to
+  100%), `BackWallHidden` and `Room` are saved from version 29; before that the room and the panel
+  on/off were computer settings (`GameSettings.Room` and `BackWall`, now gone).
+* `RoomView` rebuilds the panel when the kind, style, size or height changes. Shared map files are
+  format 4 when these (or the table) differ from a new tank's.
+
 ## Bigger tanks (room upgrades, bigger tanks 1)
 
 * `TankLooks.Sizes` gains Grand (44 × 24, $2,500) and Wall-length (64 × 28, $5,000). Frog capacity

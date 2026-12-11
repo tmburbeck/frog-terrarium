@@ -56,6 +56,9 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         public const float RoomHalfX = 60f, RoomHalfZ = 52f;
 
+        /// <summary>The choices for the room behind the glass (<see cref="World.Room"/>): see <see cref="KindFor"/>.</summary>
+        public static readonly string[] RoomNames = { "Automatic", "Home", "Shop", "Plain" };
+
         /// <summary>The season in the northern half of the world (where most players are).</summary>
         public static Season SeasonOf(int month)
         {
@@ -125,7 +128,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>
-        /// The room for the "Room behind the glass" setting: 0 picks itself (the shop in money mode,
+        /// The room for the tank's "Room behind the glass" choice: 0 picks itself (the shop in money mode,
         /// home otherwise), 1 home, 2 shop. 3 (plain) has no room and returns null.
         /// </summary>
         public static RoomKind? KindFor(int setting, bool moneyMode)

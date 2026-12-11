@@ -67,8 +67,9 @@ namespace FrogTerrarium.Tests
         {
             var w = new World(7);
             byte[] data = SaveSystem.ToBytes(w);
-            // The table byte comes just before the last four bytes (the tables bought).
-            data[data.Length - 5] = 200;
+            // The table byte comes before the tables bought (4 bytes) and version 29's back wall,
+            // height, hidden flag, room (4 bytes) and back walls bought (4 bytes).
+            data[data.Length - 13] = 200;
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
         }
 

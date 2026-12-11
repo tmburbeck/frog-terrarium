@@ -263,8 +263,8 @@ namespace FrogTerrarium.Game
         private static bool _loaded;
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f;
-        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _backWall = true, _tips = true, _nightDims = true;
-        private static int _room, _tankNight;
+        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true;
+        private static int _tankNight;
 
         public const float MinUiScale = 0.75f, MaxUiScale = 2f;
         public const float MinSpeed = 0.25f, MaxSpeed = 3f;
@@ -293,16 +293,8 @@ namespace FrogTerrarium.Game
         /// <summary>Show the mini tutorials (spotlight tips) when something new unlocks.</summary>
         public static bool Tips { get { Load(); return _tips; } set => _tips = value; }
 
-        /// <summary>
-        /// The room seen through the glass: 0 Automatic (the frog shop in money mode, a living room
-        /// otherwise), 1 Home, 2 Shop, 3 Plain (just a soft gradient, as before graphics part 6).
-        /// </summary>
-        public static int Room { get { Load(); return _room; } set => _room = Math.Max(0, Math.Min(RoomNames.Length - 1, value)); }
-        public static readonly string[] RoomNames = { "Automatic", "Home", "Shop", "Plain" };
         /// <summary>Decorations for the time of year in the room (winter lights, Halloween pumpkins).</summary>
         public static bool Decorations { get { Load(); return _decorations; } set => _decorations = value; }
-        /// <summary>The shaped panel (rock, cork, stone) behind the back glass of the tank.</summary>
-        public static bool BackWall { get { Load(); return _backWall; } set => _backWall = value; }
 
         /// <summary>When it is night in the tank: 0 follow the computer's clock, 1 always day, 2 always night.</summary>
         public static int TankNight { get { Load(); return _tankNight; } set => _tankNight = Math.Max(0, Math.Min(TankNightNames.Length - 1, value)); }
@@ -332,9 +324,7 @@ namespace FrogTerrarium.Game
             _highContrast = PlayerPrefs.GetInt(Prefix + "HighContrast", 0) != 0;
             _depthOfField = PlayerPrefs.GetInt(Prefix + "DepthOfField", 1) != 0;
             _tips = PlayerPrefs.GetInt(Prefix + "Tips", 1) != 0;
-            _room = Math.Max(0, Math.Min(RoomNames.Length - 1, PlayerPrefs.GetInt(Prefix + "Room", 0)));
             _decorations = PlayerPrefs.GetInt(Prefix + "Decorations", 1) != 0;
-            _backWall = PlayerPrefs.GetInt(Prefix + "BackWall", 1) != 0;
             _tankNight = Math.Max(0, Math.Min(TankNightNames.Length - 1, PlayerPrefs.GetInt(Prefix + "TankNight", 0)));
             _nightDims = PlayerPrefs.GetInt(Prefix + "NightDims", 1) != 0;
             _volume = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "Volume", DefaultVolume));
@@ -356,9 +346,7 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetInt(Prefix + "HighContrast", _highContrast ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "DepthOfField", _depthOfField ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "Tips", _tips ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "Room", _room);
             PlayerPrefs.SetInt(Prefix + "Decorations", _decorations ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "BackWall", _backWall ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "TankNight", _tankNight);
             PlayerPrefs.SetInt(Prefix + "NightDims", _nightDims ? 1 : 0);
             PlayerPrefs.SetFloat(Prefix + "Volume", _volume);
@@ -375,8 +363,7 @@ namespace FrogTerrarium.Game
             _invertY = _colourBlind = _highContrast = false;
             _depthOfField = true;
             _tips = true;
-            _room = 0;
-            _decorations = _backWall = _nightDims = true;
+            _decorations = _nightDims = true;
             _tankNight = 0;
             _volume = DefaultVolume;
             _ambience = DefaultAmbience;

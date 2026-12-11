@@ -89,46 +89,59 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
-        public void BackWalls_AreSoundForEveryStyleAndSize()
+        public void BackWalls_AreSoundForEveryKindSizeAndHeight()
         {
-            for (int style = 0; style < TankLooks.Styles.Length; style++)
+            for (int kind = 0; kind < BackWallShapes.KindCount; kind++)
             {
                 foreach (var size in TankLooks.Sizes)
-                {
-                    float width = size.HalfX * 2f;
-                    var m = BackWallShapes.Build(style, width, 5f);
-                    string name = TankLooks.Styles[style].Name + " " + size.Name;
-                    Assert.Greater(m.TriangleCount, 100, name);
-                    Assert.Less(m.Positions.Length, 65000, name + " fits Unity's 16-bit index meshes");
-                    Assert.AreEqual(m.Positions.Length, m.Normals.Length, name);
-                    Assert.AreEqual(m.Positions.Length * 4, m.Extras.Length, name);
-                    foreach (int t in m.Triangles) Assert.That(t, Is.InRange(0, m.Positions.Length - 1), name);
-                    m.Bounds(out var min, out var max);
-                    Assert.AreEqual(-width * 0.5f, min.X, 0.06f, name);
-                    Assert.AreEqual(width * 0.5f, max.X, 0.06f, name);
-                    Assert.GreaterOrEqual(min.Z, 0f, name + " never pokes through the glass into the tank");
-                    Assert.LessOrEqual(max.Y, 5f + 1e-4f, name + " stays below the top of the glass");
-                }
-                Assert.IsNotEmpty(BackWallShapes.Name(style));
+                    foreach (float height in new[] { 5f, 2f })
+                    {
+                        float width = size.HalfX * 2f;
+                        var m = BackWallShapes.Build(kind, 0, width, height);
+                        string name = BackWallShapes.Name(kind) + " " + size.Name + " " + height;
+                        Assert.Greater(m.TriangleCount, 100, name);
+                        Assert.Less(m.Positions.Length, 65000, name + " fits Unity's 16-bit index meshes");
+                        Assert.AreEqual(m.Positions.Length, m.Normals.Length, name);
+                        Assert.AreEqual(m.Positions.Length * 4, m.Extras.Length, name);
+                        foreach (int t in m.Triangles) Assert.That(t, Is.InRange(0, m.Positions.Length - 1), name);
+                        foreach (var n in m.Normals) Assert.IsFalse(float.IsNaN(n.X + n.Y + n.Z), name + ": no broken normals");
+                        m.Bounds(out var min, out var max);
+                        Assert.AreEqual(-width * 0.5f, min.X, 0.06f, name);
+                        Assert.AreEqual(width * 0.5f, max.X, 0.06f, name);
+                        Assert.GreaterOrEqual(min.Z, 0f, name + " never pokes through the glass into the tank");
+                        Assert.LessOrEqual(max.Y, height + 1e-4f, name + " stays below its height");
+                    }
+                Assert.IsNotEmpty(BackWallShapes.Name(kind));
             }
         }
 
         [Test]
         public void BackWalls_HaveRealDepth()
         {
-            for (int style = 0; style < TankLooks.Styles.Length; style++)
+            for (int kind = 0; kind < BackWallShapes.KindCount; kind++)
             {
                 float lo = 1f, hi = 0f;
                 for (float x = -9f; x < 9f; x += 0.37f)
                     for (float y = 0.6f; y < 5f; y += 0.29f)
                     {
-                        BackWallShapes.Relief(style, 7919 + style * 131, x, y, out float r, out float shade);
+                        BackWallShapes.Relief(kind, 7919 + kind * 131, x, y, out float r, out float shade);
                         lo = System.Math.Min(lo, r);
                         hi = System.Math.Max(hi, r);
                         Assert.That(shade, Is.InRange(0.3f, 1.6f));
                     }
-                Assert.Greater(hi - lo, 0.35f, TankLooks.Styles[style].Name + " should be shaped, not flat");
+                Assert.Greater(hi - lo, 0.35f, BackWallShapes.Name(kind) + " should be shaped, not flat");
             }
+        }
+
+        [Test]
+        public void EveryStyle_HasItsOwnPanel_AndTheNewKindsAddDetail()
+        {
+            Assert.AreEqual(BackWallShapes.RockFace, BackWallShapes.ForStyle(0));
+            Assert.AreEqual(BackWallShapes.CorkBark, BackWallShapes.ForStyle(1));
+            Assert.AreEqual(BackWallShapes.RockFace, BackWallShapes.ForStyle(5), "moonlit has the rock face");
+            int plain = BackWallShapes.Build(BackWallShapes.RockFace, 0, 20f, 5f).Positions.Length;
+            foreach (int kind in new[] { BackWallShapes.JungleRoots, BackWallShapes.MushroomCave, BackWallShapes.WaterfallRock })
+                Assert.Greater(BackWallShapes.Build(kind, 0, 20f, 5f).Positions.Length, plain + 200, BackWallShapes.Name(kind) + " has roots, mushrooms or water in front");
         }
     }
 }

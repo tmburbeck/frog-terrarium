@@ -22,8 +22,6 @@ namespace FrogTerrarium.Tests
                 while ((go = GameObject.Find(name)) != null) Object.DestroyImmediate(go);
             }
             GameSettings.DepthOfField = true;
-            GameSettings.Room = 0;
-            GameSettings.BackWall = true;
             GameSettings.Decorations = true;
             GraphicsSafety.Level = GraphicsSafety.Full;
         }
@@ -146,7 +144,7 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(RoomKind.Shop, room.Kind, "money mode moves the tank into the frog shop");
             Assert.AreEqual(1f, sky.GetFloat("_Kind"));
 
-            GameSettings.Room = 3;
+            boot.Runner.Sim.World.Room = 3;
             yield return null;
             Assert.IsNull(room.Kind);
             Assert.AreEqual(0f, sky.GetFloat("_RoomOn"), "Plain goes back to the soft gradient");
@@ -178,9 +176,26 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(0f, boot.Visuals.Room.BackWallFade, 1e-3f, "seen from behind");
             Assert.IsFalse(wall.enabled, "you can look in through the back glass");
 
-            GameSettings.BackWall = false;
+            boot.Runner.Sim.World.BackWallHidden = true;
             yield return null;
-            Assert.IsNull(boot.Visuals.Room.BackWall, "the Settings switch takes the panel away");
+            Assert.IsNull(boot.Visuals.Room.BackWall, "the tank's No back wall choice takes the panel away");
+        }
+
+        [UnityTest]
+        public IEnumerator BackWall_ChangesKindAndHeight()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var wall = boot.Visuals.Room.BackWall;
+            float fullHeight = wall.bounds.size.y;
+            Assert.IsTrue(TankLooks.UseBackWall(world, 8, out string why), why); // waterfall rock
+            TankLooks.SetBackWallHeight(world, 50);
+            yield return null;
+            var mesh = wall.GetComponent<MeshFilter>().sharedMesh;
+            StringAssert.Contains("Waterfall rock", mesh.name);
+            Assert.Less(wall.bounds.size.y, fullHeight * 0.6f, "half height");
         }
 
         [UnityTest]
