@@ -57,8 +57,25 @@ namespace FrogTerrarium.Game
             GUILayout.Label(world.Parts.Count + " / " + PartStore.MaxParts + " parts", _smallStyle);
             if (HudSkin.CloseButton()) OpenBuildMenu(false);
             GUILayout.EndHorizontal();
+            int tab = GUILayout.Toolbar(_buildTab, BuildTabs);
+            if (tab != _buildTab) { _buildTab = tab; _buildScroll = Vector2.zero; }
+            GUILayout.Space(4f);
             _buildScroll = GUILayout.BeginScrollView(_buildScroll);
+            if (_buildTab == 1) DrawTankSection(world);
+            else if (_buildTab == 2) DrawBlueprintSection(world);
+            else DrawPartsTab(world);
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
 
+        private static readonly string[] BuildTabs = { "Parts", "Tank", "Blueprints" };
+        private int _buildTab;
+        /// <summary>Which page of the Build menu is open (0 parts, 1 tank, 2 blueprints).</summary>
+        public int BuildTab { get => _buildTab; set => _buildTab = value; }
+
+        /// <summary>The parts to build, and how the next one is placed, sized, made and coloured.</summary>
+        private void DrawPartsTab(World world)
+        {
             // The parts, three to a row.
             var all = Parts.All;
             for (int k = 0; k < all.Length; k += 3)
@@ -112,15 +129,6 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Colour", _labelStyle);
             var picked = ColourPicker(tools.BuildColour, info, tools.BuildMaterial);
             tools.BuildColour = picked;
-            GUILayout.Space(8f);
-
-            DrawTankSection(world);
-            GUILayout.Space(8f);
-            DrawBlueprintSection(world);
-
-            GUILayout.EndScrollView();
-            if (!string.IsNullOrEmpty(tools.LastAction)) GUILayout.Label(tools.LastAction, _smallStyle);
-            GUILayout.EndArea();
         }
 
         /// <summary>Palette swatches, the natural colour, a dice for a surprise, and hue / richness / brightness sliders.</summary>
@@ -253,7 +261,6 @@ namespace FrogTerrarium.Game
         private void DrawTankSection(World world)
         {
             var eco = world.Economy;
-            GUILayout.Label("Tank", _labelStyle);
             var next = TankLooks.NextSize(world);
             GUILayout.BeginHorizontal();
             GUILayout.Label(string.Format("{0} × {1} m, room for {2} frogs.", 2f * world.HalfSizeX, 2f * world.HalfSizeZ, world.FrogCapacity), _smallStyle, GUILayout.Width(200f));
@@ -401,7 +408,6 @@ namespace FrogTerrarium.Game
 
         private void DrawBlueprintSection(World world)
         {
-            GUILayout.Label("Blueprints", _labelStyle);
             GUILayout.Label("Save your build to place it again, turned or somewhere else, or to share it: "
                 + "a blueprint is a line of text you can copy and paste, or a .ftbp file.", _smallStyle);
             GUILayout.BeginHorizontal();

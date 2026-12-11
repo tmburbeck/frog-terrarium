@@ -62,21 +62,52 @@ namespace FrogTerrarium.Game
             GameSettings.Save();
         }
 
+        private static readonly string[] SettingsTabs = { "Look", "Camera", "Sound", "Keys", "Help and testing" };
+        private int _settingsTab;
+        /// <summary>Which page of Settings is open (0 look, 1 camera, 2 sound, 3 keys, 4 help and testing).</summary>
+        public int SettingsTab { get => _settingsTab; set => _settingsTab = value; }
+
         private void DrawSettings(float w, float h)
         {
             HandleCaptureKey();
-            const float pw = 820f;
-            float ph = Mathf.Min(640f, h - 110f - BelowTopBar);
+            const float pw = 640f;
+            float ph = Mathf.Min(620f, h - 110f - BelowTopBar);
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             if (TitleRow("Settings")) OpenSettings(false);
-            GUILayout.BeginHorizontal();
+            int tab = GUILayout.Toolbar(_settingsTab, SettingsTabs);
+            if (tab != _settingsTab) { _settingsTab = tab; StopCapture(); _settingsScroll = Vector2.zero; }
+            GUILayout.Space(8f);
+            if (_settingsTab == 3) SettingsKeys();
+            else
+            {
+                // Each page scrolls, in case the menus are big or the screen small.
+                _settingsScroll = GUILayout.BeginScrollView(_settingsScroll);
+                if (_settingsTab == 0) SettingsLook();
+                else if (_settingsTab == 1) SettingsCamera();
+                else if (_settingsTab == 2) SettingsSound();
+                else SettingsHelp();
+                GUILayout.EndScrollView();
+            }
 
-            // Left: how the game looks and how the camera moves.
-            // It scrolls, because it has grown (sound, playtest stats, tutorial) past what fits on small screens.
-            _settingsScroll = GUILayout.BeginScrollView(_settingsScroll, GUILayout.Width(384f));
-            GUILayout.BeginVertical(GUILayout.Width(360f));
-            GUILayout.Label("Display and accessibility", _labelStyle);
+            GUILayout.FlexibleSpace();
+            if (_settingsMessage.Length > 0) GUILayout.Label(_settingsMessage, _smallStyle);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Settings are kept on this computer, not in your saves.   Version " + Application.version, _smallStyle);
+            GUILayout.FlexibleSpace();
+            if (_settingsTab <= 2 && GUILayout.Button("Reset look, camera and sound", GUILayout.Width(220f)))
+            {
+                GameSettings.ResetDisplayAndCamera();
+                GameSettings.Save();
+                _settingsMessage = "Look, camera and sound are back to normal.";
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        /// <summary>Menu style and size, colours, graphics, the room and night in the tank.</summary>
+        private void SettingsLook()
+        {
             GUILayout.Label("Menu style", _smallStyle);
             GameSettings.MenuStyle = (UiTheme)GUILayout.Toolbar((int)GameSettings.MenuStyle, MenuStyleNames);
             GUILayout.Space(4f);
@@ -98,32 +129,35 @@ namespace FrogTerrarium.Game
             GUILayout.Space(4f);
             GameSettings.Decorations = GUILayout.Toggle(GameSettings.Decorations, " Seasonal decorations");
             GUILayout.Label("The room behind the glass follows your computer's clock and calendar: day and night, and the seasons. "
-                + "Each tank's room and back wall are chosen in the Build menu's Tank section.", _smallStyle);
+                + "Each tank's room and back wall are chosen in the Build menu's Tank tab.", _smallStyle);
             GUILayout.Label("Night in the tank", _smallStyle);
             GameSettings.TankNight = GUILayout.Toolbar(GameSettings.TankNight, GameSettings.TankNightNames);
             GameSettings.NightDims = GUILayout.Toggle(GameSettings.NightDims, " The tank lamp dims at night");
             GUILayout.Label("After dark, lamp posts, path lights and string lights glow and insects gather round them. "
                 + "Always night is handy for trying out lights in the daytime.", _smallStyle);
-            GUILayout.Space(8f);
-            GUILayout.Label("Camera", _labelStyle);
+        }
+
+        /// <summary>How fast the camera turns, moves and zooms.</summary>
+        private void SettingsCamera()
+        {
             GameSettings.OrbitSpeed = SettingSlider("Turn speed", GameSettings.OrbitSpeed, GameSettings.MinSpeed, GameSettings.MaxSpeed, 0.05f);
             GameSettings.PanSpeed = SettingSlider("Move speed", GameSettings.PanSpeed, GameSettings.MinSpeed, GameSettings.MaxSpeed, 0.05f);
             GameSettings.ZoomSpeed = SettingSlider("Zoom speed", GameSettings.ZoomSpeed, GameSettings.MinSpeed, GameSettings.MaxSpeed, 0.05f);
             GameSettings.InvertY = GUILayout.Toggle(GameSettings.InvertY, " Invert up and down when turning");
-            GUILayout.Space(6f);
-            if (GUILayout.Button("Reset display, camera and sound", GUILayout.Width(230f)))
-            {
-                GameSettings.ResetDisplayAndCamera();
-                GameSettings.Save();
-                _settingsMessage = "Display, camera and sound are back to normal.";
-            }
-            GUILayout.Space(8f);
-            GUILayout.Label("Sound", _labelStyle);
+        }
+
+        /// <summary>Volume, background sounds and menu sounds.</summary>
+        private void SettingsSound()
+        {
             GameSettings.Volume = SettingSlider("Volume", GameSettings.Volume, 0f, 1f, 0.05f);
             GameSettings.Ambience = SettingSlider("Background", GameSettings.Ambience, 0f, 1f, 0.05f);
             GameSettings.MenuSounds = GUILayout.Toggle(GameSettings.MenuSounds, " Menu sounds");
             GUILayout.Label("A soft tap when you press a button, a chime when money comes in, a bonk when something can't be done.", _smallStyle);
-            GUILayout.Space(8f);
+        }
+
+        /// <summary>Playtest stats, crash reports and the tutorial.</summary>
+        private void SettingsHelp()
+        {
             GUILayout.Label("Helping test the game", _labelStyle);
             GameSettings.ShareStats = GUILayout.Toggle(GameSettings.ShareStats, " Record playtest stats");
             GUILayout.Label("A line of numbers about your tank every game minute, saved as a spreadsheet on this computer. "
@@ -153,15 +187,12 @@ namespace FrogTerrarium.Game
                 _settingsMessage = "Every tip will show again when its moment comes.";
             }
             GUILayout.EndHorizontal();
-            GUILayout.EndVertical();
-            GUILayout.EndScrollView();
+        }
 
-            GUILayout.Space(12f);
-
-            // Right: the keys.
-            GUILayout.BeginVertical();
+        /// <summary>Every key, two per action.</summary>
+        private void SettingsKeys()
+        {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Keys", _labelStyle);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Reset keys", GUILayout.Width(100f)))
             {
@@ -195,16 +226,6 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Always the same: Esc (back to Select), Shift (turn the other way), Ctrl+Z and Ctrl+Y (undo and redo), "
                 + "right mouse (turn the camera), middle mouse (move it) and the scroll wheel (zoom).", _smallStyle);
             GUILayout.EndScrollView();
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
-
-            GUILayout.FlexibleSpace();
-            if (_settingsMessage.Length > 0) GUILayout.Label(_settingsMessage, _smallStyle);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Settings are kept on this computer, not in your saves.   Version " + Application.version, _smallStyle);
-            GUILayout.FlexibleSpace();
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
         }
 
         /// <summary>A labelled slider that shows its value as a percentage and moves in steps.</summary>

@@ -17,6 +17,8 @@ namespace FrogTerrarium.Game
         /// <summary>Whether the Album window is showing.</summary>
         public bool ShowAlbum;
         private int _albumTab;
+        /// <summary>Which page of the album is open (0 photos, 1 collection, 2 star frogs).</summary>
+        public int AlbumTab { get => _albumTab; set => _albumTab = value; }
         private Vector2 _albumScroll;
         private string _albumMessage = "";
         private List<string> _photos;
@@ -164,31 +166,42 @@ namespace FrogTerrarium.Game
             }
         }
 
+        /// <summary>A small face with its name under it, for the collection pages.</summary>
+        private void CollectionFace(Texture2D face, string name)
+        {
+            GUILayout.BeginVertical(GUILayout.Width(84f));
+            GUILayout.Label(face, GUIStyle.none, GUILayout.Width(72f), GUILayout.Height(72f));
+            GUILayout.Label(name, _smallStyle, GUILayout.Width(84f));
+            GUILayout.EndVertical();
+        }
+
         private void DrawCollection(World world)
         {
             var m = world.Moments;
-            int seen = 0;
-            GUILayout.Label("Species grown in this tank", _labelStyle);
-            var sb = new System.Text.StringBuilder();
+            EnsureBookStyles();
+            int seen = 0, muts = 0;
+            for (int s = 0; s < SpeciesCatalog.Frogs.Length; s++) if ((m.SpeciesSeen & (1u << s)) != 0) seen++;
+            GUILayout.Label("Species grown in this tank: " + seen + " of " + SpeciesCatalog.Frogs.Length, _labelStyle);
+            GUILayout.BeginHorizontal();
             for (int s = 0; s < SpeciesCatalog.Frogs.Length; s++)
             {
                 bool got = (m.SpeciesSeen & (1u << s)) != 0;
-                if (got) seen++;
-                sb.Append(got ? "✓ " : "· ").Append(got ? SpeciesCatalog.Frogs[s].Name : "???").Append("    ");
+                CollectionFace(got ? SpeciesFace((byte)s, 0, 0f, 0) : UnknownFace(), got ? SpeciesCatalog.Frogs[s].ShortName : "???");
             }
-            GUILayout.Label(seen + " of " + SpeciesCatalog.Frogs.Length + ":   " + sb, _smallStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
             GUILayout.Space(6f);
 
-            GUILayout.Label("Mutations found", _labelStyle);
-            sb.Clear();
-            int muts = 0;
+            for (int k = 0; k < Mutations.Count; k++) if ((world.DiscoveredMutations & (1 << k)) != 0) muts++;
+            GUILayout.Label("Mutations found: " + muts + " of " + Mutations.Count, _labelStyle);
+            GUILayout.BeginHorizontal();
             for (int k = 0; k < Mutations.Count; k++)
             {
                 bool got = (world.DiscoveredMutations & (1 << k)) != 0;
-                if (got) muts++;
-                sb.Append(got ? "✓ " + Mutations.All[k].Name : "· ???").Append("    ");
+                CollectionFace(got ? SpeciesFace(0, 0, 0f, (ushort)(1 << k)) : UnknownFace(), got ? Mutations.All[k].Name : "???");
             }
-            GUILayout.Label(muts + " of " + Mutations.Count + ":   " + sb, _smallStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
             GUILayout.Space(6f);
 
             int hybrids = TankBuild.Bits(world.DiscoveredHybrids);

@@ -573,7 +573,7 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   `TableShapes.UnitsPerMetre`, and rebuilds it when the tank grows or another table is chosen. If the
   Nature shader can't run, the old plain box table stands in. One mesh of a few hundred to a few
   thousand corners: nothing new for weak chips.
-* The Build menu's Tank section has the table buttons, under the style sets.
+* The Build menu's Tank tab has the table buttons, under the style sets.
 
 ## Back walls and the room, per tank (room upgrades, backdrops 1)
 
@@ -744,3 +744,9 @@ texture per look, eyes shut while asleep and for a blink every few seconds), chi
 hybrid, mutations, hidden genes, breeding true, territory and star (hover for what they mean), and
 tabs: Needs (bars with pictures), Family (genes, parents, young) and Mind (the brain's goal scores as
 bars). Device cards start with the device's picture and a coloured status chip (`DeviceStatus`).
+
+Big windows have tabs so each page is short: the species book (`GameHud.Book.cs`: Species, Hybrids,
+Mutations, Yours; cards with portraits, "???" grey faces for what isn't found yet), Settings (Look,
+Camera, Sound, Keys, Help and testing), Build (Parts, Tank, Blueprints) and the album (Photos,
+Collection with portraits, Star frogs). `BookTab`, `SettingsTab`, `BuildTab` and `AlbumTab` are public
+so play-mode tests can draw every page.

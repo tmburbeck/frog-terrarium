@@ -69,6 +69,9 @@ public static class Program
         Extra("froglet", 8, LifeStage.Froglet, false);
         Extra("tadpole", 9, LifeStage.Tadpole, false);
         Extra("eggs", 10, LifeStage.Egg, false);
+        var grey = new Rgb(0.72f, 0.72f, 0.7f);
+        Write(dir, index, "portrait", "unknown", FrogPortrait.Draw(new SkinLook { Back = grey, Mark = grey, Belly = new Rgb(0.82f, 0.82f, 0.8f), Toe = grey, Iris = grey },
+            new PortraitPose { Stage = LifeStage.Adult, EyesShut = true }, 128));
         File.WriteAllText(Path.Combine(dir, "index.jsonl"), index.ToString());
     }
 
