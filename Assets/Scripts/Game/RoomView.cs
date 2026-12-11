@@ -34,7 +34,7 @@ namespace FrogTerrarium.Game
         private MeshFilter _wallMesh;
         private Material _wallMaterial;
         private float _builtX = -1f, _builtZ = -1f;
-        private int _builtStyle = -1;
+        private int _builtKind = -1, _builtStyle = -1, _builtHeight = -1;
         private float _nextLook;
 
         private static readonly int RoomTimeId = Shader.PropertyToID("_RoomTime");
@@ -60,7 +60,7 @@ namespace FrogTerrarium.Game
             var world = runner.Sim.World;
             // The room's clock: wraps every hour, so the animation stays smooth in long sessions.
             Shader.SetGlobalFloat(RoomTimeId, Time.unscaledTime % 3600f);
-            if (Time.unscaledTime >= _nextLook || Kind != RoomLooks.KindFor(GameSettings.Room, world.Economy.Enabled))
+            if (Time.unscaledTime >= _nextLook || Kind != RoomLooks.KindFor(world.Room, world.Economy.Enabled))
             {
                 _nextLook = Time.unscaledTime + 5f;
                 ApplyRoom(world);
@@ -71,7 +71,7 @@ namespace FrogTerrarium.Game
         /// <summary>Picks the room and passes today's look to the sky shader.</summary>
         private void ApplyRoom(World world)
         {
-            Kind = RoomLooks.KindFor(GameSettings.Room, world.Economy.Enabled);
+            Kind = RoomLooks.KindFor(world.Room, world.Economy.Enabled);
             if (backdrop == null) return;
             backdrop.SetFloat("_RoomOn", Kind.HasValue ? 1f : 0f);
             if (!Kind.HasValue) return;
@@ -98,10 +98,11 @@ namespace FrogTerrarium.Game
 
         private void UpdateBackWall(World world)
         {
-            bool want = GameSettings.BackWall && _wallMaterial != null;
+            bool want = !world.BackWallHidden && _wallMaterial != null;
             if (_wall.gameObject.activeSelf != want) _wall.gameObject.SetActive(want);
             if (!want) return;
-            if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Style != _builtStyle)
+            if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Style != _builtStyle
+                || TankLooks.BackWallKind(world) != _builtKind || world.BackWallHeight != _builtHeight)
                 BuildBackWall(world);
 
             var cam = Camera.main;
@@ -118,14 +119,17 @@ namespace FrogTerrarium.Game
             _builtX = world.HalfSizeX;
             _builtZ = world.HalfSizeZ;
             _builtStyle = world.Style;
+            _builtKind = TankLooks.BackWallKind(world);
+            _builtHeight = world.BackWallHeight;
             int style = world.Style < TankLooks.Styles.Length ? world.Style : 0;
             float gx = world.HalfSizeX + TankVisuals.GlassGap, gz = world.HalfSizeZ + TankVisuals.GlassGap;
-            var data = BackWallShapes.Build(style, gx * 2f, TankVisuals.WallHeight - TankVisuals.TopRail);
+            float height = (TankVisuals.WallHeight - TankVisuals.TopRail) * world.BackWallHeight / 100f;
+            var data = BackWallShapes.Build(_builtKind, style, gx * 2f, height);
             if (_wallMesh.sharedMesh != null) Destroy(_wallMesh.sharedMesh);
-            var mesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(style));
+            var mesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(_builtKind));
             _wallMesh.sharedMesh = mesh;
             _wall.transform.localPosition = new Vector3(0f, 0f, gz + 0.02f);
-            var c = BackWallShapes.BaseColour(style);
+            var c = BackWallShapes.BaseColour(_builtKind, style);
             _wallMaterial.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
         }
 

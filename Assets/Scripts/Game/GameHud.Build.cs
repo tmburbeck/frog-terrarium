@@ -309,6 +309,55 @@ namespace FrogTerrarium.Game
                 }
                 GUILayout.EndHorizontal();
             }
+
+            DrawBackdropSection(world);
+        }
+
+        /// <summary>The panel behind the back glass (which one, how tall, or none) and the room behind the tank.</summary>
+        private void DrawBackdropSection(World world)
+        {
+            var eco = world.Economy;
+            GUILayout.Space(4f);
+            int wall = world.BackWall < TankLooks.BackWalls.Length ? world.BackWall : 0;
+            string now = world.BackWallHidden ? "none" : wall == 0
+                ? BackWallShapes.Name(TankLooks.BackWallKind(world)) + " (matches the style)"
+                : TankLooks.BackWalls[wall].Name;
+            GUILayout.Label("Back wall: " + now + ". " + (world.BackWallHidden ? "" : TankLooks.BackWalls[wall].Description), _smallStyle);
+            for (int k = 0; k < TankLooks.BackWalls.Length; k += 2)
+            {
+                GUILayout.BeginHorizontal();
+                for (int j = k; j < k + 2 && j < TankLooks.BackWalls.Length; j++)
+                {
+                    var t = TankLooks.BackWalls[j];
+                    bool owned = TankLooks.BackWallOwned(world, j);
+                    string label = owned ? t.Name : t.Name + " " + Economy.Format(t.Cost);
+                    bool on = wall == j && !world.BackWallHidden;
+                    GUI.enabled = on || owned || eco.CanAfford(t.Cost);
+                    if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(165f)) && !on)
+                    {
+                        if (TankLooks.UseBackWall(world, j, out string why))
+                        {
+                            world.BackWallHidden = false;
+                            tools.LastAction = "The back wall is now " + (j == 0 ? "the style's own" : t.Name.ToLowerInvariant()) + ".";
+                        }
+                        else tools.LastAction = why;
+                    }
+                    GUI.enabled = true;
+                }
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.BeginHorizontal();
+            world.BackWallHidden = GUILayout.Toggle(world.BackWallHidden, " No back wall", GUILayout.Width(110f));
+            GUI.enabled = !world.BackWallHidden;
+            GUILayout.Label("Height " + world.BackWallHeight + "%", _smallStyle, GUILayout.Width(80f));
+            float height = GUILayout.HorizontalSlider(world.BackWallHeight, TankLooks.MinBackWallHeight, TankLooks.MaxBackWallHeight, GUILayout.Width(130f));
+            if (Mathf.RoundToInt(height) != world.BackWallHeight) TankLooks.SetBackWallHeight(world, Mathf.RoundToInt(height));
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("Room behind the glass (Automatic is the frog shop in money mode, a living room otherwise)", _smallStyle);
+            int room = world.Room < RoomLooks.RoomNames.Length ? world.Room : 0;
+            world.Room = (byte)GUILayout.Toolbar(room, RoomLooks.RoomNames);
         }
 
         private void DrawBlueprintSection(World world)

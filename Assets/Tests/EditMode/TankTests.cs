@@ -113,9 +113,9 @@ namespace FrogTerrarium.Tests
         public void TheBiggestTank_BackWallStaysOneMesh()
         {
             var big = TankLooks.Sizes[TankLooks.Sizes.Length - 1];
-            for (int style = 0; style < TankLooks.Styles.Length; style++)
+            for (int kind = 0; kind < BackWallShapes.KindCount; kind++)
             {
-                var m = BackWallShapes.Build(style, big.HalfX * 2f + 0.06f, 5.2f - 0.16f);
+                var m = BackWallShapes.Build(kind, 0, big.HalfX * 2f + 0.06f, 5.2f - 0.16f);
                 Assert.Less(m.Positions.Length, 65535, "a Unity mesh with 16-bit indices holds up to 65,535 corners");
             }
         }

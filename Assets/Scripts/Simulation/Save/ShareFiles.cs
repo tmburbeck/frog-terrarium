@@ -134,11 +134,15 @@ namespace FrogTerrarium.Simulation
     ///
     /// Format 3 (infrastructure part 1) adds each part's material and pattern after the build. It is
     /// only used when some part is not in its classic look.
+    ///
+    /// Format 4 (room upgrades) adds the table, the back wall (choice, height in percent, hidden) and
+    /// the room behind the glass after the materials. It is only used when one of them is not a new
+    /// tank's.
     /// </summary>
     public sealed class MapFile
     {
         public const string TextPrefix = "FTMF1:";
-        public const int FormatVersion = 3;
+        public const int FormatVersion = 4;
 
         public string Name = "Untitled map";
         /// <summary>Who made it (optional, typed by the player).</summary>
@@ -154,6 +158,11 @@ namespace FrogTerrarium.Simulation
         public readonly List<PlacedPart> Parts = new List<PlacedPart>();
         /// <summary>The tank build's nodes (see <see cref="TankBuild"/>), 0 for none. From format 2.</summary>
         public ulong BuildNodes;
+        /// <summary>The table, back wall (choice, height, hidden) and room (see <see cref="World"/>). From format 4.</summary>
+        public byte Table, BackWall, BackWallHeight = 100, Room;
+        public bool BackWallHidden;
+        /// <summary>True when the map's table, back wall or room differ from a new tank's (written as format 4).</summary>
+        public bool HasLooks => Table != 0 || BackWall != 0 || BackWallHeight != 100 || BackWallHidden || Room != 0;
         /// <summary>The fingerprint read with it (or made when it was written).</summary>
         public string Fingerprint = "";
 
@@ -188,6 +197,8 @@ namespace FrogTerrarium.Simulation
                 RoomHumidity = world.Environment.AmbientHumidity,
                 Style = world.Style,
                 BuildNodes = world.Build.Nodes,
+                Table = world.Table, BackWall = world.BackWall, BackWallHeight = world.BackWallHeight,
+                BackWallHidden = world.BackWallHidden, Room = world.Room,
             };
             foreach (var d in world.Devices.All)
                 m.Devices.Add(new Device
@@ -217,7 +228,7 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    int version = Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
+                    int version = HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
                     w.Write(version);
                     w.Write(Name ?? "");
                     w.Write(Author ?? "");
@@ -256,6 +267,10 @@ namespace FrogTerrarium.Simulation
                             w.Write((byte)p.Material);
                             w.Write((byte)p.Pattern);
                         }
+                    if (version >= 4)
+                    {
+                        w.Write(Table); w.Write(BackWall); w.Write(BackWallHeight); w.Write(BackWallHidden); w.Write(Room);
+                    }
                 }
                 return ms.ToArray();
             }
@@ -364,6 +379,14 @@ namespace FrogTerrarium.Simulation
                             p.Pattern = (PartPattern)pattern;
                             PartMaterials.Clean(p);
                         }
+                    if (version >= 4)
+                    {
+                        m.Table = r.ReadByte(); m.BackWall = r.ReadByte(); m.BackWallHeight = r.ReadByte();
+                        m.BackWallHidden = r.ReadBoolean(); m.Room = r.ReadByte();
+                        if (m.Table >= TankLooks.Tables.Length || m.BackWall >= TankLooks.BackWalls.Length || m.Room >= RoomLooks.RoomNames.Length
+                            || m.BackWallHeight < TankLooks.MinBackWallHeight || m.BackWallHeight > TankLooks.MaxBackWallHeight)
+                            throw new SaveFormatException("The map uses a table, back wall or room this game does not have.");
+                    }
                     return m;
                 }
             }
@@ -384,6 +407,14 @@ namespace FrogTerrarium.Simulation
             world.ReplaceGround(t, RoomTemperature, RoomHumidity);
             world.Style = Style;
             if (Style != 0) world.Economy.StylesOwned |= 1u << Style;
+            // The map's table and back wall come with it (owned, like its style set).
+            world.Table = Table;
+            if (Table != 0) world.Economy.TablesOwned |= 1u << Table;
+            world.BackWall = BackWall;
+            if (BackWall != 0) world.Economy.BackWallsOwned |= 1u << BackWall;
+            world.BackWallHeight = BackWallHeight;
+            world.BackWallHidden = BackWallHidden;
+            world.Room = Room;
             foreach (var src in Devices)
             {
                 var d = world.Devices.Add(src.Kind, src.X, src.Z);
