@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 32;
+        public const int CurrentVersion = 33;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -361,6 +361,7 @@ namespace FrogTerrarium.Simulation
                 w.Write(world.TableAddOns);
 
                 // Version 32: nothing new is written; the new rooms behind the glass (classroom and on) are allowed.
+                // Version 33: nothing new is written; the Mastery reward tables (5 and on) are allowed.
             }
         }
 
@@ -414,8 +415,9 @@ namespace FrogTerrarium.Simulation
                         case 28: return OnlyTablesBefore(OnlyPartsBefore(ReadV28(r), PartKind.WallLedge), 3);
                         case 29: return OnlyRoomsBefore(OnlyTablesBefore(OnlyPartsBefore(ReadV29(r), PartKind.WallLedge), 3), FirstNewRoom);
                         case 30: return OnlyRoomsBefore(OnlyTablesBefore(ReadV30(r), 3), FirstNewRoom);
-                        case 31: return OnlyRoomsBefore(ReadV31(r), FirstNewRoom);
-                        case 32: return ReadV31(r); // the same layout; the new rooms are allowed
+                        case 31: return OnlyTablesBefore(OnlyRoomsBefore(ReadV31(r), FirstNewRoom), TankLooks.FirstRewardTable);
+                        case 32: return OnlyTablesBefore(ReadV31(r), TankLooks.FirstRewardTable); // the same layout; the new rooms are allowed
+                        case 33: return ReadV31(r); // the same layout; the reward tables are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");

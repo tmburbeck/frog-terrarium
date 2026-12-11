@@ -596,6 +596,19 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   `TableShapes.BaseColour(table, finish)`) and `World.TableAddOns` (bits: desk lamp, potted plant,
   coffee mug, cricket tub, spray bottle, built into the table mesh at `TableShapes.AddOnSpot`, on the
   overhang beside the glass) are free looks, saved from version 31 and in map format 6.
+
+## Mastery reward tables
+
+* Tables 5 to 10 (`TankLooks.FirstRewardTable` on) are rewards, one per Mastery school: museum
+  plinth (Showroom), lab bench (Breeder's Lab), tree stump (Wild Habitat), arcade cabinet
+  (Funhouse), gear stand (Clockwork) and frog statue (Chaos). Their shapes are in
+  `Simulation/Looks/TableShapes.Rewards.cs`.
+* `TankTable.Keystone` names the keystone node that unlocks one. `TankLooks.TableOwned` is true
+  while the tank has that keystone, and `BuildSystem` calls `TankLooks.UnlockRewardTables` each
+  second so the table's bit in `Economy.TablesOwned` is set for good (it stays after a respec) and
+  announces it. They cost nothing. A shared map shows its reward table but does not unlock it.
+* Save version 33 keeps the version 31 layout; a version 31 or 32 save on table 5 or above is
+  refused. Map format 6 already carries the table byte, and an older game refuses an unknown one.
   `TankVisuals` rebuilds the table when either changes.
 
 ## Deep relief and the climbing wall (room upgrades, backdrops 2)

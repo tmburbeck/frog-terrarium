@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace FrogTerrarium.Simulation
 {
@@ -41,6 +42,11 @@ namespace FrogTerrarium.Simulation
         public string Description;
         /// <summary>Price in money mode.</summary>
         public float Cost;
+        /// <summary>
+        /// For a reward table: the Mastery keystone (see <see cref="TankBuild"/>) that unlocks it, free.
+        /// -1 for a table that is bought.
+        /// </summary>
+        public int Keystone = -1;
     }
 
     /// <summary>
@@ -102,7 +108,42 @@ namespace FrogTerrarium.Simulation
             // Room upgrades, tables 2.
             new TankTable { Name = "Modern white table", Cost = 200f, Description = "A glossy white slab on thin black steel legs, with a shelf underneath." },
             new TankTable { Name = "Stack of books", Cost = 120f, Description = "A board laid across piles of old books. Very scholarly." },
+            // Mastery rewards: one per school, unlocked for good by taking that school's keystone.
+            new TankTable { Name = "Museum plinth", Keystone = TankBuild.StarFrog, Description = "A marble plinth with a stepped base and a brass plaque. For a tank worth showing off." },
+            new TankTable { Name = "Lab bench", Keystone = TankBuild.WildGenes, Description = "A black-topped bench with steel drawers and a rack of glowing test tubes." },
+            new TankTable { Name = "Tree stump", Keystone = TankBuild.SelfFeeding, Description = "A thick slab on mossy old stumps with their roots still on." },
+            new TankTable { Name = "Arcade cabinet", Keystone = TankBuild.PartyTank, Description = "Joysticks, glowing buttons and coin slots. Insert frog to play." },
+            new TankTable { Name = "Gear stand", Keystone = TankBuild.LightsOut, Description = "A brass top on an iron frame, with big gears on both sides." },
+            new TankTable { Name = "Frog statue", Keystone = TankBuild.OpenLid, Description = "Stone frogs hold up the tank. Their eyes glow. Nobody knows why." },
         };
+
+        /// <summary>The first reward table: older saves can't hold these.</summary>
+        public const int FirstRewardTable = 5;
+
+        public static bool IsRewardTable(int table) => table >= 0 && table < Tables.Length && Tables[table].Keystone >= 0;
+
+        /// <summary>What a locked reward table needs, for the Build menu.</summary>
+        public static string RewardNeeds(int table)
+        {
+            var node = TankBuild.All[Tables[table].Keystone];
+            return "Unlocked by the " + node.Name + " keystone (" + TankBuild.SchoolOf(node.School).Name + ").";
+        }
+
+        /// <summary>
+        /// Unlocks for good every reward table whose keystone this tank has taken (money mode), so it
+        /// stays after a respec. Returns the newly unlocked tables' names, or null if none.
+        /// </summary>
+        public static List<string> UnlockRewardTables(World w)
+        {
+            List<string> names = null;
+            for (int t = 0; t < Tables.Length; t++)
+            {
+                if (Tables[t].Keystone < 0 || (w.Economy.TablesOwned & (1u << t)) != 0 || !w.Build.Has(Tables[t].Keystone)) continue;
+                w.Economy.TablesOwned |= 1u << t;
+                (names ??= new List<string>()).Add(Tables[t].Name);
+            }
+            return names;
+        }
 
         /// <summary>Gives the table a finish (see <see cref="TableShapes.Finishes"/>). Free: it is only paint.</summary>
         public static bool SetTableFinish(World w, int finish)
@@ -122,7 +163,8 @@ namespace FrogTerrarium.Simulation
         }
 
         public static bool TableOwned(World w, int table) =>
-            table == 0 || !w.Economy.Enabled || (w.Economy.TablesOwned & (1u << table)) != 0;
+            table == 0 || !w.Economy.Enabled || (w.Economy.TablesOwned & (1u << table)) != 0
+            || (Tables[table].Keystone >= 0 && w.Build.Has(Tables[table].Keystone));
 
         /// <summary>Puts the tank on another table, buying it first in money mode if needed.</summary>
         public static bool UseTable(World w, int table, out string why)
@@ -131,6 +173,7 @@ namespace FrogTerrarium.Simulation
             if (table < 0 || table >= Tables.Length) { why = "No such table."; return false; }
             if (!TableOwned(w, table))
             {
+                if (IsRewardTable(table)) { why = Tables[table].Name + ": " + RewardNeeds(table); return false; }
                 if (!w.Economy.Spend(Tables[table].Cost, "The " + Tables[table].Name.ToLowerInvariant(), out why)) return false;
                 w.Economy.TablesOwned |= 1u << table;
             }

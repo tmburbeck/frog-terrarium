@@ -436,7 +436,7 @@ namespace FrogTerrarium.Simulation
             if (Style != 0) world.Economy.StylesOwned |= 1u << Style;
             // The map's table and back wall come with it (owned, like its style set).
             world.Table = Table;
-            if (Table != 0) world.Economy.TablesOwned |= 1u << Table;
+            if (Table != 0 && !TankLooks.IsRewardTable(Table)) world.Economy.TablesOwned |= 1u << Table; // reward tables are earned, not shared
             world.BackWall = BackWall;
             if (BackWall != 0) world.Economy.BackWallsOwned |= 1u << BackWall;
             world.BackWallHeight = BackWallHeight;

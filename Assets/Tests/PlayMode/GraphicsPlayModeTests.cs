@@ -109,6 +109,12 @@ namespace FrogTerrarium.Tests
             yield return null;
             Assert.Greater(boot.Visuals.TableMesh.vertexCount, plainCorners, "the lamp was added");
             Assert.Greater(boot.Visuals.TableMesh.bounds.max.y, 0.1f, "and stands up above the table top");
+
+            // A Mastery reward table: the frog statue, once the Chaos keystone is taken.
+            world.Build.Nodes |= 1UL << TankBuild.OpenLid;
+            Assert.IsTrue(TankLooks.UseTable(world, 10, out why), why);
+            yield return null;
+            Assert.AreEqual(10, boot.Visuals.BuiltTable, "the frog statue is drawn");
         }
 
         [UnityTest]
