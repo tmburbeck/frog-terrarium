@@ -308,7 +308,7 @@ namespace FrogTerrarium.Game
                 }
                 else if (al.Cause == AlertSystem.ReadyToRegisterCause)
                 {
-                    if (GUILayout.Button("Name it", GUILayout.Width(70f))) ShowSpeciesBook = true;
+                    if (GUILayout.Button("Name it", GUILayout.Width(70f))) { ShowSpeciesBook = true; _bookTab = 3; }
                 }
                 else if (GUILayout.Button("Show", GUILayout.Width(52f)) && Orbit != null)
                 {
@@ -398,95 +398,6 @@ namespace FrogTerrarium.Game
             if (!string.IsNullOrEmpty(tools.LastAction)) GUILayout.Label(tools.LastAction, _smallStyle);
 
             GUILayout.FlexibleSpace();
-            GUILayout.EndArea();
-        }
-
-        /// <summary>
-        /// The species book: every real species (and how many are in the tank), the hybrids and
-        /// mutations found so far, the new species the player has registered, and any new type that
-        /// has bred true and is waiting for a name.
-        /// </summary>
-        private void DrawSpeciesBook(World world, float w, float h)
-        {
-            var a = world.Agents;
-            const float pw = 560f;
-            float ph = Mathf.Min(640f, h - 116f - BelowTopBar);
-            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
-            AnchorRect("panel:species", r);
-            GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            if (TitleRow("Species book")) ShowSpeciesBook = false;
-            _bookScroll = GUILayout.BeginScrollView(_bookScroll);
-
-            var ready = world.TypesReadyToRegister();
-            if (ready.Count > 0)
-            {
-                GUILayout.Label("Ready to name", _labelStyle);
-                GUILayout.Label("These new kinds of frog have bred true for " + Lineage.GenerationsToRegister
-                    + " generations. Give one a name to register it as a new species.", _smallStyle);
-                foreach (int type in ready)
-                {
-                    GUILayout.Label("• " + Lineage.Describe(type) + " (" + world.CountOfType(type) + " in the tank)", _smallStyle);
-                    if (!_pendingNames.TryGetValue(type, out string name)) name = SuggestName(type);
-                    GUILayout.BeginHorizontal();
-                    name = GUILayout.TextField(name, World.MaxSpeciesNameLength, GUILayout.Width(300f));
-                    _pendingNames[type] = name;
-                    if (GUILayout.Button("Register", GUILayout.Width(80f)))
-                    {
-                        tools.LastAction = world.Register(type, name)
-                            ? "Registered " + name.Trim() + "!"
-                            : "That name is empty or already taken. Try another.";
-                    }
-                    GUILayout.EndHorizontal();
-                }
-                if (!string.IsNullOrEmpty(tools.LastAction)) GUILayout.Label(tools.LastAction, _smallStyle);
-                GUILayout.Space(8f);
-            }
-
-            if (world.Registered.Count > 0)
-            {
-                GUILayout.Label("Your new species", _labelStyle);
-                foreach (var reg in world.Registered)
-                    GUILayout.Label(string.Format("• {0}: {1}. {2} in the tank.", reg.Name, Lineage.Describe(reg.Type), world.CountOfType(reg.Type)), _smallStyle);
-                GUILayout.Space(8f);
-            }
-
-            GUILayout.Label("Real species", _labelStyle);
-            var counts = new int[SpeciesCatalog.Frogs.Length];
-            for (int i = 0; i < a.Count; i++) if (a.Kind[i] == AgentKind.Frog) counts[a.Species[i]]++;
-            foreach (var sp in SpeciesCatalog.Frogs)
-            {
-                GUILayout.Label(string.Format("• {0} ({1}), genus {2}: {3} in the tank. Likes {4:0}–{5:0} °C, {6:0}–{7:0}% humidity.",
-                    sp.Name, sp.LatinName, sp.Genus, counts[sp.Id], sp.MinTemperature, sp.MaxTemperature, sp.MinHumidity, sp.MaxHumidity), _smallStyle);
-            }
-            GUILayout.Label("Species in the same genus can make hybrids: White's with White-lipped, red-eyed with Morelet's, "
-                + "fire-bellied with yellow-bellied. A female only pairs with another species when none of her own kind is about.", _smallStyle);
-            GUILayout.Space(8f);
-
-            GUILayout.Label("Hybrids found", _labelStyle);
-            bool anyHybrid = false;
-            for (int x = 0; x < SpeciesCatalog.Frogs.Length; x++)
-                for (int y = x + 1; y < SpeciesCatalog.Frogs.Length; y++)
-                {
-                    if ((world.DiscoveredHybrids & (1UL << (x * 8 + y))) == 0UL) continue;
-                    anyHybrid = true;
-                    GUILayout.Label("• " + SpeciesCatalog.Frogs[x].ShortName + " × " + SpeciesCatalog.Frogs[y].ShortName, _smallStyle);
-                }
-            if (!anyHybrid) GUILayout.Label("None yet. Put a female with a male of a related species, and no male of her own kind.", _smallStyle);
-            GUILayout.Space(8f);
-
-            GUILayout.Label("Mutations", _labelStyle);
-            GUILayout.Label("About 1 egg in 100 has a new mutation; more if the mother is stressed or the parents are hybrids. "
-                + "Dominant ones show with one copy; recessive ones need a copy from each parent.", _smallStyle);
-            for (int m = 0; m < Mutations.Count; m++)
-            {
-                var info = Mutations.All[m];
-                bool found = (world.DiscoveredMutations & (1 << m)) != 0;
-                GUILayout.Label(found
-                    ? string.Format("• {0} ({1}): {2}", info.Name, info.Dominant ? "dominant" : "recessive", info.Effect)
-                    : "• ??? (not found yet)", _smallStyle);
-            }
-
-            GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
 

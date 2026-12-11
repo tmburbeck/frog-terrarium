@@ -441,6 +441,96 @@ def device_card(p, x0, y0):
     p.button(x0 + w - 90, y, 80, "Remove")
 
 
+BOOK = [("White's tree frog", "Litoria caerulea", 3, "22–30 °C, 45–75%"),
+        ("Red-eyed tree frog", "Agalychnis callidryas", 2, "24–28 °C, 70–90%"),
+        ("Oriental fire-bellied toad", "Bombina orientalis", 0, "18–24 °C, 55–85%"),
+        ("White-lipped tree frog", "Litoria infrafrenata", 1, "24–31 °C, 60–85%"),
+        ("Morelet's tree frog", "Agalychnis moreletii", 0, "20–26 °C, 70–92%"),
+        ("Yellow-bellied toad", "Bombina variegata", 4, "16–24 °C, 60–90%")]
+
+
+def book_card(p, x, y, face, title, l1, l2):
+    w, h = 262, 76
+    p.nine("pill", x, y, w, h, tint=col(CHIP_PLAIN, 1))
+    im = p.pics[("portrait", face)]["img"].resize((64, 64), Image.LANCZOS)
+    p.c.alpha_composite(im, (int(x + 6), int(y + 6)))
+    p.text(x + 76, y + 6, title, ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 13), INK)
+    f = ImageFont.truetype(os.path.join(FONTS, "Nunito-Medium.ttf"), 12)
+    for i, l in enumerate([l1] + l2.split("\n")):
+        p.text(x + 76, y + 24 + i * 15, l, f, (59, 40, 20, 200))
+
+
+def species_book(p, x0, y0):
+    w, h = 584, 430
+    p.nine("panel", x0, y0, w, h)
+    p.title(x0 + 12, y0 + 8, "Species book")
+    p.cross(x0 + w - 34, y0 + 9)
+    y = y0 + 42
+    tabs = ["Species", "Hybrids (1)", "Mutations (3/9)", "Yours (1 to name)"]
+    tw = (w - 20) / 4
+    for i, t in enumerate(tabs):
+        p.button(x0 + 10 + i * tw, y, tw - 2, t, on=(i == 0))
+    y += 34
+    for k, (name, latin, n, likes) in enumerate(BOOK):
+        cx = x0 + 10 + (k % 2) * 270
+        cy = y + (k // 2) * 84
+        book_card(p, cx, cy, str(k), name, latin, "%d in the tank\nLikes %s" % (n, likes))
+    p.text(x0 + 10, y + 3 * 84 + 4, "Species in the same genus can make hybrids: White's with White-lipped, red-eyed with Morelet's,", p.small, col(p.pal["muted"]))
+    p.text(x0 + 10, y + 3 * 84 + 20, "fire-bellied with yellow-bellied.", p.small, col(p.pal["muted"]))
+
+
+def mutation_page(p, x0, y0):
+    w, h = 584, 330
+    p.nine("panel", x0, y0, w, h)
+    p.title(x0 + 12, y0 + 8, "Species book")
+    p.cross(x0 + w - 34, y0 + 9)
+    y = y0 + 42
+    tabs = ["Species", "Hybrids (1)", "Mutations (3/9)", "Yours (1 to name)"]
+    tw = (w - 20) / 4
+    for i, t in enumerate(tabs):
+        p.button(x0 + 10 + i * tw, y, tw - 2, t, on=(i == 2))
+    y += 34
+    cards = [("teeth", "Teeth", "Dominant: one copy shows", "Bites harder: catches prey faster."),
+             ("giant", "Giant eyes", "Recessive: needs two copies", "Spots insects from further away."),
+             ("albino", "Albino", "Recessive: needs two copies", "No dark colour at all."),
+             ("blue", "Blue", "Recessive: needs two copies", "Missing yellow: green turns blue."),
+             ("unknown", "???", "Not found yet", "Keep breeding and watch the eggs."),
+             ("unknown", "???", "Not found yet", "Keep breeding and watch the eggs.")]
+    for k, (face, t, l1, l2) in enumerate(cards):
+        book_card(p, x0 + 10 + (k % 2) * 270, y + (k // 2) * 84, face, t, l1, l2)
+
+
+def settings_tabs(p, x0, y0):
+    pal = p.pal
+    w, h = 640, 330
+    p.nine("panel", x0, y0, w, h)
+    p.title(x0 + 12, y0 + 8, "Settings")
+    p.cross(x0 + w - 34, y0 + 9)
+    y = y0 + 42
+    tabs = ["Look", "Camera", "Sound", "Keys", "Help and testing"]
+    tw = (w - 24) / 5
+    for i, t in enumerate(tabs):
+        p.button(x0 + 12 + i * tw, y, tw - 2, t, on=(i == 0))
+    y += 38
+    p.text(x0 + 14, y, "Menu style", p.small, col(pal["muted"]))
+    y += 18
+    for i, n in enumerate(["Moss glass", "Field journal", "Lab console"]):
+        p.button(x0 + 14 + i * 140, y, 136, n, on=(i == 1))
+    y += 34
+    p.text(x0 + 14, y, "Menu and text size", p.small, col(pal["muted"]))
+    p.slider(x0 + 150, y, 150, 0.2)
+    p.text(x0 + 310, y, "100%", p.small, col(pal["muted"]))
+    y += 26
+    for label, on, note in [("Colour-blind friendly colours", False, "Good and bad show as blue and orange instead of green and red."),
+                            ("High-contrast menus", False, "Solid dark menus with brighter, bolder text."),
+                            ("Menus slide in", True, "Menus glide into place as they open.")]:
+        p.toggle(x0 + 14, y, label, on)
+        p.text(x0 + 14, y + 20, note, p.small, col(pal["muted"]))
+        y += 44
+    p.text(x0 + 14, y0 + h - 30, "Settings are kept on this computer, not in your saves.", p.small, col(pal["muted"]))
+    p.button(x0 + w - 232, y0 + h - 34, 220, "Reset look, camera and sound")
+
+
 def main():
     dump, bg_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(out, exist_ok=True)
@@ -466,6 +556,13 @@ def main():
         frog_card(p, 1920 - 340 - 12, 58, "teeth")
         device_card(p, 1920 - 340 - 12 - 320 - 12, 58)
         canvas.convert("RGB").save(os.path.join(out, "cards-" + name + ".png"))
+    for key, name in [("1", "field-journal"), ("2", "lab-console")]:
+        canvas = bg.copy()
+        p = Painter(canvas, pics, pals[key], key)
+        species_book(p, 120, 70)
+        mutation_page(p, 120, 530)
+        settings_tabs(p, 760, 70)
+        canvas.convert("RGB").save(os.path.join(out, "windows-" + name + ".png"))
     # Portrait sheet.
     names = [n for (k, n) in pics if k == "portrait"]
     sheet = Image.new("RGBA", (7 * 136 + 8, ((len(names) + 6) // 7) * 136 + 8), (245, 236, 214, 255))

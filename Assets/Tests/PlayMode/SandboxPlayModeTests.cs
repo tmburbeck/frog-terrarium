@@ -179,6 +179,12 @@ namespace FrogTerrarium.Tests
             boot.Hud.ShowSpeciesBook = true;
             float until = Time.realtimeSinceStartup + 1.0f;
             while (Time.realtimeSinceStartup < until) yield return null;
+            // Every page of the species book draws (portraits included).
+            for (int tab = 1; tab < 4; tab++)
+            {
+                boot.Hud.BookTab = tab;
+                for (int f = 0; f < 3; f++) yield return null;
+            }
             boot.Tools.SelectedAgentId = a.Id[0];
             yield return null;
             Assert.Greater(world.TypesReadyToRegister().Count, 0, "the bred-true mutants can be named");
@@ -429,7 +435,11 @@ namespace FrogTerrarium.Tests
             for (int k = 0; k < 3; k++) yield return null;
             boot.Hud.OpenRequests(false);
             boot.Hud.OpenAlbum(true);
-            for (int k = 0; k < 3; k++) yield return null;
+            for (int tab = 0; tab < 3; tab++)
+            {
+                boot.Hud.AlbumTab = tab;
+                for (int k = 0; k < 3; k++) yield return null;
+            }
             Assert.IsTrue(boot.Hud.ShowAlbum);
             boot.Hud.OpenAlbum(false);
             yield return null;
@@ -538,7 +548,13 @@ namespace FrogTerrarium.Tests
             Assert.Greater(boot.Terrain.ChunkCount, chunks, "the bigger ground is drawn");
             Assert.IsTrue(TankLooks.UseStyle(world, 4, out why), why);
             boot.Hud.OpenBuildMenu(true);
-            for (int k = 0; k < 5; k++) yield return null;
+            // Every page of the Build menu draws: parts, tank, blueprints.
+            for (int tab = 0; tab < 3; tab++)
+            {
+                boot.Hud.BuildTab = tab;
+                for (int k = 0; k < 3; k++) yield return null;
+            }
+            boot.Hud.BuildTab = 0;
             boot.Hud.OpenBuildMenu(false);
             yield return null;
             LogAssert.NoUnexpectedReceived();
@@ -801,6 +817,12 @@ namespace FrogTerrarium.Tests
                 boot.Hud.terrainView.mode = TerrainViewMode.Temperature;
                 for (int i = 0; i < 10; i++) yield return null;
                 Assert.IsTrue(boot.Hud.ShowSettings);
+                // Every page of Settings draws.
+                for (int tab = 0; tab < 5; tab++)
+                {
+                    boot.Hud.SettingsTab = tab;
+                    for (int i = 0; i < 3; i++) yield return null;
+                }
                 boot.Hud.OpenSettings(false);
                 GameSettings.Reload();
                 Assert.IsTrue(GameSettings.ColourBlind, "settings are remembered");
