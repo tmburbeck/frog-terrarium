@@ -635,6 +635,9 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   size's table leaves space round it. The back wall panel of the biggest tank stays under 65,535
   corners (one mesh).
 * The New game window shows the sizes three to a row.
+* The room tank (80 × 36, $10,000) is the last size: the biggest whose table still leaves 15 units
+  to walk round inside the room (so the room itself did not need to grow). Full, it holds about 190
+  frogs and 950 crickets; the plain .NET run takes under a millisecond a tick for that.
 
 ## Tank builds (Phase 6)
 

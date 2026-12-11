@@ -74,6 +74,8 @@ namespace FrogTerrarium.Simulation
             // Room upgrades, bigger tanks 1: tanks that fill more of the room (about 2 m and 2.9 m long).
             new TankSize { Name = "Grand", HalfX = 22f, HalfZ = 12f, Cost = 2500f },
             new TankSize { Name = "Wall-length", HalfX = 32f, HalfZ = 14f, Cost = 5000f },
+            // Room upgrades, the room tank: about 3.6 m long, as big as the room allows with space to walk round.
+            new TankSize { Name = "Room tank", HalfX = 40f, HalfZ = 18f, Cost = 10000f },
         };
 
         /// <summary>The style sets. Never reorder: saves store the number. Add new ones to the end.</summary>

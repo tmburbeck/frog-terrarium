@@ -138,5 +138,26 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(4, loaded.Map.Size);
             StringAssert.Contains(":wall-length:", loaded.Map.ToCode());
         }
+
+        [Test]
+        public void ARoomTank_IsTheBiggest_AndPlaysFullOfAnimals()
+        {
+            Assert.IsTrue(MapSettings.TryParse("FTMAP1:classic:7:room tank", out var map, out string why), why);
+            Assert.AreEqual(5, map.Size);
+            var w = World.CreateTank(map, 4, 4);
+            Assert.AreEqual(40f, w.HalfSizeX);
+            Assert.AreEqual(18f, w.HalfSizeZ);
+            Assert.Greater(w.FrogCapacity, 180, "room for lots of frogs");
+            w = World.CreateTank(map, w.FrogCapacity, LifecycleSystem.InsectCapacity(w));
+            var loop = SimulationFactory.CreateDefault(w);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 150; i++) loop.Advance(1.0 / 30.0);
+            clock.Stop();
+            Assert.Greater(w.Agents.Count, 900);
+            TestContext.WriteLine($"Room tank: {w.Agents.Count} animals, {clock.Elapsed.TotalMilliseconds / 150:0.00} ms per frame of simulation");
+            var loaded = SaveSystem.FromBytes(SaveSystem.ToBytes(w));
+            Assert.AreEqual(40f, loaded.HalfSizeX);
+            Assert.AreEqual(5, loaded.Map.Size);
+        }
     }
 }
