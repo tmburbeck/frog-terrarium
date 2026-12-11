@@ -327,8 +327,12 @@ namespace FrogTerrarium.Game
         private static void Restyle(GUIStyle s, Texture2D normal, Texture2D hover, Texture2D active, Texture2D onNormal, Texture2D onHover,
                                     Texture2D onActive, RectOffset border, RectOffset overflow, Color text, Color onText)
         {
+#if UNITY_EDITOR
+            // The editor's own skin can carry sharper copies of its pictures for high-DPI screens; drop them so ours show.
+            // (This setting only exists in the editor; built games never use those copies.)
             foreach (var st in new[] { s.normal, s.hover, s.active, s.focused, s.onNormal, s.onHover, s.onActive, s.onFocused })
                 st.scaledBackgrounds = new Texture2D[0];
+#endif
             s.normal.background = normal;
             s.hover.background = hover ?? normal;
             s.active.background = active ?? hover ?? normal;
