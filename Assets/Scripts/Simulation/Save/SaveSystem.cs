@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 27;
+        public const int CurrentVersion = 28;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -340,6 +340,10 @@ namespace FrogTerrarium.Simulation
                     w.Write(WearByte(part.Wear));
                     w.Write((byte)(part.KeepLook ? 1 : 0));
                 }
+
+                // Version 28: the table the tank stands on, and the tables bought.
+                w.Write(world.Table);
+                w.Write(world.Economy.TablesOwned);
             }
         }
 
@@ -390,6 +394,7 @@ namespace FrogTerrarium.Simulation
                         case 25: return OnlyPartsBefore(ReadV21(r), PartKind.Brick);
                         case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
                         case 27: return ReadV27(r);
+                        case 28: return ReadV28(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -748,6 +753,16 @@ namespace FrogTerrarium.Simulation
                 p.Wear = wear / 255f;
                 p.KeepLook = flags == 1;
             }
+            return world;
+        }
+
+        private static World ReadV28(BinaryReader r)
+        {
+            var world = ReadV27(r);
+            byte table = r.ReadByte();
+            if (table >= TankLooks.Tables.Length) throw new SaveFormatException("Damaged save: unknown table.");
+            world.Table = table;
+            world.Economy.TablesOwned = r.ReadUInt32();
             return world;
         }
 

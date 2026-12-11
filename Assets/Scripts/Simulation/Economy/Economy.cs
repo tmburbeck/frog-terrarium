@@ -58,6 +58,8 @@ namespace FrogTerrarium.Simulation
         public uint Researched;
         /// <summary>Style sets bought, one bit each (see <see cref="TankLooks.Styles"/>). Saved from version 9.</summary>
         public uint StylesOwned;
+        /// <summary>Tables bought, one bit each (see <see cref="TankLooks.Tables"/>). Saved from version 28.</summary>
+        public uint TablesOwned;
         /// <summary>Visitors so far.</summary>
         public long Visitors;
         /// <summary>Frogs sold so far.</summary>

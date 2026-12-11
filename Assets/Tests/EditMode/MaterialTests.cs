@@ -112,10 +112,10 @@ namespace FrogTerrarium.Tests
             var w = FlatWorld();
             Put(w, PartKind.Wall, 0f, 0f, PartMaterial.Cobble);
             byte[] data = SaveSystem.ToBytes(w);
-            // The only part's material and pattern come just before the last four bytes
-            // (version 20's "not a story" flag, version 21's Chaos mode flag and version 27's
-            // weathering and kept-look flag for the part).
-            data[data.Length - 5] = 99;
+            // The only part's material and pattern come just before the last nine bytes
+            // (version 20's "not a story" flag, version 21's Chaos mode flag, version 27's
+            // weathering and kept-look flag for the part, and version 28's table and tables bought).
+            data[data.Length - 10] = 99;
             var e = Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
             StringAssert.Contains("material", e.Message);
         }

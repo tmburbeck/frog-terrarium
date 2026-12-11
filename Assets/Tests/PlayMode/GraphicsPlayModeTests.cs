@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections;
 using FrogTerrarium.Game;
 using FrogTerrarium.Simulation;
@@ -52,8 +53,10 @@ namespace FrogTerrarium.Tests
             var boot = Boot();
             yield return null;
             yield return null;
-            // 4 glass walls, 4 bottom rails, 4 top rails, 4 corner posts, the table top and its 4 legs.
-            Assert.AreEqual(21, boot.Visuals.TankPieces);
+            // 4 glass walls, 4 bottom rails, 4 top rails and 4 corner posts (the table is drawn on its own).
+            Assert.AreEqual(16, boot.Visuals.TankPieces);
+            Assert.AreEqual(0, boot.Visuals.BuiltTable, "a new tank stands on the basic table");
+            Assert.IsNotNull(GameObject.Find("Table"), "the table is drawn");
             var front = GameObject.Find("Glass front");
             Assert.IsNotNull(front);
             Assert.AreEqual("Glass", front.GetComponent<Renderer>().sharedMaterial.name);
@@ -73,7 +76,29 @@ namespace FrogTerrarium.Tests
             var right = GameObject.Find("Glass right");
             Assert.IsNotNull(right);
             Assert.AreEqual(8f + TankVisuals.GlassGap, right.GetComponent<MeshFilter>().sharedMesh.bounds.extents.z, 1e-3f);
-            Assert.AreEqual(21, boot.Visuals.TankPieces, "the old glass should be gone");
+            Assert.AreEqual(16, boot.Visuals.TankPieces, "the old glass should be gone");
+        }
+
+        [UnityTest]
+        public IEnumerator Table_ChangesWhenAnotherIsChosen_AndGrowsWithTheTank()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var first = boot.Visuals.TableMesh;
+            Assert.IsNotNull(first, "the nature shader draws the table");
+            float width = first.bounds.size.x;
+
+            Assert.IsTrue(TankLooks.UseTable(world, 1, out string why), why);
+            yield return null;
+            Assert.AreEqual(1, boot.Visuals.BuiltTable);
+            Assert.AreEqual(1, GameObject.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+                .Count(r => r.gameObject.name == "Table"), "the old table is gone");
+
+            Assert.IsTrue(world.ResizeTank(16f, 10f));
+            yield return null;
+            Assert.Greater(boot.Visuals.TableMesh.bounds.size.x, width, "a bigger tank gets a longer table");
         }
 
         [UnityTest]
