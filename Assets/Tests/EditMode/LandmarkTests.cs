@@ -7,6 +7,7 @@ namespace FrogTerrarium.Tests
     public class LandmarkTests
     {
         private static readonly PartKind[] Ancient = { PartKind.Pyramid, PartKind.Obelisk, PartKind.FrogSphinx, PartKind.SteppedTemple, PartKind.BallCourt };
+        private static readonly PartKind[] Japanese = { PartKind.Pagoda, PartKind.ToriiGate, PartKind.MoonBridge, PartKind.StoneLantern, PartKind.TeaHouse };
 
         private static World Flat(ulong seed = 5)
         {
@@ -33,7 +34,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in Ancient)
+            foreach (var kind in System.Linq.Enumerable.Concat(Ancient, Japanese))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -67,6 +68,73 @@ namespace FrogTerrarium.Tests
             }
             w.Economy.Researched |= 1u << (int)Research.AncientWonders;
             foreach (var kind in Ancient) Assert.IsTrue(w.Economy.PartUnlocked(kind));
+            foreach (var kind in Japanese)
+            {
+                Assert.IsFalse(w.Economy.PartUnlocked(kind), kind.ToString());
+                Assert.AreEqual("Japanese garden", Economy.UnlockedBy(kind));
+            }
+            w.Economy.Researched |= 1u << (int)Research.JapaneseGarden;
+            foreach (var kind in Japanese) Assert.IsTrue(w.Economy.PartUnlocked(kind));
+        }
+
+        [Test]
+        public void FrogsWalkOverTheMoonBridge_AndThroughTheTorii()
+        {
+            var w = Flat();
+            var bridge = Place(w, PartKind.MoonBridge, 0f, 0f);
+            float ground = w.Parts.BaseHeight(bridge, w.Terrain);
+            Assert.AreEqual(ground + MadeShapes.MoonEnd + MadeShapes.MoonRise, w.Parts.BridgeTop(w.Terrain, 0f, 0f), 0.01f, "on the top of the hump");
+            Assert.Less(w.Parts.BridgeTop(w.Terrain, 0f, -0.78f), ground + 0.25f, "low at the ends");
+            Assert.AreEqual(ground + MadeShapes.MoonEnd + MadeShapes.MoonRise, MovementSystem.SurfaceHeight(w, 0f, 0f), 0.01f, "frogs stand on the deck");
+            Assert.IsTrue(Parts.Info(PartKind.MoonBridge).Path, "frogs like it as a path");
+
+            var torii = Place(w, PartKind.ToriiGate, 4f, 2f);
+            float feet = w.Terrain.HeightAt(torii.X, torii.Z);
+            foreach (var body in WalkerBody.All)
+            {
+                var walker = new Walker { Body = body };
+                Assert.IsFalse(walker.Blocked(w.Parts, w.Terrain, torii.X, torii.Z, feet), body.Name + " walks through the middle");
+            }
+            Assert.IsTrue(Parts.Contains(torii, torii.X + 0.37f, torii.Z), "the posts are inside its footprint");
+        }
+
+        [Test]
+        public void StoneLantern_IsALight()
+        {
+            var info = Parts.Info(PartKind.StoneLantern);
+            Assert.Greater(info.LightRange, 0f);
+            Assert.Less(info.LightY, info.SizeY);
+            var m = MadeShapes.Part(PartKind.StoneLantern);
+            bool glows = false;
+            for (int k = 0; k < m.Positions.Length; k++)
+                if ((int)m.Extras[k * 4] == (int)Surface.Glow && m.Extras[k * 4 + 3] >= MadeShapes.NightGlow) glows = true;
+            Assert.IsTrue(glows, "its windows glow at night");
+        }
+
+        [Test]
+        public void BoredFrog_HopsUpThePagoda()
+        {
+            var w = Flat();
+            var pagoda = Place(w, PartKind.Pagoda, 0f, 1f);
+            int i0 = w.AddFrog(-1f, -4f, 0, Sex.Female);
+            var g = w.Agents.Genes[i0];
+            g.Boldness = 0.9f;
+            w.Agents.Genes[i0] = g;
+            w.Agents.Play[i0] = 1f;
+            int id = w.Agents.Id[i0];
+            var loop = SimulationFactory.CreateDefault(w);
+            float ground = w.Terrain.HeightAt(0f, 1f), highest = ground;
+            for (int s = 0; s < 900 && w.PlayRides[(int)PartKind.Pagoda] == 0; s++)
+            {
+                var a = w.Agents;
+                int i = a.IndexOf(id);
+                a.Hunger[i] = 0.05f; a.Thirst[i] = 0.05f; a.Fatigue[i] = 0.05f; a.Stress[i] = 0f;
+                Run(loop, 0.1f);
+                i = a.IndexOf(id);
+                if (a.PosY[i] > highest) highest = a.PosY[i];
+            }
+            Assert.AreEqual(1, w.PlayRides[(int)PartKind.Pagoda], "it went up and came down");
+            Assert.Greater(highest, ground + 1.5f, "right up to the top roof");
         }
 
         [Test]
