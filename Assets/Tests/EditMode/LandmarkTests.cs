@@ -14,6 +14,7 @@ namespace FrogTerrarium.Tests
         private static readonly PartKind[] Famous = { PartKind.LeaningTower, PartKind.LatticeTower, PartKind.ClockTower, PartKind.StandingStones, PartKind.ArenaRuin };
         private static readonly PartKind[] Nordic = { PartKind.StaveChurch, PartKind.Longhouse, PartKind.Longship, PartKind.RuneStone, PartKind.FishingCabin };
         private static readonly PartKind[] MiddleEast = { PartKind.DomedPalace, PartKind.Minaret, PartKind.CourtyardFountain, PartKind.SoukStall, PartKind.DesertTent, PartKind.Windcatcher };
+        private static readonly PartKind[] LatinAmerica = { PartKind.MissionChurch, PartKind.Hacienda, PartKind.PapelPicado, PartKind.AndeanTerraces };
 
         private static World Flat(ulong seed = 5)
         {
@@ -40,7 +41,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast }.SelectMany(k => k))
+            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica }.SelectMany(k => k))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -350,6 +351,55 @@ namespace FrogTerrarium.Tests
             Assert.IsTrue(w.Parts.DrinkAt(xs[0], zs[0], w.HalfSizeX, w.HalfSizeZ), "frogs can drink there");
             Assert.Greater(Parts.Info(PartKind.Windcatcher).Shade, 0.5f, "the windcatcher cools the air round it");
             _ = f;
+        }
+
+        [Test]
+        public void LatinAmerica_NeedsItsResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in LatinAmerica)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("World tour: Mexico & Latin America", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.LatinAmerica;
+            foreach (var kind in LatinAmerica) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void ThirstyFrogs_DrinkAtTheHacienda()
+        {
+            var w = Flat();
+            Place(w, PartKind.Hacienda, 0f, 0f);
+            var xs = new System.Collections.Generic.List<float>(); var zs = new System.Collections.Generic.List<float>();
+            w.Parts.DrinkSpots(xs, zs);
+            Assert.AreEqual(1, xs.Count, "one drinking spot");
+            Assert.IsTrue(w.Parts.DrinkAt(xs[0], zs[0], w.HalfSizeX, w.HalfSizeZ), "frogs can drink there");
+        }
+
+        [Test]
+        public void PapelPicado_IsAStringOfLights()
+        {
+            var info = Parts.Info(PartKind.PapelPicado);
+            Assert.Greater(info.LightRange, 0f, "its bulbs glow at night");
+            Assert.IsTrue(Runs.Takes(PartKind.PapelPicado), "drawn in runs");
+            Assert.AreEqual(info.SizeX, Runs.Step(PartKind.PapelPicado, 1f), 1e-4f, "hangs pole to pole");
+        }
+
+        [Test]
+        public void AndeanTerraces_StepUpTheHill()
+        {
+            var i = Parts.Info(PartKind.AndeanTerraces);
+            float lastTop = 0f, lastFront = -i.SizeZ;
+            for (int k = 0; k < MadeShapes.TerraceSteps; k++)
+            {
+                MadeShapes.TerraceAt(i.SizeZ, k, out float top, out float front);
+                Assert.Greater(top, lastTop, "each terrace is higher");
+                Assert.Greater(front, lastFront, "and further back");
+                Assert.Less(top, i.SizeY);
+                lastTop = top; lastFront = front;
+            }
         }
 
         [Test]

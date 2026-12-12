@@ -29,6 +29,7 @@ namespace FrogTerrarium.Simulation
         FamousLandmarks = 20,
         NordicLands = 21,
         MiddleEast = 22,
+        LatinAmerica = 23,
     }
 
     public sealed class ResearchInfo
@@ -260,6 +261,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A stave church, a Viking longhouse with a turf roof, a longship that floats on a pond, a rune stone and a red fishing cabin on stilts." },
             new ResearchInfo { Id = Research.MiddleEast, Name = "World tour: Middle East & North Africa", Points = 4, Money = 300f,
                 Description = "A domed palace, a minaret, a courtyard fountain frogs drink from, a souk stall, a desert tent and a windcatcher that cools the air." },
+            new ResearchInfo { Id = Research.LatinAmerica, Name = "World tour: Mexico & Latin America", Points = 4, Money = 300f,
+                Description = "A mission church with a bell gable, a hacienda with a tiled fountain, strings of papel picado lights and stone terraces from the Andes." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -385,6 +388,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.DesertTent:
                 case PartKind.Windcatcher:
                     return Has(Research.MiddleEast);
+                case PartKind.MissionChurch:
+                case PartKind.Hacienda:
+                case PartKind.PapelPicado:
+                case PartKind.AndeanTerraces:
+                    return Has(Research.LatinAmerica);
                 default: return true;
             }
         }
@@ -507,6 +515,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.DesertTent:
                 case PartKind.Windcatcher:
                     return InfoOf(Research.MiddleEast).Name;
+                case PartKind.MissionChurch:
+                case PartKind.Hacienda:
+                case PartKind.PapelPicado:
+                case PartKind.AndeanTerraces:
+                    return InfoOf(Research.LatinAmerica).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

@@ -42,8 +42,8 @@ namespace FrogTerrarium.Simulation
         {
             var i = Parts.Info(kind);
             float step = Math.Max(i.SizeX, i.SizeZ);
-            // Lamps stand apart, so their pools of light just meet (string lights hang pole to pole).
-            if (i.LightRange > 0f && kind != PartKind.StringLights) step = Math.Max(step, i.LightRange * 0.8f);
+            // Lamps stand apart, so their pools of light just meet (string lights and papel picado hang pole to pole).
+            if (i.LightRange > 0f && kind != PartKind.StringLights && kind != PartKind.PapelPicado) step = Math.Max(step, i.LightRange * 0.8f);
             return step * Parts.ClampScale(scale);
         }
 

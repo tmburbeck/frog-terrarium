@@ -584,6 +584,25 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks part 8, world tour: Mexico and Latin America.
+            new PlayInfo
+            {
+                Kind = PartKind.Hacienda, Capacity = 3, Relief = 0.25f, Doing = "Sitting on the hacienda fountain",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.65f, 0f),
+                    new RidePoint(0f, 0f, -0.34f, 0.8f),
+                    new RidePoint(0f, MadeShapes.HaciendaRim + 0.01f, -0.24f, 0.6f, 9f),  // a hop up onto the tiled rim
+                    new RidePoint(0.22f, 0f, -0.36f, 1f),
+                    new RidePoint(0.22f, 0f, -0.75f, 1f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.AndeanTerraces, Capacity = 2, Relief = 0.35f, Doing = "Climbing the Andean terraces",
+                Route = TerraceRoute(),
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),
@@ -704,6 +723,26 @@ namespace FrogTerrarium.Simulation
             }
             route.Add(new RidePoint(0f, y + 0.08f, -ring - 0.15f, 2f));
             route.Add(new RidePoint(0f, 0f, -0.6f, 3f));
+            return route.ToArray();
+        }
+
+        /// <summary>Up the terrace stair step by step, a sit on the top terrace, then back down.</summary>
+        private static RidePoint[] TerraceRoute()
+        {
+            var i = Parts.Info(PartKind.AndeanTerraces);
+            var route = new List<RidePoint> { new RidePoint(0f, 0f, -0.5f * i.SizeZ, 0f) };
+            var down = new List<RidePoint>();
+            for (int k = 0; k < MadeShapes.TerraceSteps; k++)
+            {
+                MadeShapes.TerraceAt(i.SizeZ, k, out float top, out float front);
+                var step = new RidePoint(0f, top - 0.5f * MadeShapes.TerraceRise + 0.01f, front - 0.05f, 0.35f);
+                var level = new RidePoint(0f, top + 0.01f, front + 0.05f, 0.35f, k == MadeShapes.TerraceSteps - 1 ? 8f : 0f);
+                route.Add(step);
+                route.Add(level);
+                down.Insert(0, new RidePoint(step.X + 0.05f, step.Y, step.Z, 0.45f));
+            }
+            route.AddRange(down);
+            route.Add(new RidePoint(0.05f, 0f, -0.5f * i.SizeZ - 0.1f, 0.6f));
             return route.ToArray();
         }
 
