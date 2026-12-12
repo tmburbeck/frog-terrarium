@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 48;
+        public const int CurrentVersion = 49;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -471,7 +471,8 @@ namespace FrogTerrarium.Simulation
                         case 45: return NoMiddleEast(ReadV40(r)); // the same layout; the Nordic lands (stave church, longhouse, longship, rune stone, fishing cabin) are allowed
                         case 46: return NoLatinAmerica(ReadV40(r)); // the same layout; the Middle East and North Africa (palace, minaret, fountain, souk stall, tent, windcatcher) are allowed
                         case 47: return NoAfrica(ReadV40(r)); // the same layout; Mexico and Latin America (mission church, hacienda, papel picado, Andean terraces) are allowed
-                        case 48: return ReadV40(r); // the same layout; Africa (stone enclosure, thatched hut, painted wall, baobab tree house) is allowed
+                        case 48: return NoSouthAsia(ReadV40(r)); // the same layout; Africa (stone enclosure, thatched hut, painted wall, baobab tree house) is allowed
+                        case 49: return ReadV40(r); // the same layout; South and Southeast Asia (palace, stepwell, stilt house, temple tower) are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -964,6 +965,8 @@ namespace FrogTerrarium.Simulation
         private static World NoLatinAmerica(World world) => OnlyPartsBefore(world, PartKind.MissionChurch);
 
         private static World NoAfrica(World world) => OnlyPartsBefore(world, PartKind.StoneEnclosure);
+
+        private static World NoSouthAsia(World world) => OnlyPartsBefore(world, PartKind.ChhatriPalace);
 
         /// <summary>Reads wall shaping written as columns (int16) then every point (sbyte), row by row. Shared with map files.</summary>
         internal static WallSculpt ReadWallSculpt(BinaryReader r, string damaged)

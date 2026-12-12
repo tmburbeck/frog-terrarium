@@ -134,6 +134,11 @@ namespace FrogTerrarium.Simulation
         ThatchedHut = 99,
         PaintedWall = 100,
         BaobabTreeHouse = 101,
+        // Themed landmarks part 10, world tour: South and Southeast Asia.
+        ChhatriPalace = 102,
+        Stepwell = 103,
+        StiltHouse = 104,
+        TempleTower = 105,
     }
 
     /// <summary>
@@ -475,6 +480,14 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1f, SizeY = 0.6f, SizeZ = 0.12f, R = 244, G = 240, B = 232, Sockets = FenceEnds },
             new PartInfo { Kind = PartKind.BaobabTreeHouse, Cost = 140f, Name = "Baobab tree house", Description = "Landmark. A huge bottle-shaped baobab tree with a little thatched hut on a deck among its stubby branches and a rope ladder down the front. Frogs climb up and sit on the deck.",
                 SizeX = 1.2f, SizeY = 1.6f, SizeZ = 1.2f, R = 158, G = 134, B = 118, Shade = 0.8f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.ChhatriPalace, Cost = 180f, Name = "Palace with chhatris", Description = "Landmark. A pink sandstone palace with rows of arched windows and little balconies, a white dome and domed pavilions (chhatris) at its corners (inspired by the palaces of Rajasthan). Frogs climb the front stair to the roof terrace; shy ones shelter below.",
+                SizeX = 1.6f, SizeY = 1.4f, SizeZ = 1.3f, R = 222, G = 160, B = 130, Shade = 0.9f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Stepwell, Cost = 130f, Name = "Stepwell", Description = "Landmark. A square stone tank with rings of steps going down on every side to water at the bottom (inspired by the stepwells of India). Thirsty frogs hop down the steps to drink, and it keeps the air damp.",
+                SizeX = 1.4f, SizeY = 0.7f, SizeZ = 1.4f, R = 214, G = 182, B = 140, Shade = 0.2f, Damp = 3f, Drink = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.StiltHouse, Cost = 100f, Name = "Thai stilt house", Description = "Landmark. A teak house raised on stilts, with a veranda, a ladder and a steep two-tier red roof with curling gold finials (inspired by traditional Thai houses). Frogs climb to the veranda; shy ones shelter underneath.",
+                SizeX = 1f, SizeY = 1.1f, SizeZ = 1f, R = 168, G = 110, B = 70, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.TempleTower, Cost = 180f, Name = "Temple tower", Description = "Landmark. Three stepped sandstone terraces with a tall lotus-bud tower in the middle and four smaller ones at the corners (inspired by Angkor Wat in Cambodia). Frogs climb the steep front stair to the top terrace.",
+                SizeX = 1.4f, SizeY = 1.8f, SizeZ = 1.4f, R = 190, G = 176, B = 150, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

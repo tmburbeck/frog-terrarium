@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **48**. |
+| 4 | Format version (int32, little-endian). Currently **49**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -343,6 +343,11 @@ be set.
 **Version 48 body:** the same as version 40. Africa (themed landmarks part 9: part kinds 98 stone
 enclosure, 99 round thatched hut, 100 painted wall and 101 baobab tree house) is allowed; a version
 47 save holding one is refused as damaged. Research bit 24 (World tour: Africa) can be set.
+
+**Version 49 body:** the same as version 40. South and Southeast Asia (themed landmarks part 10: part
+kinds 102 palace with chhatris, 103 stepwell, 104 Thai stilt house and 105 temple tower) are allowed;
+a version 48 save holding one is refused as damaged. Research bit 25 (World tour: South & Southeast
+Asia) can be set.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
