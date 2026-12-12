@@ -54,7 +54,7 @@ namespace FrogTerrarium.Game
         // Frog band and rec room moving bits.
         private const int ConeMesh = 106, LensMesh = 107, GuitarMesh = 108, BassMesh = 109, CymbalMesh = 110, PuckMesh = 111, MalletMesh = 112,
             RodOneMesh = 113, RodThreeMesh = 114, WhiteBallMesh = 115, OrangeBallMesh = 116, PaddleMesh = 117, CupMesh = 118, ButtonMesh = 119,
-            SkeeLightMesh = 120, FoosBallMesh = 121, RubberBallMesh = 122;
+            SkeeLightMesh = 120, FoosBallMesh = 121, RubberBallMesh = 122, ClockHandMesh = 123;
         // Walls, posts, slabs, decks and ramps in other materials: MaterialMeshBase + kind * 64 + material * 8 + pattern.
         private const int MaterialMeshBase = 1000;
         // Weathering (see Ageing): the level of the part being added, in steps of 1 / WearLevels.
@@ -586,6 +586,20 @@ namespace FrogTerrarium.Game
                     if (shown) AddBit(RubberBallMesh, c, scaled * Matrix4x4.TRS(ball, Quaternion.identity, Vector3.one * MadeShapes.CourtBall));
                     break;
                 }
+                case PartKind.ClockTower:
+                {
+                    // The hands show the real time on all four faces.
+                    MadeShapes.ClockHands(System.DateTime.Now.TimeOfDay.TotalHours, out float hour, out float minute);
+                    float sx = p.Info.SizeX, out_ = MadeShapes.ClockHandsOut(sx);
+                    for (int f = 0; f < 4; f++)
+                    {
+                        float a = Mathf.PI * 0.5f * f;
+                        var centre = new Vector3(Mathf.Sin(a) * out_, MadeShapes.ClockY, -Mathf.Cos(a) * out_);
+                        AddBit(ClockHandMesh, c, scaled * Matrix4x4.TRS(centre, Quaternion.Euler(0f, -90f * f, -hour), Vector3.one * (MadeShapes.ClockRadius * 0.55f)));
+                        AddBit(ClockHandMesh, c, scaled * Matrix4x4.TRS(centre, Quaternion.Euler(0f, -90f * f, -minute), Vector3.one * (MadeShapes.ClockRadius * 0.82f)));
+                    }
+                    break;
+                }
             }
         }
 
@@ -618,6 +632,7 @@ namespace FrogTerrarium.Game
                 case OrangeBallMesh: data = MadeShapes.Ball(new V3(0.9f, 0.42f, 0.12f)); break;
                 case FoosBallMesh: data = MadeShapes.Ball(new V3(0.95f, 0.95f, 0.92f)); break;
                 case RubberBallMesh: data = MadeShapes.Ball(new V3(0.16f, 0.12f, 0.1f)); break;
+                case ClockHandMesh: data = MadeShapes.ClockHand(); break;
                 case PaddleMesh: data = MadeShapes.Paddle(); break;
                 case CupMesh: data = MadeShapes.Cup(); break;
                 case ButtonMesh: data = MadeShapes.SkeeButton(); break;

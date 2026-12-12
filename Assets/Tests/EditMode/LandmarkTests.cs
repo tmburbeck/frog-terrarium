@@ -3,13 +3,14 @@ using NUnit.Framework;
 
 namespace FrogTerrarium.Tests
 {
-    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden, part 4 old churches.</summary>
+    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden, part 4 old churches, part 5 famous landmarks.</summary>
     public class LandmarkTests
     {
         private static readonly PartKind[] Ancient = { PartKind.Pyramid, PartKind.Obelisk, PartKind.FrogSphinx, PartKind.SteppedTemple, PartKind.BallCourt };
         private static readonly PartKind[] Japanese = { PartKind.Pagoda, PartKind.ToriiGate, PartKind.MoonBridge, PartKind.StoneLantern, PartKind.TeaHouse };
         private static readonly PartKind[] Chinese = { PartKind.Pavilion, PartKind.MoonGate, PartKind.ZigzagBridge, PartKind.GreatWall, PartKind.Watchtower };
         private static readonly PartKind[] Churches = { PartKind.GothicChapel, PartKind.OnionChurch, PartKind.BellTower, PartKind.Cloister };
+        private static readonly PartKind[] Famous = { PartKind.LeaningTower, PartKind.LatticeTower, PartKind.ClockTower, PartKind.StandingStones, PartKind.ArenaRuin };
 
         private static World Flat(ulong seed = 5)
         {
@@ -36,7 +37,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Ancient, Japanese), Chinese), Churches))
+            foreach (var kind in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Ancient, Japanese), Chinese), Churches), Famous))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -222,6 +223,76 @@ namespace FrogTerrarium.Tests
             }
             Assert.AreEqual(1, w.PlayRides[(int)PartKind.BellTower], "it went up and came down");
             Assert.Greater(highest, ground + MadeShapes.BelfryFloor, "right up to the belfry");
+        }
+
+        [Test]
+        public void FamousLandmarks_NeedTheirResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in Famous)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("Famous landmarks", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.FamousLandmarks;
+            foreach (var kind in Famous) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void ClockHands_ShowTheTime()
+        {
+            MadeShapes.ClockHands(15.5, out float hour, out float minute);
+            Assert.AreEqual(105f, hour, 0.01f, "half past three: the hour hand half way from 3 to 4");
+            Assert.AreEqual(180f, minute, 0.01f, "the minute hand at six");
+            MadeShapes.ClockHands(0.0, out hour, out minute);
+            Assert.AreEqual(0f, hour, 0.01f);
+            Assert.AreEqual(0f, minute, 0.01f);
+            MadeShapes.ClockHands(9.25, out hour, out minute);
+            Assert.AreEqual(277.5f, hour, 0.01f);
+            Assert.AreEqual(90f, minute, 0.01f, "quarter past: at three");
+            float sx = Parts.Info(PartKind.ClockTower).SizeX;
+            var m = MadeShapes.Part(PartKind.ClockTower);
+            float front = 0f;
+            for (int k = 0; k < m.Positions.Length; k++)
+                if (System.Math.Abs(m.Positions[k].Y - MadeShapes.ClockY) < MadeShapes.ClockRadius) front = System.Math.Min(front, m.Positions[k].Z);
+            Assert.AreEqual(-front, MadeShapes.ClockHandsOut(sx), 0.006f, "the hands turn just in front of the face");
+        }
+
+        [Test]
+        public void LeaningTower_Leans_AndItsRouteFollowsIt()
+        {
+            var info = Parts.Info(PartKind.LeaningTower);
+            var m = MadeShapes.Part(PartKind.LeaningTower);
+            float topX = 0f; int count = 0;
+            for (int k = 0; k < m.Positions.Length; k++)
+                if (m.Positions[k].Y > info.SizeY - 0.3f) { topX += m.Positions[k].X; count++; }
+            Assert.Less(topX / count, -0.1f, "the top hangs out over one side");
+            var low = MadeShapes.TowerGalleryPoint(info.SizeZ, info.SizeY, 0, 0);
+            var high = MadeShapes.TowerGalleryPoint(info.SizeZ, info.SizeY, 5, 0);
+            Assert.Less(high.X, low.X - 0.05f, "higher galleries lean further over");
+        }
+
+        [Test]
+        public void BoredFrog_RunsLapsOfTheArena()
+        {
+            var w = Flat();
+            Place(w, PartKind.ArenaRuin, 0f, 1.5f);
+            int i0 = w.AddFrog(-1f, -3f, 0, Sex.Female);
+            var g = w.Agents.Genes[i0];
+            g.Boldness = 0.9f;
+            w.Agents.Genes[i0] = g;
+            w.Agents.Play[i0] = 1f;
+            int id = w.Agents.Id[i0];
+            var loop = SimulationFactory.CreateDefault(w);
+            for (int s = 0; s < 900 && w.PlayRides[(int)PartKind.ArenaRuin] == 0; s++)
+            {
+                var a = w.Agents;
+                int i = a.IndexOf(id);
+                a.Hunger[i] = 0.05f; a.Thirst[i] = 0.05f; a.Fatigue[i] = 0.05f; a.Stress[i] = 0f;
+                Run(loop, 0.1f);
+            }
+            Assert.AreEqual(1, w.PlayRides[(int)PartKind.ArenaRuin], "it ran its laps and came out");
         }
 
         [Test]

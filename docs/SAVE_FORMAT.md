@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **43**. |
+| 4 | Format version (int32, little-endian). Currently **44**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -319,6 +319,11 @@ can be set.
 **Version 43 body:** the same as version 40. The old churches (themed landmarks part 4: part kinds
 74 Gothic chapel, 75 onion-dome church, 76 bell tower and 77 cloister arches) are allowed; a version
 42 save holding one is refused as damaged. Research bit 19 (Old churches) can be set.
+
+**Version 44 body:** the same as version 40. The famous landmarks (themed landmarks part 5: part
+kinds 78 leaning tower, 79 iron lattice tower, 80 clock tower, 81 standing stones and 82 arena
+ruin) are allowed; a version 43 save holding one is refused as damaged. Research bit 20 (Famous
+landmarks) can be set. The clock tower's hands follow the computer's clock and are not saved.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

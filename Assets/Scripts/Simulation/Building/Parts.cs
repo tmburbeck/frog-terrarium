@@ -105,6 +105,12 @@ namespace FrogTerrarium.Simulation
         OnionChurch = 75,
         BellTower = 76,
         Cloister = 77,
+        // Themed landmarks part 5: famous landmarks in miniature.
+        LeaningTower = 78,
+        LatticeTower = 79,
+        ClockTower = 80,
+        StandingStones = 81,
+        ArenaRuin = 82,
     }
 
     /// <summary>
@@ -398,6 +404,16 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.6f, SizeY = 1.8f, SizeZ = 0.6f, R = 214, G = 196, B = 168, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.Cloister, Cost = 50f, Name = "Cloister arches", Description = "Landmark. A covered walk with round arches on slim columns, like those round monastery gardens. Draw it in runs round a garden; frogs walk and shelter under it.",
                 SizeX = 1f, SizeY = 0.68f, SizeZ = 0.5f, R = 226, G = 218, B = 200, Shade = 0.8f, Cover = true, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.LeaningTower, Cost = 150f, Name = "Leaning tower", Description = "Landmark. A round marble bell tower with six storeys of arcades, leaning over (inspired by the famous one in Pisa). Bold frogs climb up and walk round its galleries.",
+                SizeX = 0.9f, SizeY = 2.2f, SizeZ = 0.8f, R = 240, G = 234, B = 220, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.LatticeTower, Cost = 150f, Name = "Iron lattice tower", Description = "Landmark. A tall tower of criss-cross ironwork on four curving legs (inspired by the famous one in Paris), with a beacon that shines at night. Frogs climb a leg to the first deck.",
+                SizeX = 1f, SizeY = 2.6f, SizeZ = 1f, R = 120, G = 92, B = 66, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.ClockTower, Cost = 140f, Name = "Clock tower", Description = "Landmark. A tall clock tower with a clock face on every side (inspired by the famous one in London). Its hands show the real time, and the faces glow at night.",
+                SizeX = 0.6f, SizeY = 2.4f, SizeZ = 0.6f, R = 214, G = 196, B = 150, Shade = 0.2f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.StandingStones, Cost = 110f, Name = "Standing stones", Description = "Landmark. A ring of great standing stones with lintels across their tops (inspired by the famous ring on Salisbury Plain). Frogs wander in and sit on the altar stone in the middle.",
+                SizeX = 2f, SizeY = 0.8f, SizeZ = 2f, R = 176, G = 172, B = 160, Shade = 0.2f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.ArenaRuin, Cost = 170f, Name = "Arena ruin", Description = "Landmark. A ruined oval arena with tiers of arches, crumbled at the front (inspired by the famous one in Rome). Frogs walk in through an arch and run laps of the sandy floor.",
+                SizeX = 2.2f, SizeY = 1f, SizeZ = 1.8f, R = 222, G = 206, B = 172, Shade = 0.3f, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

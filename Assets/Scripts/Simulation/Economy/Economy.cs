@@ -26,6 +26,7 @@ namespace FrogTerrarium.Simulation
         JapaneseGarden = 17,
         ChineseGarden = 18,
         OldChurches = 19,
+        FamousLandmarks = 20,
     }
 
     public sealed class ResearchInfo
@@ -251,6 +252,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A pavilion with benches, a round moon gate, a zigzag bridge, Great Wall sections to draw in runs and a watchtower frogs climb." },
             new ResearchInfo { Id = Research.OldChurches, Name = "Old churches", Points = 4, Money = 300f,
                 Description = "A Gothic stone chapel with a rose window, an onion-dome Orthodox church, a bell tower frogs climb and cloister arches to draw round a garden." },
+            new ResearchInfo { Id = Research.FamousLandmarks, Name = "Famous landmarks", Points = 5, Money = 400f,
+                Description = "Famous landmarks in miniature: a leaning tower, an iron lattice tower, a clock tower that tells the real time, standing stones and an arena ruin." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -357,6 +360,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.BellTower:
                 case PartKind.Cloister:
                     return Has(Research.OldChurches);
+                case PartKind.LeaningTower:
+                case PartKind.LatticeTower:
+                case PartKind.ClockTower:
+                case PartKind.StandingStones:
+                case PartKind.ArenaRuin:
+                    return Has(Research.FamousLandmarks);
                 default: return true;
             }
         }
@@ -460,6 +469,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.BellTower:
                 case PartKind.Cloister:
                     return InfoOf(Research.OldChurches).Name;
+                case PartKind.LeaningTower:
+                case PartKind.LatticeTower:
+                case PartKind.ClockTower:
+                case PartKind.StandingStones:
+                case PartKind.ArenaRuin:
+                    return InfoOf(Research.FamousLandmarks).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

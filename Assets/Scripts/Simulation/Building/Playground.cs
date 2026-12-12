@@ -475,6 +475,35 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks part 5: famous landmarks.
+            new PlayInfo
+            {
+                Kind = PartKind.LeaningTower, Capacity = 2, Relief = 0.45f, Doing = "Walking round the leaning tower",
+                Route = LeaningRoute(),
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.LatticeTower, Capacity = 2, Relief = 0.4f, Doing = "Climbing the lattice tower",
+                Route = LatticeRoute(),
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.StandingStones, Capacity = 3, Relief = 0.25f, Doing = "Sitting on the altar stone",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -1f, 0f),
+                    new RidePoint(0f, 0f, -0.55f, 0.8f),                                // in through the gap
+                    new RidePoint(0.05f, MadeShapes.AltarTop + 0.01f, 0f, 0.8f, 9f),   // a hop up onto the altar stone
+                    new RidePoint(-0.15f, 0f, -0.3f, 1f),
+                    new RidePoint(0f, 0f, -1.1f, 1f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.ArenaRuin, Capacity = 3, Relief = 0.45f, Doing = "Running laps of the arena",
+                Route = ArenaRoute(),
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),
@@ -517,6 +546,63 @@ namespace FrogTerrarium.Simulation
             }
             route.Add(new RidePoint(0f, 0.9f, -0.85f, 3f));   // the leap
             route.Add(new RidePoint(0f, 0f, -1.05f, 3f));
+            return route.ToArray();
+        }
+
+        /// <summary>Up the front of the leaning tower to its third gallery, once round it, a rest at the back, then a leap.</summary>
+        private static RidePoint[] LeaningRoute()
+        {
+            var i = Parts.Info(PartKind.LeaningTower);
+            float s = i.SizeZ;
+            var route = new List<RidePoint> { new RidePoint(0f, 0f, -0.5f * i.SizeZ, 0f) };
+            var outside = MadeShapes.TowerGalleryPoint(s, i.SizeY, 2, 0, true);
+            route.Add(new RidePoint(outside.X, outside.Y, outside.Z, 0.25f));         // up the marble
+            for (int k = 0; k <= 6; k++)
+            {
+                var p = MadeShapes.TowerGalleryPoint(s, i.SizeY, 2, k * 60.0);
+                route.Add(new RidePoint(p.X, p.Y + 0.01f, p.Z, 0.5f, k == 3 ? 6f : 0f)); // round the gallery, a rest at the back
+            }
+            route.Add(new RidePoint(outside.X, outside.Y + 0.08f, outside.Z - 0.1f, 2f)); // the leap
+            route.Add(new RidePoint(0f, 0f, -0.75f, 3f));
+            return route.ToArray();
+        }
+
+        /// <summary>Up the front left leg of the lattice tower to its first deck, a long look round, then a leap.</summary>
+        private static RidePoint[] LatticeRoute()
+        {
+            var i = Parts.Info(PartKind.LatticeTower);
+            float Half(float y) => MadeShapes.LatticeHalf(i.SizeX, i.SizeY, y) + 0.02f;
+            float d = MadeShapes.LatticeDeck1;
+            return new[]
+            {
+                new RidePoint(0f, 0f, -0.5f * i.SizeZ, 0f),
+                new RidePoint(-Half(0f), 0f, -Half(0f), 1f),
+                new RidePoint(-Half(0.25f), 0.25f, -Half(0.25f), 0.3f),
+                new RidePoint(-Half(d), d + 0.02f, -Half(d), 0.3f),
+                new RidePoint(-0.12f, d + 0.01f, -0.12f, 0.5f, 10f),
+                new RidePoint(0f, d + 0.1f, -Half(d) - 0.1f, 2f),
+                new RidePoint(0f, 0f, -0.8f, 3f),
+            };
+        }
+
+        /// <summary>Over the crumbled front wall, down the seats, two laps of the sandy floor and out again.</summary>
+        private static RidePoint[] ArenaRoute()
+        {
+            var i = Parts.Info(PartKind.ArenaRuin);
+            float hz = 0.5f * i.SizeZ, squash = i.SizeZ / i.SizeX, rx = 0.28f * i.SizeX;
+            var route = new List<RidePoint>
+            {
+                new RidePoint(0f, 0f, -hz, 0f),
+                new RidePoint(0f, 0.34f, -hz + 0.08f, 0.6f),                  // a scramble over the broken wall
+                new RidePoint(0f, MadeShapes.ArenaFloor, -rx * squash, 1f),  // down the seats
+            };
+            for (int k = 1; k <= 16; k++)
+            {
+                double a = Math.PI * 2 * k / 8;
+                route.Add(new RidePoint(-(float)Math.Sin(a) * rx, MadeShapes.ArenaFloor, -(float)Math.Cos(a) * rx * squash, 1.6f));
+            }
+            route.Add(new RidePoint(0f, 0.34f, -hz + 0.08f, 1f));
+            route.Add(new RidePoint(0f, 0f, -hz - 0.15f, 1.5f));
             return route.ToArray();
         }
 
