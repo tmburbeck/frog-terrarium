@@ -131,6 +131,7 @@ namespace FrogTerrarium.Tests
                     int[] scale = s.Minor ? new[] { 0, 2, 3, 5, 7, 8, 10 } : new[] { 0, 2, 4, 5, 7, 9, 11 };
                     foreach (var n in s.Notes)
                     {
+                        if (n.Instrument == MusicInstrument.Drums) continue; // drum keys pick a drum, not a note
                         Assert.That(n.Pitch, Is.InRange(28, 100), "a comfortable piano range");
                         Assert.That(n.Velocity, Is.InRange(0.05f, 1f));
                         Assert.GreaterOrEqual(n.Start, 0f);
@@ -157,6 +158,39 @@ namespace FrogTerrarium.Tests
             Assert.AreNotEqual(ScoreComposer.Compose(MusicMood.Day, 1).Title + ScoreComposer.Compose(MusicMood.Day, 1).Key,
                 ScoreComposer.Compose(MusicMood.Day, 2).Title + ScoreComposer.Compose(MusicMood.Day, 2).Key);
             Assert.AreEqual("Time for Frog", ScoreComposer.Compose(MusicMood.Title, MusicDirector.TitleSeed).Title);
+        }
+
+        [Test]
+        public void Lineups_FollowTheSeasonAndBiome_AndStayInTheirRange()
+        {
+            int bells = 0, steel = 0, handDrums = 0, winterKeyFails = 0;
+            for (uint seed = 1; seed <= 40; seed++)
+            {
+                var winter = ScoreComposer.Compose(MusicMood.Day, seed, new MusicColour(Season.Winter, Biome.Classic));
+                foreach (var n in winter.Notes)
+                    if (n.Instrument == MusicInstrument.Glockenspiel || n.Instrument == MusicInstrument.Celesta) { bells++; break; }
+                var islands = ScoreComposer.Compose(MusicMood.Day, seed, new MusicColour(null, Biome.Islands));
+                foreach (var n in islands.Notes)
+                    if (n.Instrument == MusicInstrument.SteelDrums) { steel++; break; }
+                var jungle = ScoreComposer.Compose(MusicMood.Day, seed, new MusicColour(null, Biome.Rainforest));
+                foreach (var n in jungle.Notes)
+                    if (n.Instrument == MusicInstrument.Drums) { handDrums++; break; }
+                Assert.Greater(winter.Lineup.Length, 1, "says who plays");
+                foreach (var sc in new[] { winter, islands, jungle })
+                    foreach (var n in sc.Notes)
+                    {
+                        ScoreComposer.RangeOf(n.Instrument, out int lo, out int hi);
+                        if (n.Pitch < lo || n.Pitch > hi) winterKeyFails++;
+                    }
+            }
+            Assert.Greater(bells, 30, "winter brings bells");
+            Assert.Greater(steel, 20, "islands bring steel drums");
+            Assert.Greater(handDrums, 15, "the rainforest brings hand drums");
+            Assert.AreEqual(0, winterKeyFails, "every instrument plays in its comfortable range");
+
+            var theme = ScoreComposer.Compose(MusicMood.Title, MusicDirector.TitleSeed, new MusicColour(Season.Winter, Biome.Volcanic));
+            var plain = ScoreComposer.Compose(MusicMood.Title, MusicDirector.TitleSeed);
+            Assert.AreEqual(plain.Notes.Count, theme.Notes.Count, "the theme is the same whatever the tank");
         }
 
         [Test]

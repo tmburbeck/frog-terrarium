@@ -46,14 +46,19 @@ namespace FrogTerrarium.Simulation
         private static readonly string[] TitleStart = { "Morning", "Moss", "Quiet", "Lily Pad", "Dewdrop", "Reed", "Pebble", "Fern", "Little", "Slow", "Glass", "Puddle" };
         private static readonly string[] TitleEnd = { "Waltz", "Song", "Light", "Afternoon", "Garden", "Lullaby", "Walk", "Window", "Ripples", "Dream", "Hours", "Study" };
 
-        /// <summary>Makes up a piece in the given mood from a seed.</summary>
-        public static Score Compose(MusicMood mood, uint seed)
+        /// <summary>Makes up a piece in the given mood from a seed, coloured by the season and the tank's biome.</summary>
+        public static Score Compose(MusicMood mood, uint seed, MusicColour colour = default)
         {
             var r = new Rng(seed ^ 0xA511E9B3u);
             var s = new Score { Seed = seed, Mood = mood };
+            var band = Lineup.Choose(mood, colour, seed);
+            s.Lineup = band.Describe();
 
             // Key, tempo and colour by mood.
-            s.Minor = mood == MusicMood.Night ? r.Next() < 0.45f : mood == MusicMood.Building ? false : r.Next() < 0.15f;
+            float minorChance = mood == MusicMood.Night ? 0.45f : mood == MusicMood.Building ? 0f : 0.15f;
+            if (colour.Biome == Biome.Desert || colour.Biome == Biome.Volcanic) minorChance += 0.3f;
+            if (colour.Season == Simulation.Season.Autumn) minorChance += 0.1f;
+            s.Minor = r.Next() < minorChance;
             if (mood == MusicMood.Title) s.Minor = false;
             s.Key = r.Int(12);
             switch (mood)
@@ -95,7 +100,7 @@ namespace FrogTerrarium.Simulation
             // Title theme: two bars of left hand alone to set the scene.
             if (mood == MusicMood.Title)
             {
-                for (int b = 0; b < 2; b++) { LeftHand(s, ref r, scale, bass, progA[0], sevenths, handA, t, beat, 0.32f); t += bar; }
+                for (int b = 0; b < 2; b++) { LeftHand(s, ref r, band, scale, bass, progA[0], sevenths, handA, t, beat, 0.32f); t += bar; }
             }
             int melodyAt = 2; // scale steps above the bass octave + 2 (start near the third)
             for (int f = 0; f < form.Length; f++, sectionNo++)
@@ -114,11 +119,12 @@ namespace FrogTerrarium.Simulation
                         int chord = prog[b];
                         if (cadence && b == 3 && last) chord = 0;
                         float handVel = 0.34f + (b == 0 ? 0.04f : 0f) + (isB ? 0.03f : 0f);
-                        LeftHand(s, ref r, scale, bass, chord, sevenths, hand, t + b * bar, beat, handVel);
+                        LeftHand(s, ref r, band, scale, bass, chord, sevenths, hand, t + b * bar, beat, handVel);
+                        Layers(s, ref r, band, scale, bass, chord, t + b * bar, beat, b, isB, f == 0 && half == 0);
                     }
                     // The tune: the motif over bars 1-2, its answer over bars 3-4.
                     int lift = repeat ? 1 : 0;
-                    melodyAt = Tune(s, ref r, scale, tuneBase, prog, motif, t, beat, melodyAt + lift, cadence, last && cadence, isB);
+                    melodyAt = Tune(s, ref r, band.Lead(isB), scale, tuneBase, prog, motif, t, beat, melodyAt + lift, cadence, last && cadence, isB);
                     t += 4f * bar;
                 }
             }
@@ -127,8 +133,9 @@ namespace FrogTerrarium.Simulation
             {
                 var notes = ChordNotes(scale, bass, 0, false);
                 for (int k = 0; k < notes.Length; k++)
-                    Add(s, t + k * 0.06f, bar * 1.5f, notes[k] + (k == 0 ? 0 : 12), 0.36f, -0.25f + 0.15f * k);
-                Add(s, t + 0.3f, bar * 1.5f, tuneBase + 12, 0.42f, 0.25f);
+                    Add(s, t + k * 0.06f, bar * 1.5f, notes[k] + (k == 0 ? 0 : 12), 0.36f, -0.25f + 0.15f * k, band.Hand);
+                Add(s, t + 0.3f, bar * 1.5f, tuneBase + 12, 0.42f, 0.25f, band.Lead(false));
+                if (band.Pad.HasValue) Add(s, t, bar * 1.5f, notes[2], 0.3f, 0f, band.Pad.Value);
                 t += bar * 1.5f;
             }
             s.Bars = (int)Math.Round(t / bar);
@@ -154,7 +161,7 @@ namespace FrogTerrarium.Simulation
             return n.ToArray();
         }
 
-        private static void LeftHand(Score s, ref Rng r, int[] scale, int bass, int degree, bool sevenths, int[] pattern, float barStart, float beat, float vel)
+        private static void LeftHand(Score s, ref Rng r, Lineup band, int[] scale, int bass, int degree, bool sevenths, int[] pattern, float barStart, float beat, float vel)
         {
             bool seventh = sevenths && degree != 4 && r.Next() < 0.5f;
             var notes = ChordNotes(scale, bass, degree, seventh);
@@ -166,7 +173,7 @@ namespace FrogTerrarium.Simulation
                 float start = barStart + k * half + r.Signed() * 0.008f;
                 float len = (pattern.Length - k) * half + half;
                 float v = vel * (k == 0 ? 1.1f : 0.85f + 0.1f * r.Next());
-                Add(s, start, len, notes[pattern[k]], v, -0.35f + 0.08f * pattern[k]);
+                Add(s, start, len, notes[pattern[k]], v * band.HandLevel, -0.35f + 0.08f * pattern[k], band.Hand);
             }
         }
 
@@ -191,7 +198,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>Writes four bars of tune: the motif, then its answer. Returns where the tune ended (in scale steps).</summary>
-        private static int Tune(Score s, ref Rng r, int[] scale, int baseNote, int[] prog, int[] motif, float start, float beat, int at, bool cadence, bool final, bool isB)
+        private static int Tune(Score s, ref Rng r, MusicInstrument lead, int[] scale, int baseNote, int[] prog, int[] motif, float start, float beat, int at, bool cadence, bool final, bool isB)
         {
             float half = beat * 0.5f;
             for (int phrase = 0; phrase < 2; phrase++)
@@ -229,7 +236,7 @@ namespace FrogTerrarium.Simulation
                     float noteStart = phraseStart + pos * half + r.Signed() * 0.01f;
                     float noteLen = len * half * (lastNote ? 1.6f : 1.05f);
                     float vel = 0.5f + (strong ? 0.1f : 0f) + 0.06f * r.Next();
-                    Add(s, noteStart, noteLen, pitch, vel, 0.2f);
+                    Add(s, noteStart, noteLen, pitch, vel, 0.2f, lead);
                     pos += len;
                 }
             }
@@ -257,8 +264,38 @@ namespace FrogTerrarium.Simulation
             return at - below <= below + period - at ? below : below + period;
         }
 
-        private static void Add(Score s, float start, float length, int pitch, float velocity, float pan)
+        /// <summary>Comfortable range (MIDI) of each instrument: notes outside it move by octaves.</summary>
+        public static void RangeOf(MusicInstrument i, out int lo, out int hi)
         {
+            switch (i)
+            {
+                case MusicInstrument.Kalimba: lo = 55; hi = 88; break;
+                case MusicInstrument.Marimba: lo = 45; hi = 96; break;
+                case MusicInstrument.NylonGuitar: case MusicInstrument.CleanGuitar: case MusicInstrument.OverdriveGuitar: lo = 40; hi = 84; break;
+                case MusicInstrument.Strings: case MusicInstrument.Pad: lo = 36; hi = 93; break;
+                case MusicInstrument.Pizzicato: lo = 36; hi = 84; break;
+                case MusicInstrument.Harp: lo = 28; hi = 100; break;
+                case MusicInstrument.Flute: lo = 60; hi = 93; break;
+                case MusicInstrument.Clarinet: lo = 50; hi = 89; break;
+                case MusicInstrument.Bassoon: lo = 34; hi = 72; break;
+                case MusicInstrument.Cello: lo = 36; hi = 76; break;
+                case MusicInstrument.Glockenspiel: lo = 72; hi = 100; break;
+                case MusicInstrument.Celesta: lo = 60; hi = 100; break;
+                case MusicInstrument.SteelDrums: lo = 55; hi = 88; break;
+                case MusicInstrument.AcousticBass: case MusicInstrument.FingerBass: lo = 28; hi = 55; break;
+                case MusicInstrument.Drums: lo = 35; hi = 81; break;
+                default: lo = 21; hi = 100; break;
+            }
+        }
+
+        private static void Add(Score s, float start, float length, int pitch, float velocity, float pan, MusicInstrument instrument = MusicInstrument.Piano)
+        {
+            if (instrument != MusicInstrument.Drums)
+            {
+                RangeOf(instrument, out int lo, out int hi);
+                while (pitch < lo) pitch += 12;
+                while (pitch > hi) pitch -= 12;
+            }
             if (pitch < 21 || pitch > 108) return;
             s.Notes.Add(new ScoreNote
             {
@@ -266,9 +303,177 @@ namespace FrogTerrarium.Simulation
                 Length = length,
                 Pitch = (byte)pitch,
                 Velocity = Math.Max(0.05f, Math.Min(1f, velocity)),
-                Instrument = MusicInstrument.Piano,
+                Instrument = instrument,
                 Pan = Math.Max(-1f, Math.Min(1f, pan)),
             });
+        }
+
+        /// <summary>
+        /// The other parts of a bar besides the hands and the tune: a soft held chord (pad), a low
+        /// bass note, a bell "sparkle" now and then, and light hand percussion.
+        /// </summary>
+        private static void Layers(Score s, ref Rng r, Lineup band, int[] scale, int bass, int degree, float barStart, float beat, int barInPhrase, bool isB, bool opening)
+        {
+            float bar = 4f * beat;
+            var notes = ChordNotes(scale, bass, degree, false);
+            if (band.Pad.HasValue && (barInPhrase % 2 == 0))
+            {
+                // Held across two bars, middle of the keyboard, quietly.
+                for (int k = 1; k <= 3; k++) Add(s, barStart + 0.02f * k, bar * 2f, notes[k] + 12, 0.26f + (isB ? 0.04f : 0f), -0.5f + 0.5f * (k - 1), band.Pad.Value);
+            }
+            if (band.Bass.HasValue)
+            {
+                bool plucked = band.Bass.Value == MusicInstrument.AcousticBass || band.Bass.Value == MusicInstrument.Pizzicato || band.Bass.Value == MusicInstrument.FingerBass;
+                if (plucked)
+                {
+                    Add(s, barStart, beat * 1.5f, notes[0] - 12, 0.55f, -0.1f, band.Bass.Value);
+                    Add(s, barStart + 2f * beat, beat * 1.5f, notes[1] - 12, 0.45f, -0.1f, band.Bass.Value);
+                }
+                else Add(s, barStart, bar, notes[0] - 12, 0.42f, -0.15f, band.Bass.Value);
+            }
+            if (band.Sparkle.HasValue && barInPhrase == 0 && (opening || r.Next() < 0.6f))
+            {
+                // A bell note on top: a chord note two octaves up.
+                Add(s, barStart + beat * (r.Next() < 0.5f ? 0f : 2f), beat * 2f, notes[3] + 24, 0.32f + 0.08f * r.Next(), 0.45f, band.Sparkle.Value);
+            }
+            if (band.Percussion != null && !(opening && barInPhrase < 2))
+            {
+                var p = band.Percussion;
+                for (int k = 0; k < p.Length; k++)
+                {
+                    if (p[k] == 0) continue;
+                    float v = (k % 4 == 0 ? 0.42f : 0.3f) + 0.06f * r.Next();
+                    Add(s, barStart + k * beat * 0.5f + r.Signed() * 0.006f, beat * 0.5f, p[k], v * band.PercussionLevel, 0.15f * (k % 3 - 1), MusicInstrument.Drums);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Who plays in a piece: the tune (lead, and another for the middle section), the hands
+        /// (chords and arpeggios), and optional pad, bass, bells and percussion. Picked from the mood,
+        /// then coloured by the season (winter bells, spring woodwinds, summer guitar, autumn cello)
+        /// and the tank's biome (rainforest marimba and hand drums, desert guitar, riverbank harp,
+        /// island steel drums, volcanic low strings and toms).
+        /// </summary>
+        private sealed class Lineup
+        {
+            public MusicInstrument LeadA, LeadB, Hand;
+            public MusicInstrument? Pad, Bass, Sparkle;
+            /// <summary>Eight half-beats of drum keys (0 = nothing), or null for no percussion.</summary>
+            public int[] Percussion;
+            public float HandLevel = 1f, PercussionLevel = 1f;
+
+            public MusicInstrument Lead(bool isB) => isB ? LeadB : LeadA;
+
+            private static MusicInstrument Pick(ref Rng r, params MusicInstrument[] from) => from[r.Int(from.Length)];
+
+            public static Lineup Choose(MusicMood mood, MusicColour colour, uint seed)
+            {
+                var r = new Rng(seed ^ 0x5EED0B1Du);
+                var b = new Lineup();
+                switch (mood)
+                {
+                    case MusicMood.Title:
+                        b.LeadA = MusicInstrument.Piano; b.LeadB = MusicInstrument.Flute; b.Hand = MusicInstrument.Piano;
+                        b.Pad = MusicInstrument.Strings; b.Sparkle = MusicInstrument.Celesta; b.Bass = MusicInstrument.Cello;
+                        return b; // the theme is always the same
+                    case MusicMood.Night:
+                        b.LeadA = Pick(ref r, MusicInstrument.Piano, MusicInstrument.Piano, MusicInstrument.Flute, MusicInstrument.Celesta);
+                        b.Hand = Pick(ref r, MusicInstrument.Piano, MusicInstrument.Harp);
+                        if (r.Next() < 0.7f) b.Pad = Pick(ref r, MusicInstrument.Pad, MusicInstrument.Strings);
+                        b.HandLevel = 0.9f;
+                        break;
+                    case MusicMood.Building:
+                        b.LeadA = Pick(ref r, MusicInstrument.Marimba, MusicInstrument.Pizzicato, MusicInstrument.Kalimba, MusicInstrument.Clarinet);
+                        b.Hand = Pick(ref r, MusicInstrument.Marimba, MusicInstrument.NylonGuitar, MusicInstrument.Piano);
+                        b.Bass = Pick(ref r, MusicInstrument.AcousticBass, MusicInstrument.Pizzicato);
+                        if (r.Next() < 0.6f) b.Percussion = new[] { 70, 70, 70, 70, 70, 70, 70, 70 }; // a soft shaker
+                        b.PercussionLevel = 0.6f;
+                        break;
+                    default:
+                        b.LeadA = Pick(ref r, MusicInstrument.Piano, MusicInstrument.Flute, MusicInstrument.Clarinet, MusicInstrument.Kalimba, MusicInstrument.NylonGuitar);
+                        b.Hand = Pick(ref r, MusicInstrument.Piano, MusicInstrument.Piano, MusicInstrument.NylonGuitar, MusicInstrument.Harp);
+                        if (r.Next() < 0.5f) b.Pad = MusicInstrument.Strings;
+                        if (r.Next() < 0.35f) b.Bass = Pick(ref r, MusicInstrument.Cello, MusicInstrument.AcousticBass);
+                        break;
+                }
+
+                // The season's colour.
+                switch (colour.Season)
+                {
+                    case Season.Winter:
+                        b.Sparkle = Pick(ref r, MusicInstrument.Glockenspiel, MusicInstrument.Celesta);
+                        if (r.Next() < 0.5f) b.Pad = MusicInstrument.Strings;
+                        break;
+                    case Season.Spring:
+                        if (r.Next() < 0.6f) b.LeadA = Pick(ref r, MusicInstrument.Flute, MusicInstrument.Clarinet);
+                        break;
+                    case Season.Summer:
+                        if (r.Next() < 0.6f) b.Hand = MusicInstrument.NylonGuitar;
+                        if (r.Next() < 0.4f) b.LeadA = Pick(ref r, MusicInstrument.Kalimba, MusicInstrument.Marimba);
+                        break;
+                    case Season.Autumn:
+                        if (r.Next() < 0.6f) b.Bass = MusicInstrument.Cello;
+                        if (r.Next() < 0.3f) b.LeadA = MusicInstrument.Bassoon;
+                        break;
+                }
+
+                // The biome's colour.
+                switch (colour.Biome)
+                {
+                    case Biome.Rainforest:
+                        if (r.Next() < 0.7f) b.Hand = MusicInstrument.Marimba;
+                        if (mood != MusicMood.Night && r.Next() < 0.7f) { b.Percussion = new[] { 63, 0, 62, 64, 0, 62, 63, 0 }; b.PercussionLevel = 0.75f; }
+                        break;
+                    case Biome.Desert:
+                        if (r.Next() < 0.7f) b.Hand = MusicInstrument.NylonGuitar;
+                        if (r.Next() < 0.4f) b.LeadA = MusicInstrument.Clarinet;
+                        break;
+                    case Biome.Riverbank:
+                        if (r.Next() < 0.7f) b.Hand = MusicInstrument.Harp;
+                        break;
+                    case Biome.Islands:
+                        if (r.Next() < 0.7f) b.LeadA = MusicInstrument.SteelDrums;
+                        if (mood != MusicMood.Night && r.Next() < 0.5f) { b.Percussion = new[] { 70, 70, 70, 70, 70, 70, 70, 70 }; b.PercussionLevel = 0.5f; }
+                        break;
+                    case Biome.Volcanic:
+                        if (r.Next() < 0.7f) b.Bass = Pick(ref r, MusicInstrument.Cello, MusicInstrument.Bassoon);
+                        if (mood != MusicMood.Night && r.Next() < 0.5f) { b.Percussion = new[] { 41, 0, 0, 0, 43, 0, 0, 0 }; b.PercussionLevel = 0.7f; }
+                        break;
+                }
+
+                // The middle section: a different voice sings the tune.
+                b.LeadB = Pick(ref r, MusicInstrument.Flute, MusicInstrument.Clarinet, MusicInstrument.Piano, MusicInstrument.Strings, MusicInstrument.Cello);
+                if (b.LeadB == b.LeadA) b.LeadB = b.LeadA == MusicInstrument.Piano ? MusicInstrument.Flute : MusicInstrument.Piano;
+                if (b.Hand == MusicInstrument.Harp || b.Hand == MusicInstrument.NylonGuitar) b.HandLevel *= 1.1f;
+                return b;
+            }
+
+            /// <summary>"Piano, flute and harp" and so on.</summary>
+            public string[] Describe()
+            {
+                var list = new List<string>();
+                void Add(MusicInstrument? i) { if (i.HasValue) { string n = NameOf(i.Value); if (!list.Contains(n)) list.Add(n); } }
+                Add(LeadA); Add(Hand); Add(LeadB); Add(Pad); Add(Bass); Add(Sparkle);
+                if (Percussion != null) list.Add(Percussion[0] == 70 ? "shaker" : Percussion[0] == 63 ? "hand drums" : "drums");
+                return list.ToArray();
+            }
+        }
+
+        /// <summary>An instrument's name for people.</summary>
+        public static string NameOf(MusicInstrument i)
+        {
+            switch (i)
+            {
+                case MusicInstrument.NylonGuitar: return "guitar";
+                case MusicInstrument.SteelDrums: return "steel drums";
+                case MusicInstrument.Pad: return "warm pad";
+                case MusicInstrument.AcousticBass: return "double bass";
+                case MusicInstrument.CleanGuitar: return "electric guitar";
+                case MusicInstrument.OverdriveGuitar: return "rock guitar";
+                case MusicInstrument.FingerBass: return "bass guitar";
+                default: return i.ToString().ToLowerInvariant();
+            }
         }
 
         /// <summary>Small repeatable random numbers (xorshift), the music's own.</summary>

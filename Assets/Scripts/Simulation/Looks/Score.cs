@@ -31,6 +31,15 @@ namespace FrogTerrarium.Simulation
         Drums = 19,
     }
 
+    /// <summary>What colours a piece besides its mood: the time of year and the tank's biome.</summary>
+    public struct MusicColour
+    {
+        /// <summary>The time of year, or none (no seasonal colour).</summary>
+        public Season? Season;
+        public Biome Biome;
+        public MusicColour(Season? season, Biome biome) { Season = season; Biome = biome; }
+    }
+
     /// <summary>One note of a piece: when it starts and how long it is held (seconds), which key, how hard.</summary>
     public struct ScoreNote
     {
@@ -59,6 +68,8 @@ namespace FrogTerrarium.Simulation
         /// <summary>Seconds from the first note until the last one has rung out.</summary>
         public float Length;
         public readonly List<ScoreNote> Notes = new List<ScoreNote>();
+        /// <summary>Who plays, for people ("piano", "flute", "harp"...).</summary>
+        public string[] Lineup = System.Array.Empty<string>();
 
         public float BeatSeconds => 60f / Bpm;
     }

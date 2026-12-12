@@ -8,7 +8,7 @@ namespace FrogTerrarium.Game
     /// <summary>
     /// The game's background music. A <see cref="MusicDirector"/> decides when a piece plays and its
     /// mood (title, day, night, building); <see cref="ScoreComposer"/> writes the piece from the
-    /// tank's seed and <see cref="ScoreRenderer"/> turns it into sound on a background thread, so
+    /// tank's seed, coloured by the season and the tank's biome, and <see cref="ScoreRenderer"/> turns it into sound on a background thread, so
     /// the game never stutters. Pieces fade in and out rather than cutting.
     ///
     /// The music is played flat (not from a place in the tank) through its own little mixer, so it
@@ -147,7 +147,9 @@ namespace FrogTerrarium.Game
                 _renderingPiece = _startedPiece;
                 var mood = _director.Mood;
                 uint seed = _director.PieceSeed;
-                var score = ScoreComposer.Compose(mood, seed);
+                // Coloured by the time of year and the tank's biome (the title theme is always the same).
+                var colour = mood == MusicMood.Title ? default : new MusicColour(RoomLooks.SeasonOf(System.DateTime.Now.Month), world.Map.Biome);
+                var score = ScoreComposer.Compose(mood, seed, colour);
                 if (_cache.TryGetValue(seed, out var pcm)) StartTrack(score, pcm);
                 else
                 {

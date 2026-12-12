@@ -463,6 +463,14 @@ format (see `docs/SAVE_FORMAT.md`).
   resampling, loop while held, volume envelope, darker when soft); without it, the code-made piano.
   `GameMusic.Bank` loads it once from Resources.
 
+* Part 3, moods with colour: `ScoreComposer.Compose(mood, seed, MusicColour)` picks a lineup (lead,
+  a second lead for the B section, hands, and optional pad, bass, bells and percussion) from the
+  mood, then the season (winter bells, spring woodwinds, summer guitar, autumn cello) and the biome
+  (rainforest marimba and hand drums, desert guitar and more minor keys, riverbank harp, island
+  steel drums, volcanic low strings and toms). Notes are moved by octaves into each instrument's
+  range (`RangeOf`); `ScoreRenderer.TrimDb` evens out how loud each recording is. `Score.Lineup`
+  names who plays. The title theme ignores colour.
+
 ## Crash reports and playtest stats (Phase 5, part 5)
 
 * `Simulation/Core/Playtest.cs` (engine-free, tested): `PlaytestLog.Header` and `Row(loop)` make one

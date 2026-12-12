@@ -140,6 +140,36 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>
+        /// Evens out the recorded instruments: some are recorded much louder than others (measured
+        /// against the piano, one note each at the same loudness, then most of the gap taken off).
+        /// </summary>
+        public static float TrimDb(MusicInstrument i)
+        {
+            switch (i)
+            {
+                case MusicInstrument.Kalimba: return -5.5f;
+                case MusicInstrument.Marimba: return -2f;
+                case MusicInstrument.Strings: return -3f;
+                case MusicInstrument.Pizzicato: return -1.5f;
+                case MusicInstrument.Harp: return -8.5f;
+                case MusicInstrument.Flute: return -8f;
+                case MusicInstrument.Clarinet: return -4.5f;
+                case MusicInstrument.Bassoon: return -10f;
+                case MusicInstrument.Cello: return -10f;
+                case MusicInstrument.Glockenspiel: return 1.5f;
+                case MusicInstrument.Celesta: return -9f;
+                case MusicInstrument.SteelDrums: return -1.5f;
+                case MusicInstrument.Pad: return -3.5f;
+                case MusicInstrument.AcousticBass: return -3.5f;
+                case MusicInstrument.CleanGuitar: return -3.5f;
+                case MusicInstrument.OverdriveGuitar: return -7.5f;
+                case MusicInstrument.FingerBass: return -7.5f;
+                case MusicInstrument.Drums: return -5f;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>
         /// A note on a recorded instrument, the way a SoundFont player does it: pick the recording
         /// for the key and loudness, play it faster or slower for the pitch, loop it while held,
         /// shape it with its envelope (swell, hold, fade to a steady level, fade out after letting
@@ -161,7 +191,7 @@ namespace FrogTerrarium.Simulation
                 var data = bank.Data;
                 double cents = (key - z.RootKey) * 100.0 * z.KeyTracking + z.TuneCents;
                 double step = Math.Pow(2.0, cents / 1200.0) * bank.Rate / sr;
-                double gain = velGain * Math.Pow(10.0, -z.AttenuationDb / 20.0) * 0.5;
+                double gain = velGain * Math.Pow(10.0, (TrimDb(n.Instrument) - z.AttenuationDb) / 20.0) * 0.5;
                 double pan = Math.Max(-1.0, Math.Min(1.0, z.Pan + n.Pan * 0.6));
                 double panL = Math.Cos((pan + 1.0) * Math.PI / 4.0), panR = Math.Sin((pan + 1.0) * Math.PI / 4.0);
                 bool loops = z.Loops && z.LoopEnd > z.LoopStart + 4 && z.LoopEnd <= sLen && z.LoopStart >= 0;
