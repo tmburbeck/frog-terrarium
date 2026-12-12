@@ -24,6 +24,7 @@ namespace FrogTerrarium.Simulation
         WallFeatures = 15,
         AncientWonders = 16,
         JapaneseGarden = 17,
+        ChineseGarden = 18,
     }
 
     public sealed class ResearchInfo
@@ -245,6 +246,8 @@ namespace FrogTerrarium.Simulation
                 Description = "Landmarks from the ancient world: a pyramid, an obelisk, a frog sphinx, a stepped temple and a ball court. Frogs climb them and play ball." },
             new ResearchInfo { Id = Research.JapaneseGarden, Name = "Japanese garden", Points = 4, Money = 300f,
                 Description = "A pagoda frogs hop up roof by roof, a torii gate, a moon bridge, a stone lantern that glows at night and a tea house with a veranda." },
+            new ResearchInfo { Id = Research.ChineseGarden, Name = "Chinese garden", Points = 4, Money = 300f,
+                Description = "A pavilion with benches, a round moon gate, a zigzag bridge, Great Wall sections to draw in runs and a watchtower frogs climb." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -340,6 +343,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.StoneLantern:
                 case PartKind.TeaHouse:
                     return Has(Research.JapaneseGarden);
+                case PartKind.Pavilion:
+                case PartKind.MoonGate:
+                case PartKind.ZigzagBridge:
+                case PartKind.GreatWall:
+                case PartKind.Watchtower:
+                    return Has(Research.ChineseGarden);
                 default: return true;
             }
         }
@@ -432,6 +441,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.StoneLantern:
                 case PartKind.TeaHouse:
                     return InfoOf(Research.JapaneseGarden).Name;
+                case PartKind.Pavilion:
+                case PartKind.MoonGate:
+                case PartKind.ZigzagBridge:
+                case PartKind.GreatWall:
+                case PartKind.Watchtower:
+                    return InfoOf(Research.ChineseGarden).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **41**. |
+| 4 | Format version (int32, little-endian). Currently **42**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -310,6 +310,11 @@ gets curved glass as bought.
 **Version 41 body:** the same as version 40. The Japanese garden (themed landmarks part 2: part
 kinds 64 pagoda, 65 torii gate, 66 moon bridge, 67 stone lantern and 68 tea house) is allowed; a
 version 39 or 40 save holding one is refused as damaged. Research bit 17 (Japanese garden) can be set.
+
+**Version 42 body:** the same as version 40. The Chinese garden (themed landmarks part 3: part
+kinds 69 garden pavilion, 70 moon gate, 71 zigzag bridge, 72 great wall section and 73 watchtower)
+is allowed; a version 41 save holding one is refused as damaged. Research bit 18 (Chinese garden)
+can be set.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

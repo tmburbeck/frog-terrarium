@@ -94,6 +94,12 @@ namespace FrogTerrarium.Simulation
         MoonBridge = 66,
         StoneLantern = 67,
         TeaHouse = 68,
+        // Themed landmarks part 3: the Chinese garden.
+        Pavilion = 69,
+        MoonGate = 70,
+        ZigzagBridge = 71,
+        GreatWall = 72,
+        Watchtower = 73,
     }
 
     /// <summary>
@@ -369,6 +375,16 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.3f, SizeY = 0.6f, SizeZ = 0.3f, R = 150, G = 148, B = 142, LightRange = 1.3f, LightY = 0.4f, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.TeaHouse, Cost = 110f, Name = "Tea house", Description = "Landmark. A little tea house on short posts with paper screens and a curved roof. Frogs sit on the veranda; shy ones shelter underneath.",
                 SizeX = 1.3f, SizeY = 1f, SizeZ = 1f, R = 214, G = 200, B = 170, Shade = 0.8f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Pavilion, Cost = 100f, Name = "Garden pavilion", Description = "Landmark. A six-sided pavilion on red columns with benches and an upswept tiled roof (inspired by Chinese garden pavilions). Frogs hop in and sit on the benches in the shade.",
+                SizeX = 1.2f, SizeY = 1.3f, SizeZ = 1.2f, R = 176, G = 48, B = 36, Shade = 0.7f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.MoonGate, Cost = 50f, Name = "Moon gate", Description = "Landmark. A white garden wall with a perfectly round doorway and a tiled top. Frogs hop through the circle; draw a run of it as a garden wall.",
+                SizeX = 1.2f, SizeY = 1f, SizeZ = 0.24f, R = 232, G = 226, B = 212, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.ZigzagBridge, Cost = 40f, Name = "Zigzag bridge", Description = "Landmark. A low plank bridge that zigzags across water, with red rails. Frogs walk over it like a path (the old saying is that spirits only go in straight lines).",
+                SizeX = 0.86f, SizeY = 0.17f, SizeZ = 1.8f, R = 150, G = 112, B = 72, Path = true, Sockets = Ends(0.9f) },
+            new PartInfo { Kind = PartKind.GreatWall, Cost = 45f, Name = "Great wall section", Description = "Landmark. A stretch of battlemented stone wall with a walkway on top (inspired by the Great Wall of China). Draw it in long runs over hills; it marks territory like other walls.",
+                SizeX = 1f, SizeY = 0.85f, SizeZ = 0.35f, R = 170, G = 160, B = 140, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.Watchtower, Cost = 90f, Name = "Watchtower", Description = "Landmark. A square stone watchtower with a little red lookout on top. Frogs climb up to the lookout and gaze over the tank; shy ones hide in the doorway. Stand one in a wall run.",
+                SizeX = 0.7f, SizeY = 1.4f, SizeZ = 0.7f, R = 168, G = 158, B = 138, Shade = 0.5f, Cover = true, Perch = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

@@ -217,6 +217,7 @@ namespace FrogTerrarium.Simulation
             if (p.Kind == PartKind.ArchedWall) { half = MadeShapes.ArchHalfWidth; top = MadeShapes.ArchTop; }
             else if (p.Kind == PartKind.Archway) { half = MadeShapes.ArchwayHalfWidth; top = MadeShapes.ArchwayTop; }
             else if (p.Kind == PartKind.ToriiGate) { half = MadeShapes.ToriiHalfWidth; top = MadeShapes.ToriiTop; }
+            else if (p.Kind == PartKind.MoonGate) { half = MadeShapes.MoonGateHalfWidth; top = MadeShapes.MoonGateTop; }
             else return false;
             Local(p, x, z, out float lx, out _);
             half *= p.Scale;

@@ -3,11 +3,12 @@ using NUnit.Framework;
 
 namespace FrogTerrarium.Tests
 {
-    /// <summary>Themed landmarks part 1: the pyramid, obelisk, frog sphinx, stepped temple and ball court.</summary>
+    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden.</summary>
     public class LandmarkTests
     {
         private static readonly PartKind[] Ancient = { PartKind.Pyramid, PartKind.Obelisk, PartKind.FrogSphinx, PartKind.SteppedTemple, PartKind.BallCourt };
         private static readonly PartKind[] Japanese = { PartKind.Pagoda, PartKind.ToriiGate, PartKind.MoonBridge, PartKind.StoneLantern, PartKind.TeaHouse };
+        private static readonly PartKind[] Chinese = { PartKind.Pavilion, PartKind.MoonGate, PartKind.ZigzagBridge, PartKind.GreatWall, PartKind.Watchtower };
 
         private static World Flat(ulong seed = 5)
         {
@@ -34,7 +35,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in System.Linq.Enumerable.Concat(Ancient, Japanese))
+            foreach (var kind in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Ancient, Japanese), Chinese))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -96,6 +97,71 @@ namespace FrogTerrarium.Tests
                 Assert.IsFalse(walker.Blocked(w.Parts, w.Terrain, torii.X, torii.Z, feet), body.Name + " walks through the middle");
             }
             Assert.IsTrue(Parts.Contains(torii, torii.X + 0.37f, torii.Z), "the posts are inside its footprint");
+        }
+
+        [Test]
+        public void ChineseGarden_NeedsItsResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in Chinese)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("Chinese garden", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.ChineseGarden;
+            foreach (var kind in Chinese) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void FrogsWalkTheZigzagBridge_AndHopThroughTheMoonGate()
+        {
+            var w = Flat();
+            var bridge = Place(w, PartKind.ZigzagBridge, 0f, 0f);
+            float ground = w.Parts.BaseHeight(bridge, w.Terrain);
+            Assert.AreEqual(ground + MadeShapes.ZigzagDeck, MovementSystem.SurfaceHeight(w, 0f, 0f), 0.01f, "frogs stand on the deck");
+            Assert.IsTrue(Parts.Info(PartKind.ZigzagBridge).Path, "frogs like it as a path");
+
+            var gate = Place(w, PartKind.MoonGate, 4f, 2f);
+            float feet = w.Terrain.HeightAt(gate.X, gate.Z);
+            Assert.IsFalse(new Walker { Body = WalkerBody.Frog }.Blocked(w.Parts, w.Terrain, gate.X, gate.Z, feet), "a frog fits through the circle");
+            Assert.IsTrue(new Walker { Body = WalkerBody.Builder }.Blocked(w.Parts, w.Terrain, gate.X, gate.Z, feet), "you, the builder, are too tall");
+            Assert.IsTrue(new Walker { Body = WalkerBody.Frog }.Blocked(w.Parts, w.Terrain, gate.X + 0.5f, gate.Z, feet), "the wall beside it is solid");
+        }
+
+        [Test]
+        public void GreatWall_RunsAndMarksTerritory()
+        {
+            Assert.IsTrue(Runs.Takes(PartKind.GreatWall), "drawn in runs");
+            Assert.IsTrue(Runs.Takes(PartKind.MoonGate), "moon gate walls too");
+            Assert.IsTrue(PartStore.IsBoundary(PartKind.GreatWall), "a rival behind it is a neighbour");
+            Assert.IsFalse(PartStore.IsBoundary(PartKind.MoonGate), "the round doorway lets frogs through");
+        }
+
+        [Test]
+        public void BoredFrog_ClimbsTheWatchtower()
+        {
+            var w = Flat();
+            Place(w, PartKind.Watchtower, 0f, 1f);
+            int i0 = w.AddFrog(-1f, -3f, 0, Sex.Female);
+            var g = w.Agents.Genes[i0];
+            g.Boldness = 0.9f;
+            w.Agents.Genes[i0] = g;
+            w.Agents.Play[i0] = 1f;
+            int id = w.Agents.Id[i0];
+            var loop = SimulationFactory.CreateDefault(w);
+            float ground = w.Terrain.HeightAt(0f, 1f), highest = ground;
+            for (int s = 0; s < 900 && w.PlayRides[(int)PartKind.Watchtower] == 0; s++)
+            {
+                var a = w.Agents;
+                int i = a.IndexOf(id);
+                a.Hunger[i] = 0.05f; a.Thirst[i] = 0.05f; a.Fatigue[i] = 0.05f; a.Stress[i] = 0f;
+                Run(loop, 0.1f);
+                i = a.IndexOf(id);
+                if (a.PosY[i] > highest) highest = a.PosY[i];
+            }
+            Assert.AreEqual(1, w.PlayRides[(int)PartKind.Watchtower], "it went up and came down");
+            Assert.Greater(highest, ground + MadeShapes.WatchtowerDeck - 0.05f, "right up to the lookout");
         }
 
         [Test]
