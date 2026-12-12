@@ -189,6 +189,7 @@ namespace FrogTerrarium.Game
                 runner.NewWorld(_newMap, _newMoney, _newFrogs, _newMoney ? SandboxRules.None : _newRules);
                 tools.LastAction = runner.LastMessage + " (map code " + _newMap.ToCode() + ")";
                 ShowNewGame = false;
+                if (ShowTitle) LeaveTitle(); // started from the title: fly into the new tank
             }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();

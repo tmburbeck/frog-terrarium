@@ -291,15 +291,19 @@ namespace FrogTerrarium.Simulation
             }
 
             /// <summary>Paints it <paramref name="size"/> pixels square; the ink edge is <paramref name="inkShare"/> of the size (at least 1.2 px).</summary>
-            public UiImage Render(int size, float inkShare = 0.05f)
+            public UiImage Render(int size, float inkShare = 0.05f) => Render(size, size, inkShare);
+
+            /// <summary>Paints it <paramref name="width"/> by <paramref name="height"/> pixels; shapes are placed in units of the height (so x runs from 0 to width / height).</summary>
+            public UiImage Render(int width, int height, float inkShare)
             {
-                var img = new UiImage(size, size);
+                var img = new UiImage(width, height);
+                int size = height;
                 float ink = Math.Max(1.2f, size * inkShare);
-                for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
+                for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
                 {
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    if (MirrorX) u = 1f - u;
+                    if (MirrorX) u = (float)width / size - u;
                     var col = new Rgba(0f, 0f, 0f, 0f);
                     foreach (var s in _shapes)
                     {

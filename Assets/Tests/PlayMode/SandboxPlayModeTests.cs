@@ -451,6 +451,37 @@ namespace FrogTerrarium.Tests
             Assert.IsNotNull(boot.Hud.Journal);
             boot.Hud.OpenSnapMode(false);
             Assert.IsFalse(boot.Hud.SnapMode);
+
+            // The title screen draws over the tank, keeps clicks off the tank, and closes.
+            // Settings opens over it; pressing play flies the camera back to where it was and hands it back.
+            var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
+            float yawBefore = orbit != null ? orbit.yaw : 0f;
+            boot.Hud.OpenTitle(true);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(boot.Hud.IsPointerOverUi(Vector3.zero));
+            if (orbit != null)
+            {
+                Assert.IsTrue(orbit.inputLocked, "the title flies the camera");
+                Assert.AreNotEqual(0f, orbit.frameShift.x, "the tank sits to one side");
+            }
+            boot.Hud.OpenSettings(true);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(boot.Hud.ShowTitle && boot.Hud.ShowSettings);
+            boot.Hud.OpenSettings(false);
+            boot.Hud.LeaveTitle();
+            Assert.IsTrue(boot.Hud.TitleLeaving);
+            yield return new WaitForSecondsRealtime(TitleArt.FlyInSeconds + 0.4f);
+            Assert.IsFalse(boot.Hud.ShowTitle, "the fly-in ends");
+            if (orbit != null)
+            {
+                Assert.IsFalse(orbit.inputLocked);
+                Assert.AreEqual(Vector2.zero, orbit.frameShift);
+                Assert.AreEqual(yawBefore, orbit.yaw, 0.01f);
+            }
+            // The room has furniture round the table (when the nature shader runs, as it does for the back wall).
+            var room = Object.FindFirstObjectByType<RoomView>();
+            if (room != null && room.Kind == RoomKind.Home && room.BackWall != null)
+                Assert.Greater(room.FurnitureCount, 0);
             yield return null;
             LogAssert.NoUnexpectedReceived();
         }

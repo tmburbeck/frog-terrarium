@@ -13,6 +13,7 @@ public static class Program
     {
         string dir = args.Length > 0 ? args[0] : ".";
         Directory.CreateDirectory(dir);
+        if (args.Length > 1 && args[1] == "scene") { Scene.Write(dir); return; }
         float width = (TankLooks.Sizes[0].HalfX + 0.03f) * 2f;
         for (int style = 0; style < TankLooks.Styles.Length; style++)
         {

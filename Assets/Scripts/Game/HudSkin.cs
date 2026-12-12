@@ -17,7 +17,7 @@ namespace FrogTerrarium.Game
         private static GUISkin _skin, _defaultSkin;
         private static UiTheme _theme;
         private static bool _contrast;
-        private static Font _body, _bold, _title;
+        private static Font _body, _bold, _title, _logo;
         private static bool _fontsLoaded;
 
         /// <summary>Goes up by one each time the skin is rebuilt (the style or high contrast changed), so cached styles know to remake themselves.</summary>
@@ -38,6 +38,8 @@ namespace FrogTerrarium.Game
         public static Font BodyFont => _body;
         public static Font BoldFont => _bold != null ? _bold : _body;
         public static Font TitleFont => _title != null ? _title : BoldFont;
+        /// <summary>The chunky display font for the game's name on the title screen (Lilita One).</summary>
+        public static Font LogoFont { get { LoadFonts(); return _logo != null ? _logo : TitleFont; } }
 
         public static Color Colour(Rgba c) => new Color(c.R, c.G, c.B, c.A);
 
@@ -71,6 +73,7 @@ namespace FrogTerrarium.Game
             _body = Resources.Load<Font>(FontFolder + "Nunito-Medium");
             _bold = Resources.Load<Font>(FontFolder + "Nunito-ExtraBold");
             _title = Resources.Load<Font>(FontFolder + "Fredoka-SemiBold");
+            _logo = Resources.Load<Font>(FontFolder + "LilitaOne-Regular");
         }
 
         private static void Build(UiTheme theme, bool contrast)

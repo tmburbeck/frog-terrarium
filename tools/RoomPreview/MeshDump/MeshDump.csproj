@@ -11,5 +11,6 @@
   <ItemGroup>
     <Compile Include="../../../Assets/Scripts/Simulation/**/*.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="Scene.cs" />
   </ItemGroup>
 </Project>
