@@ -185,6 +185,8 @@ namespace FrogTerrarium.Simulation
                 return Math.Max(ends, terrain.WaterLevel);
             }
             float h = terrain.HeightAt(p.X, p.Z);
+            // A longship floats: its keel sits a little under the water line, or on the ground if beached.
+            if (p.Kind == PartKind.Longship) return Math.Max(h, terrain.WaterLevel - MadeShapes.LongshipDraught * p.Scale);
             if (!info.Path) return h;
             float sum = h;
             for (int cx = -1; cx <= 1; cx += 2)

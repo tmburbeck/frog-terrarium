@@ -504,6 +504,45 @@ namespace FrogTerrarium.Simulation
                 Route = ArenaRoute(),
             },
 
+            // Landmarks part 6, world tour: the Nordic lands.
+            new PlayInfo
+            {
+                Kind = PartKind.Longhouse, Capacity = 3, Relief = 0.3f, Doing = "Sitting on the turf roof",
+                Route = new[]
+                {
+                    new RidePoint(0.2f, 0f, -0.9f, 0f),
+                    new RidePoint(0.2f, 0.3f, -0.92f, 0.3f),                               // up the end wall
+                    new RidePoint(0.05f, MadeShapes.LonghouseRidge + 0.03f, -0.82f, 0.4f), // onto the turf
+                    new RidePoint(0f, MadeShapes.LonghouseRidge + 0.03f, 0.2f, 0.5f, 9f),  // along the ridge, then sit
+                    new RidePoint(0.38f, 0.3f, 0.35f, 1.5f),                               // down the grassy slope
+                    new RidePoint(0.58f, 0f, 0.4f, 1.5f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.Longship, Capacity = 4, Relief = 0.3f, Doing = "Sailing in the longship",
+                Route = new[]
+                {
+                    new RidePoint(0.3f, 0f, -0.9f, 0f),
+                    new RidePoint(0.3f, 0f, -0.25f, 1f),                                   // along the side
+                    new RidePoint(0.2f, 0.22f, -0.2f, 0.6f),                               // up over the shields
+                    new RidePoint(0.05f, MadeShapes.LongshipDeck + 0.01f, 0.1f, 0.5f, 10f), // a seat on the deck
+                    new RidePoint(0.24f, 0.22f, 0.25f, 0.8f),
+                    new RidePoint(0.45f, 0f, 0.3f, 1.5f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.FishingCabin, Capacity = 3, Relief = 0.25f, Doing = "Fishing off the cabin deck",
+                Route = new[]
+                {
+                    new RidePoint(0.3f, 0f, -0.5f, 0f),
+                    new RidePoint(0.3f, MadeShapes.CabinDeck + 0.01f, -0.38f, 0.8f),      // a hop up onto the deck
+                    new RidePoint(0.3f, MadeShapes.CabinDeck + 0.01f, -0.44f, 0.3f, 10f), // sit at the edge, watching the water
+                    new RidePoint(0.3f, 0f, -0.68f, 1.5f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),

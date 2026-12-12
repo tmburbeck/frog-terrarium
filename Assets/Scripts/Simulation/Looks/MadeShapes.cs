@@ -39,6 +39,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Pavilion: case PartKind.MoonGate: case PartKind.ZigzagBridge: case PartKind.GreatWall: case PartKind.Watchtower:
                 case PartKind.GothicChapel: case PartKind.OnionChurch: case PartKind.BellTower: case PartKind.Cloister:
                 case PartKind.LeaningTower: case PartKind.LatticeTower: case PartKind.ClockTower: case PartKind.StandingStones: case PartKind.ArenaRuin:
+                case PartKind.StaveChurch: case PartKind.Longhouse: case PartKind.Longship: case PartKind.RuneStone: case PartKind.FishingCabin:
                     return true;
                 default:
                     return false;
@@ -80,6 +81,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Pavilion: case PartKind.MoonGate: case PartKind.ZigzagBridge: case PartKind.GreatWall: case PartKind.Watchtower:
                 case PartKind.GothicChapel: case PartKind.OnionChurch: case PartKind.BellTower: case PartKind.Cloister:
                 case PartKind.LeaningTower: case PartKind.LatticeTower: case PartKind.ClockTower: case PartKind.StandingStones: case PartKind.ArenaRuin:
+                case PartKind.StaveChurch: case PartKind.Longhouse: case PartKind.Longship: case PartKind.RuneStone: case PartKind.FishingCabin:
                     return LandmarkPiece(kind);
                 default: return FunPart(kind);
             }
