@@ -335,6 +335,40 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Bowfront_CurvesTheFrontGlassOut_WithASandBankBehindIt()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            float gz = world.HalfSizeZ + TankVisuals.GlassGap;
+            Assert.AreEqual(0f, boot.Visuals.BowDepth);
+            Assert.AreEqual(0f, boot.Terrain.BowSandDepth);
+            world.Economy.Money += 1000; // a new game here may be in money mode
+            Assert.IsTrue(TankLooks.SetBowfront(world, 2, out string why), why);
+            yield return null;
+            yield return null;
+            float depth = BowShapes.Depth(world.HalfSizeX + TankVisuals.GlassGap, 2);
+            Assert.AreEqual(depth, boot.Visuals.BowDepth, 1e-4f);
+            Assert.AreEqual(16, boot.Visuals.TankPieces, "the curved glass and rails replace the straight ones");
+            var front = GameObject.Find("Glass front").GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreEqual(-gz - depth, front.bounds.min.z, 1e-3f, "the middle bows out");
+            Assert.AreEqual(-gz, front.bounds.max.z, 1e-3f, "and the ends meet the corner posts");
+            Assert.AreEqual(world.HalfSizeX + TankVisuals.GlassGap, front.bounds.extents.x, 1e-3f);
+            Assert.AreEqual(depth, boot.Terrain.BowSandDepth, 1e-4f, "a sand bank fills the curve");
+            var sand = GameObject.Find("Bowfront Sand").GetComponent<MeshFilter>().sharedMesh;
+            Assert.Greater(sand.vertexCount, 0);
+            Assert.GreaterOrEqual(sand.bounds.min.z, -gz - depth - 1e-3f, "the bank stays inside the glass");
+
+            Assert.IsTrue(TankLooks.SetBowfront(world, 0, out why), why);
+            yield return null;
+            yield return null;
+            front = GameObject.Find("Glass front").GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreEqual(-gz, front.bounds.center.z, 1e-3f, "flat again");
+            Assert.AreEqual(0, GameObject.Find("Bowfront Sand").GetComponent<MeshFilter>().sharedMesh.vertexCount);
+        }
+
+        [UnityTest]
         public IEnumerator ClimbingWallPieces_HangOnTheBackWall_WithTheirMadeShapes()
         {
             var boot = Boot();

@@ -272,6 +272,27 @@ namespace FrogTerrarium.Simulation
             return true;
         }
 
+        /// <summary>The front glass choices for the menus (see <see cref="World.Bowfront"/>).</summary>
+        public static readonly string[] BowNames = { "Flat", "Bowfront", "Deep bow" };
+        /// <summary>What curved front glass costs in money mode, once (then either curve).</summary>
+        public const float BowfrontCost = 300f;
+
+        public static bool BowfrontOwned(World w) => !w.Economy.Enabled || w.Economy.BowfrontOwned;
+
+        /// <summary>Curves the front glass (0 flat, 1 bowfront, 2 deep bow), buying it first in money mode if needed.</summary>
+        public static bool SetBowfront(World w, int bow, out string why)
+        {
+            why = "";
+            if (bow < 0 || bow >= BowNames.Length) { why = "No such front glass."; return false; }
+            if (bow != 0 && !BowfrontOwned(w))
+            {
+                if (!w.Economy.Spend(BowfrontCost, "Bowfront glass", out why)) return false;
+                w.Economy.BowfrontOwned = true;
+            }
+            w.Bowfront = (byte)bow;
+            return true;
+        }
+
         /// <summary>The back wall section a side wall matches: the left-most for the left side, the right-most for the right.</summary>
         public static int SideWallSection(World w, bool right) => right ? SectionCount(w) - 1 : 0;
 
