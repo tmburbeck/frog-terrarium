@@ -178,8 +178,7 @@ namespace FrogTerrarium.Game
         private void DrawTitle(World world, float w, float h)
         {
             EnsureTitleStyles();
-            if (Event.current.type == EventType.Repaint) UpdateTitleCamera(world);
-            if (!ShowTitle) return; // the fly-in just finished
+
             float now = Time.unscaledTime;
             float fadeIn = Mathf.Clamp01((now - _titleOpenedAt) / 0.8f);
             float leave = _titleLeaving ? Mathf.Clamp01((now - _titleLeftAt) / (TitleArt.FlyInSeconds * 0.45f)) : 0f;

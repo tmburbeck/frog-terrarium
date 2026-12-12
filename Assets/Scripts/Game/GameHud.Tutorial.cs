@@ -91,6 +91,7 @@ namespace FrogTerrarium.Game
         private void Update()
         {
             if (runner == null || runner.Sim == null || tools == null) return;
+            if (ShowTitle) UpdateTitleCamera(runner.Sim.World); // here, not in OnGUI, so it runs even when nothing is drawn
             if (TutorialState == null) LoadTutorial();
             UpdateGuides(runner.Sim.World);
             if (UpdateStoryEvents(runner.Sim.World)) return; // the story tells the tutorial steps itself
