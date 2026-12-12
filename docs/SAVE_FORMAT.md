@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **36**. |
+| 4 | Format version (int32, little-endian). Currently **37**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -282,6 +282,13 @@ sized for the tank. Older saves load with a flat wall and the brush not bought.
 
 Shared map files are format 9 when the wall has been shaped: format 8, then the shaping as in the
 save (columns and points). A new game from such a map gets the brush as bought.
+
+**Version 37 body:** everything in version 36, then the side walls (buildable backdrop part 3: one
+byte, bit 1 the left side, bit 2 the right; anything above 3 is refused as damaged) and whether
+they have been bought (one byte, 0 or 1). Older saves load with clear side glass.
+
+Shared map files are format 10 when there are side walls: format 9 (with the wall shaping written
+even when flat), then the side wall byte. A new game from such a map gets side walls as bought.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

@@ -6,8 +6,11 @@ namespace FrogTerrarium.Tests
     /// <summary>Room upgrades, backdrops 1: back wall choices, its height, and the room, saved with the tank.</summary>
     public class BackdropTests
     {
-        /// <summary>How many bytes version 36's wall shaping adds at the end of a save of this tank (columns, every point, the bought flag).</summary>
-        internal static int SculptBytes(World w) => 2 + w.WallSculpt.Values.Length + 1;
+        /// <summary>
+        /// How many bytes come at the end of a save of this tank from version 36 on: the wall shaping
+        /// (columns, every point, the bought flag) and version 37's side walls (2 bytes).
+        /// </summary>
+        internal static int SculptBytes(World w) => 2 + w.WallSculpt.Values.Length + 1 + 2;
 
         [Test]
         public void ANewTank_HasTheStylesOwnFullHeightBackWall_AndPicksItsRoom()

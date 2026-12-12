@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 36;
+        public const int CurrentVersion = 37;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -378,6 +378,10 @@ namespace FrogTerrarium.Simulation
                 w.Write((short)sculpt.Cols);
                 foreach (var v in sculpt.Values) w.Write(v);
                 w.Write(world.Economy.WallSculptOwned);
+
+                // Version 37: the side walls (bits: 1 left, 2 right), and whether they are bought.
+                w.Write(world.SideWalls);
+                w.Write(world.Economy.SideWallsOwned);
             }
         }
 
@@ -437,6 +441,7 @@ namespace FrogTerrarium.Simulation
                         case 34: return ReadV34(r);
                         case 35: return ReadV35(r);
                         case 36: return ReadV36(r);
+                        case 37: return ReadV37(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -879,6 +884,16 @@ namespace FrogTerrarium.Simulation
             var world = ReadV35(r);
             world.LoadWallSculpt(ReadWallSculpt(r, "Damaged save: bad wall shaping."));
             world.Economy.WallSculptOwned = ReadFlag(r);
+            return world;
+        }
+
+        private static World ReadV37(BinaryReader r)
+        {
+            var world = ReadV36(r);
+            byte sides = r.ReadByte();
+            if (sides > TankLooks.SideWallBoth) throw new SaveFormatException("Damaged save: unknown side walls.");
+            world.SideWalls = sides;
+            world.Economy.SideWallsOwned = ReadFlag(r);
             return world;
         }
 

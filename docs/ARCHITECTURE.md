@@ -695,6 +695,17 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   button ($200 once in money mode, `Economy.WallSculptOwned`), the four modes, size, strength and
   Clear shaping. Saved from version 36; map format 9 when the wall is shaped.
 
+## Side walls (buildable backdrop part 3)
+
+* `World.SideWalls` (bits `TankLooks.SideWallLeft` 1 and `SideWallRight` 2) puts a wall panel behind
+  each chosen side glass, as deep as the tank. Each matches the back wall section next to it
+  (`TankLooks.SideWallSection`: its theme and height), with deep relief and the living wall, but not
+  the wall brush's shaping. The front glass is never covered. `TankLooks.SetSideWalls` ($150 once in
+  money mode, `Economy.SideWallsOwned`).
+* `RoomView` builds them with the back wall (turned 90 degrees, front facing into the tank) and fades
+  each with `RoomLooks.BackWallFade` along x, so the one on the side you look in from disappears.
+  "No back wall" takes them away too. Saved from version 37; map format 10 when there are any.
+
 ## Mastery reward tables
 
 * Tables 5 to 10 (`TankLooks.FirstRewardTable` on) are rewards, one per Mastery school: museum

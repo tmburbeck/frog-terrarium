@@ -42,6 +42,13 @@ namespace FrogTerrarium.Game
             public Material material;
         }
         private readonly WallSection[] _sections = new WallSection[TankLooks.MaxWallSections];
+        /// <summary>The side wall panels: 0 left, 1 right.</summary>
+        private readonly WallSection[] _sides = new WallSection[2];
+        /// <summary>A side wall's panel (false the left, true the right), or null when it has none, for tests.</summary>
+        public MeshRenderer SideWall(bool right) => _sides[right ? 1 : 0].renderer != null && _sides[right ? 1 : 0].renderer.gameObject.activeSelf ? _sides[right ? 1 : 0].renderer : null;
+        /// <summary>How see-through each side wall is now (1 solid, 0 gone): 0 left, 1 right.</summary>
+        public float SideWallFade(bool right) => _sideFade[right ? 1 : 0];
+        private readonly float[] _sideFade = { 1f, 1f };
         private Material _natureMaterial;
         private int _builtKey = int.MinValue;
         private int _builtSculpt = -1;
@@ -86,6 +93,21 @@ namespace FrogTerrarium.Game
                 section.renderer.shadowCastingMode = ShadowCastingMode.On;
                 go.SetActive(false);
                 _sections[i] = section;
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                var go = new GameObject(i == 0 ? "Side Wall Left" : "Side Wall Right");
+                go.transform.SetParent(transform, false);
+                var side = new WallSection
+                {
+                    filter = go.AddComponent<MeshFilter>(),
+                    renderer = go.AddComponent<MeshRenderer>(),
+                    material = _natureMaterial != null ? new Material(_natureMaterial) { name = go.name } : null,
+                };
+                side.renderer.sharedMaterial = side.material;
+                side.renderer.shadowCastingMode = ShadowCastingMode.On;
+                go.SetActive(false);
+                _sides[i] = side;
             }
 
             var leaves = GameMaterials.Load("Leaves");
@@ -207,6 +229,19 @@ namespace FrogTerrarium.Game
             if (SectionCount == 0) return;
 
             var cam = Camera.main;
+            // A side wall fades as you swing round past its side glass, like the back wall from behind.
+            float sideGlass = world.HalfSizeX + TankVisuals.GlassGap;
+            for (int i = 0; i < 2; i++)
+            {
+                var side = _sides[i];
+                if (!side.renderer.gameObject.activeSelf) continue;
+                float camX = cam != null ? cam.transform.position.x : 0f;
+                float fade = RoomLooks.BackWallFade(i == 0 ? -camX : camX, sideGlass);
+                _sideFade[i] = fade;
+                side.renderer.enabled = fade > 0.001f;
+                side.material.SetFloat(FadeId, fade);
+                side.renderer.shadowCastingMode = fade > 0.999f ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            }
             float backGlass = world.HalfSizeZ + TankVisuals.GlassGap;
             BackWallFade = cam != null ? RoomLooks.BackWallFade(cam.transform.position.z, backGlass) : 1f;
             for (int i = 0; i < SectionCount; i++)
@@ -230,6 +265,7 @@ namespace FrogTerrarium.Game
                 h = h * 31 + world.Style;
                 h = h * 31 + (world.BackWallDeep ? 1 : 0) + (world.BackWallLiving ? 2 : 0);
                 h = h * 31 + count;
+                h = h * 31 + world.SideWalls;
                 for (int i = 0; i < count; i++) h = (h * 31 + TankLooks.BackWallKind(world, i)) * 131 + world.SectionHeights[i];
                 return h;
             }
@@ -266,10 +302,37 @@ namespace FrogTerrarium.Game
                 var c = BackWallShapes.BaseColour(kind, style);
                 section.material.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
             }
+
+            // The side walls: a panel behind each chosen side glass, as deep as the tank, matching the
+            // back wall section next to it. Their front faces into the tank, like the back wall's.
+            for (int i = 0; i < 2; i++)
+            {
+                var side = _sides[i];
+                if (side.filter.sharedMesh != null) { Destroy(side.filter.sharedMesh); side.filter.sharedMesh = null; }
+                bool right = i == 1;
+                bool on = count > 0 && (world.SideWalls & (right ? TankLooks.SideWallRight : TankLooks.SideWallLeft)) != 0;
+                if (side.renderer.gameObject.activeSelf != on) side.renderer.gameObject.SetActive(on);
+                _sideFade[i] = on ? _sideFade[i] : 1f;
+                if (!on) continue;
+                int section = TankLooks.SideWallSection(world, right);
+                int kind = TankLooks.BackWallKind(world, section);
+                float height = fullHeight * world.SectionHeights[section] / 100f;
+                var data = BackWallShapes.Build(kind, style, gz * 2f, height, world.BackWallDeep, world.BackWallLiving, right ? 7 : 8);
+                side.filter.sharedMesh = PartView.ToNatureMesh(data, "Side wall " + BackWallShapes.Name(kind));
+                side.renderer.transform.localPosition = new Vector3(right ? gx + 0.02f : -gx - 0.02f, 0f, 0f);
+                side.renderer.transform.localRotation = Quaternion.Euler(0f, right ? 90f : -90f, 0f);
+                var c = BackWallShapes.BaseColour(kind, style);
+                side.material.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
+            }
         }
 
         private void OnDestroy()
         {
+            foreach (var section in _sides)
+            {
+                if (section.filter != null && section.filter.sharedMesh != null) Destroy(section.filter.sharedMesh);
+                if (section.material != null) Destroy(section.material);
+            }
             foreach (var section in _sections)
             {
                 if (section.filter != null && section.filter.sharedMesh != null) Destroy(section.filter.sharedMesh);

@@ -152,11 +152,14 @@ namespace FrogTerrarium.Simulation
     ///
     /// Format 9 (buildable backdrop part 2) adds the wall brush's shaping after that (as in save
     /// version 36). It is only used when the wall has been shaped.
+    ///
+    /// Format 10 (buildable backdrop part 3) adds the side walls (one byte: 1 left, 2 right) after
+    /// that. It is only used when there are side walls.
     /// </summary>
     public sealed class MapFile
     {
         public const string TextPrefix = "FTMF1:";
-        public const int FormatVersion = 9;
+        public const int FormatVersion = 10;
 
         public string Name = "Untitled map";
         /// <summary>Who made it (optional, typed by the player).</summary>
@@ -185,6 +188,8 @@ namespace FrogTerrarium.Simulation
         public byte[] SectionHeights = { 100, 100, 100, 100 };
         /// <summary>The wall brush's shaping, or null for none. From format 9.</summary>
         public WallSculpt WallSculpt;
+        /// <summary>The side walls (bits: 1 left, 2 right). From format 10.</summary>
+        public byte SideWalls;
         /// <summary>The table's finish and add-on bits. From format 6.</summary>
         public byte TableFinish, TableAddOns;
         /// <summary>True when the map needs format 6 for its table.</summary>
@@ -229,6 +234,7 @@ namespace FrogTerrarium.Simulation
                 BackWallHidden = world.BackWallHidden, Room = world.Room, BackWallDeep = world.BackWallDeep, BackWallLiving = world.BackWallLiving, TableFinish = world.TableFinish, TableAddOns = world.TableAddOns,
                 BackWallSections = world.BackWallSections,
                 SectionWalls = (byte[])world.SectionWalls.Clone(), SectionHeights = (byte[])world.SectionHeights.Clone(),
+                SideWalls = world.SideWalls,
             };
             if (!world.WallSculpt.IsFlat)
             {
@@ -263,7 +269,7 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    int version = WallSculpt != null && !WallSculpt.IsFlat ? 9 : BackWallSections > 1 ? 8 : BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
+                    int version = SideWalls != 0 ? 10 : WallSculpt != null && !WallSculpt.IsFlat ? 9 : BackWallSections > 1 ? 8 : BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
                     w.Write(version);
                     w.Write(Name ?? "");
                     w.Write(Author ?? "");
@@ -317,9 +323,12 @@ namespace FrogTerrarium.Simulation
                     }
                     if (version >= 9)
                     {
-                        w.Write((short)WallSculpt.Cols);
-                        foreach (var v in WallSculpt.Values) w.Write(v);
+                        // A map with side walls but a flat wall still writes the (flat) shaping.
+                        var sculpt = WallSculpt ?? new WallSculpt(WallSculpt.MinCols);
+                        w.Write((short)sculpt.Cols);
+                        foreach (var v in sculpt.Values) w.Write(v);
                     }
+                    if (version >= 10) w.Write(SideWalls);
                 }
                 return ms.ToArray();
             }
@@ -471,7 +480,16 @@ namespace FrogTerrarium.Simulation
                                 throw new SaveFormatException("The map is damaged.");
                         }
                     }
-                    if (version >= 9) m.WallSculpt = SaveSystem.ReadWallSculpt(r, "The map is damaged.");
+                    if (version >= 9)
+                    {
+                        m.WallSculpt = SaveSystem.ReadWallSculpt(r, "The map is damaged.");
+                        if (m.WallSculpt.IsFlat) m.WallSculpt = null;
+                    }
+                    if (version >= 10)
+                    {
+                        m.SideWalls = r.ReadByte();
+                        if (m.SideWalls > TankLooks.SideWallBoth) throw new SaveFormatException("The map uses a side wall this game does not have.");
+                    }
                     return m;
                 }
             }
@@ -515,6 +533,8 @@ namespace FrogTerrarium.Simulation
                 if (i < BackWallSections && SectionWalls[i] != 0) world.Economy.BackWallsOwned |= 1u << SectionWalls[i];
             }
             if (BackWallSections > 1) world.Economy.WallSectionsOwned = true;
+            world.SideWalls = SideWalls;
+            if (SideWalls != 0) world.Economy.SideWallsOwned = true;
             // A shaped wall comes with its shaping (and the brush, to keep working on it).
             if (WallSculpt != null && !WallSculpt.IsFlat)
             {

@@ -249,6 +249,32 @@ namespace FrogTerrarium.Simulation
             return true;
         }
 
+        /// <summary>Side wall bits (see <see cref="World.SideWalls"/>).</summary>
+        public const byte SideWallLeft = 1, SideWallRight = 2, SideWallBoth = 3;
+        /// <summary>What side walls cost in money mode, once (then any side, or both).</summary>
+        public const float SideWallsCost = 150f;
+        /// <summary>The side wall choices for the menus, in bit order (0 none, 1 left, 2 right, 3 both).</summary>
+        public static readonly string[] SideWallNames = { "None", "Left", "Right", "Both" };
+
+        public static bool SideWallsOwned(World w) => !w.Economy.Enabled || w.Economy.SideWallsOwned;
+
+        /// <summary>Puts wall panels behind the side glasses (0 none, 1 left, 2 right, 3 both), buying them first in money mode if needed.</summary>
+        public static bool SetSideWalls(World w, int sides, out string why)
+        {
+            why = "";
+            if (sides < 0 || sides > SideWallBoth) { why = "No such side wall choice."; return false; }
+            if (sides != 0 && !SideWallsOwned(w))
+            {
+                if (!w.Economy.Spend(SideWallsCost, "Side walls", out why)) return false;
+                w.Economy.SideWallsOwned = true;
+            }
+            w.SideWalls = (byte)sides;
+            return true;
+        }
+
+        /// <summary>The back wall section a side wall matches: the left-most for the left side, the right-most for the right.</summary>
+        public static int SideWallSection(World w, bool right) => right ? SectionCount(w) - 1 : 0;
+
         /// <summary>What the wall brush (sculpting the back wall) costs in money mode, once.</summary>
         public const float WallSculptCost = 200f;
 
