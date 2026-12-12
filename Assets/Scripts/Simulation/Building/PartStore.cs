@@ -514,7 +514,46 @@ namespace FrogTerrarium.Simulation
         private byte[] _map;
         private int _mapVersion = -1, _mapW, _mapH;
         private float _mapHalfX, _mapHalfZ;
-        private const byte CoverBit = 1, PerchBit = 2;
+        private const byte CoverBit = 1, PerchBit = 2, DrinkBit = 4;
+
+        /// <summary>How far in front of a wall waterfall a frog can still drink from its basin.</summary>
+        public const float DrinkReach = 0.4f;
+
+        private readonly List<PlacedPart> _drinks = new List<PlacedPart>();
+        private int _drinksVersion = -1;
+
+        private List<PlacedPart> DrinkParts()
+        {
+            if (_drinksVersion != Version)
+            {
+                _drinks.Clear();
+                foreach (var p in _parts) if (p.Info.Drink) _drinks.Add(p);
+                _drinksVersion = Version;
+            }
+            return _drinks;
+        }
+
+        /// <summary>True if a frog here can drink from a part (right in front of a wall waterfall's basin).</summary>
+        public bool DrinkAt(float x, float z, float halfSizeX, float halfSizeZ)
+        {
+            if (_parts.Count == 0 || (MapAt(x, z, halfSizeX, halfSizeZ) & DrinkBit) == 0) return false; // quick check first
+            foreach (var p in DrinkParts()) if (Parts.Contains(p, x, z, DrinkReach)) return true;
+            return false;
+        }
+
+        /// <summary>The spots in front of the parts frogs drink from (wall waterfall basins), added to the lists given.</summary>
+        public void DrinkSpots(List<float> xs, List<float> zs)
+        {
+            foreach (var p in DrinkParts())
+            {
+                if (!p.Info.Drink) continue;
+                // In front of the basin, whichever way the part faces (wall pieces face -Z).
+                double a = p.Rotation * Math.PI / 180.0;
+                float fwd = 0.5f * p.SizeZ + 0.15f;
+                xs.Add(p.X - (float)Math.Sin(a) * fwd);
+                zs.Add(p.Z - (float)Math.Cos(a) * fwd);
+            }
+        }
 
         /// <summary>True if a spot is under or right next to cover (a hide, log, plant, fern or platform).</summary>
         public bool CoverAt(float x, float z, float halfSizeX, float halfSizeZ) => (MapAt(x, z, halfSizeX, halfSizeZ) & CoverBit) != 0;
@@ -541,9 +580,9 @@ namespace FrogTerrarium.Simulation
             foreach (var p in _parts)
             {
                 var info = p.Info;
-                byte bits = (byte)((info.Cover ? CoverBit : 0) | (info.Perch ? PerchBit : 0));
+                byte bits = (byte)((info.Cover ? CoverBit : 0) | (info.Perch ? PerchBit : 0) | (info.Drink ? DrinkBit : 0));
                 if (bits == 0) continue;
-                float reach = 0.5f * (float)Math.Sqrt(p.SizeX * p.SizeX + p.SizeZ * p.SizeZ) + NearMargin;
+                float reach = 0.5f * (float)Math.Sqrt(p.SizeX * p.SizeX + p.SizeZ * p.SizeZ) + (info.Drink ? DrinkReach + MapCell : NearMargin);
                 int x0 = Math.Max(0, (int)((p.X - reach + halfX) / MapCell)), x1 = Math.Min(_mapW - 1, (int)((p.X + reach + halfX) / MapCell));
                 int z0 = Math.Max(0, (int)((p.Z - reach + halfZ) / MapCell)), z1 = Math.Min(_mapH - 1, (int)((p.Z + reach + halfZ) / MapCell));
                 for (int cz = z0; cz <= z1; cz++)
@@ -551,6 +590,7 @@ namespace FrogTerrarium.Simulation
                     {
                         float mx = -halfX + (cx + 0.5f) * MapCell, mz = -halfZ + (cz + 0.5f) * MapCell;
                         if (Parts.Contains(p, mx, mz, NearMargin)) _map[cz * _mapW + cx] |= bits;
+                        else if (info.Drink && Parts.Contains(p, mx, mz, DrinkReach + MapCell)) _map[cz * _mapW + cx] |= DrinkBit;
                     }
             }
             _mapVersion = Version;

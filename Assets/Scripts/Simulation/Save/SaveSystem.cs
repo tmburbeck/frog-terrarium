@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 37;
+        public const int CurrentVersion = 38;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -382,6 +382,8 @@ namespace FrogTerrarium.Simulation
                 // Version 37: the side walls (bits: 1 left, 2 right), and whether they are bought.
                 w.Write(world.SideWalls);
                 w.Write(world.Economy.SideWallsOwned);
+
+                // Version 38: nothing new is written; the wall features (parts 55 to 58) are allowed.
             }
         }
 
@@ -434,14 +436,15 @@ namespace FrogTerrarium.Simulation
                         case 27: return OnlyPartsBefore(ReadV27(r), PartKind.WallLedge);
                         case 28: return OnlyTablesBefore(OnlyPartsBefore(ReadV28(r), PartKind.WallLedge), 3);
                         case 29: return OnlyRoomsBefore(OnlyTablesBefore(OnlyPartsBefore(ReadV29(r), PartKind.WallLedge), 3), FirstNewRoom);
-                        case 30: return OnlyRoomsBefore(OnlyTablesBefore(ReadV30(r), 3), FirstNewRoom);
-                        case 31: return OnlyTablesBefore(OnlyRoomsBefore(ReadV31(r), FirstNewRoom), TankLooks.FirstRewardTable);
-                        case 32: return OnlyTablesBefore(ReadV31(r), TankLooks.FirstRewardTable); // the same layout; the new rooms are allowed
-                        case 33: return ReadV31(r); // the same layout; the reward tables are allowed
-                        case 34: return ReadV34(r);
-                        case 35: return ReadV35(r);
-                        case 36: return ReadV36(r);
-                        case 37: return ReadV37(r);
+                        case 30: return NoWallFeatures(OnlyRoomsBefore(OnlyTablesBefore(ReadV30(r), 3), FirstNewRoom));
+                        case 31: return NoWallFeatures(OnlyTablesBefore(OnlyRoomsBefore(ReadV31(r), FirstNewRoom), TankLooks.FirstRewardTable));
+                        case 32: return NoWallFeatures(OnlyTablesBefore(ReadV31(r), TankLooks.FirstRewardTable)); // the same layout; the new rooms are allowed
+                        case 33: return NoWallFeatures(ReadV31(r)); // the same layout; the reward tables are allowed
+                        case 34: return NoWallFeatures(ReadV34(r));
+                        case 35: return NoWallFeatures(ReadV35(r));
+                        case 36: return NoWallFeatures(ReadV36(r));
+                        case 37: return NoWallFeatures(ReadV37(r));
+                        case 38: return ReadV37(r); // the same layout; the wall features (waterfall, cave, basking rock, cricket colony) are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -896,6 +899,9 @@ namespace FrogTerrarium.Simulation
             world.Economy.SideWallsOwned = ReadFlag(r);
             return world;
         }
+
+        /// <summary>Saves before version 38 cannot hold the wall features: one there means the save is damaged.</summary>
+        private static World NoWallFeatures(World world) => OnlyPartsBefore(world, PartKind.WallWaterfall);
 
         /// <summary>Reads wall shaping written as columns (int16) then every point (sbyte), row by row. Shared with map files.</summary>
         internal static WallSculpt ReadWallSculpt(BinaryReader r, string damaged)
