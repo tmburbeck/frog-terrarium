@@ -80,6 +80,9 @@ namespace FrogTerrarium.Game
             if (ShowTitle)
             {
                 DrawTitle(world, w, h);
+                // Settings and New game open over the title.
+                if (ShowTitle && !TitleLeaving && ShowSettings) DrawSettings(w, h);
+                if (ShowTitle && !TitleLeaving && ShowNewGame) DrawNewGame(w, h);
                 DrawTooltip(w, h);
                 GUI.matrix = Matrix4x4.identity;
                 if (mouseDown && ev.type == EventType.Used) UiAudio.Play(UiSound.Click);
@@ -630,7 +633,9 @@ namespace FrogTerrarium.Game
             if (GUIUtility.keyboardControl != 0) { GUIUtility.keyboardControl = 0; e.Use(); return; } // first Esc leaves a text box
             bool used = true;
             if (SnapMode) OpenSnapMode(false);
-            else if (ShowTitle) OpenTitle(false);
+            else if (ShowTitle && ShowSettings) OpenSettings(false);
+            else if (ShowTitle && ShowNewGame) OpenNewGame(false);
+            else if (ShowTitle) LeaveTitle();
             else if (ShowGameMenu) ShowGameMenu = false;
             else if (ShowSettings) OpenSettings(false);
             else if (ShowFiles) OpenFiles(false);

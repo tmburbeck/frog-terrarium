@@ -762,7 +762,17 @@ best shot per page and three wanted shots (fixed order, no randomness; $40 each 
 `album/journal.txt` beside the photos: per computer, like the photos, so no save version. Album
 thumbnails are shrunk on the processor (no render textures).
 
-Title screen (`GameHud.Title.cs`): shown once per run when the game starts (not in batch-mode test
-runs), drawn over the live tank while the camera slowly circles it: the "Time for Frog" sign with two
-frog portraits, then Continue (the quick save, if there is one), New game, Play this tank, Settings and
-Quit. Esc or Play this tank closes it. Nothing is saved.
+Title screen (`GameHud.Title.cs`, pictures and camera sums in `Simulation/Looks/TitleArt.cs`): shown
+once per run when the game starts (not in batch-mode test runs). The camera (`OrbitCamera.inputLocked`
+and `frameShift`) stands back in the room with the tank up to the right and sways slowly; on the left,
+over a dark fade, the logo (ribbon, outlined Lilita One letters, lily pad clock "O", a blinking frog),
+a funny line (`TitleArt.Taglines`, the first on the first run; PlayerPrefs `TitleRuns`), and a text menu
+(mouse or arrow keys + Enter): Continue (the quick save, if there is one), New game and Settings (both
+open over the title), Play this tank, Quit. Dust drifts in the light and `TitleArt.FrogFacts` take turns
+in the corner. Play, Continue, Esc or starting a new game calls `LeaveTitle`, which flies the camera back
+to where it was before the title over `TitleArt.FlyInSeconds`. Nothing else is saved.
+
+Room furniture (`Simulation/Looks/RoomProps.cs`, drawn by `RoomView`): a rug, a big leafy plant, a floor
+lamp, a cabinet of books, a stool and supplies on the room's floor round the table, in the homely rooms
+only, leaving out pieces that would not fit beside a big table. Each piece fades (dotted, like the back
+wall) when the camera comes close.

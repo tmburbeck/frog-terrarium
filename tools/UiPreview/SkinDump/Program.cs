@@ -72,6 +72,13 @@ public static class Program
         var grey = new Rgb(0.72f, 0.72f, 0.7f);
         Write(dir, index, "portrait", "unknown", FrogPortrait.Draw(new SkinLook { Back = grey, Mark = grey, Belly = new Rgb(0.82f, 0.82f, 0.8f), Toe = grey, Iris = grey },
             new PortraitPose { Stage = LifeStage.Adult, EyesShut = true }, 128));
+        // The title screen's pictures.
+        Write(dir, index, "title", "clock", TitleArt.LilyPadClock(256));
+        Write(dir, index, "title", "ribbon", TitleArt.Ribbon(400, 88));
+        Write(dir, index, "title", "speck", TitleArt.Speck(32));
+        Write(dir, index, "title", "scrim", TitleArt.Scrim(256));
+        var titleLook = FrogSkin.For(SpeciesCatalog.FrogFor(0, new Genome()), new Genome(), 11, false);
+        Write(dir, index, "title", "frog", FrogPortrait.Draw(titleLook, new PortraitPose { Stage = LifeStage.Adult }, 160));
         File.WriteAllText(Path.Combine(dir, "index.jsonl"), index.ToString());
     }
 

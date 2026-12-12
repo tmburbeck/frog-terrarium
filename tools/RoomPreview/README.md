@@ -9,3 +9,14 @@ stand-in tank and table. No frogs, plants, glass or Nature-shader detail, simple
 
 A scene is `kind:style:month:day:hour:yaw:pitch:distance` (kind `home`, `shop`, `classroom`, `lab`, `museum`, `cabin`, `beach` or `tent`; style 0 to 5).
 Needs .NET 8 and Node with Playwright.
+
+## Title screen preview
+
+`title.js` draws the room with its furniture (`RoomProps`), the basic table and a stand-in planted
+tank from the title camera, plus a depth picture; `tools/UiPreview/compose.py` blurs it by depth and
+lays the title screen over it (set `TITLE_BG` to the picture).
+
+    dotnet run --project tools/RoomPreview/MeshDump -- /tmp/roomprev
+    dotnet run --project tools/RoomPreview/MeshDump -- /tmp/roomprev scene
+    node tools/RoomPreview/title.js /tmp/roomprev /tmp/title -40 27 38 0 2 0 -0.36 -0.16
+    TITLE_BG=/tmp/title.png python3 tools/UiPreview/compose.py /tmp/uiprev bg.png /tmp/uiout

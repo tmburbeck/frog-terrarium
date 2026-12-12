@@ -621,28 +621,162 @@ def journal(p, x0, y0, bg):
     y = section("Moments", [("Snack time", 2, 3), ("Mid-leap", 0, None), ("Fast asleep", 3, 4), ("Two's company", 2, 5)], y)
 
 
+def depth_of_field(scene, depth_png, focus):
+    """A rough stand-in for the game's depth of field: blur grows with distance from the focus."""
+    import numpy as np
+    from PIL import ImageFilter
+    d = np.asarray(Image.open(depth_png).convert("RGB")).astype(np.float32)
+    dist = (d[..., 0] * 256 + d[..., 1]) / 65535.0 * 400.0
+    dist[(d[..., 0] == 255) & (d[..., 1] == 255)] = 400.0
+    coc = np.clip(np.abs(dist - focus) / np.maximum(dist, 1.0) * 13.0, 0, 9)
+    levels = [scene] + [scene.filter(ImageFilter.GaussianBlur(r)) for r in (2, 4.5, 9)]
+    arrs = [np.asarray(l.convert("RGB")).astype(np.float32) for l in levels]
+    marks = [0, 2, 4.5, 9]
+    out = np.zeros_like(arrs[0])
+    for i in range(3):
+        lo, hi = marks[i], marks[i + 1]
+        t = np.clip((coc - lo) / (hi - lo), 0, 1)[..., None]
+        sel = ((coc >= lo) & (coc < hi))[..., None] if i < 2 else (coc >= lo)[..., None]
+        out = np.where(sel, arrs[i] * (1 - t) + arrs[i + 1] * t, out)
+    return Image.fromarray(out.astype(np.uint8)).convert("RGBA")
+
+
 def title_screen(p, W, H):
-    sw, sh = 640, 230
-    sx, sy = (W - sw) / 2, max(30, H * 0.16)
-    p.nine("pill", sx, sy, sw, sh, tint=col((0.98, 0.95, 0.86), 1))
-    p.c.alpha_composite(p.pics[("portrait", "0")]["img"].resize((116, 116), Image.LANCZOS), (int(sx + 26), int(sy - 58)))
-    p.c.alpha_composite(p.pics[("portrait", "1")]["img"].resize((92, 92), Image.LANCZOS), (int(sx + sw - 112), int(sy + sh - 100)))
-    big = ImageFont.truetype(os.path.join(FONTS, "Fredoka-SemiBold.ttf"), 76)
-    p.text(sx + 3, sy + 38 + 4, "Time for Frog", big, (110, 191, 74, 255), centre_w=sw, h=100)
-    p.text(sx, sy + 38, "Time for Frog", big, INK, centre_w=sw, h=100)
-    tag = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 18)
-    p.text(sx, sy + 140, "Build a tank. Raise frogs. Watch what happens.", tag, (59, 40, 20, 190), centre_w=sw, h=30)
-    bw = 300
-    bx, by = (W - bw) / 2, sy + sh + 44
-    p.nine("panel", bx - 16, by - 14, bw + 32, 5 * 52 + 20)
-    f = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 18)
-    for k, (ic, lab) in enumerate([("Load", "Continue"), ("NewGame", "New game"), ("Frog", "Play this tank"), ("Settings", "Settings"), ("Remove", "Quit")]):
-        y = by + k * 52
-        p.nine("buttonHover" if k == 0 else "button", bx, y, bw, 44)
-        tw = f.getlength(lab) + 34
-        x = bx + (bw - tw) / 2
-        p.icon(ic, x, y + 10, 24)
-        p.text(x + 34, y, lab, f, col(p.pal["text"]), h=42)
+    """The title screen as GameHud.Title.cs lays it out (positions in menu units at 1920x1080)."""
+    import math
+    from PIL import ImageFilter
+    c = p.c
+    cream, ink, lime, light, green, deep = (255, 244, 218), (59, 40, 20), (140, 198, 63), (196, 230, 122), (76, 138, 51), (36, 66, 31)
+    logo = lambda n: ImageFont.truetype(os.path.join(FONTS, "LilitaOne-Regular.ttf"), n)
+    bold = lambda n: ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), n)
+    body = lambda n: ImageFont.truetype(os.path.join(FONTS, "Nunito-Medium.ttf"), n)
+    # The fade behind the menu.
+    scrim = p.pics[("title", "scrim")]["img"].resize((int(W * 0.62), H), Image.BILINEAR)
+    c.alpha_composite(scrim, (0, 0))
+    # Dust in the light.
+    speck = p.pics[("title", "speck")]["img"]
+    for k in range(40):
+        hx, hy, hs = [((k * 374761393 + b * 668265263) * 2654435761 % 2**32) / 2**32 for b in (1, 2, 3)]
+        s = int(3 + 6 * hs * hs)
+        x, y = int(W * (0.42 + 0.58 * hx)), int(H * 0.9 * hy)
+        sp = speck.resize((max(2, s), max(2, s)))
+        a = sp.split()[3].point(lambda v: int(v * (0.12 + 0.3 * hs)))
+        tint = Image.new("RGBA", sp.size, (255, 237, 194, 0)); tint.putalpha(a)
+        c.alpha_composite(tint, (x, y))
+    d = ImageDraw.Draw(c)
+
+    lx = round(W * 0.065)
+    y = round(H * 0.1)
+    size = 204
+    big = logo(size)
+    ribbon = (lx - 14, y, 370, 84)
+    letters_y = y + 84 - 34
+    line_h = size * 1.2
+    cap_mid = letters_y + line_h * 0.55
+    fr = d.textlength("FR", font=big)
+    g = d.textlength("G", font=big)
+    clock = size * 0.86
+    clock_x, g_x = lx + fr + 2, lx + fr + 2 + clock + 2
+    # Where Pillow puts the caps: shift so their middle lands on cap_mid.
+    bb = big.getbbox("FRG")
+    top = cap_mid - (bb[1] + bb[3]) / 2
+
+    frog = p.pics[("title", "frog")]["img"].resize((132, 132), Image.LANCZOS)
+    c.alpha_composite(frog, (int(g_x + g / 2 - 66), int(cap_mid - size * 0.36 - 112)))
+
+    def letters(fill, stroke, sw, dx=0, dy=0, layer=None):
+        dd = ImageDraw.Draw(layer or c)
+        for txt, px in (("FR", lx), ("G", g_x)):
+            dd.text((px + dx, top + dy), txt, font=big, fill=fill, stroke_width=sw, stroke_fill=stroke)
+
+    clk = p.pics[("title", "clock")]["img"]
+    def clock_at(grow, dy, colour=None):
+        sz = int(clock + grow * 2)
+        im = clk.resize((sz, sz), Image.LANCZOS).rotate(2, resample=Image.BICUBIC)
+        if colour is not None:
+            solid = Image.new("RGBA", im.size, colour + (0,)); solid.putalpha(im.split()[3]); im = solid
+        c.alpha_composite(im, (int(clock_x - grow), int(cap_mid - clock / 2 - grow + dy)))
+    letters(deep, deep, 11, 0, 11); clock_at(11, 11, deep)
+    letters(cream, cream, 10); clock_at(9, 0, cream)
+    letters(ink, ink, 5)
+    letters(lime, None, 0)
+    # Lighter top and darker bottom bands, clipped to the letters.
+    mask = Image.new("L", c.size, 0)
+    md = ImageDraw.Draw(mask)
+    for txt, px in (("FR", lx), ("G", g_x)):
+        md.text((px, top), txt, font=big, fill=255)
+    for y0, y1, colour in ((cap_mid - size * 0.36, cap_mid - size * 0.12, light), (cap_mid + size * 0.14, cap_mid + size * 0.5, green)):
+        band = Image.new("L", c.size, 0)
+        ImageDraw.Draw(band).rectangle((0, y0, W, y1), fill=255)
+        from PIL import ImageChops
+        m = ImageChops.multiply(mask, band)
+        layer = Image.new("RGBA", c.size, colour + (0,)); layer.putalpha(m)
+        c.alpha_composite(layer)
+    clock_at(0, 0)
+    # The ribbon, tilted a touch.
+    rib = p.pics[("title", "ribbon")]["img"].resize((ribbon[2], ribbon[3]), Image.LANCZOS)
+    rd = ImageDraw.Draw(rib)
+    rf = logo(42)
+    tw = rd.textlength("TIME FOR", font=rf)
+    rbb = rf.getbbox("TIME FOR")
+    ty = ribbon[3] * 0.84 / 2 + 2 - (rbb[1] + rbb[3]) / 2
+    rd.text(((ribbon[2] - tw) / 2, ty + 3), "TIME FOR", font=rf, fill=ink)
+    rd.text(((ribbon[2] - tw) / 2, ty), "TIME FOR", font=rf, fill=cream)
+    rib = rib.rotate(3, resample=Image.BICUBIC, expand=True)
+    c.alpha_composite(rib, (int(ribbon[0] + ribbon[2] / 2 - rib.width / 2), int(ribbon[1] + ribbon[3] / 2 - rib.height / 2)))
+    logo_bottom = cap_mid + size * 0.42 + 12
+
+    # The line under the name.
+    tag = bold(28)
+    d = ImageDraw.Draw(c)
+    d.text((lx + 6, logo_bottom + 6 + 3 + 4), "No more tears, only frog now.", font=tag, fill=ink)
+    d.text((lx + 6, logo_bottom + 6 + 4), "No more tears, only frog now.", font=tag, fill=cream)
+
+    # The menu.
+    item = logo(34)
+    sub = bold(16)
+    row = max(logo_bottom + 70, H * 0.5)
+    for i, (label, s2) in enumerate([("Continue", "Saved 2 hours ago"), ("New game", None), ("Play this tank", None), ("Settings", None), ("Quit", None)]):
+        h = 74 if s2 else 58
+        focus = i == 0
+        x = lx + (14 if focus else 0)
+        if focus:
+            band = Image.new("RGBA", (400, h - 8), (255, 245, 219, 41))
+            c.alpha_composite(band, (lx - 18, int(row + 4)))
+            ImageDraw.Draw(c).rectangle((lx - 18, row + 10, lx - 13, row + h - 10), fill=lime)
+        d = ImageDraw.Draw(c)
+        ibb = item.getbbox(label)
+        yy = row + 6 + 23 - (ibb[1] + ibb[3]) / 2
+        d.text((x, yy + 3), label, font=item, fill=ink)
+        d.text((x, yy), label, font=item, fill=light if focus else cream)
+        if s2:
+            d.text((x + 2, row + 48), s2, font=sub, fill=cream + (178,))
+        row += h
+
+    # Version, bottom left.
+    d.text((lx, H - 44), "Time for Frog  ·  version 0.6  ·  early build", font=bold(15), fill=cream + (150,))
+    # The frog fact card, bottom right.
+    cw, ch = 420, 112
+    cx, cy = W - cw - 40, H - ch - 40
+    d.rectangle((cx + 6, cy + 6, cx + cw + 6, cy + ch + 6), fill=ink + (216,))
+    d.rectangle((cx - 2.5, cy - 2.5, cx + cw + 2.5, cy + ch + 2.5), fill=ink)
+    d.rectangle((cx, cy, cx + cw, cy + ch), fill=cream)
+    d.rectangle((cx + 16 - 2.5, cy - 16 - 2.5, cx + 140 + 2.5, cy + 14 + 2.5), fill=ink)
+    d.rectangle((cx + 16, cy - 16, cx + 140, cy + 14), fill=green)
+    tf = logo(17)
+    d.text((cx + 16 + (124 - d.textlength("FROG FACT", font=tf)) / 2, cy - 12), "FROG FACT", font=tf, fill=cream)
+    c.alpha_composite(p.pics[("title", "frog")]["img"].resize((76, 76), Image.LANCZOS), (cx + 12, cy + 22))
+    ff = body(18)
+    words, lines, cur = "Glass frogs have see-through bellies. You can watch their hearts beat.".split(), [], ""
+    for w_ in words:
+        t = (cur + " " + w_).strip()
+        if d.textlength(t, font=ff) > cw - 112:
+            lines.append(cur); cur = w_
+        else:
+            cur = t
+    lines.append(cur)
+    for k, ln in enumerate(lines):
+        d.text((cx + 98, cy + 24 + k * 24), ln, font=ff, fill=ink)
 
 
 def main():
@@ -685,10 +819,12 @@ def main():
     p = Painter(canvas, pics, pals["1"], "1")
     journal(p, 510, 140, bg)
     canvas.convert("RGB").save(os.path.join(out, "photo-journal.png"))
-    canvas = bg.copy()
-    p = Painter(canvas, pics, pals["1"], "1")
-    title_screen(p, 1920, 1080)
-    canvas.convert("RGB").save(os.path.join(out, "title-screen.png"))
+    title_bg = os.environ.get("TITLE_BG")
+    if title_bg:
+        canvas = depth_of_field(Image.open(title_bg).convert("RGBA").resize((1920, 1080)), title_bg.replace(".png", "-depth.png"), float(os.environ.get("TITLE_FOCUS", "41")))
+        p = Painter(canvas, pics, pals["1"], "1")
+        title_screen(p, 1920, 1080)
+        canvas.convert("RGB").save(os.path.join(out, "title-screen.png"))
     # Portrait sheet.
     names = [n for (k, n) in pics if k == "portrait"]
     sheet = Image.new("RGBA", (7 * 136 + 8, ((len(names) + 6) // 7) * 136 + 8), (245, 236, 214, 255))

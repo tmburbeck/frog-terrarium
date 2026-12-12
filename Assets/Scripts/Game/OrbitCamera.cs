@@ -21,6 +21,10 @@ namespace FrogTerrarium.Game
 
         /// <summary>Set by the frog inspector's Follow button: the camera keeps this point centred.</summary>
         public bool following;
+        /// <summary>While true the mouse and keys don't move the camera (the title screen flies it).</summary>
+        public bool inputLocked;
+        /// <summary>Slides the camera right and up, in distances, without turning it, so the target sits off centre (the title screen puts the tank up to the right).</summary>
+        public Vector2 frameShift;
         public Vector3 followPoint;
 
         /// <summary>Moves the camera to look at a point, zooming in if it is far out.</summary>
@@ -34,6 +38,16 @@ namespace FrogTerrarium.Game
         {
             if (following) target = Vector3.Lerp(target, followPoint, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
 #if ENABLE_LEGACY_INPUT_MANAGER
+            if (!inputLocked) HandleInput();
+#endif
+            var rot = Quaternion.Euler(pitch, yaw, 0f);
+            var shift = (rot * Vector3.right * frameShift.x + rot * Vector3.up * frameShift.y) * distance;
+            transform.SetPositionAndRotation(target - rot * Vector3.forward * distance + shift, rot);
+        }
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        private void HandleInput()
+        {
             if (Input.GetMouseButton(1))
             {
                 float turn = orbitSpeed * GameSettings.OrbitSpeed;
@@ -56,9 +70,7 @@ namespace FrogTerrarium.Game
             float scroll = Input.mouseScrollDelta.y;
             float zoom = Mathf.Clamp(scroll * zoomSpeed * GameSettings.ZoomSpeed, -0.9f, 0.9f);
             distance = Mathf.Clamp(distance * (1f - zoom), minDistance, maxDistance);
-#endif
-            var rot = Quaternion.Euler(pitch, yaw, 0f);
-            transform.SetPositionAndRotation(target - rot * Vector3.forward * distance, rot);
         }
+#endif
     }
 }
