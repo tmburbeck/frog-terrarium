@@ -15,7 +15,8 @@ namespace FrogTerrarium.Game
     ///   room.
     /// - The back wall panel: a shaped rock, cork, sandstone, river stone or lava rock wall behind
     ///   the back glass, matching the style set or chosen in the Build menu, flat or in deep relief. It fades away as you swing round behind the tank,
-    ///   so you can always look in.
+    ///   so you can always look in. The wall can be split into up to four sections side by side, each
+    ///   with its own theme and height (buildable backdrop part 1); each section is its own panel.
     /// Reads the simulation; never changes it.
     /// </summary>
     public sealed class RoomView : MonoBehaviour
@@ -26,16 +27,23 @@ namespace FrogTerrarium.Game
         /// <summary>The room being drawn now, or null for the plain gradient (for tests).</summary>
         public RoomKind? Kind { get; private set; }
         public RoomLook Look { get; private set; }
-        /// <summary>The wall panel behind the tank (null when switched off).</summary>
-        public MeshRenderer BackWall => _wall != null && _wall.gameObject.activeSelf ? _wall : null;
+        /// <summary>The wall panel behind the tank (its first section; null when switched off).</summary>
+        public MeshRenderer BackWall => SectionCount > 0 ? _sections[0].renderer : null;
+        /// <summary>How many back wall panels are showing (0 when switched off, else 1 to 4 sections).</summary>
+        public int SectionCount { get; private set; }
+        /// <summary>A back wall section's panel (0 is the left-most), for tests.</summary>
+        public MeshRenderer Section(int i) => i >= 0 && i < SectionCount ? _sections[i].renderer : null;
         public float BackWallFade { get; private set; } = 1f;
 
-        private MeshRenderer _wall;
-        private MeshFilter _wallMesh;
-        private Material _wallMaterial;
-        private float _builtX = -1f, _builtZ = -1f;
-        private int _builtKind = -1, _builtStyle = -1, _builtHeight = -1;
-        private bool _builtDeep, _builtLiving;
+        private struct WallSection
+        {
+            public MeshRenderer renderer;
+            public MeshFilter filter;
+            public Material material;
+        }
+        private readonly WallSection[] _sections = new WallSection[TankLooks.MaxWallSections];
+        private Material _natureMaterial;
+        private int _builtKey = int.MinValue;
         private float _nextLook;
 
         // The furniture on the floor round the table (RoomProps): one renderer each, so each can fade on its own when the camera comes close.
@@ -55,15 +63,23 @@ namespace FrogTerrarium.Game
         private void Awake()
         {
             var nature = GameMaterials.Load("Nature");
-            if (nature != null && nature.shader != null && nature.shader.isSupported)
-                _wallMaterial = new Material(nature) { name = "Back wall" };
-            var go = new GameObject("Back Wall");
-            go.transform.SetParent(transform, false);
-            _wallMesh = go.AddComponent<MeshFilter>();
-            _wall = go.AddComponent<MeshRenderer>();
-            _wall.sharedMaterial = _wallMaterial;
-            _wall.shadowCastingMode = ShadowCastingMode.On;
-            go.SetActive(false);
+            if (nature != null && nature.shader != null && nature.shader.isSupported) _natureMaterial = nature;
+            for (int i = 0; i < _sections.Length; i++)
+            {
+                // One panel per section, each with its own material for its colour.
+                var go = new GameObject(i == 0 ? "Back Wall" : "Back Wall " + (i + 1));
+                go.transform.SetParent(transform, false);
+                var section = new WallSection
+                {
+                    filter = go.AddComponent<MeshFilter>(),
+                    renderer = go.AddComponent<MeshRenderer>(),
+                    material = _natureMaterial != null ? new Material(_natureMaterial) { name = "Back wall " + (i + 1) } : null,
+                };
+                section.renderer.sharedMaterial = section.material;
+                section.renderer.shadowCastingMode = ShadowCastingMode.On;
+                go.SetActive(false);
+                _sections[i] = section;
+            }
 
             var leaves = GameMaterials.Load("Leaves");
             if (leaves != null && leaves.shader != null && leaves.shader.isSupported)
@@ -177,48 +193,73 @@ namespace FrogTerrarium.Game
 
         private void UpdateBackWall(World world)
         {
-            bool want = !world.BackWallHidden && _wallMaterial != null;
-            if (_wall.gameObject.activeSelf != want) _wall.gameObject.SetActive(want);
-            if (!want) return;
-            if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Style != _builtStyle
-                || TankLooks.BackWallKind(world) != _builtKind || world.BackWallHeight != _builtHeight || world.BackWallDeep != _builtDeep
-                || world.BackWallLiving != _builtLiving)
-                BuildBackWall(world);
+            int want = world.BackWallHidden || _natureMaterial == null ? 0 : TankLooks.SectionCount(world);
+            int key = want == 0 ? 0 : WallKey(world, want);
+            if (key != _builtKey) BuildBackWall(world, want, key);
+            if (SectionCount == 0) return;
 
             var cam = Camera.main;
             float backGlass = world.HalfSizeZ + TankVisuals.GlassGap;
             BackWallFade = cam != null ? RoomLooks.BackWallFade(cam.transform.position.z, backGlass) : 1f;
-            _wall.enabled = BackWallFade > 0.001f;
-            _wallMaterial.SetFloat(FadeId, BackWallFade);
-            // A half-faded wall casts no shadow (a dotted shadow would look odd).
-            _wall.shadowCastingMode = BackWallFade > 0.999f ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            for (int i = 0; i < SectionCount; i++)
+            {
+                var section = _sections[i];
+                section.renderer.enabled = BackWallFade > 0.001f;
+                section.material.SetFloat(FadeId, BackWallFade);
+                // A half-faded wall casts no shadow (a dotted shadow would look odd).
+                section.renderer.shadowCastingMode = BackWallFade > 0.999f ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            }
         }
 
-        private void BuildBackWall(World world)
+        /// <summary>A fingerprint of everything the wall's shape depends on, so it is only rebuilt when one of them changes (no garbage each frame).</summary>
+        private static int WallKey(World world, int count)
         {
-            _builtX = world.HalfSizeX;
-            _builtZ = world.HalfSizeZ;
-            _builtStyle = world.Style;
-            _builtKind = TankLooks.BackWallKind(world);
-            _builtHeight = world.BackWallHeight;
-            _builtDeep = world.BackWallDeep;
-            _builtLiving = world.BackWallLiving;
+            unchecked
+            {
+                int h = 17;
+                h = h * 31 + world.HalfSizeX.GetHashCode();
+                h = h * 31 + world.HalfSizeZ.GetHashCode();
+                h = h * 31 + world.Style;
+                h = h * 31 + (world.BackWallDeep ? 1 : 0) + (world.BackWallLiving ? 2 : 0);
+                h = h * 31 + count;
+                for (int i = 0; i < count; i++) h = (h * 31 + TankLooks.BackWallKind(world, i)) * 131 + world.SectionHeights[i];
+                return h;
+            }
+        }
+
+        private void BuildBackWall(World world, int count, int key)
+        {
+            _builtKey = key;
+            SectionCount = count;
             int style = world.Style < TankLooks.Styles.Length ? world.Style : 0;
             float gx = world.HalfSizeX + TankVisuals.GlassGap, gz = world.HalfSizeZ + TankVisuals.GlassGap;
-            float height = (TankVisuals.WallHeight - TankVisuals.TopRail) * world.BackWallHeight / 100f;
-            var data = BackWallShapes.Build(_builtKind, style, gx * 2f, height, _builtDeep, _builtLiving);
-            if (_wallMesh.sharedMesh != null) Destroy(_wallMesh.sharedMesh);
-            var mesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(_builtKind));
-            _wallMesh.sharedMesh = mesh;
-            _wall.transform.localPosition = new Vector3(0f, 0f, gz + 0.02f);
-            var c = BackWallShapes.BaseColour(_builtKind, style);
-            _wallMaterial.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
+            float fullHeight = TankVisuals.WallHeight - TankVisuals.TopRail;
+            for (int i = 0; i < _sections.Length; i++)
+            {
+                var section = _sections[i];
+                if (section.filter.sharedMesh != null) { Destroy(section.filter.sharedMesh); section.filter.sharedMesh = null; }
+                bool on = i < count;
+                if (section.renderer.gameObject.activeSelf != on) section.renderer.gameObject.SetActive(on);
+                if (!on) continue;
+                int kind = TankLooks.BackWallKind(world, i);
+                float height = fullHeight * world.SectionHeights[i] / 100f;
+                TankLooks.SectionSpan(count, i, gx * 2f, out float middle, out float width);
+                // A one-piece wall keeps its usual layout; sections each get their own, so the same theme never repeats.
+                var data = BackWallShapes.Build(kind, style, width, height, world.BackWallDeep, world.BackWallLiving, count > 1 ? i + 1 : 0);
+                section.filter.sharedMesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(kind));
+                section.renderer.transform.localPosition = new Vector3(middle, 0f, gz + 0.02f);
+                var c = BackWallShapes.BaseColour(kind, style);
+                section.material.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
+            }
         }
 
         private void OnDestroy()
         {
-            if (_wallMesh != null && _wallMesh.sharedMesh != null) Destroy(_wallMesh.sharedMesh);
-            if (_wallMaterial != null) Destroy(_wallMaterial);
+            foreach (var section in _sections)
+            {
+                if (section.filter != null && section.filter.sharedMesh != null) Destroy(section.filter.sharedMesh);
+                if (section.material != null) Destroy(section.material);
+            }
             ClearFurniture();
             if (_propMaterial != null) Destroy(_propMaterial);
         }

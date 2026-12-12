@@ -205,27 +205,91 @@ namespace FrogTerrarium.Simulation
         /// <summary>The back wall's height choices, in percent of the glass.</summary>
         public const int MinBackWallHeight = 40, MaxBackWallHeight = 100;
 
-        /// <summary>The panel kind the tank's back wall shows now.</summary>
-        public static int BackWallKind(World w)
+        /// <summary>The panel kind the tank's back wall (its first section) shows now.</summary>
+        public static int BackWallKind(World w) => BackWallKind(w, 0);
+
+        /// <summary>The panel kind a back wall section shows now.</summary>
+        public static int BackWallKind(World w, int section)
         {
-            var theme = BackWalls[w.BackWall < BackWalls.Length ? w.BackWall : 0];
+            byte choice = w.SectionWalls[Math.Max(0, Math.Min(MaxWallSections - 1, section))];
+            var theme = BackWalls[choice < BackWalls.Length ? choice : 0];
             return theme.Kind >= 0 ? theme.Kind : BackWallShapes.ForStyle(w.Style);
+        }
+
+        /// <summary>The most sections a back wall can be split into.</summary>
+        public const int MaxWallSections = 4;
+        /// <summary>What splitting the back wall into sections costs in money mode (once; then any number from 1 to 4).</summary>
+        public const float WallSectionsCost = 250f;
+
+        public static bool WallSectionsOwned(World w) => !w.Economy.Enabled || w.Economy.WallSectionsOwned;
+
+        /// <summary>How many sections the back wall has now (1 to <see cref="MaxWallSections"/>).</summary>
+        public static int SectionCount(World w) => Math.Max(1, Math.Min(MaxWallSections, (int)w.BackWallSections));
+
+        /// <summary>
+        /// Splits the back wall into <paramref name="count"/> sections of equal width (1 joins it back into
+        /// one), buying sections first in money mode. A new section starts as a copy of the one to its
+        /// left, so nothing changes until a theme or height is picked for it.
+        /// </summary>
+        public static bool SetWallSections(World w, int count, out string why)
+        {
+            why = "";
+            if (count < 1 || count > MaxWallSections) { why = "A back wall has 1 to " + MaxWallSections + " sections."; return false; }
+            if (count > 1 && !WallSectionsOwned(w))
+            {
+                if (!w.Economy.Spend(WallSectionsCost, "Back wall sections", out why)) return false;
+                w.Economy.WallSectionsOwned = true;
+            }
+            for (int i = SectionCount(w); i < count; i++)
+            {
+                w.SectionWalls[i] = w.SectionWalls[i - 1];
+                w.SectionHeights[i] = w.SectionHeights[i - 1];
+            }
+            w.BackWallSections = (byte)count;
+            return true;
+        }
+
+        /// <summary>What a section is called in the menus ("Left", "Middle", "Right"...), for a wall of <paramref name="count"/> sections.</summary>
+        public static string SectionName(int count, int section)
+        {
+            switch (count)
+            {
+                case 2: return section == 0 ? "Left" : "Right";
+                case 3: return section == 0 ? "Left" : section == 1 ? "Middle" : "Right";
+                case 4: return section == 0 ? "Far left" : section == 1 ? "Left middle" : section == 2 ? "Right middle" : "Far right";
+                default: return "Whole wall";
+            }
+        }
+
+        /// <summary>
+        /// Where a section sits along a back wall <paramref name="width"/> wide: its middle (0 is the
+        /// middle of the wall) and its width. Sections are equal, side by side, left to right.
+        /// </summary>
+        public static void SectionSpan(int count, int section, float width, out float middle, out float sectionWidth)
+        {
+            count = Math.Max(1, Math.Min(MaxWallSections, count));
+            sectionWidth = width / count;
+            middle = -width * 0.5f + sectionWidth * (section + 0.5f);
         }
 
         public static bool BackWallOwned(World w, int theme) =>
             theme >= 0 && theme < BackWalls.Length && (BackWalls[theme].Cost <= 0f || !w.Economy.Enabled || (w.Economy.BackWallsOwned & (1u << theme)) != 0);
 
-        /// <summary>Changes the back wall, buying it first in money mode if needed.</summary>
-        public static bool UseBackWall(World w, int theme, out string why)
+        /// <summary>Changes the back wall (its first section), buying it first in money mode if needed.</summary>
+        public static bool UseBackWall(World w, int theme, out string why) => UseBackWall(w, 0, theme, out why);
+
+        /// <summary>Changes one section of the back wall, buying the theme first in money mode if needed.</summary>
+        public static bool UseBackWall(World w, int section, int theme, out string why)
         {
             why = "";
             if (theme < 0 || theme >= BackWalls.Length) { why = "No such back wall."; return false; }
+            if (section < 0 || section >= MaxWallSections) { why = "No such section of the back wall."; return false; }
             if (!BackWallOwned(w, theme))
             {
                 if (!w.Economy.Spend(BackWalls[theme].Cost, "The " + BackWalls[theme].Name.ToLowerInvariant() + " back wall", out why)) return false;
                 w.Economy.BackWallsOwned |= 1u << theme;
             }
-            w.BackWall = (byte)theme;
+            w.SectionWalls[section] = (byte)theme;
             return true;
         }
 
@@ -266,10 +330,14 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>Sets how tall the back wall is, in percent of the glass (rounded to tens, 40 to 100).</summary>
-        public static void SetBackWallHeight(World w, int percent)
+        public static void SetBackWallHeight(World w, int percent) => SetBackWallHeight(w, 0, percent);
+
+        /// <summary>Sets how tall one section of the back wall is, in percent of the glass (rounded to tens, 40 to 100).</summary>
+        public static void SetBackWallHeight(World w, int section, int percent)
         {
+            if (section < 0 || section >= MaxWallSections) return;
             percent = (int)Math.Round(percent / 10.0) * 10;
-            w.BackWallHeight = (byte)Math.Max(MinBackWallHeight, Math.Min(MaxBackWallHeight, percent));
+            w.SectionHeights[section] = (byte)Math.Max(MinBackWallHeight, Math.Min(MaxBackWallHeight, percent));
         }
 
         /// <summary>The biggest listed size the tank already is (0 for smaller tanks).</summary>

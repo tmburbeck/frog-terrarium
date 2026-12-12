@@ -339,16 +339,25 @@ namespace FrogTerrarium.Game
             DrawBackdropSection(world);
         }
 
-        /// <summary>The panel behind the back glass (which one, how tall, or none) and the room behind the tank.</summary>
+        /// <summary>The back wall section the theme buttons and height slider change (0 is the left-most).</summary>
+        private int _wallSection;
+
+        /// <summary>The panel behind the back glass (which one, how tall, split into sections, or none) and the room behind the tank.</summary>
         private void DrawBackdropSection(World world)
         {
             var eco = world.Economy;
             GUILayout.Space(4f);
-            int wall = world.BackWall < TankLooks.BackWalls.Length ? world.BackWall : 0;
+            int sections = TankLooks.SectionCount(world);
+            DrawWallSections(world, sections);
+            sections = TankLooks.SectionCount(world);
+            if (_wallSection >= sections) _wallSection = 0;
+            int at = _wallSection;
+            string which = sections > 1 ? TankLooks.SectionName(sections, at) + " section" : "Back wall";
+            int wall = world.SectionWalls[at] < TankLooks.BackWalls.Length ? world.SectionWalls[at] : 0;
             string now = world.BackWallHidden ? "none" : wall == 0
-                ? BackWallShapes.Name(TankLooks.BackWallKind(world)) + " (matches the style)"
+                ? BackWallShapes.Name(TankLooks.BackWallKind(world, at)) + " (matches the style)"
                 : TankLooks.BackWalls[wall].Name;
-            GUILayout.Label("Back wall: " + now + ". " + (world.BackWallHidden ? "" : TankLooks.BackWalls[wall].Description), _smallStyle);
+            GUILayout.Label((world.BackWallHidden ? "Back wall" : which) + ": " + now + ". " + (world.BackWallHidden ? "" : TankLooks.BackWalls[wall].Description), _smallStyle);
             for (int k = 0; k < TankLooks.BackWalls.Length; k += 2)
             {
                 GUILayout.BeginHorizontal();
@@ -361,10 +370,11 @@ namespace FrogTerrarium.Game
                     GUI.enabled = on || owned || eco.CanAfford(t.Cost);
                     if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(165f)) && !on)
                     {
-                        if (TankLooks.UseBackWall(world, j, out string why))
+                        if (TankLooks.UseBackWall(world, at, j, out string why))
                         {
                             world.BackWallHidden = false;
-                            tools.LastAction = "The back wall is now " + (j == 0 ? "the style's own" : t.Name.ToLowerInvariant()) + ".";
+                            tools.LastAction = (sections > 1 ? "The " + TankLooks.SectionName(sections, at).ToLowerInvariant() + " section" : "The back wall")
+                                + " is now " + (j == 0 ? "the style's own" : t.Name.ToLowerInvariant()) + ".";
                         }
                         else tools.LastAction = why;
                     }
@@ -375,9 +385,10 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             world.BackWallHidden = GUILayout.Toggle(world.BackWallHidden, " No back wall", GUILayout.Width(110f));
             GUI.enabled = !world.BackWallHidden;
-            GUILayout.Label("Height " + world.BackWallHeight + "%", _smallStyle, GUILayout.Width(80f));
-            float height = GUILayout.HorizontalSlider(world.BackWallHeight, TankLooks.MinBackWallHeight, TankLooks.MaxBackWallHeight, GUILayout.Width(130f));
-            if (Mathf.RoundToInt(height) != world.BackWallHeight) TankLooks.SetBackWallHeight(world, Mathf.RoundToInt(height));
+            byte tall = world.SectionHeights[at];
+            GUILayout.Label("Height " + tall + "%", _smallStyle, GUILayout.Width(80f));
+            float height = GUILayout.HorizontalSlider(tall, TankLooks.MinBackWallHeight, TankLooks.MaxBackWallHeight, GUILayout.Width(130f));
+            if (Mathf.RoundToInt(height) != tall) TankLooks.SetBackWallHeight(world, at, Mathf.RoundToInt(height));
             GUI.enabled = true;
             GUILayout.EndHorizontal();
 
@@ -404,6 +415,43 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Room behind the glass (Automatic is the frog shop in money mode, a living room otherwise)", _smallStyle);
             int room = world.Room < RoomLooks.RoomNames.Length ? world.Room : 0;
             world.Room = (byte)GUILayout.SelectionGrid(room, RoomLooks.RoomNames, 5);
+        }
+
+        /// <summary>
+        /// Splits the back wall into 1 to 4 sections side by side, and picks the section that the theme
+        /// buttons and height slider below change.
+        /// </summary>
+        private void DrawWallSections(World world, int sections)
+        {
+            if (world.BackWallHidden) return;
+            var eco = world.Economy;
+            bool owned = TankLooks.WallSectionsOwned(world);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(owned ? "Sections" : "Sections " + Economy.Format(TankLooks.WallSectionsCost), _smallStyle, GUILayout.Width(110f));
+            for (int n = 1; n <= TankLooks.MaxWallSections; n++)
+            {
+                bool on = sections == n;
+                GUI.enabled = on || n == 1 || owned || eco.CanAfford(TankLooks.WallSectionsCost);
+                if (GUILayout.Toggle(on, n.ToString(), GUI.skin.button, GUILayout.Width(34f)) && !on)
+                {
+                    if (TankLooks.SetWallSections(world, n, out string why))
+                    {
+                        _wallSection = Mathf.Min(_wallSection, n - 1);
+                        tools.LastAction = n == 1 ? "The back wall is one piece again."
+                            : "The back wall is now " + n + " sections. Pick one below to give it its own theme and height.";
+                    }
+                    else tools.LastAction = why;
+                }
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            if (sections < 2) return;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Changing", _smallStyle, GUILayout.Width(110f));
+            for (int i = 0; i < sections; i++)
+                if (GUILayout.Toggle(_wallSection == i, TankLooks.SectionName(sections, i), GUI.skin.button, GUILayout.Width(sections > 3 ? 82f : 100f)))
+                    _wallSection = i;
+            GUILayout.EndHorizontal();
         }
 
         private void DrawBlueprintSection(World world)

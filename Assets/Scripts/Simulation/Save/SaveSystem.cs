@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 34;
+        public const int CurrentVersion = 35;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -366,6 +366,12 @@ namespace FrogTerrarium.Simulation
                 // Version 34: the living wall (on, and bought).
                 w.Write(world.BackWallLiving);
                 w.Write(world.Economy.LivingWallOwned);
+
+                // Version 35: back wall sections (how many, then sections 2 to 4's theme and height), and whether sections are bought.
+                w.Write(world.BackWallSections);
+                for (int i = 1; i < TankLooks.MaxWallSections; i++) w.Write(world.SectionWalls[i]);
+                for (int i = 1; i < TankLooks.MaxWallSections; i++) w.Write(world.SectionHeights[i]);
+                w.Write(world.Economy.WallSectionsOwned);
             }
         }
 
@@ -423,6 +429,7 @@ namespace FrogTerrarium.Simulation
                         case 32: return OnlyTablesBefore(ReadV31(r), TankLooks.FirstRewardTable); // the same layout; the new rooms are allowed
                         case 33: return ReadV31(r); // the same layout; the reward tables are allowed
                         case 34: return ReadV34(r);
+                        case 35: return ReadV35(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -835,6 +842,28 @@ namespace FrogTerrarium.Simulation
             var world = ReadV31(r);
             world.BackWallLiving = ReadFlag(r);
             world.Economy.LivingWallOwned = ReadFlag(r);
+            return world;
+        }
+
+        private static World ReadV35(BinaryReader r)
+        {
+            var world = ReadV34(r);
+            byte count = r.ReadByte();
+            if (count < 1 || count > TankLooks.MaxWallSections) throw new SaveFormatException("Damaged save: bad number of back wall sections.");
+            world.BackWallSections = count;
+            for (int i = 1; i < TankLooks.MaxWallSections; i++)
+            {
+                byte wall = r.ReadByte();
+                if (wall >= TankLooks.BackWalls.Length) throw new SaveFormatException("Damaged save: unknown back wall.");
+                world.SectionWalls[i] = wall;
+            }
+            for (int i = 1; i < TankLooks.MaxWallSections; i++)
+            {
+                byte height = r.ReadByte();
+                if (height < TankLooks.MinBackWallHeight || height > TankLooks.MaxBackWallHeight) throw new SaveFormatException("Damaged save: bad back wall height.");
+                world.SectionHeights[i] = height;
+            }
+            world.Economy.WallSectionsOwned = ReadFlag(r);
             return world;
         }
 

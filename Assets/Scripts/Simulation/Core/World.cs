@@ -111,10 +111,22 @@ namespace FrogTerrarium.Simulation
         public byte TableFinish { get; set; }
         /// <summary>The add-ons on the table top, one bit each (see <see cref="TableShapes.AddOnNames"/>). Saved from version 31.</summary>
         public byte TableAddOns { get; set; }
-        /// <summary>The back wall choice (see <see cref="TankLooks.BackWalls"/>; 0 follows the style set). Saved from version 29.</summary>
-        public byte BackWall { get; set; }
-        /// <summary>How tall the back wall is, in percent of the glass (40 to 100). Saved from version 29.</summary>
-        public byte BackWallHeight { get; set; } = 100;
+        /// <summary>
+        /// The back wall choice (see <see cref="TankLooks.BackWalls"/>; 0 follows the style set). When the
+        /// wall is split into sections, this is the first (left-most) section's. Saved from version 29.
+        /// </summary>
+        public byte BackWall { get => SectionWalls[0]; set => SectionWalls[0] = value; }
+        /// <summary>How tall the back wall (its first section) is, in percent of the glass (40 to 100). Saved from version 29.</summary>
+        public byte BackWallHeight { get => SectionHeights[0]; set => SectionHeights[0] = value; }
+        /// <summary>
+        /// How many sections the back wall is split into, left to right (1 to <see cref="TankLooks.MaxWallSections"/>).
+        /// Each has its own theme and height. Saved from version 35.
+        /// </summary>
+        public byte BackWallSections { get; set; } = 1;
+        /// <summary>Each back wall section's theme, left to right (entry 0 is <see cref="BackWall"/>). Saved from version 35.</summary>
+        public byte[] SectionWalls { get; } = new byte[TankLooks.MaxWallSections];
+        /// <summary>Each back wall section's height in percent, left to right (entry 0 is <see cref="BackWallHeight"/>). Saved from version 35.</summary>
+        public byte[] SectionHeights { get; } = { 100, 100, 100, 100 };
         /// <summary>True when the tank has no back wall panel. Saved from version 29.</summary>
         public bool BackWallHidden { get; set; }
         /// <summary>The room behind the glass (see <see cref="RoomLooks.RoomNames"/>; 0 picks itself). Saved from version 29.</summary>

@@ -662,6 +662,21 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
 * `World.BackWallLiving` and `Economy.LivingWallOwned` ($300 once, `TankLooks.UseLivingWall`), saved
   from version 34 and in map format 7. `RoomView` rebuilds the panel when it changes.
 
+## Back wall sections (buildable backdrop part 1)
+
+* The back wall can be split into 1 to 4 equal sections side by side (`World.BackWallSections`), each
+  with its own theme and height (`World.SectionWalls`, `World.SectionHeights`; entry 0 is the old
+  `BackWall` and `BackWallHeight`, which now read and write it). `TankLooks.SetWallSections` ($250 once
+  in money mode, `Economy.WallSectionsOwned`) copies the left neighbour into a new section, so a split
+  changes nothing until a section is changed. `TankLooks.UseBackWall(w, section, theme)`,
+  `SetBackWallHeight(w, section, percent)`, `BackWallKind(w, section)` and `SectionSpan` (where each
+  section sits) work per section. Deep relief and the living wall apply to the whole wall.
+* `BackWallShapes.Build(..., variant)` shuffles the rock for each section (variant 0 is the old
+  layout), so two sections of one theme never look copied.
+* `RoomView` keeps four panels, one per section with its own material (for its colour), and rebuilds
+  them when a fingerprint of size, style, relief, living wall and each section's kind and height
+  changes. Saved from version 35; map format 8 when the wall is split.
+
 ## Mastery reward tables
 
 * Tables 5 to 10 (`TankLooks.FirstRewardTable` on) are rewards, one per Mastery school: museum

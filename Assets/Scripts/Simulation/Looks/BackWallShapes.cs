@@ -77,8 +77,9 @@ namespace FrogTerrarium.Simulation
         /// <summary>
         /// A panel of the given kind, <paramref name="width"/> wide and <paramref name="height"/> tall,
         /// coloured for <paramref name="style"/> where the kind follows the style set.
+        /// <paramref name="variant"/> picks another layout of the same kind (0 is the usual one).
         /// </summary>
-        public static MeshData Build(int kind, int style, float width, float height, bool deep = false, bool living = false)
+        public static MeshData Build(int kind, int style, float width, float height, bool deep = false, bool living = false, int variant = 0)
         {
             float depth = deep ? DeepDepth : Depth;
             if (kind < 0 || kind >= KindCount) kind = RockFace;
@@ -92,7 +93,9 @@ namespace FrogTerrarium.Simulation
                 : kind == TempleRuins ? 0f : kind == JungleRoots || kind == MushroomCave ? 0.6f : 0.35f;
             // Temple blocks are laid in "metres" by the shader: scale the wall down so blocks come out big.
             float uv = kind == TempleRuins ? 0.3f : 1f;
-            int seed = 7919 + kind * 131;
+            // A different variant (each section of a split wall has its own) shuffles the rock, so two
+            // sections of the same theme side by side never look copied.
+            int seed = 7919 + kind * 131 + variant * 977;
 
             // The shaped front.
             b.BeginPiece();
