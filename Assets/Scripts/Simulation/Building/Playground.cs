@@ -543,6 +543,47 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks part 7, world tour: the Middle East and North Africa.
+            new PlayInfo
+            {
+                Kind = PartKind.Minaret, Capacity = 2, Relief = 0.4f, Doing = "Walking round the minaret balcony",
+                Route = MinaretRoute(),
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.CourtyardFountain, Capacity = 3, Relief = 0.25f, Doing = "Sitting on the fountain's rim",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.7f, 0f),
+                    new RidePoint(0f, 0f, -0.42f, 0.8f),
+                    new RidePoint(0f, MadeShapes.FountainRim + 0.01f, -0.33f, 0.6f, 9f),  // a hop up onto the rim, by the water
+                    new RidePoint(0.22f, 0f, -0.5f, 1f),
+                    new RidePoint(0.22f, 0f, -0.82f, 1f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.SoukStall, Capacity = 1, Relief = 0.25f, Doing = "Sitting among the spices",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.3f, 0f),
+                    new RidePoint(0f, MadeShapes.SoukCounter + 0.01f, -0.17f, 0.8f, 10f),
+                    new RidePoint(0f, 0f, -0.45f, 1.2f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.DesertTent, Capacity = 3, Relief = 0.25f, Doing = "Lounging on a cushion in the tent",
+                Route = new[]
+                {
+                    new RidePoint(0.1f, 0f, -0.45f, 0f),
+                    new RidePoint(0.05f, MadeShapes.TentRug + 0.01f, -0.05f, 0.6f),
+                    new RidePoint(0f, MadeShapes.TentCushion, 0.24f, 0.5f, 12f),           // flop onto a cushion
+                    new RidePoint(-0.1f, MadeShapes.TentRug + 0.01f, -0.1f, 0.6f),
+                    new RidePoint(-0.1f, 0f, -0.6f, 1f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),
@@ -642,6 +683,27 @@ namespace FrogTerrarium.Simulation
             }
             route.Add(new RidePoint(0f, 0.34f, -hz + 0.08f, 1f));
             route.Add(new RidePoint(0f, 0f, -hz - 0.15f, 1.5f));
+            return route.ToArray();
+        }
+
+        /// <summary>Up the minaret to its lower balcony, once round it, a rest at the back, then a leap.</summary>
+        private static RidePoint[] MinaretRoute()
+        {
+            var i = Parts.Info(PartKind.Minaret);
+            float y = MadeShapes.MinaretBalcony + 0.01f, half = 0.5f * i.SizeZ, ring = i.SizeX * 0.3f + 0.035f;
+            var route = new List<RidePoint>
+            {
+                new RidePoint(0f, 0f, -half, 0f),
+                new RidePoint(0f, 0.4f, -half - 0.01f, 0.3f),                                  // up the base
+                new RidePoint(0f, MadeShapes.MinaretBalcony - 0.06f, -ring - 0.04f, 0.25f),   // up the shaft
+            };
+            for (int k = 0; k <= 6; k++)
+            {
+                double a = Math.PI * 2 * k / 6;
+                route.Add(new RidePoint((float)Math.Sin(a) * ring, y, -(float)Math.Cos(a) * ring, 0.5f, k == 3 ? 6f : 0f));
+            }
+            route.Add(new RidePoint(0f, y + 0.08f, -ring - 0.15f, 2f));
+            route.Add(new RidePoint(0f, 0f, -0.6f, 3f));
             return route.ToArray();
         }
 

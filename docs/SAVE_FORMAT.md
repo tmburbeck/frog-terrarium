@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **45**. |
+| 4 | Format version (int32, little-endian). Currently **46**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -329,6 +329,11 @@ landmarks) can be set. The clock tower's hands follow the computer's clock and a
 world tour set: part kinds 83 stave church, 84 Viking longhouse, 85 longship, 86 rune stone and 87
 red fishing cabin) are allowed; a version 44 save holding one is refused as damaged. Research bit 21
 (World tour: Nordic lands) can be set. A longship's height follows the water, so nothing new is saved.
+
+**Version 46 body:** the same as version 40. The Middle East and North Africa (themed landmarks part
+7: part kinds 88 domed palace, 89 minaret, 90 courtyard fountain, 91 souk stall, 92 desert tent and
+93 windcatcher) are allowed; a version 45 save holding one is refused as damaged. Research bit 22
+(World tour: Middle East & North Africa) can be set.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
