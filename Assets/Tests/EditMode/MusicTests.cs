@@ -1,0 +1,183 @@
+using System;
+using FrogTerrarium.Simulation;
+using NUnit.Framework;
+
+namespace FrogTerrarium.Tests
+{
+    /// <summary>Background music: when it plays (the director), what it writes (the composer) and how it sounds (the renderer).</summary>
+    public class MusicTests
+    {
+        private static void Run(MusicDirector d, float seconds, MusicCues c, float step = 0.5f)
+        {
+            for (float t = 0f; t < seconds; t += step) d.Update(step, c);
+        }
+
+        [Test]
+        public void Director_WaitsAWhile_PlaysAPiece_ThenRestsForMinutes()
+        {
+            var d = new MusicDirector(42);
+            var day = new MusicCues();
+            Run(d, MusicDirector.FirstWait - 1f, day);
+            Assert.IsFalse(d.Playing, "a short quiet start");
+            Run(d, 2f, day);
+            Assert.IsTrue(d.Playing);
+            Assert.AreEqual(1, d.PieceNumber);
+            Assert.AreEqual(MusicMood.Day, d.Mood);
+            Assert.IsFalse(d.Loop);
+            Assert.AreEqual(1f, d.Level);
+
+            d.PieceEnded();
+            Assert.IsFalse(d.Playing);
+            Assert.GreaterOrEqual(d.RestLeft, MusicDirector.MinGap);
+            Assert.LessOrEqual(d.RestLeft, MusicDirector.MaxGap);
+            Run(d, MusicDirector.MinGap - 1f, day);
+            Assert.IsFalse(d.Playing, "minutes of quiet between pieces");
+            Run(d, MusicDirector.MaxGap, day);
+            Assert.IsTrue(d.Playing);
+            Assert.AreEqual(2, d.PieceNumber);
+        }
+
+        [Test]
+        public void Director_EveryPieceIsNew_AndEachTankHasItsOwn()
+        {
+            var a = new MusicDirector(1);
+            var b = new MusicDirector(2);
+            var seeds = new System.Collections.Generic.HashSet<uint>();
+            for (int k = 0; k < 6; k++)
+            {
+                Run(a, MusicDirector.MaxGap + 1f, new MusicCues(), 2f);
+                Run(b, MusicDirector.MaxGap + 1f, new MusicCues(), 2f);
+                Assert.IsTrue(a.Playing && b.Playing);
+                Assert.IsTrue(seeds.Add(a.PieceSeed), "a new piece each time");
+                Assert.AreNotEqual(a.PieceSeed, b.PieceSeed, "another tank plays other music");
+                a.PieceEnded();
+                b.PieceEnded();
+            }
+        }
+
+        [Test]
+        public void Director_MoodFollowsNightAndBuilding()
+        {
+            Assert.AreEqual(MusicMood.Day, MusicDirector.MoodFor(new MusicCues { Night = 0.2f }));
+            Assert.AreEqual(MusicMood.Night, MusicDirector.MoodFor(new MusicCues { Night = 0.9f }));
+            Assert.AreEqual(MusicMood.Building, MusicDirector.MoodFor(new MusicCues { Night = 0.9f, Building = true }));
+            Assert.AreEqual(MusicMood.Title, MusicDirector.MoodFor(new MusicCues { Title = true, Building = true }));
+
+            var d = new MusicDirector(7);
+            Run(d, MusicDirector.FirstWait + 1f, new MusicCues { Night = 1f });
+            Assert.AreEqual(MusicMood.Night, d.Mood);
+        }
+
+        [Test]
+        public void Director_BuildingShortensTheQuiet()
+        {
+            var d = new MusicDirector(3);
+            Run(d, MusicDirector.FirstWait + 1f, new MusicCues());
+            d.PieceEnded();
+            Assert.Greater(d.RestLeft, MusicDirector.BuildingGap);
+            Run(d, MusicDirector.BuildingGap + 1f, new MusicCues { Building = true });
+            Assert.IsTrue(d.Playing);
+            Assert.AreEqual(MusicMood.Building, d.Mood);
+        }
+
+        [Test]
+        public void Director_TitlePlaysAtOnceOnRepeat_ThenFadesWhenThePlayerStarts()
+        {
+            var d = new MusicDirector(5);
+            d.Update(0.1f, new MusicCues { Title = true });
+            Assert.IsTrue(d.Playing);
+            Assert.AreEqual(MusicMood.Title, d.Mood);
+            Assert.IsTrue(d.Loop);
+            Assert.AreEqual(MusicDirector.TitleSeed, d.PieceSeed, "the theme is the same in every game");
+            d.PieceEnded();
+            Assert.IsTrue(d.Playing, "the theme repeats");
+
+            d.Update(0.1f, new MusicCues());
+            Assert.AreEqual(0f, d.Level, "fades out when play starts");
+            Run(d, MusicDirector.FadeSeconds + 0.5f, new MusicCues(), 0.25f);
+            Assert.IsFalse(d.Playing);
+            Assert.AreEqual(MusicDirector.FirstWait, d.RestLeft, 1f, "a short wait, then the tank's music");
+        }
+
+        [Test]
+        public void Director_StepsAsideForTheBand_AndQuietensWhenPaused()
+        {
+            var d = new MusicDirector(9);
+            Run(d, MusicDirector.FirstWait + 1f, new MusicCues());
+            Assert.IsTrue(d.Playing);
+            d.Update(0.1f, new MusicCues { Paused = true });
+            Assert.AreEqual(MusicDirector.PausedLevel, d.Level);
+
+            d.Update(0.1f, new MusicCues { BandPlaying = true });
+            Assert.AreEqual(0f, d.Level, "fades out for the band");
+            Run(d, MusicDirector.MaxGap * 2f, new MusicCues { BandPlaying = true }, 2f);
+            Assert.IsFalse(d.Playing, "and waits while the band plays");
+        }
+
+        [Test]
+        public void Composer_IsRepeatable_StaysInKey_AndHasAShape()
+        {
+            foreach (MusicMood mood in Enum.GetValues(typeof(MusicMood)))
+                for (uint seed = 1; seed < 25; seed++)
+                {
+                    var s = ScoreComposer.Compose(mood, seed);
+                    var again = ScoreComposer.Compose(mood, seed);
+                    Assert.AreEqual(s.Notes.Count, again.Notes.Count);
+                    Assert.AreEqual(s.Title, again.Title);
+                    Assert.Greater(s.Notes.Count, 60, mood + " has a proper tune");
+                    Assert.Greater(s.Length, 40f, mood + " is a real piece, not a jingle");
+                    Assert.Less(s.Length, 200f, mood + " is not endless");
+                    Assert.IsFalse(string.IsNullOrEmpty(s.Title));
+                    int[] scale = s.Minor ? new[] { 0, 2, 3, 5, 7, 8, 10 } : new[] { 0, 2, 4, 5, 7, 9, 11 };
+                    foreach (var n in s.Notes)
+                    {
+                        Assert.That(n.Pitch, Is.InRange(28, 100), "a comfortable piano range");
+                        Assert.That(n.Velocity, Is.InRange(0.05f, 1f));
+                        Assert.GreaterOrEqual(n.Start, 0f);
+                        Assert.LessOrEqual(n.Start + 0.01f, s.Length);
+                        Assert.Greater(n.Length, 0f);
+                        int pc = ((n.Pitch - s.Key) % 12 + 12) % 12;
+                        Assert.Contains(pc, scale, "every note belongs to the key");
+                    }
+                }
+        }
+
+        [Test]
+        public void Composer_MoodsFeelDifferent()
+        {
+            float night = 0f, building = 0f, day = 0f;
+            for (uint seed = 1; seed < 20; seed++)
+            {
+                night += ScoreComposer.Compose(MusicMood.Night, seed).Bpm;
+                building += ScoreComposer.Compose(MusicMood.Building, seed).Bpm;
+                day += ScoreComposer.Compose(MusicMood.Day, seed).Bpm;
+            }
+            Assert.Less(night, day, "night is slower");
+            Assert.Greater(building, day, "building moves along");
+            Assert.AreNotEqual(ScoreComposer.Compose(MusicMood.Day, 1).Title + ScoreComposer.Compose(MusicMood.Day, 1).Key,
+                ScoreComposer.Compose(MusicMood.Day, 2).Title + ScoreComposer.Compose(MusicMood.Day, 2).Key);
+            Assert.AreEqual("Time for Frog", ScoreComposer.Compose(MusicMood.Title, MusicDirector.TitleSeed).Title);
+        }
+
+        [Test]
+        public void Renderer_MakesStereoSound_EvenedOut_WithoutClipping()
+        {
+            var s = ScoreComposer.Compose(MusicMood.Day, 11);
+            var pcm = ScoreRenderer.Render(s);
+            Assert.AreEqual((int)(s.Length * ScoreRenderer.SampleRate) * 2, pcm.Length);
+            int peak = 0;
+            double sum = 0;
+            for (int i = 0; i < pcm.Length; i++) { peak = Math.Max(peak, Math.Abs((int)pcm[i])); sum += (double)pcm[i] * pcm[i]; }
+            Assert.LessOrEqual(peak, (int)(32767 * ScoreRenderer.Peak) + 2, "evened out, never clipping");
+            Assert.Greater(peak, (int)(32767 * ScoreRenderer.Peak) - 50);
+            double rms = Math.Sqrt(sum / pcm.Length) / 32768.0;
+            Assert.Greater(rms, 0.03, "actually audible");
+            Assert.AreEqual(0, pcm[pcm.Length - 1], "fades to nothing so it never clicks");
+            CollectionAssert.AreEqual(pcm, ScoreRenderer.Render(s), "the same piece every time");
+
+            bool differs = false;
+            for (int i = 0; i < pcm.Length / 2 && !differs; i += 2) differs = pcm[i] != pcm[i + 1];
+            Assert.IsTrue(differs, "left and right are not the same (it sounds wide)");
+        }
+    }
+}

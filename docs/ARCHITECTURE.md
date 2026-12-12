@@ -439,6 +439,23 @@ format (see `docs/SAVE_FORMAT.md`).
   `ThroatOf(id)` tells the renderer how full a caller's throat is. Volume and Background are new
   settings (PlayerPrefs, not saves). Nothing here changes the save format.
 
+## Background music (music plan, part 1)
+
+* `Simulation/Looks/MusicDirector.cs` (engine-free, tested) decides when music plays and its
+  `MusicMood` (Title, Day, Night, Building) from `MusicCues` read each frame. A piece plays, then
+  2 to 6 minutes of quiet (at most 25 s while building); the title theme repeats; leaving the title
+  fades it and waits 10 s; a playing frog band fades the music out and holds the rest; paused play
+  is half as loud. Each piece's seed comes from the tank's map seed and the piece number.
+* `ScoreComposer` writes a `Score` (notes with start, length, pitch, velocity, instrument, pan) from
+  a mood and seed: key, tempo by mood, chord progressions, a left-hand pattern held as if pedalled,
+  and a two-bar motif answered and varied over A A B A sections. Every note is in the key.
+* `ScoreRenderer` plays a score into 32 kHz stereo 16-bit samples: a code-made piano (overtones
+  that fade, stiff-string stretch), a Freeverb-style room echo, then evened out to a set peak.
+* `Game/GameMusic` asks the director each frame, renders new pieces with `Task.Run`, and mixes
+  tracks itself in `OnAudioFilterRead` (fades, resampling to the output rate). It dips under audible
+  frog calls (`FrogAudio.AudibleCalls`). `GameSettings.Music` is the new Music slider (PlayerPrefs).
+  Nothing here changes the save format.
+
 ## Crash reports and playtest stats (Phase 5, part 5)
 
 * `Simulation/Core/Playtest.cs` (engine-free, tested): `PlaytestLog.Header` and `Row(loop)` make one

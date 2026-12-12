@@ -146,11 +146,13 @@ namespace FrogTerrarium.Game
             GameSettings.InvertY = GUILayout.Toggle(GameSettings.InvertY, " Invert up and down when turning");
         }
 
-        /// <summary>Volume, background sounds and menu sounds.</summary>
+        /// <summary>Volume, background sounds, music and menu sounds.</summary>
         private void SettingsSound()
         {
             GameSettings.Volume = SettingSlider("Volume", GameSettings.Volume, 0f, 1f, 0.05f);
             GameSettings.Ambience = SettingSlider("Background", GameSettings.Ambience, 0f, 1f, 0.05f);
+            GameSettings.Music = SettingSlider("Music", GameSettings.Music, 0f, 1f, 0.05f);
+            GUILayout.Label("Calm pieces made up for your tank, with quiet breaks between them. Set to 0 for no music.", _smallStyle);
             GameSettings.MenuSounds = GUILayout.Toggle(GameSettings.MenuSounds, " Menu sounds");
             GUILayout.Label("A soft tap when you press a button, a chime when money comes in, a bonk when something can't be done.", _smallStyle);
         }

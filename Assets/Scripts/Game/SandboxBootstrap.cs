@@ -25,6 +25,7 @@ namespace FrogTerrarium.Game
         public TankVisuals Visuals { get; private set; }
         public FirstPersonCamera FirstPerson { get; private set; }
         public NightLights Night { get; private set; }
+        public GameMusic Music { get; private set; }
 
         private void Awake()
         {
@@ -93,6 +94,15 @@ namespace FrogTerrarium.Game
             Diagnostics = gameObject.AddComponent<Diagnostics>();
             Diagnostics.runner = Runner;
             Hud.diagnostics = Diagnostics;
+
+            // Background music: calm pieces made up for this tank (see GameMusic).
+            var musicGo = new GameObject("Music");
+            musicGo.transform.SetParent(runnerGo.transform, false);
+            musicGo.AddComponent<AudioSource>();
+            Music = musicGo.AddComponent<GameMusic>();
+            Music.runner = Runner;
+            Music.hud = Hud;
+            Music.frogAudio = Audio;
         }
     }
 }

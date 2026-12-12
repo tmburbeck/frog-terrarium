@@ -46,6 +46,8 @@ namespace FrogTerrarium.Game
 
         /// <summary>How many calls have started since the game began (for tests).</summary>
         public int CallsStarted { get; private set; }
+        /// <summary>How many calls near enough to hear have started (the music dips a little under each).</summary>
+        public int AudibleCalls { get; private set; }
         /// <summary>How many sounds of each kind have played (for tests).</summary>
         public readonly int[] Played = new int[SoundSynth.KindCount];
 
@@ -395,6 +397,7 @@ namespace FrogTerrarium.Game
             heard.CallLength = SoundSynth.CallLength(sp);
             heard.CallRate = Mathf.Max(0.5f, sp.CallRate);
             CallsStarted++;
+            if (audible) AudibleCalls++;
             if (audible)
                 PlayClip(CallOf(sp), new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]), loud ? 1f : 0.65f,
                     1f / Mathf.Sqrt(Mathf.Clamp(a.Genes[i].Size, 0.6f, 1.6f)), loud ? 3f : 2f);
