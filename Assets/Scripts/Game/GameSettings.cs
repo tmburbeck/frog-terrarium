@@ -262,8 +262,8 @@ namespace FrogTerrarium.Game
         private const string Prefix = "FrogTerrarium.Settings.";
         private static KeyBindings _keys;
         private static bool _loaded;
-        private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience;
-        public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f;
+        private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience, _music = DefaultMusic;
+        public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f, DefaultMusic = 0.5f;
         private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true;
         private static int _tankNight, _menuStyle = (int)DefaultMenuStyle;
         /// <summary>The menu look a new player gets: the cosy paper and wood one Tim picked.</summary>
@@ -317,6 +317,8 @@ namespace FrogTerrarium.Game
         public static float Volume { get { Load(); return _volume; } set { _volume = Mathf.Clamp01(value); } }
         /// <summary>How loud the background (crickets, distant frogs) is compared with everything else, 0 to 1.</summary>
         public static float Ambience { get { Load(); return _ambience; } set { _ambience = Mathf.Clamp01(value); } }
+        /// <summary>How loud the background music is compared with everything else, 0 (off) to 1.</summary>
+        public static float Music { get { Load(); return _music; } set { _music = Mathf.Clamp01(value); } }
 
         /// <summary>The player chose to record playtest stats (a spreadsheet on this computer; nothing is sent). Off unless switched on.</summary>
         public static bool ShareStats { get { Load(); return _shareStats; } set => _shareStats = value; }
@@ -343,6 +345,7 @@ namespace FrogTerrarium.Game
             _menuMotion = PlayerPrefs.GetInt(Prefix + "MenuMotion", 1) != 0;
             _volume = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "Volume", DefaultVolume));
             _ambience = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "Ambience", DefaultAmbience));
+            _music = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "Music", DefaultMusic));
             _shareStats = PlayerPrefs.GetInt(Prefix + "ShareStats", 0) != 0;
         }
 
@@ -368,6 +371,7 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetInt(Prefix + "MenuMotion", _menuMotion ? 1 : 0);
             PlayerPrefs.SetFloat(Prefix + "Volume", _volume);
             PlayerPrefs.SetFloat(Prefix + "Ambience", _ambience);
+            PlayerPrefs.SetFloat(Prefix + "Music", _music);
             PlayerPrefs.SetInt(Prefix + "ShareStats", _shareStats ? 1 : 0);
             PlayerPrefs.Save();
         }
@@ -385,6 +389,7 @@ namespace FrogTerrarium.Game
             _menuStyle = (int)DefaultMenuStyle;
             _volume = DefaultVolume;
             _ambience = DefaultAmbience;
+            _music = DefaultMusic;
         }
 
         /// <summary>Forgets what was loaded, so the next use reads PlayerPrefs again (for tests).</summary>

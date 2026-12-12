@@ -615,6 +615,36 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Music_PlaysTheThemeOnTheTitle_ThenRestsWhenPlayStarts()
+        {
+            // Background music (music plan part 1): the title plays the theme at once, made on a
+            // background thread; starting play fades it out and the tank's own music waits a moment.
+            var boot = Boot(2, 0);
+            yield return null;
+            Assert.IsNotNull(boot.Music, "the game has music");
+            Assert.IsNotNull(boot.Music.GetComponent<AudioSource>());
+            Assert.IsNotNull(boot.Music.Director);
+            Assert.IsFalse(boot.Music.Director.Playing, "no music the moment a tank opens");
+
+            boot.Hud.OpenTitle(true);
+            float waited = 0f;
+            while (boot.Music.PiecesRendered == 0 && waited < 20f) { yield return null; waited += Time.unscaledDeltaTime; }
+            Assert.AreEqual(MusicMood.Title, boot.Music.Director.Mood);
+            Assert.AreEqual(1, boot.Music.PiecesRendered, "the theme was made");
+            Assert.AreEqual("Time for Frog", boot.Music.NowPlaying.Title);
+
+            boot.Hud.OpenTitle(false);
+            yield return new WaitForSecondsRealtime(MusicDirector.FadeSeconds + 0.5f);
+            Assert.IsFalse(boot.Music.Director.Playing, "fades out when play starts");
+            Assert.Greater(boot.Music.Director.RestLeft, 0f);
+
+            float before = GameSettings.Music;
+            GameSettings.Music = 2f;
+            Assert.AreEqual(1f, GameSettings.Music, "the Music slider stops at full");
+            GameSettings.Music = before;
+        }
+
+        [UnityTest]
         public IEnumerator Sandbox_StartsAndTicks()
         {
             var boot = Boot();
