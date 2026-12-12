@@ -1,9 +1,10 @@
+using System.Linq;
 using FrogTerrarium.Simulation;
 using NUnit.Framework;
 
 namespace FrogTerrarium.Tests
 {
-    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden, part 4 old churches, part 5 famous landmarks.</summary>
+    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden, part 4 old churches, part 5 famous landmarks, part 6 the Nordic lands.</summary>
     public class LandmarkTests
     {
         private static readonly PartKind[] Ancient = { PartKind.Pyramid, PartKind.Obelisk, PartKind.FrogSphinx, PartKind.SteppedTemple, PartKind.BallCourt };
@@ -11,6 +12,7 @@ namespace FrogTerrarium.Tests
         private static readonly PartKind[] Chinese = { PartKind.Pavilion, PartKind.MoonGate, PartKind.ZigzagBridge, PartKind.GreatWall, PartKind.Watchtower };
         private static readonly PartKind[] Churches = { PartKind.GothicChapel, PartKind.OnionChurch, PartKind.BellTower, PartKind.Cloister };
         private static readonly PartKind[] Famous = { PartKind.LeaningTower, PartKind.LatticeTower, PartKind.ClockTower, PartKind.StandingStones, PartKind.ArenaRuin };
+        private static readonly PartKind[] Nordic = { PartKind.StaveChurch, PartKind.Longhouse, PartKind.Longship, PartKind.RuneStone, PartKind.FishingCabin };
 
         private static World Flat(ulong seed = 5)
         {
@@ -37,7 +39,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Ancient, Japanese), Chinese), Churches), Famous))
+            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic }.SelectMany(k => k))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -293,6 +295,32 @@ namespace FrogTerrarium.Tests
                 Run(loop, 0.1f);
             }
             Assert.AreEqual(1, w.PlayRides[(int)PartKind.ArenaRuin], "it ran its laps and came out");
+        }
+
+        [Test]
+        public void NordicLands_NeedTheirResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in Nordic)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("World tour: Nordic lands", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.NordicLands;
+            foreach (var kind in Nordic) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void Longship_FloatsOnAPond_AndSitsOnDryLand()
+        {
+            var w = Flat();
+            var ship = Place(w, PartKind.Longship, 0f, 0f);
+            float ground = w.Terrain.HeightAt(0f, 0f);
+            Assert.AreEqual(ground, w.Parts.BaseHeight(ship, w.Terrain), 1e-4f, "beached on dry land");
+            // Raise the water over the ground: the ship stays at the water line instead of sinking to the bottom.
+            w.Terrain.WaterLevel = ground + 0.3f;
+            Assert.AreEqual(w.Terrain.WaterLevel - MadeShapes.LongshipDraught, w.Parts.BaseHeight(ship, w.Terrain), 1e-4f, "afloat, keel just under the water");
         }
 
         [Test]

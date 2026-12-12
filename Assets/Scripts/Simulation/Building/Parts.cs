@@ -111,6 +111,12 @@ namespace FrogTerrarium.Simulation
         ClockTower = 80,
         StandingStones = 81,
         ArenaRuin = 82,
+        // Themed landmarks part 6, world tour: the Nordic lands.
+        StaveChurch = 83,
+        Longhouse = 84,
+        Longship = 85,
+        RuneStone = 86,
+        FishingCabin = 87,
     }
 
     /// <summary>
@@ -414,6 +420,16 @@ namespace FrogTerrarium.Simulation
                 SizeX = 2f, SizeY = 0.8f, SizeZ = 2f, R = 176, G = 172, B = 160, Shade = 0.2f, Perch = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.ArenaRuin, Cost = 170f, Name = "Arena ruin", Description = "Landmark. A ruined oval arena with tiers of arches, crumbled at the front (inspired by the famous one in Rome). Frogs walk in through an arch and run laps of the sandy floor.",
                 SizeX = 2.2f, SizeY = 1f, SizeZ = 1.8f, R = 222, G = 206, B = 172, Shade = 0.3f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.StaveChurch, Cost = 160f, Name = "Stave church", Description = "Landmark. A dark wooden church with tiers of steep shingle roofs, carved dragon heads and a cross on its little tower (inspired by the stave churches of Norway). Shy frogs shelter in its gallery.",
+                SizeX = 1f, SizeY = 1.9f, SizeZ = 1.2f, R = 92, G = 60, B = 40, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Longhouse, Cost = 110f, Name = "Viking longhouse", Description = "Landmark. A long plank hall under a thick grassy turf roof, with carved boards crossed at each end. Frogs climb onto the turf and sit along the ridge; shy ones shelter inside.",
+                SizeX = 0.9f, SizeY = 0.85f, SizeZ = 1.8f, R = 120, G = 84, B = 56, Shade = 0.9f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Longship, Cost = 120f, Name = "Longship", Description = "Landmark. A Viking longship with a dragon-head prow, a row of painted shields and a striped sail. Put it on a pond and it floats; frogs climb aboard and sit on the deck.",
+                SizeX = 0.95f, SizeY = 0.95f, SizeZ = 1.8f, R = 150, G = 108, B = 70, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.RuneStone, Cost = 30f, Name = "Rune stone", Description = "Landmark. A tall granite slab with a red serpent band of runes carved round its edge and a cross in the middle, like the old stones of Sweden and Denmark.",
+                SizeX = 0.4f, SizeY = 0.7f, SizeZ = 0.14f, R = 168, G = 160, B = 150, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FishingCabin, Cost = 90f, Name = "Red fishing cabin", Description = "Landmark. A red cabin with white trim on stilts at the water's edge (inspired by the fishermen's cabins of the Norwegian coast), with a deck and a rack of drying fish. Frogs sit at the edge of the deck as if fishing; its windows glow at night.",
+                SizeX = 1f, SizeY = 0.9f, SizeZ = 1f, R = 168, G = 40, B = 32, Shade = 0.8f, Cover = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

@@ -27,6 +27,7 @@ namespace FrogTerrarium.Simulation
         ChineseGarden = 18,
         OldChurches = 19,
         FamousLandmarks = 20,
+        NordicLands = 21,
     }
 
     public sealed class ResearchInfo
@@ -254,6 +255,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A Gothic stone chapel with a rose window, an onion-dome Orthodox church, a bell tower frogs climb and cloister arches to draw round a garden." },
             new ResearchInfo { Id = Research.FamousLandmarks, Name = "Famous landmarks", Points = 5, Money = 400f,
                 Description = "Famous landmarks in miniature: a leaning tower, an iron lattice tower, a clock tower that tells the real time, standing stones and an arena ruin." },
+            new ResearchInfo { Id = Research.NordicLands, Name = "World tour: Nordic lands", Points = 4, Money = 300f,
+                Description = "A stave church, a Viking longhouse with a turf roof, a longship that floats on a pond, a rune stone and a red fishing cabin on stilts." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -366,6 +369,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.StandingStones:
                 case PartKind.ArenaRuin:
                     return Has(Research.FamousLandmarks);
+                case PartKind.StaveChurch:
+                case PartKind.Longhouse:
+                case PartKind.Longship:
+                case PartKind.RuneStone:
+                case PartKind.FishingCabin:
+                    return Has(Research.NordicLands);
                 default: return true;
             }
         }
@@ -475,6 +484,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.StandingStones:
                 case PartKind.ArenaRuin:
                     return InfoOf(Research.FamousLandmarks).Name;
+                case PartKind.StaveChurch:
+                case PartKind.Longhouse:
+                case PartKind.Longship:
+                case PartKind.RuneStone:
+                case PartKind.FishingCabin:
+                    return InfoOf(Research.NordicLands).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }
