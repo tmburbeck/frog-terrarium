@@ -15,6 +15,7 @@ namespace FrogTerrarium.Tests
         private static readonly PartKind[] Nordic = { PartKind.StaveChurch, PartKind.Longhouse, PartKind.Longship, PartKind.RuneStone, PartKind.FishingCabin };
         private static readonly PartKind[] MiddleEast = { PartKind.DomedPalace, PartKind.Minaret, PartKind.CourtyardFountain, PartKind.SoukStall, PartKind.DesertTent, PartKind.Windcatcher };
         private static readonly PartKind[] LatinAmerica = { PartKind.MissionChurch, PartKind.Hacienda, PartKind.PapelPicado, PartKind.AndeanTerraces };
+        private static readonly PartKind[] Africa = { PartKind.StoneEnclosure, PartKind.ThatchedHut, PartKind.PaintedWall, PartKind.BaobabTreeHouse };
 
         private static World Flat(ulong seed = 5)
         {
@@ -41,7 +42,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica }.SelectMany(k => k))
+            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa }.SelectMany(k => k))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -400,6 +401,39 @@ namespace FrogTerrarium.Tests
                 Assert.Less(top, i.SizeY);
                 lastTop = top; lastFront = front;
             }
+        }
+
+        [Test]
+        public void Africa_NeedsItsResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in Africa)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("World tour: Africa", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.Africa;
+            foreach (var kind in Africa) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void PaintedWall_IsDrawnInRuns_AndMarksTerritory()
+        {
+            Assert.IsTrue(Runs.Takes(PartKind.PaintedWall), "drawn in runs");
+            Assert.IsTrue(PartStore.IsBoundary(PartKind.PaintedWall), "frogs see it as the edge of a territory");
+            Assert.IsTrue(Parts.Info(PartKind.ThatchedHut).Cover, "shy frogs shelter in the hut");
+        }
+
+        [Test]
+        public void Frogs_ClimbUpToTheBaobabDeck()
+        {
+            var info = Playground.InfoOf(PartKind.BaobabTreeHouse);
+            Assert.IsNotNull(info);
+            float top = 0f;
+            foreach (var p in info.Route) top = System.Math.Max(top, p.Y);
+            Assert.Greater(top, MadeShapes.BaobabDeck, "right up to the deck");
+            Assert.Less(MadeShapes.BaobabDeck, Parts.Info(PartKind.BaobabTreeHouse).SizeY);
         }
 
         [Test]

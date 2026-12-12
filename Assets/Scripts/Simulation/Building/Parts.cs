@@ -129,6 +129,11 @@ namespace FrogTerrarium.Simulation
         Hacienda = 95,
         PapelPicado = 96,
         AndeanTerraces = 97,
+        // Themed landmarks part 9, world tour: Africa.
+        StoneEnclosure = 98,
+        ThatchedHut = 99,
+        PaintedWall = 100,
+        BaobabTreeHouse = 101,
     }
 
     /// <summary>
@@ -462,6 +467,14 @@ namespace FrogTerrarium.Simulation
                 SizeX = 2f, SizeY = 0.9f, SizeZ = 0.06f, R = 90, G = 70, B = 50, LightRange = 1.4f, LightY = 0.7f, Sockets = FenceEnds2 },
             new PartInfo { Kind = PartKind.AndeanTerraces, Cost = 120f, Name = "Andean terraces", Description = "Landmark. Curving dry-stone farm terraces stepping up a hillside, with crop rows on each level, a stone stair up the middle and a llama at the top (inspired by the terraces of the Andes). Frogs climb the stair to the top.",
                 SizeX = 1.6f, SizeY = 0.95f, SizeZ = 1.4f, R = 150, G = 140, B = 124, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.StoneEnclosure, Cost = 160f, Name = "Stone enclosure", Description = "Landmark. A great curving wall of dry-laid granite with a chevron band, round a tall conical stone tower (inspired by the Great Enclosure of Great Zimbabwe). Frogs walk in and sit on the stone platform in the middle.",
+                SizeX = 2f, SizeY = 0.9f, SizeZ = 1.6f, R = 184, G = 168, B = 148, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.ThatchedHut, Cost = 60f, Name = "Round thatched hut", Description = "Landmark. A round mud-walled hut with a painted band and a tall cone of golden thatch (inspired by the rondavels of southern Africa). Shy frogs shelter inside.",
+                SizeX = 0.75f, SizeY = 0.8f, SizeZ = 0.75f, R = 186, G = 112, B = 76, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.PaintedWall, Cost = 25f, Name = "Painted wall", Description = "Landmark. A wall painted with bold geometric shapes outlined in black (inspired by the house painting of Ndebele women in South Africa). Drag to draw it in a run, like garden walls.",
+                SizeX = 1f, SizeY = 0.6f, SizeZ = 0.12f, R = 244, G = 240, B = 232, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.BaobabTreeHouse, Cost = 140f, Name = "Baobab tree house", Description = "Landmark. A huge bottle-shaped baobab tree with a little thatched hut on a deck among its stubby branches and a rope ladder down the front. Frogs climb up and sit on the deck.",
+                SizeX = 1.2f, SizeY = 1.6f, SizeZ = 1.2f, R = 158, G = 134, B = 118, Shade = 0.8f, Perch = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };
