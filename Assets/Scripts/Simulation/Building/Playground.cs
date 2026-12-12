@@ -632,6 +632,51 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks part 10, world tour: South and Southeast Asia.
+            new PlayInfo
+            {
+                Kind = PartKind.ChhatriPalace, Capacity = 3, Relief = 0.35f, Doing = "Up on the palace roof terrace",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.65f, 0f),
+                    new RidePoint(0f, MadeShapes.PalaceTerrace + 0.01f, -0.42f, 0.3f),         // up the front stair
+                    new RidePoint(0.3f, MadeShapes.PalaceTerrace + 0.01f, -0.05f, 0.5f, 10f),  // a sit by a chhatri
+                    new RidePoint(0f, MadeShapes.PalaceTerrace + 0.01f, -0.42f, 0.5f),
+                    new RidePoint(0f, 0f, -0.72f, 0.4f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.Stepwell, Capacity = 3, Relief = 0.3f, Doing = "Hopping down the stepwell steps",
+                Route = StepwellRoute(),
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.StiltHouse, Capacity = 2, Relief = 0.3f, Doing = "Sitting on the stilt house veranda",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.5f, 0f),
+                    new RidePoint(0f, 0.02f, -0.49f, 0.5f),                                     // onto the ladder
+                    new RidePoint(0f, MadeShapes.StiltFloor + 0.01f, -0.4f, 0.25f),
+                    new RidePoint(0.15f, MadeShapes.StiltFloor + 0.01f, -0.35f, 0.5f, 10f),
+                    new RidePoint(0f, MadeShapes.StiltFloor + 0.01f, -0.42f, 0.5f),
+                    new RidePoint(0f, 0.02f, -0.49f, 0.4f),
+                    new RidePoint(0f, 0f, -0.6f, 0.6f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.TempleTower, Capacity = 3, Relief = 0.35f, Doing = "Climbing the temple stair",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.7f, 0f),
+                    new RidePoint(0f, MadeShapes.TempleTerraces * MadeShapes.TempleTerraceRise + 0.01f, -0.38f, 0.25f),
+                    new RidePoint(0.2f, MadeShapes.TempleTerraces * MadeShapes.TempleTerraceRise + 0.01f, -0.3f, 0.5f, 10f),
+                    new RidePoint(0f, MadeShapes.TempleTerraces * MadeShapes.TempleTerraceRise + 0.01f, -0.38f, 0.5f),
+                    new RidePoint(0f, 0f, -0.75f, 0.4f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),
@@ -772,6 +817,33 @@ namespace FrogTerrarium.Simulation
             }
             route.AddRange(down);
             route.Add(new RidePoint(0.05f, 0f, -0.5f * i.SizeZ - 0.1f, 0.6f));
+            return route.ToArray();
+        }
+
+        /// <summary>Up onto the stepwell's rim, down the steps to the water for a drink, then back up and out.</summary>
+        private static RidePoint[] StepwellRoute()
+        {
+            var i = Parts.Info(PartKind.Stepwell);
+            float half = i.SizeZ * 0.5f - 0.1f;
+            var route = new List<RidePoint>
+            {
+                new RidePoint(0f, 0f, -0.5f * i.SizeZ, 0f),
+                new RidePoint(0f, MadeShapes.StepwellRim + 0.01f, -half - 0.04f, 0.4f),      // a hop up onto the rim
+            };
+            var up = new List<RidePoint>();
+            float lastInset = 0f;
+            for (int k = 0; k < MadeShapes.StepwellFlights; k++)
+            {
+                MadeShapes.StepwellStep(i.SizeZ, k, out float top, out float inset);
+                var step = new RidePoint(0f, top + 0.01f, -(half - inset) - 0.03f, 0.4f);
+                route.Add(step);
+                up.Insert(0, new RidePoint(0.04f, step.Y, step.Z, 0.45f));
+                lastInset = inset;
+            }
+            route.Add(new RidePoint(0f, MadeShapes.StepwellWater + 0.01f, -(half - lastInset) + 0.06f, 0.4f, 8f)); // a drink at the water
+            route.AddRange(up);
+            route.Add(new RidePoint(0.04f, MadeShapes.StepwellRim + 0.01f, -half - 0.04f, 0.45f));
+            route.Add(new RidePoint(0.04f, 0f, -0.5f * i.SizeZ - 0.1f, 0.6f));
             return route.ToArray();
         }
 

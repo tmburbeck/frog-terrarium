@@ -31,6 +31,7 @@ namespace FrogTerrarium.Simulation
         MiddleEast = 22,
         LatinAmerica = 23,
         Africa = 24,
+        SouthAsia = 25,
     }
 
     public sealed class ResearchInfo
@@ -266,6 +267,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A mission church with a bell gable, a hacienda with a tiled fountain, strings of papel picado lights and stone terraces from the Andes." },
             new ResearchInfo { Id = Research.Africa, Name = "World tour: Africa", Points = 4, Money = 300f,
                 Description = "A great stone enclosure with a conical tower, a round thatched hut, a boldly painted wall and a tree house in a baobab." },
+            new ResearchInfo { Id = Research.SouthAsia, Name = "World tour: South & Southeast Asia", Points = 4, Money = 300f,
+                Description = "A sandstone palace with chhatris, a stepwell frogs drink from, a Thai house on stilts and a temple tower inspired by Angkor." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -401,6 +404,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.PaintedWall:
                 case PartKind.BaobabTreeHouse:
                     return Has(Research.Africa);
+                case PartKind.ChhatriPalace:
+                case PartKind.Stepwell:
+                case PartKind.StiltHouse:
+                case PartKind.TempleTower:
+                    return Has(Research.SouthAsia);
                 default: return true;
             }
         }
@@ -533,6 +541,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.PaintedWall:
                 case PartKind.BaobabTreeHouse:
                     return InfoOf(Research.Africa).Name;
+                case PartKind.ChhatriPalace:
+                case PartKind.Stepwell:
+                case PartKind.StiltHouse:
+                case PartKind.TempleTower:
+                    return InfoOf(Research.SouthAsia).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

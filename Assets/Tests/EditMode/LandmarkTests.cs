@@ -16,6 +16,7 @@ namespace FrogTerrarium.Tests
         private static readonly PartKind[] MiddleEast = { PartKind.DomedPalace, PartKind.Minaret, PartKind.CourtyardFountain, PartKind.SoukStall, PartKind.DesertTent, PartKind.Windcatcher };
         private static readonly PartKind[] LatinAmerica = { PartKind.MissionChurch, PartKind.Hacienda, PartKind.PapelPicado, PartKind.AndeanTerraces };
         private static readonly PartKind[] Africa = { PartKind.StoneEnclosure, PartKind.ThatchedHut, PartKind.PaintedWall, PartKind.BaobabTreeHouse };
+        private static readonly PartKind[] SouthAsia = { PartKind.ChhatriPalace, PartKind.Stepwell, PartKind.StiltHouse, PartKind.TempleTower };
 
         private static World Flat(ulong seed = 5)
         {
@@ -42,7 +43,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa }.SelectMany(k => k))
+            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa, SouthAsia }.SelectMany(k => k))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -434,6 +435,38 @@ namespace FrogTerrarium.Tests
             foreach (var p in info.Route) top = System.Math.Max(top, p.Y);
             Assert.Greater(top, MadeShapes.BaobabDeck, "right up to the deck");
             Assert.Less(MadeShapes.BaobabDeck, Parts.Info(PartKind.BaobabTreeHouse).SizeY);
+        }
+
+        [Test]
+        public void SouthAsia_NeedsItsResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in SouthAsia)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("World tour: South & Southeast Asia", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.SouthAsia;
+            foreach (var kind in SouthAsia) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void Frogs_HopDownTheStepwellToTheWater()
+        {
+            var info = Playground.InfoOf(PartKind.Stepwell);
+            float lowest = 1f; int lowestAt = 0;
+            for (int k = 1; k < info.Route.Length - 1; k++)
+                if (info.Route[k].Y < lowest) { lowest = info.Route[k].Y; lowestAt = k; }
+            Assert.AreEqual(MadeShapes.StepwellWater + 0.01f, lowest, 1e-4f, "down to the water");
+            Assert.Greater(info.Route[lowestAt].Wait, 0f, "and a drink there");
+            for (int k = 0; k < MadeShapes.StepwellFlights; k++)
+            {
+                MadeShapes.StepwellStep(Parts.Info(PartKind.Stepwell).SizeZ, k, out float top, out _);
+                Assert.Less(top, MadeShapes.StepwellRim, "each step is below the rim");
+            }
+            Assert.IsTrue(Parts.Info(PartKind.Stepwell).Drink);
+            Assert.IsTrue(Parts.Info(PartKind.StiltHouse).Cover);
         }
 
         [Test]
