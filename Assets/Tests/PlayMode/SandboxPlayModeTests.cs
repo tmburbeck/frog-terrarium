@@ -451,6 +451,13 @@ namespace FrogTerrarium.Tests
             Assert.IsNotNull(boot.Hud.Journal);
             boot.Hud.OpenSnapMode(false);
             Assert.IsFalse(boot.Hud.SnapMode);
+
+            // The title screen draws over the tank, keeps clicks off the tank, and closes.
+            boot.Hud.OpenTitle(true);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(boot.Hud.IsPointerOverUi(Vector3.zero));
+            boot.Hud.OpenTitle(false);
+            yield return null;
             yield return null;
             LogAssert.NoUnexpectedReceived();
         }

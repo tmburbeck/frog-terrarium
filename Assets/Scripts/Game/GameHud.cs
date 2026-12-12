@@ -34,7 +34,7 @@ namespace FrogTerrarium.Game
         /// <summary>True if the mouse is over a menu, so clicks there do not sculpt the terrain.</summary>
         public bool IsPointerOverUi(Vector3 mousePosition)
         {
-            if (SnapMode) return true; // clicks take photos, not build
+            if (SnapMode || ShowTitle) return true; // clicks take photos (or press title buttons), not build
 
             var p = new Vector2(mousePosition.x / _scale, (Screen.height - mousePosition.y) / _scale);
             foreach (var r in _panelsLastFrame) if (r.Contains(p)) return true;
@@ -75,6 +75,14 @@ namespace FrogTerrarium.Game
                 DrawSnapMode(world, w, h);
                 DrawToasts(w);
                 GUI.matrix = Matrix4x4.identity;
+                return;
+            }
+            if (ShowTitle)
+            {
+                DrawTitle(world, w, h);
+                DrawTooltip(w, h);
+                GUI.matrix = Matrix4x4.identity;
+                if (mouseDown && ev.type == EventType.Used) UiAudio.Play(UiSound.Click);
                 return;
             }
             // Which panels are open at the top right, so the alerts can keep out of their way.
@@ -622,6 +630,7 @@ namespace FrogTerrarium.Game
             if (GUIUtility.keyboardControl != 0) { GUIUtility.keyboardControl = 0; e.Use(); return; } // first Esc leaves a text box
             bool used = true;
             if (SnapMode) OpenSnapMode(false);
+            else if (ShowTitle) OpenTitle(false);
             else if (ShowGameMenu) ShowGameMenu = false;
             else if (ShowSettings) OpenSettings(false);
             else if (ShowFiles) OpenFiles(false);

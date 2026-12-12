@@ -621,6 +621,30 @@ def journal(p, x0, y0, bg):
     y = section("Moments", [("Snack time", 2, 3), ("Mid-leap", 0, None), ("Fast asleep", 3, 4), ("Two's company", 2, 5)], y)
 
 
+def title_screen(p, W, H):
+    sw, sh = 640, 230
+    sx, sy = (W - sw) / 2, max(30, H * 0.16)
+    p.nine("pill", sx, sy, sw, sh, tint=col((0.98, 0.95, 0.86), 1))
+    p.c.alpha_composite(p.pics[("portrait", "0")]["img"].resize((116, 116), Image.LANCZOS), (int(sx + 26), int(sy - 58)))
+    p.c.alpha_composite(p.pics[("portrait", "1")]["img"].resize((92, 92), Image.LANCZOS), (int(sx + sw - 112), int(sy + sh - 100)))
+    big = ImageFont.truetype(os.path.join(FONTS, "Fredoka-SemiBold.ttf"), 76)
+    p.text(sx + 3, sy + 38 + 4, "Time for Frog", big, (110, 191, 74, 255), centre_w=sw, h=100)
+    p.text(sx, sy + 38, "Time for Frog", big, INK, centre_w=sw, h=100)
+    tag = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 18)
+    p.text(sx, sy + 140, "Build a tank. Raise frogs. Watch what happens.", tag, (59, 40, 20, 190), centre_w=sw, h=30)
+    bw = 300
+    bx, by = (W - bw) / 2, sy + sh + 44
+    p.nine("panel", bx - 16, by - 14, bw + 32, 5 * 52 + 20)
+    f = ImageFont.truetype(os.path.join(FONTS, "Nunito-ExtraBold.ttf"), 18)
+    for k, (ic, lab) in enumerate([("Load", "Continue"), ("NewGame", "New game"), ("Frog", "Play this tank"), ("Settings", "Settings"), ("Remove", "Quit")]):
+        y = by + k * 52
+        p.nine("buttonHover" if k == 0 else "button", bx, y, bw, 44)
+        tw = f.getlength(lab) + 34
+        x = bx + (bw - tw) / 2
+        p.icon(ic, x, y + 10, 24)
+        p.text(x + 34, y, lab, f, col(p.pal["text"]), h=42)
+
+
 def main():
     dump, bg_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(out, exist_ok=True)
@@ -661,6 +685,10 @@ def main():
     p = Painter(canvas, pics, pals["1"], "1")
     journal(p, 510, 140, bg)
     canvas.convert("RGB").save(os.path.join(out, "photo-journal.png"))
+    canvas = bg.copy()
+    p = Painter(canvas, pics, pals["1"], "1")
+    title_screen(p, 1920, 1080)
+    canvas.convert("RGB").save(os.path.join(out, "title-screen.png"))
     # Portrait sheet.
     names = [n for (k, n) in pics if k == "portrait"]
     sheet = Image.new("RGBA", (7 * 136 + 8, ((len(names) + 6) // 7) * 136 + 8), (245, 236, 214, 255))

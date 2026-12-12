@@ -761,3 +761,8 @@ mutations and lights) and lists its journal pages (species, mutation, moment). `
 best shot per page and three wanted shots (fixed order, no randomness; $40 each in money mode) in
 `album/journal.txt` beside the photos: per computer, like the photos, so no save version. Album
 thumbnails are shrunk on the processor (no render textures).
+
+Title screen (`GameHud.Title.cs`): shown once per run when the game starts (not in batch-mode test
+runs), drawn over the live tank while the camera slowly circles it: the "Time for Frog" sign with two
+frog portraits, then Continue (the quick save, if there is one), New game, Play this tank, Settings and
+Quit. Esc or Play this tank closes it. Nothing is saved.
