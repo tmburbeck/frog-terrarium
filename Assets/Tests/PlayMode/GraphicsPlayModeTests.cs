@@ -296,6 +296,45 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator SideWalls_StandOutsideTheSideGlass_AndFadeFromThatSide()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var room = boot.Visuals.Room;
+            Assert.IsNull(room.SideWall(false));
+            Assert.IsNull(room.SideWall(true));
+            world.Economy.Money += 1000; // a new game here may be in money mode
+            Assert.IsTrue(TankLooks.SetSideWalls(world, TankLooks.SideWallBoth, out string why), why);
+            yield return null;
+            var left = room.SideWall(false);
+            var right = room.SideWall(true);
+            Assert.IsNotNull(left);
+            Assert.IsNotNull(right);
+            float glass = world.HalfSizeX + TankVisuals.GlassGap;
+            Assert.LessOrEqual(left.bounds.max.x, -glass, "the left panel stays outside the tank");
+            Assert.GreaterOrEqual(right.bounds.min.x, glass, "the right panel stays outside the tank");
+            Assert.AreEqual((world.HalfSizeZ + TankVisuals.GlassGap) * 2f, right.bounds.size.z, 0.1f, "as deep as the tank");
+
+            var orbit = Camera.main.GetComponent<OrbitCamera>();
+            orbit.yaw = 0f;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1f, room.SideWallFade(true), 1e-3f, "seen from the front");
+            orbit.yaw = -90f;
+            yield return null;
+            yield return null;
+            float fromOneSide = room.SideWallFade(true), fromOtherSide = room.SideWallFade(false);
+            Assert.IsTrue(fromOneSide < 0.01f || fromOtherSide < 0.01f, "looking in through a side glass, that side's panel is gone");
+            Assert.IsTrue(fromOneSide > 0.99f || fromOtherSide > 0.99f, "and the far one stays");
+
+            world.BackWallHidden = true;
+            yield return null;
+            Assert.IsNull(room.SideWall(true), "No back wall takes the side walls away too");
+        }
+
+        [UnityTest]
         public IEnumerator ClimbingWallPieces_HangOnTheBackWall_WithTheirMadeShapes()
         {
             var boot = Boot();

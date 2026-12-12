@@ -147,6 +147,12 @@ namespace FrogTerrarium.Simulation
         /// across all its sections. Grows with the tank. Saved from version 36.
         /// </summary>
         public WallSculpt WallSculpt { get; private set; }
+        /// <summary>
+        /// Which side glasses have a wall panel behind them too (see <see cref="TankLooks.SideWallLeft"/>
+        /// and <see cref="TankLooks.SideWallRight"/>; 0 for none). Each side wall matches the back wall
+        /// section next to it. The front glass is always left clear. Saved from version 37.
+        /// </summary>
+        public byte SideWalls { get; set; }
 
         /// <summary>Puts loaded wall shaping in, lined up by the middle of the wall.</summary>
         public void LoadWallSculpt(WallSculpt loaded)

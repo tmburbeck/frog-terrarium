@@ -419,6 +419,29 @@ namespace FrogTerrarium.Game
             world.Room = (byte)GUILayout.SelectionGrid(room, RoomLooks.RoomNames, 5);
         }
 
+        /// <summary>Wall panels behind the side glasses too (none, left, right or both). The front glass always stays clear.</summary>
+        private void DrawSideWalls(World world)
+        {
+            var eco = world.Economy;
+            bool owned = TankLooks.SideWallsOwned(world);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(owned ? "Side walls" : "Side walls " + Economy.Format(TankLooks.SideWallsCost), _smallStyle, GUILayout.Width(110f));
+            for (int n = 0; n <= TankLooks.SideWallBoth; n++)
+            {
+                bool on = world.SideWalls == n;
+                GUI.enabled = on || n == 0 || owned || eco.CanAfford(TankLooks.SideWallsCost);
+                if (GUILayout.Toggle(on, TankLooks.SideWallNames[n], GUI.skin.button, GUILayout.Width(58f)) && !on)
+                {
+                    tools.LastAction = TankLooks.SetSideWalls(world, n, out string why)
+                        ? (n == 0 ? "The side glasses are clear again." : "The back wall now wraps round " + (n == 3 ? "both sides" : "the " + TankLooks.SideWallNames[n].ToLowerInvariant() + " side")
+                            + ". It fades away when you look in from that side.")
+                        : why;
+                }
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+        }
+
         private static readonly string[] WallBrushNames = { "Push out", "Carve", "Smooth", "Erase" };
 
         /// <summary>The wall brush: shape the back wall by hand (push out, carve, smooth, erase), and clear it all.</summary>
@@ -496,6 +519,7 @@ namespace FrogTerrarium.Game
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
+            DrawSideWalls(world);
             if (sections < 2) return;
             GUILayout.BeginHorizontal();
             GUILayout.Label("Changing", _smallStyle, GUILayout.Width(110f));
