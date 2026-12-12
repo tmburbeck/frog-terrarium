@@ -60,6 +60,45 @@ namespace FrogTerrarium.Simulation
             NatureShapes.Tube(b, c, r, segs, 0, 0f, 0f, capBottom, false, surface, tint, 0f, surface, paint, w);
         }
 
+        /// <summary>
+        /// A curved Asian-style roof with <paramref name="sides"/> sides: nearly flat at the eaves,
+        /// steep near the top, with the corners turned up. <paramref name="radius"/> is the eave corner's
+        /// distance from the middle; it rises <paramref name="rise"/> to a top <paramref name="topFraction"/> as wide.
+        /// Drawn on both sides (frogs look up at it from underneath).
+        /// </summary>
+        private static void SweptRoof(ShapeBuilder b, V3 at, int sides, float radius, float rise, float topFraction, float lift, double turn,
+            Surface surface, V3 tint, float paint, float w = 0f)
+        {
+            const int cols = 10, rows = 6;
+            const float thick = 0.018f;
+            for (int under = 0; under < 2; under++)
+                for (int k = 0; k < sides; k++)
+                {
+                    double a0 = turn + 2 * Math.PI * k / sides, a1 = turn + 2 * Math.PI * (k + 1) / sides;
+                    var c0 = new V3((float)Math.Sin(a0), 0f, (float)Math.Cos(a0));
+                    var c1 = new V3((float)Math.Sin(a1), 0f, (float)Math.Cos(a1));
+                    var face = (c0 + c1).Normalised;
+                    b.BeginPiece();
+                    int first = b.Count;
+                    for (int i = 0; i < rows; i++)
+                    {
+                        float t = i / (float)(rows - 1);
+                        float r = radius * (1f - t * (1f - topFraction));
+                        for (int j = 0; j < cols; j++)
+                        {
+                            float s = j / (float)(cols - 1);
+                            float e = Math.Abs(s * 2f - 1f);
+                            var edge = c0 * (1f - s) + c1 * s;
+                            float y = rise * t * t + lift * e * e * e * e * (1f - t) * (1f - t) - under * thick;
+                            var p = at + edge * r + new V3(0f, y, 0f);
+                            var outward = under == 0 ? face * 0.35f + new V3(0f, 1f, 0f) : new V3(0f, -1f, 0f);
+                            b.Add(p, outward, under == 0 ? tint : tint * 0.7f, surface, s * r * 2f, t * rise, w, paint);
+                        }
+                    }
+                    b.Grid(first, rows, cols);
+                }
+        }
+
         /// <summary>A dark opening on a wall facing <paramref name="facing"/> (a door or window), with a round or pointed top.</summary>
         private static void Opening(ShapeBuilder b, V3 bottomCentre, V3 facing, float width, float height, int top)
         {
@@ -109,7 +148,7 @@ namespace FrogTerrarium.Simulation
         // ---- Landmarks ----
 
         /// <summary>True for the themed landmark pieces.</summary>
-        public static bool IsLandmark(PartKind kind) => kind >= PartKind.Pyramid && kind <= PartKind.BallCourt;
+        public static bool IsLandmark(PartKind kind) => kind >= PartKind.Pyramid && kind <= PartKind.TeaHouse;
 
         /// <summary>A landmark at scale 1, filling its part's size box.</summary>
         private static MeshData LandmarkPiece(PartKind kind)
@@ -122,6 +161,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.FrogSphinx: return FrogSphinx(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.SteppedTemple: return SteppedTemple(i.SizeX, i.SizeY);
                 case PartKind.BallCourt: return BallCourt(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.Pagoda: return Pagoda(i.SizeX, i.SizeY);
+                case PartKind.ToriiGate: return ToriiGate(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.MoonBridge: return MoonBridge(i.SizeX, i.SizeZ);
+                case PartKind.StoneLantern: return StoneLantern(i.SizeX, i.SizeY);
+                case PartKind.TeaHouse: return TeaHouse(i.SizeX, i.SizeY, i.SizeZ);
                 default: return null;
             }
         }

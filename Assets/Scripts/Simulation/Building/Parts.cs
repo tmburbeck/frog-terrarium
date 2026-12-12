@@ -88,6 +88,12 @@ namespace FrogTerrarium.Simulation
         FrogSphinx = 61,
         SteppedTemple = 62,
         BallCourt = 63,
+        // Themed landmarks part 2: the Japanese garden.
+        Pagoda = 64,
+        ToriiGate = 65,
+        MoonBridge = 66,
+        StoneLantern = 67,
+        TeaHouse = 68,
     }
 
     /// <summary>
@@ -353,6 +359,16 @@ namespace FrogTerrarium.Simulation
                 SizeX = 2.2f, SizeY = 1.6f, SizeZ = 2.2f, R = 196, G = 186, B = 164, Shade = 0.7f, Cover = true, Perch = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.BallCourt, Cost = 80f, Name = "Ball court", Description = "Landmark. A long court between sloping stone banks, with a stone ring on each. Two frogs bump a rubber ball back and forth; through a ring wins the point.",
                 SizeX = 1f, SizeY = 0.55f, SizeZ = 1.8f, R = 190, G = 176, B = 150, Shade = 0.2f, Sockets = Ends(0.9f) },
+            new PartInfo { Kind = PartKind.Pagoda, Cost = 140f, Name = "Pagoda", Description = "Landmark. A five-storey red pagoda with curved tiled roofs and a bronze spire (inspired by Japanese temple towers). Bored frogs hop up it from roof to roof and leap off the top.",
+                SizeX = 1f, SizeY = 2.6f, SizeZ = 1f, R = 178, G = 52, B = 38, Shade = 0.6f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.ToriiGate, Cost = 30f, Name = "Torii gate", Description = "Landmark. A red gate like those at Japanese shrines. Frogs, and you in first person, walk through it; stand one over a path.",
+                SizeX = 1.1f, SizeY = 1.3f, SizeZ = 0.2f, R = 196, G = 52, B = 36, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.MoonBridge, Cost = 45f, Name = "Moon bridge", Description = "Landmark. A tall round wooden bridge with red railings. Over a pond, it and its reflection make a full moon. Frogs walk up and over it like a path.",
+                SizeX = 0.45f, SizeY = 0.6f, SizeZ = 1.6f, R = 186, G = 50, B = 38, Shade = 0.2f, Path = true, Sockets = Ends(0.8f) },
+            new PartInfo { Kind = PartKind.StoneLantern, Cost = 20f, Name = "Stone lantern", Description = "Landmark and light. A Japanese stone garden lantern with a curled roof. Its windows glow at night and draw insects.",
+                SizeX = 0.3f, SizeY = 0.6f, SizeZ = 0.3f, R = 150, G = 148, B = 142, LightRange = 1.3f, LightY = 0.4f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.TeaHouse, Cost = 110f, Name = "Tea house", Description = "Landmark. A little tea house on short posts with paper screens and a curved roof. Frogs sit on the veranda; shy ones shelter underneath.",
+                SizeX = 1.3f, SizeY = 1f, SizeZ = 1f, R = 214, G = 200, B = 170, Shade = 0.8f, Cover = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

@@ -398,6 +398,25 @@ namespace FrogTerrarium.Simulation
                 JumpRoute = TempleRoute(true),
             },
 
+            // Landmarks part 2: the Japanese garden.
+            new PlayInfo
+            {
+                Kind = PartKind.Pagoda, Capacity = 2, Relief = 0.45f, Doing = "Hopping up the pagoda",
+                Route = PagodaRoute(),
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.TeaHouse, Capacity = 3, Relief = 0.25f, Doing = "Sitting on the tea house veranda",
+                Route = new[]
+                {
+                    new RidePoint(0.35f, 0f, -0.5f, 0f),
+                    new RidePoint(0.35f, MadeShapes.TeaFloor, -0.36f, 0.8f),   // a hop up onto the veranda
+                    new RidePoint(0.05f, MadeShapes.TeaFloor, -0.34f, 0.3f, 10f), // sit and watch the garden
+                    new RidePoint(-0.3f, MadeShapes.TeaFloor, -0.34f, 0.3f),
+                    new RidePoint(-0.36f, 0f, -0.62f, 1.5f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),
@@ -422,6 +441,26 @@ namespace FrogTerrarium.Simulation
             Gather(PartKind.BallCourt, 0.4f, 30f, false, false, "Playing the ball game", "Waiting at the ball court for someone to play",
                 new Socket(0f, MadeShapes.CourtFloor, -0.74f, 0f, 1f), new Socket(0f, MadeShapes.CourtFloor, 0.74f, 0f, -1f)),
         };
+
+        /// <summary>
+        /// Up the pagoda from roof to roof, round it a side at a time (front, right, back, left,
+        /// front), a long sit on the top roof, then one big leap off the front to the ground.
+        /// </summary>
+        private static RidePoint[] PagodaRoute()
+        {
+            var i = Parts.Info(PartKind.Pagoda);
+            var route = new List<RidePoint> { new RidePoint(0f, 0f, -0.5f * i.SizeZ, 0f) };
+            for (int k = 0; k < MadeShapes.PagodaStoreys; k++)
+            {
+                MadeShapes.PagodaPerch(i.SizeX, i.SizeY, k, 0.45f, out float d, out float y);
+                double a = Math.PI * 0.5 * k; // front, right, back, left, front
+                float x = (float)Math.Sin(a) * d, z = -(float)Math.Cos(a) * d;
+                route.Add(new RidePoint(x, y + 0.01f, z, 1.6f, k == MadeShapes.PagodaStoreys - 1 ? 9f : 0.6f));
+            }
+            route.Add(new RidePoint(0f, 0.9f, -0.85f, 3f));   // the leap
+            route.Add(new RidePoint(0f, 0f, -1.05f, 3f));
+            return route.ToArray();
+        }
 
         private static float PyramidY(float x, float z)
         {

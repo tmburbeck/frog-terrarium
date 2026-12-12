@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 39;
+        public const int CurrentVersion = 40;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -385,6 +385,7 @@ namespace FrogTerrarium.Simulation
 
                 // Version 38: nothing new is written; the wall features (parts 55 to 58) are allowed.
                 // Version 39: nothing new is written; the ancient landmarks (parts 59 to 63) are allowed.
+                // Version 40: nothing new is written; the Japanese garden (parts 64 to 68) is allowed.
             }
         }
 
@@ -446,7 +447,8 @@ namespace FrogTerrarium.Simulation
                         case 36: return NoWallFeatures(ReadV36(r));
                         case 37: return NoWallFeatures(ReadV37(r));
                         case 38: return NoLandmarks(ReadV37(r)); // the same layout; the wall features (waterfall, cave, basking rock, cricket colony) are allowed
-                        case 39: return ReadV37(r); // the same layout; the ancient landmarks (pyramid, obelisk, frog sphinx, stepped temple, ball court) are allowed
+                        case 39: return NoJapaneseGarden(ReadV37(r)); // the same layout; the ancient landmarks (pyramid, obelisk, frog sphinx, stepped temple, ball court) are allowed
+                        case 40: return ReadV37(r); // the same layout; the Japanese garden (pagoda, torii gate, moon bridge, stone lantern, tea house) is allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -907,6 +909,9 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Saves before version 39 cannot hold the ancient landmarks: one there means the save is damaged (older ones are already checked by <see cref="NoWallFeatures"/>).</summary>
         private static World NoLandmarks(World world) => OnlyPartsBefore(world, PartKind.Pyramid);
+
+        /// <summary>Saves before version 40 cannot hold the Japanese garden pieces: one there means the save is damaged.</summary>
+        private static World NoJapaneseGarden(World world) => OnlyPartsBefore(world, PartKind.Pagoda);
 
         /// <summary>Reads wall shaping written as columns (int16) then every point (sbyte), row by row. Shared with map files.</summary>
         internal static WallSculpt ReadWallSculpt(BinaryReader r, string damaged)

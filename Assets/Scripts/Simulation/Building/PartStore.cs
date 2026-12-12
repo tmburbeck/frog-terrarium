@@ -176,7 +176,7 @@ namespace FrogTerrarium.Simulation
                 Parts.ToWorld(p, 0f, -0.5f * info.SizeZ - FrontGap / p.Scale, out float fx, out float fz);
                 return terrain.HeightAt(fx, fz);
             }
-            if (p.Kind == PartKind.Bridge)
+            if (MadeShapes.IsBridge(p.Kind))
             {
                 // A bridge rests on its two ends (the banks), and never lower than the water.
                 Parts.ToWorld(p, 0f, 0.45f * info.SizeZ, out float ax, out float az);
@@ -355,10 +355,10 @@ namespace FrogTerrarium.Simulation
         /// <summary>Compass heading of a ground direction in degrees: 0 forward (+Z), 90 right (+X).</summary>
         private static float Heading(float dx, float dz) => (float)(Math.Atan2(dx, dz) * 180.0 / Math.PI);
 
-        /// <summary>Gates and lights may stand on a path piece (a gate across it, a lamp at its edge).</summary>
+        /// <summary>Gates (and torii gates) and lights may stand on a path piece (a gate across it, a lamp at its edge).</summary>
         private static bool GateOverPath(PlacedPart a, PlacedPart b) => StandsOnPaths(a) && b.Info.Path || StandsOnPaths(b) && a.Info.Path;
 
-        private static bool StandsOnPaths(PlacedPart p) => p.Kind == PartKind.Gate || p.Info.LightRange > 0f;
+        private static bool StandsOnPaths(PlacedPart p) => p.Kind == PartKind.Gate || p.Kind == PartKind.ToriiGate || p.Info.LightRange > 0f;
 
         private readonly List<PlacedPart> _bridges = new List<PlacedPart>();
         private int _bridgeVersion = -1;
@@ -374,7 +374,7 @@ namespace FrogTerrarium.Simulation
                 if (_bridgeVersion != Version)
                 {
                     _bridges.Clear();
-                    foreach (var p in _parts) if (p.Kind == PartKind.Bridge) _bridges.Add(p);
+                    foreach (var p in _parts) if (MadeShapes.IsBridge(p.Kind)) _bridges.Add(p);
                     _bridgeVersion = Version;
                 }
                 float best = float.MinValue;
