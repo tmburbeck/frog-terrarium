@@ -418,6 +418,9 @@ namespace FrogTerrarium.Tests
             // 4 speaker cones, 5 lamps, 2 guitars, 3 cymbals, 2 paddles, a ball, the skee-ball's ball, button and light.
             Assert.GreaterOrEqual(boot.PartView.MovingBitsDrawn, 20);
             Assert.AreEqual(1, boot.Audio.GigsPlaying, "the band is heard");
+            // Guitar, bass and drums are played on recorded instruments, made on another thread (music plan part 5).
+            float waited = 0f;
+            while (boot.Audio.StemsMade < 4 && waited < 15f) { yield return null; waited += Time.unscaledDeltaTime; }
             Assert.AreEqual(4, boot.Audio.StemsMade, "drums, bass, guitar and vocals");
             LogAssert.NoUnexpectedReceived();
         }

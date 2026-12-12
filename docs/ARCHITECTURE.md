@@ -480,6 +480,15 @@ format (see `docs/SAVE_FORMAT.md`).
   tension layer (`ComposeTension`: pizzicato heartbeat, low cello, uneasy strings), rendered once
   per tank with `forLooping` so it has no end fade. Building already has its own mood.
 
+* Part 5, the band: `MusicSynth.Compose` now picks a `BandGenre` (rock, swamp blues, surf rock,
+  reggae, lullaby; techno and drum and bass are kept for the Alternative reality mode) with its own
+  tempo, length (`Song.Bars`: 16 with a verse and chorus, 12 for the blues, 8) and swing.
+  `BandScore` writes each part's notes for the genre and `RenderRecorded` plays guitar, bass and
+  drums on the music bank, folds the ring-out over the start so the loop is seamless, and makes it
+  mono at the band's 22 kHz. Vocals stay code-made in the singer's own voice, now with syllables
+  (a consonant onset and a vowel glide). `FrogAudio` makes recorded stems on another thread and
+  each instrument joins in when its stem is ready.
+
 ## Crash reports and playtest stats (Phase 5, part 5)
 
 * `Simulation/Core/Playtest.cs` (engine-free, tested): `PlaytestLog.Header` and `Row(loop)` make one
