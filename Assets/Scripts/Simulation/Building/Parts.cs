@@ -100,6 +100,11 @@ namespace FrogTerrarium.Simulation
         ZigzagBridge = 71,
         GreatWall = 72,
         Watchtower = 73,
+        // Themed landmarks part 4: old churches.
+        GothicChapel = 74,
+        OnionChurch = 75,
+        BellTower = 76,
+        Cloister = 77,
     }
 
     /// <summary>
@@ -385,6 +390,14 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1f, SizeY = 0.85f, SizeZ = 0.35f, R = 170, G = 160, B = 140, Sockets = FenceEnds },
             new PartInfo { Kind = PartKind.Watchtower, Cost = 90f, Name = "Watchtower", Description = "Landmark. A square stone watchtower with a little red lookout on top. Frogs climb up to the lookout and gaze over the tank; shy ones hide in the doorway. Stand one in a wall run.",
                 SizeX = 0.7f, SizeY = 1.4f, SizeZ = 0.7f, R = 168, G = 158, B = 138, Shade = 0.5f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.GothicChapel, Cost = 160f, Name = "Gothic chapel", Description = "Landmark. A small stone chapel (inspired by old Gothic churches) with pointed windows, buttresses, a rose window of coloured glass and a spire with a cross. Frogs climb a buttress and sit on the roof ridge; shy ones shelter inside.",
+                SizeX = 1.1f, SizeY = 2f, SizeZ = 1.8f, R = 196, G = 188, B = 172, Shade = 0.9f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.OnionChurch, Cost = 170f, Name = "Onion-dome church", Description = "Landmark. A white church with a big blue onion dome and four little gold ones (inspired by old Russian Orthodox churches), each crowned with a three-bar Orthodox cross. Shy frogs shelter inside.",
+                SizeX = 1.2f, SizeY = 1.9f, SizeZ = 1.6f, R = 238, G = 234, B = 224, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.BellTower, Cost = 90f, Name = "Bell tower", Description = "Landmark. A square stone bell tower (inspired by old Italian church towers) with a bronze bell in its open belfry and a cross on top. Bored frogs climb up and sit by the bell.",
+                SizeX = 0.6f, SizeY = 1.8f, SizeZ = 0.6f, R = 214, G = 196, B = 168, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Cloister, Cost = 50f, Name = "Cloister arches", Description = "Landmark. A covered walk with round arches on slim columns, like those round monastery gardens. Draw it in runs round a garden; frogs walk and shelter under it.",
+                SizeX = 1f, SizeY = 0.68f, SizeZ = 0.5f, R = 226, G = 218, B = 200, Shade = 0.8f, Cover = true, Sockets = FenceEnds },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

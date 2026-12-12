@@ -446,6 +446,35 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks part 4: old churches.
+            new PlayInfo
+            {
+                Kind = PartKind.GothicChapel, Capacity = 2, Relief = 0.4f, Doing = "Sitting on the chapel roof",
+                Route = new[]
+                {
+                    new RidePoint(0.47f, 0f, -0.9f, 0f),
+                    new RidePoint(0.47f, 0f, -0.38f, 1f),                                  // along the side to a buttress
+                    new RidePoint(0.46f, MadeShapes.ChapelWall - 0.05f, -0.38f, 0.3f),     // up it
+                    new RidePoint(0.42f, 0.64f, -0.3f, 0.6f),                              // onto the eaves
+                    new RidePoint(0f, MadeShapes.ChapelRidge + 0.03f, -0.2f, 0.4f),        // up the slates to the ridge
+                    new RidePoint(0f, MadeShapes.ChapelRidge + 0.03f, 0.3f, 0.3f, 9f),     // sit along the ridge
+                    new RidePoint(0.43f, 0.63f, 0.5f, 2f),                                 // slide down the roof
+                    new RidePoint(0.62f, 0f, 0.6f, 2f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.BellTower, Capacity = 2, Relief = 0.4f, Doing = "Sitting by the bell",
+                Route = new[]
+                {
+                    new RidePoint(0.15f, 0f, -0.3f, 0f),
+                    new RidePoint(0.15f, MadeShapes.BelfryFloor + 0.04f, -0.31f, 0.25f),     // up the front, clinging to the stones
+                    new RidePoint(0.14f, MadeShapes.BelfryFloor + 0.03f, -0.12f, 0.6f, 10f), // in through an arch, next to the bell
+                    new RidePoint(0f, MadeShapes.BelfryFloor + 0.1f, -0.42f, 2f),            // and leap out
+                    new RidePoint(0f, 0f, -0.75f, 3f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),

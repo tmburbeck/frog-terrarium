@@ -3,12 +3,13 @@ using NUnit.Framework;
 
 namespace FrogTerrarium.Tests
 {
-    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden.</summary>
+    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden, part 4 old churches.</summary>
     public class LandmarkTests
     {
         private static readonly PartKind[] Ancient = { PartKind.Pyramid, PartKind.Obelisk, PartKind.FrogSphinx, PartKind.SteppedTemple, PartKind.BallCourt };
         private static readonly PartKind[] Japanese = { PartKind.Pagoda, PartKind.ToriiGate, PartKind.MoonBridge, PartKind.StoneLantern, PartKind.TeaHouse };
         private static readonly PartKind[] Chinese = { PartKind.Pavilion, PartKind.MoonGate, PartKind.ZigzagBridge, PartKind.GreatWall, PartKind.Watchtower };
+        private static readonly PartKind[] Churches = { PartKind.GothicChapel, PartKind.OnionChurch, PartKind.BellTower, PartKind.Cloister };
 
         private static World Flat(ulong seed = 5)
         {
@@ -35,7 +36,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Ancient, Japanese), Chinese))
+            foreach (var kind in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Ancient, Japanese), Chinese), Churches))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -162,6 +163,65 @@ namespace FrogTerrarium.Tests
             }
             Assert.AreEqual(1, w.PlayRides[(int)PartKind.Watchtower], "it went up and came down");
             Assert.Greater(highest, ground + MadeShapes.WatchtowerDeck - 0.05f, "right up to the lookout");
+        }
+
+        [Test]
+        public void OldChurches_NeedTheirResearch_AndCarryCrosses()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in Churches)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("Old churches", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.OldChurches;
+            foreach (var kind in Churches) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+            // The chapel's spire ends in a gold cross: its top is a thin bar standing up over the middle.
+            var m = MadeShapes.Part(PartKind.GothicChapel);
+            int high = 0;
+            float sy = Parts.Info(PartKind.GothicChapel).SizeY;
+            for (int k = 0; k < m.Positions.Length; k++)
+                if (m.Positions[k].Y > sy - 0.15f) { high++; Assert.Less(System.Math.Abs(m.Positions[k].X), 0.07f, "only the cross stands above the spire"); }
+            Assert.Greater(high, 8);
+        }
+
+        [Test]
+        public void FrogsWalkUnderTheCloister_AndItRuns()
+        {
+            var w = Flat();
+            var c = Place(w, PartKind.Cloister, 3f, 1f);
+            float feet = w.Terrain.HeightAt(c.X, c.Z);
+            Assert.IsFalse(new Walker { Body = WalkerBody.Frog }.Blocked(w.Parts, w.Terrain, c.X + 0.2f, c.Z, feet), "a frog walks under the arches");
+            Assert.IsTrue(new Walker { Body = WalkerBody.Builder }.Blocked(w.Parts, w.Terrain, c.X, c.Z, feet), "you, the builder, are too tall");
+            Assert.IsTrue(Runs.Takes(PartKind.Cloister), "drawn in runs");
+            Assert.IsTrue(Parts.Info(PartKind.Cloister).Cover, "frogs shelter under it");
+        }
+
+        [Test]
+        public void BoredFrog_ClimbsUpToTheBell()
+        {
+            var w = Flat();
+            Place(w, PartKind.BellTower, 0f, 1f);
+            int i0 = w.AddFrog(-1f, -3f, 0, Sex.Female);
+            var g = w.Agents.Genes[i0];
+            g.Boldness = 0.9f;
+            w.Agents.Genes[i0] = g;
+            w.Agents.Play[i0] = 1f;
+            int id = w.Agents.Id[i0];
+            var loop = SimulationFactory.CreateDefault(w);
+            float ground = w.Terrain.HeightAt(0f, 1f), highest = ground;
+            for (int s = 0; s < 900 && w.PlayRides[(int)PartKind.BellTower] == 0; s++)
+            {
+                var a = w.Agents;
+                int i = a.IndexOf(id);
+                a.Hunger[i] = 0.05f; a.Thirst[i] = 0.05f; a.Fatigue[i] = 0.05f; a.Stress[i] = 0f;
+                Run(loop, 0.1f);
+                i = a.IndexOf(id);
+                if (a.PosY[i] > highest) highest = a.PosY[i];
+            }
+            Assert.AreEqual(1, w.PlayRides[(int)PartKind.BellTower], "it went up and came down");
+            Assert.Greater(highest, ground + MadeShapes.BelfryFloor, "right up to the belfry");
         }
 
         [Test]

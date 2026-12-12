@@ -25,6 +25,7 @@ namespace FrogTerrarium.Simulation
         AncientWonders = 16,
         JapaneseGarden = 17,
         ChineseGarden = 18,
+        OldChurches = 19,
     }
 
     public sealed class ResearchInfo
@@ -248,6 +249,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A pagoda frogs hop up roof by roof, a torii gate, a moon bridge, a stone lantern that glows at night and a tea house with a veranda." },
             new ResearchInfo { Id = Research.ChineseGarden, Name = "Chinese garden", Points = 4, Money = 300f,
                 Description = "A pavilion with benches, a round moon gate, a zigzag bridge, Great Wall sections to draw in runs and a watchtower frogs climb." },
+            new ResearchInfo { Id = Research.OldChurches, Name = "Old churches", Points = 4, Money = 300f,
+                Description = "A Gothic stone chapel with a rose window, an onion-dome Orthodox church, a bell tower frogs climb and cloister arches to draw round a garden." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -349,6 +352,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.GreatWall:
                 case PartKind.Watchtower:
                     return Has(Research.ChineseGarden);
+                case PartKind.GothicChapel:
+                case PartKind.OnionChurch:
+                case PartKind.BellTower:
+                case PartKind.Cloister:
+                    return Has(Research.OldChurches);
                 default: return true;
             }
         }
@@ -447,6 +455,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.GreatWall:
                 case PartKind.Watchtower:
                     return InfoOf(Research.ChineseGarden).Name;
+                case PartKind.GothicChapel:
+                case PartKind.OnionChurch:
+                case PartKind.BellTower:
+                case PartKind.Cloister:
+                    return InfoOf(Research.OldChurches).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }
