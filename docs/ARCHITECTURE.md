@@ -456,6 +456,13 @@ format (see `docs/SAVE_FORMAT.md`).
   frog calls (`FrogAudio.AudibleCalls`). `GameSettings.Music` is the new Music slider (PlayerPrefs).
   Nothing here changes the save format.
 
+* Part 2, recorded instruments: `MusicBank` (plain C#) holds 20 instruments cut from the free
+  GeneralUser GS SoundFont by `tools/MusicBank` into `Resources/FrogTerrarium/Music/MusicBank.bytes`
+  (11 MB, 32 kHz). `SoundFont` is a small SF2 reader used only by the tool. `ScoreRenderer.Render`
+  takes the bank and plays each note like a SoundFont player (zone by key and loudness, pitch by
+  resampling, loop while held, volume envelope, darker when soft); without it, the code-made piano.
+  `GameMusic.Bank` loads it once from Resources.
+
 ## Crash reports and playtest stats (Phase 5, part 5)
 
 * `Simulation/Core/Playtest.cs` (engine-free, tested): `PlaytestLog.Header` and `Row(loop)` make one

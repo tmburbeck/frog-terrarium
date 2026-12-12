@@ -1,0 +1,15 @@
+/home/user/frog-terrarium/tools/MusicBank/bin/Release/net8.0/MusicBank
+/home/user/frog-terrarium/tools/MusicBank/bin/Release/net8.0/MusicBank.deps.json
+/home/user/frog-terrarium/tools/MusicBank/bin/Release/net8.0/MusicBank.runtimeconfig.json
+/home/user/frog-terrarium/tools/MusicBank/bin/Release/net8.0/MusicBank.dll
+/home/user/frog-terrarium/tools/MusicBank/bin/Release/net8.0/MusicBank.pdb
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/MusicBank.GeneratedMSBuildEditorConfig.editorconfig
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/MusicBank.AssemblyInfoInputs.cache
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/MusicBank.AssemblyInfo.cs
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/MusicBank.csproj.CoreCompileInputs.cache
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/MusicBank.sourcelink.json
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/MusicBank.dll
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/refint/MusicBank.dll
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/MusicBank.pdb
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/MusicBank.genruntimeconfig.cache
+/home/user/frog-terrarium/tools/MusicBank/obj/Release/net8.0/ref/MusicBank.dll

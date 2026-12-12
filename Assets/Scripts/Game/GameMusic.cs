@@ -54,6 +54,36 @@ namespace FrogTerrarium.Game
         private float _dipUntil = -1f;
         private int _seenCalls;
 
+        /// <summary>Where the recorded instruments live (Resources/FrogTerrarium/Music/MusicBank.bytes).</summary>
+        public const string BankResource = "FrogTerrarium/Music/MusicBank";
+        private static MusicBank _bank;
+        private static bool _bankTried;
+
+        /// <summary>
+        /// The recorded instruments (cut from the free GeneralUser GS bank), loaded the first time
+        /// music is needed. If it is missing or broken the music falls back to the code-made piano.
+        /// </summary>
+        public static MusicBank Bank
+        {
+            get
+            {
+                if (_bankTried) return _bank;
+                _bankTried = true;
+                try
+                {
+                    var asset = Resources.Load<TextAsset>(BankResource);
+                    if (asset != null) _bank = MusicBank.Read(asset.bytes);
+                    if (asset != null) Resources.UnloadAsset(asset);
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("Music bank could not be read, using the code-made piano: " + e.Message);
+                    _bank = null;
+                }
+                return _bank;
+            }
+        }
+
         /// <summary>The director (for tests).</summary>
         public MusicDirector Director => _director;
         /// <summary>The piece that is playing now, if any (for tests and the debug overlay).</summary>
@@ -122,7 +152,8 @@ namespace FrogTerrarium.Game
                 else
                 {
                     NowPlaying = score;
-                    _rendering = Task.Run(() => ScoreRenderer.Render(score));
+                    var bank = Bank; // loaded here, on the main thread
+                    _rendering = Task.Run(() => ScoreRenderer.Render(score, ScoreRenderer.SampleRate, bank));
                 }
             }
             if (_rendering != null && _rendering.IsCompleted)

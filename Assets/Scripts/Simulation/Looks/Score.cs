@@ -2,10 +2,33 @@ using System.Collections.Generic;
 
 namespace FrogTerrarium.Simulation
 {
-    /// <summary>The instruments the background music can use.</summary>
+    /// <summary>
+    /// The instruments the music can use. Each is a recorded instrument from the music bank
+    /// (<see cref="MusicBank"/>); without the bank, everything falls back to the code-made piano.
+    /// </summary>
     public enum MusicInstrument : byte
     {
         Piano = 0,
+        Kalimba = 1,
+        Marimba = 2,
+        NylonGuitar = 3,
+        Strings = 4,
+        Pizzicato = 5,
+        Harp = 6,
+        Flute = 7,
+        Clarinet = 8,
+        Bassoon = 9,
+        Cello = 10,
+        Glockenspiel = 11,
+        Celesta = 12,
+        SteelDrums = 13,
+        Pad = 14,
+        AcousticBass = 15,
+        CleanGuitar = 16,
+        OverdriveGuitar = 17,
+        FingerBass = 18,
+        /// <summary>A drum kit: the note picks the drum (General MIDI drum keys: 36 kick, 38 snare, 42 hi-hat...).</summary>
+        Drums = 19,
     }
 
     /// <summary>One note of a piece: when it starts and how long it is held (seconds), which key, how hard.</summary>
