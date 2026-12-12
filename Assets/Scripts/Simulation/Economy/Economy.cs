@@ -30,6 +30,7 @@ namespace FrogTerrarium.Simulation
         NordicLands = 21,
         MiddleEast = 22,
         LatinAmerica = 23,
+        Africa = 24,
     }
 
     public sealed class ResearchInfo
@@ -263,6 +264,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A domed palace, a minaret, a courtyard fountain frogs drink from, a souk stall, a desert tent and a windcatcher that cools the air." },
             new ResearchInfo { Id = Research.LatinAmerica, Name = "World tour: Mexico & Latin America", Points = 4, Money = 300f,
                 Description = "A mission church with a bell gable, a hacienda with a tiled fountain, strings of papel picado lights and stone terraces from the Andes." },
+            new ResearchInfo { Id = Research.Africa, Name = "World tour: Africa", Points = 4, Money = 300f,
+                Description = "A great stone enclosure with a conical tower, a round thatched hut, a boldly painted wall and a tree house in a baobab." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -393,6 +396,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.PapelPicado:
                 case PartKind.AndeanTerraces:
                     return Has(Research.LatinAmerica);
+                case PartKind.StoneEnclosure:
+                case PartKind.ThatchedHut:
+                case PartKind.PaintedWall:
+                case PartKind.BaobabTreeHouse:
+                    return Has(Research.Africa);
                 default: return true;
             }
         }
@@ -520,6 +528,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.PapelPicado:
                 case PartKind.AndeanTerraces:
                     return InfoOf(Research.LatinAmerica).Name;
+                case PartKind.StoneEnclosure:
+                case PartKind.ThatchedHut:
+                case PartKind.PaintedWall:
+                case PartKind.BaobabTreeHouse:
+                    return InfoOf(Research.Africa).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

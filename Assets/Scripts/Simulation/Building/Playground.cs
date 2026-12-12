@@ -603,6 +603,35 @@ namespace FrogTerrarium.Simulation
                 Route = TerraceRoute(),
             },
 
+            // Landmarks part 9, world tour: Africa.
+            new PlayInfo
+            {
+                Kind = PartKind.StoneEnclosure, Capacity = 3, Relief = 0.3f, Doing = "Sitting in the stone enclosure",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.8f, 0f),
+                    new RidePoint(0f, 0f, -0.5f, 0.8f),                                         // in through the opening
+                    new RidePoint(MadeShapes.EnclosurePlatformAt.X, 0f, MadeShapes.EnclosurePlatformAt.Z - 0.2f, 0.8f),
+                    new RidePoint(MadeShapes.EnclosurePlatformAt.X, MadeShapes.EnclosurePlatform + 0.01f, MadeShapes.EnclosurePlatformAt.Z, 0.6f, 10f),
+                    new RidePoint(0.05f, 0f, -0.45f, 0.9f),
+                    new RidePoint(0.05f, 0f, -0.95f, 1f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.BaobabTreeHouse, Capacity = 2, Relief = 0.4f, Doing = "Up in the baobab tree house",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.6f, 0f),
+                    new RidePoint(0f, 0.02f, -0.56f, 0.5f),                                     // onto the rope ladder
+                    new RidePoint(0f, MadeShapes.BaobabDeck + 0.02f, -0.52f, 0.22f),            // up rung by rung
+                    new RidePoint(0f, MadeShapes.BaobabDeck + 0.01f, -0.38f, 0.5f, 10f),        // a sit on the deck
+                    new RidePoint(-0.3f, MadeShapes.BaobabDeck + 0.01f, -0.28f, 0.5f, 3f),
+                    new RidePoint(-0.35f, MadeShapes.BaobabDeck + 0.12f, -0.5f, 1.2f),          // a leap off the deck
+                    new RidePoint(-0.4f, 0f, -0.75f, 2.5f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),

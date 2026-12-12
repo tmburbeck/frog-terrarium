@@ -42,6 +42,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.StaveChurch: case PartKind.Longhouse: case PartKind.Longship: case PartKind.RuneStone: case PartKind.FishingCabin:
                 case PartKind.DomedPalace: case PartKind.Minaret: case PartKind.CourtyardFountain: case PartKind.SoukStall: case PartKind.DesertTent: case PartKind.Windcatcher:
                 case PartKind.MissionChurch: case PartKind.Hacienda: case PartKind.PapelPicado: case PartKind.AndeanTerraces:
+                case PartKind.StoneEnclosure: case PartKind.ThatchedHut: case PartKind.PaintedWall: case PartKind.BaobabTreeHouse:
                     return true;
                 default:
                     return false;
@@ -86,6 +87,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.StaveChurch: case PartKind.Longhouse: case PartKind.Longship: case PartKind.RuneStone: case PartKind.FishingCabin:
                 case PartKind.DomedPalace: case PartKind.Minaret: case PartKind.CourtyardFountain: case PartKind.SoukStall: case PartKind.DesertTent: case PartKind.Windcatcher:
                 case PartKind.MissionChurch: case PartKind.Hacienda: case PartKind.PapelPicado: case PartKind.AndeanTerraces:
+                case PartKind.StoneEnclosure: case PartKind.ThatchedHut: case PartKind.PaintedWall: case PartKind.BaobabTreeHouse:
                     return LandmarkPiece(kind);
                 default: return FunPart(kind);
             }
