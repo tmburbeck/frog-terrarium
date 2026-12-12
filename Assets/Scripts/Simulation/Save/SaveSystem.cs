@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 43;
+        public const int CurrentVersion = 44;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -395,6 +395,8 @@ namespace FrogTerrarium.Simulation
                 // Version 42: nothing new is written; the Chinese garden (parts 69 to 73) is allowed.
 
                 // Version 43: nothing new is written; the old churches (parts 74 to 77) are allowed.
+
+                // Version 44: nothing new is written; the famous landmarks (parts 78 to 82) are allowed.
             }
         }
 
@@ -460,7 +462,8 @@ namespace FrogTerrarium.Simulation
                         case 40: return NoJapaneseGarden(ReadV40(r));
                         case 41: return NoChineseGarden(ReadV40(r)); // the same layout; the Japanese garden (pagoda, torii gate, moon bridge, stone lantern, tea house) is allowed
                         case 42: return NoOldChurches(ReadV40(r)); // the same layout; the Chinese garden (pavilion, moon gate, zigzag bridge, great wall, watchtower) is allowed
-                        case 43: return ReadV40(r); // the same layout; the old churches (Gothic chapel, onion-dome church, bell tower, cloister arches) are allowed
+                        case 43: return NoFamousLandmarks(ReadV40(r)); // the same layout; the old churches (Gothic chapel, onion-dome church, bell tower, cloister arches) are allowed
+                        case 44: return ReadV40(r); // the same layout; the famous landmarks (leaning tower, lattice tower, clock tower, standing stones, arena ruin) are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -940,6 +943,9 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Saves before version 43 cannot hold the old churches: one there means the save is damaged.</summary>
         private static World NoOldChurches(World world) => OnlyPartsBefore(world, PartKind.GothicChapel);
+
+        /// <summary>Saves before version 44 cannot hold the famous landmarks: one there means the save is damaged.</summary>
+        private static World NoFamousLandmarks(World world) => OnlyPartsBefore(world, PartKind.LeaningTower);
 
         /// <summary>Reads wall shaping written as columns (int16) then every point (sbyte), row by row. Shared with map files.</summary>
         internal static WallSculpt ReadWallSculpt(BinaryReader r, string damaged)
