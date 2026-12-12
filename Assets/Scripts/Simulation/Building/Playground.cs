@@ -351,6 +351,53 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks (themed landmarks part 1): frogs climb them, sit on top and come back down.
+            new PlayInfo
+            {
+                Kind = PartKind.Pyramid, Capacity = 3, Relief = 0.4f, Doing = "Climbing the pyramid",
+                Route = new[]
+                {
+                    new RidePoint(0.12f, 0f, -1.2f, 0f),
+                    new RidePoint(0.1f, PyramidY(0.1f, -1.15f), -1.15f, 0.6f),
+                    new RidePoint(0.06f, PyramidY(0.06f, -0.6f), -0.6f, 0.35f),     // the long climb up the front face
+                    new RidePoint(0f, PyramidY(0f, -0.15f), -0.15f, 0.3f, 8f),       // sit by the capstone and look out
+                    new RidePoint(0.3f, PyramidY(0.3f, 0f), 0f, 0.6f),
+                    new RidePoint(1.15f, PyramidY(1.15f, 0f), 0f, 2.6f),             // and slide down the side
+                    new RidePoint(1.4f, 0f, 0f, 2f),
+                },
+                StickyRoute = new[]
+                {
+                    new RidePoint(0.12f, 0f, -1.2f, 0f),
+                    new RidePoint(0.1f, PyramidY(0.1f, -1.15f), -1.15f, 0.6f),
+                    new RidePoint(0.06f, PyramidY(0.06f, -0.6f), -0.6f, 0.5f),
+                    new RidePoint(0f, PyramidY(0f, -0.15f), -0.15f, 0.4f, 4f),
+                    new RidePoint(0f, PyramidY(0f, 0f) + 0.15f, 0f, 0.4f, 6f),        // sticky toes: right up onto the capstone
+                    new RidePoint(0.3f, PyramidY(0.3f, 0f), 0f, 0.6f),
+                    new RidePoint(1.15f, PyramidY(1.15f, 0f), 0f, 2.6f),
+                    new RidePoint(1.4f, 0f, 0f, 2f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.FrogSphinx, Capacity = 2, Relief = 0.3f, Doing = "Sitting on the frog sphinx",
+                Route = new[]
+                {
+                    new RidePoint(0.28f, 0f, -0.65f, 0f),
+                    new RidePoint(0.28f, MadeShapes.SphinxPlinth, -0.45f, 0.8f),     // a hop onto the plinth beside a paw
+                    new RidePoint(0.28f, MadeShapes.SphinxPlinth, 0.25f, 0.3f),      // along to the back leg
+                    new RidePoint(0.08f, MadeShapes.SphinxBack, 0.2f, 0.5f),         // and up it
+                    new RidePoint(0f, MadeShapes.SphinxBack, 0.05f, 0.2f, 8f),       // sit on its back
+                    new RidePoint(0.15f, MadeShapes.SphinxPaws, -0.45f, 1.5f),        // hop down onto a paw
+                    new RidePoint(0.2f, 0f, -0.85f, 1.5f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.SteppedTemple, Capacity = 3, Relief = 0.4f, Doing = "Climbing the temple stair",
+                Route = TempleRoute(false),
+                JumpRoute = TempleRoute(true),
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),
@@ -372,7 +419,35 @@ namespace FrogTerrarium.Simulation
                 new Socket(0f, 0.06f, -0.72f, 0f, 1f), new Socket(0f, 0.06f, 0.72f, 0f, -1f)),
             Gather(PartKind.SkeeBall, 0.3f, 15f, false, true, "Playing skee-ball", "Playing skee-ball",
                 new Socket(0f, 0.04f, -0.72f, 0f, 1f)),
+            Gather(PartKind.BallCourt, 0.4f, 30f, false, false, "Playing the ball game", "Waiting at the ball court for someone to play",
+                new Socket(0f, MadeShapes.CourtFloor, -0.74f, 0f, 1f), new Socket(0f, MadeShapes.CourtFloor, 0.74f, 0f, -1f)),
         };
+
+        private static float PyramidY(float x, float z)
+        {
+            var i = Parts.Info(PartKind.Pyramid);
+            return MadeShapes.PyramidSurface(i.SizeX, i.SizeY, x, z) + 0.01f;
+        }
+
+        /// <summary>Up the temple stair (a big jumper takes it in three leaps), a rest in the shrine door, and back down.</summary>
+        private static RidePoint[] TempleRoute(bool leaps)
+        {
+            var i = Parts.Info(PartKind.SteppedTemple);
+            MadeShapes.TempleStair(i.SizeX, i.SizeY, out float foot, out float top, out float topY);
+            var route = new List<RidePoint> { new RidePoint(0f, 0f, foot, 0f) };
+            int legs = leaps ? 3 : 6;
+            for (int k = 1; k <= legs; k++)
+            {
+                float t = k / (float)legs;
+                route.Add(new RidePoint(0f, topY * t + 0.01f, foot + (top - foot) * t, leaps ? 1.4f : 0.3f, leaps && k < legs ? 0.3f : 0f));
+            }
+            route.Add(new RidePoint(0f, topY, top + 0.17f, 0.3f, 10f));      // rest in the shrine doorway
+            route.Add(new RidePoint(0.06f, topY, top, 0.3f));
+            route.Add(new RidePoint(0.1f, topY * 0.5f + 0.01f, (foot + top) * 0.5f, 0.6f)); // back down, carefully
+            route.Add(new RidePoint(0.12f, 0.01f, foot, 0.6f));
+            route.Add(new RidePoint(0.2f, 0f, foot - 0.3f, 0.6f));
+            return route.ToArray();
+        }
 
         private static PlayInfo Gather(PartKind kind, float relief, float session, bool band, bool powered, string doing, string waiting, params Socket[] spots) =>
             new PlayInfo

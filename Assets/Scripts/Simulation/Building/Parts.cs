@@ -81,6 +81,13 @@ namespace FrogTerrarium.Simulation
         WallCave = 56,
         BaskingRock = 57,
         CricketColony = 58,
+        // Themed landmarks part 1: pyramids and temples. Frog-sized pieces inspired by ancient
+        // Egypt and Mesoamerica; frogs climb them by themselves (see Playground).
+        Pyramid = 59,
+        Obelisk = 60,
+        FrogSphinx = 61,
+        SteppedTemple = 62,
+        BallCourt = 63,
     }
 
     /// <summary>
@@ -336,6 +343,16 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1.2f, SizeY = 1.3f, SizeZ = 0.75f, R = 150, G = 120, B = 96, Warmth = 3f, Perch = true, OnBackWall = true, Sockets = new[] { new Socket(0.6f, 0f, 0f, 1f, 0f), new Socket(-0.6f, 0f, 0f, -1f, 0f) } },
             new PartInfo { Kind = PartKind.CricketColony, Cost = 120f, Name = "Cricket colony", Description = "Wall feature. A bark box where crickets breed. While there are too few crickets for the frogs, a grown one climbs out every half minute: no refilling, ever.",
                 SizeX = 0.8f, SizeY = 1.2f, SizeZ = 0.5f, R = 118, G = 86, B = 58, Colony = true, OnBackWall = true, Sockets = new[] { new Socket(0.4f, 0f, 0f, 1f, 0f), new Socket(-0.4f, 0f, 0f, -1f, 0f) } },
+            new PartInfo { Kind = PartKind.Pyramid, Cost = 150f, Name = "Pyramid", Description = "Landmark. A desert pyramid of stone blocks with a gold capstone. Bored frogs climb to the top, sit a while and slide down the side; shy ones hide in the doorway.",
+                SizeX = 2.4f, SizeY = 1.5f, SizeZ = 2.4f, R = 214, G = 190, B = 140, Shade = 0.7f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Obelisk, Cost = 40f, Name = "Obelisk", Description = "Landmark. A tall stone needle with a gold tip, carved with little frog pictures. Line a path with a pair of them.",
+                SizeX = 0.3f, SizeY = 1.6f, SizeZ = 0.3f, R = 200, G = 176, B = 132, Shade = 0.1f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogSphinx, Cost = 90f, Name = "Frog sphinx", Description = "Landmark. A great stone frog lying on a plinth in a striped headcloth, grinning. Frogs climb up and sit on its back.",
+                SizeX = 0.7f, SizeY = 0.65f, SizeZ = 1.3f, R = 206, G = 182, B = 136, Shade = 0.4f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.SteppedTemple, Cost = 160f, Name = "Stepped temple", Description = "Landmark. A temple pyramid of five painted tiers (inspired by Aztec and Maya temples) with a steep stair to a little shrine on top. Frogs climb the stair and rest in the shrine.",
+                SizeX = 2.2f, SizeY = 1.6f, SizeZ = 2.2f, R = 196, G = 186, B = 164, Shade = 0.7f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.BallCourt, Cost = 80f, Name = "Ball court", Description = "Landmark. A long court between sloping stone banks, with a stone ring on each. Two frogs bump a rubber ball back and forth; through a ring wins the point.",
+                SizeX = 1f, SizeY = 0.55f, SizeZ = 1.8f, R = 190, G = 176, B = 150, Shade = 0.2f, Sockets = Ends(0.9f) },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };
