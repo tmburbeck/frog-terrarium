@@ -416,6 +416,7 @@ namespace FrogTerrarium.Game
             GUILayout.EndHorizontal();
 
             DrawWallBrush(world);
+            DrawFrontGlass(world);
 
             GUILayout.Label("Room behind the glass (Automatic is the frog shop in money mode, a living room otherwise)", _smallStyle);
             int room = world.Room < RoomLooks.RoomNames.Length ? world.Room : 0;
@@ -438,6 +439,29 @@ namespace FrogTerrarium.Game
                     tools.LastAction = TankLooks.SetSideWalls(world, n, out string why)
                         ? (n == 0 ? "The side glasses are clear again." : "The back wall now wraps round " + (n == 3 ? "both sides" : "the " + TankLooks.SideWallNames[n].ToLowerInvariant() + " side")
                             + ". It fades away when you look in from that side.")
+                        : why;
+                }
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>The front glass: flat, a gentle bowfront or a deep bow curving out into the room.</summary>
+        private void DrawFrontGlass(World world)
+        {
+            var eco = world.Economy;
+            bool owned = TankLooks.BowfrontOwned(world);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(owned ? "Front glass" : "Front glass " + Economy.Format(TankLooks.BowfrontCost), _smallStyle, GUILayout.Width(110f));
+            for (int n = 0; n < TankLooks.BowNames.Length; n++)
+            {
+                bool on = world.Bowfront == n;
+                GUI.enabled = on || n == 0 || owned || eco.CanAfford(TankLooks.BowfrontCost);
+                if (GUILayout.Toggle(on, TankLooks.BowNames[n], GUI.skin.button, GUILayout.Width(82f)) && !on)
+                {
+                    tools.LastAction = TankLooks.SetBowfront(world, n, out string why)
+                        ? (n == 0 ? "The front glass is flat again."
+                            : "The front glass now curves out" + (n == 2 ? " a long way" : "") + ", with a sandy bank in front of the ground. The frogs' ground stays the same size.")
                         : why;
                 }
             }

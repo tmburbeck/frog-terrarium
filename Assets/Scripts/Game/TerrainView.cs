@@ -47,6 +47,9 @@ namespace FrogTerrarium.Game
         private float _fieldTimer;
         private MeshFilter _sides;
         private int _sidesVersion = -1;
+        private MeshFilter _bowSand;
+        private int _bowVersion = -1, _drawnBow = -1;
+        private TerrainViewMode _bowMode;
         private Transform _water;
 
         private Vector3[] _verts;
@@ -94,7 +97,8 @@ namespace FrogTerrarium.Game
                 }
             }
             _drawnMode = mode;
-            if (_sidesVersion != t.Version) { BuildSides(); _sidesVersion = t.Version; }
+            if (_sidesVersion != t.Version) { BuildSides(); _sidesVersion = t.Version; _bowVersion = -1; }
+            if (_bowVersion != t.Version || _drawnBow != _world.Bowfront || (_drawnMode != _bowMode && _world.Bowfront != 0)) BuildBowSand();
             _water.position = new Vector3(0f, t.WaterLevel, 0f);
         }
 
@@ -126,6 +130,9 @@ namespace FrogTerrarium.Game
             _sides = MakeChild("Tank Sides", _terrainMaterial, false);
             BuildSides();
             _sidesVersion = t.Version;
+            _bowSand = MakeChild("Bowfront Sand", _terrainMaterial, true);
+            _drawnBow = -1;
+            BuildBowSand();
 
             var waterFilter = MakeChild("Water", _waterMaterial, false);
             waterFilter.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -338,6 +345,90 @@ namespace FrogTerrarium.Game
             mesh.colors = colours;
             mesh.SetUVs(0, layers);
             mesh.triangles = tris;
+            mesh.RecalculateBounds();
+        }
+
+        /// <summary>How deep the sand strip in front of a bowfront tank's ground is (for tests); 0 with a flat front.</summary>
+        public float BowSandDepth { get; private set; }
+
+        /// <summary>
+        /// A bowfront tank (buildable backdrop part 5): the curved glass leaves a strip in front of the
+        /// frogs' ground. It is drawn as a sand and pebble bank that starts at the ground's front edge
+        /// and slopes gently down to the glass, with a soil face behind the glass below it.
+        /// </summary>
+        private void BuildBowSand()
+        {
+            var t = _world.Terrain;
+            _bowVersion = t.Version;
+            _drawnBow = _world.Bowfront;
+            _bowMode = mode;
+            var mesh = _bowSand.sharedMesh;
+            mesh.Clear();
+            float gx = t.HalfSizeX + TankVisuals.GlassGap;
+            float depth = BowShapes.Depth(gx, _world.Bowfront);
+            BowSandDepth = depth;
+            if (depth <= 0f) return;
+
+            int n = t.CellsX + 1;
+            const int rows = 4; // across the strip: the ground's edge, two steps of the slope, the glass
+            var verts = new Vector3[n * rows + n * 2];
+            var colours = new Color[verts.Length];
+            var layers = new Vector4[verts.Length];
+            var tris = new int[(n - 1) * (rows - 1) * 6 + (n - 1) * 6];
+            float edgeZ = t.PointZ(0);
+            Color sand = Color.Lerp(_sand, _rock, 0.3f);
+            var sandLayer = new Vector4(0f, 0.65f, 0.35f, 0f);
+            for (int px = 0; px < n; px++)
+            {
+                float x = t.PointX(px);
+                float h = t.Height[t.Index(px, 0)];
+                float off = BowShapes.Offset(x, gx, depth);
+                // Slope down a little towards the glass, but stay above the frame's bottom rail.
+                float low = Mathf.Max(Mathf.Min(h, 0.42f), h - 0.3f * off);
+                Color edgeColour = ColourAt(t, px, 0, h);
+                Vector4 edgeLayer = LayersAt(t, px, 0);
+                for (int row = 0; row < rows; row++)
+                {
+                    float k = row / (float)(rows - 1);
+                    int v = row * n + px;
+                    verts[v] = new Vector3(x, Mathf.Lerp(h, low, k * k), edgeZ - off * k);
+                    bool blend = mode == TerrainViewMode.Normal;
+                    colours[v] = blend ? Color.Lerp(edgeColour, sand, Mathf.Min(1f, k * 2f)) : edgeColour;
+                    layers[v] = blend ? Vector4.Lerp(edgeLayer, sandLayer, Mathf.Min(1f, k * 2f)) : edgeLayer;
+                }
+                // The soil face under the glass, from the top of the bank down to the tank bottom.
+                Color side = _soil * 0.7f;
+                side.a = 0f;
+                int f = n * rows + px * 2;
+                verts[f] = verts[(rows - 1) * n + px];
+                verts[f + 1] = new Vector3(verts[f].x, 0f, verts[f].z);
+                colours[f] = colours[f + 1] = side;
+                layers[f] = layers[f + 1] = new Vector4(0f, 0f, 0f, 2f);
+            }
+            int i = 0;
+            for (int row = 0; row < rows - 1; row++)
+            {
+                for (int px = 0; px < n - 1; px++)
+                {
+                    int v = row * n + px;
+                    // Facing up. Rows run towards the front (-z), the other way to the ground's
+                    // chunks, so the triangles turn the other way round too.
+                    tris[i++] = v; tris[i++] = v + 1; tris[i++] = v + n;
+                    tris[i++] = v + 1; tris[i++] = v + n + 1; tris[i++] = v + n;
+                }
+            }
+            for (int px = 0; px < n - 1; px++)
+            {
+                int f = n * rows + px * 2;
+                // Facing out through the front glass.
+                tris[i++] = f; tris[i++] = f + 2; tris[i++] = f + 1;
+                tris[i++] = f + 2; tris[i++] = f + 3; tris[i++] = f + 1;
+            }
+            mesh.vertices = verts;
+            mesh.colors = colours;
+            mesh.SetUVs(0, layers);
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
             mesh.RecalculateBounds();
         }
 

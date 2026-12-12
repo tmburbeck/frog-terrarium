@@ -46,6 +46,7 @@ namespace FrogTerrarium.Game
         private Transform _tank;
         private float _builtX = -1f, _builtZ = -1f;
         private int _builtStyle = -1;
+        private int _builtBow = -1;
         private Material _glass, _frame, _stand, _backdrop;
         private Transform _tableRoot;
         private Material _tableMaterial;
@@ -83,8 +84,8 @@ namespace FrogTerrarium.Game
             if (Room != null) Room.runner = runner;
             if (runner == null || runner.Sim == null) return;
             var world = runner.Sim.World;
-            if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ))
-                BuildTank(world.HalfSizeX, world.HalfSizeZ);
+            if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Bowfront != _builtBow)
+                BuildTank(world.HalfSizeX, world.HalfSizeZ, world.Bowfront);
             int table = world.Table < TankLooks.Tables.Length ? world.Table : 0;
             if (!Mathf.Approximately(world.HalfSizeX, _tableX) || !Mathf.Approximately(world.HalfSizeZ, _tableZ) || table != BuiltTable
                 || world.TableFinish != _tableFinish || world.TableAddOns != _tableAddOns)
@@ -320,14 +321,27 @@ namespace FrogTerrarium.Game
 
         // ---------------------------------------------------------------- glass, frame and stand
 
-        private void BuildTank(float halfX, float halfZ)
+        /// <summary>How far the middle of the front glass bows out (0 for a flat front; for tests).</summary>
+        public float BowDepth { get; private set; }
+
+        private void BuildTank(float halfX, float halfZ, int bow)
         {
             _builtX = halfX;
             _builtZ = halfZ;
-            for (int i = _tank.childCount - 1; i >= 0; i--) Destroy(_tank.GetChild(i).gameObject);
+            _builtBow = bow;
+            for (int i = _tank.childCount - 1; i >= 0; i--)
+            {
+                var child = _tank.GetChild(i).gameObject;
+                var filter = child.GetComponent<MeshFilter>();
+                if (filter != null && filter.sharedMesh != null && filter.sharedMesh != _cube) Destroy(filter.sharedMesh);
+                Destroy(child);
+            }
 
             float gx = halfX + GlassGap, gz = halfZ + GlassGap;
-            Glass("Glass front", new Vector3(0f, 0f, -gz), Vector3.back, gx);
+            float depth = BowShapes.Depth(gx, bow);
+            BowDepth = depth;
+            if (depth > 0f) CurvedGlass(gx, gz, depth);
+            else Glass("Glass front", new Vector3(0f, 0f, -gz), Vector3.back, gx);
             Glass("Glass back", new Vector3(0f, 0f, gz), Vector3.forward, gx);
             Glass("Glass left", new Vector3(-gx, 0f, 0f), Vector3.left, gz);
             Glass("Glass right", new Vector3(gx, 0f, 0f), Vector3.right, gz);
@@ -337,9 +351,18 @@ namespace FrogTerrarium.Game
             const float rail = 0.14f, bottomRail = 0.38f, topRail = TopRail;
             for (int k = -1; k <= 1; k += 2)
             {
-                Box("Frame", _frame, new Vector3(0f, bottomRail * 0.5f, k * gz), new Vector3(gx * 2f + rail, bottomRail, rail));
+                if (k < 0 && depth > 0f)
+                {
+                    // A bowfront's front rails follow the curve of the glass.
+                    CurvedRail("Frame", 0f, bottomRail, gx, gz, depth, rail);
+                    CurvedRail("Frame", WallHeight - topRail, WallHeight, gx, gz, depth, rail);
+                }
+                else
+                {
+                    Box("Frame", _frame, new Vector3(0f, bottomRail * 0.5f, k * gz), new Vector3(gx * 2f + rail, bottomRail, rail));
+                    Box("Frame", _frame, new Vector3(0f, WallHeight - topRail * 0.5f, k * gz), new Vector3(gx * 2f + rail, topRail, rail));
+                }
                 Box("Frame", _frame, new Vector3(k * gx, bottomRail * 0.5f, 0f), new Vector3(rail, bottomRail, gz * 2f + rail));
-                Box("Frame", _frame, new Vector3(0f, WallHeight - topRail * 0.5f, k * gz), new Vector3(gx * 2f + rail, topRail, rail));
                 Box("Frame", _frame, new Vector3(k * gx, WallHeight - topRail * 0.5f, 0f), new Vector3(rail, topRail, gz * 2f + rail));
                 for (int j = -1; j <= 1; j += 2)
                     Box("Frame", _frame, new Vector3(k * gx, WallHeight * 0.5f, j * gz), new Vector3(rail, WallHeight, rail));
@@ -407,6 +430,96 @@ namespace FrogTerrarium.Game
             r.sharedMaterial = _glass;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+        }
+
+        /// <summary>Where the curved front glass is at point <paramref name="i"/> along the front (see <see cref="BowShapes"/>).</summary>
+        private static Vector3 BowPoint(int i, float gx, float gz, float depth, out Vector3 outward)
+        {
+            float x = BowShapes.PointX(i, gx);
+            BowShapes.Outward(x, gx, depth, out float nx, out float nz);
+            outward = new Vector3(nx, 0f, nz);
+            return new Vector3(x, 0f, -gz - BowShapes.Offset(x, gx, depth));
+        }
+
+        /// <summary>A bowfront's front glass: a strip of straight panes following the curve, facing out.</summary>
+        private void CurvedGlass(float gx, float gz, float depth)
+        {
+            const string name = "Glass front";
+            int n = BowShapes.Segments + 1;
+            var verts = new Vector3[n * 2];
+            var normals = new Vector3[verts.Length];
+            var uv = new Vector2[verts.Length];
+            for (int i = 0; i < n; i++)
+            {
+                var p = BowPoint(i, gx, gz, depth, out var outward);
+                verts[i * 2] = p;
+                verts[i * 2 + 1] = p + Vector3.up * WallHeight;
+                normals[i * 2] = normals[i * 2 + 1] = outward;
+                float u = i / (float)BowShapes.Segments;
+                uv[i * 2] = new Vector2(u, 0f);
+                uv[i * 2 + 1] = new Vector2(u, 1f);
+            }
+            var tris = new int[BowShapes.Segments * 6];
+            for (int i = 0, t = 0; i < BowShapes.Segments; i++)
+            {
+                int v = i * 2;
+                // Seen from the front, x runs left to right: bottom left, top left, top right, bottom right.
+                tris[t++] = v; tris[t++] = v + 1; tris[t++] = v + 3;
+                tris[t++] = v; tris[t++] = v + 3; tris[t++] = v + 2;
+            }
+            var mesh = new Mesh { name = name, vertices = verts, normals = normals, uv = uv, triangles = tris };
+            mesh.RecalculateBounds();
+            var go = new GameObject(name);
+            go.transform.SetParent(_tank, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = _glass;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        /// <summary>A frame rail from height y0 to y1 that follows the bowfront's curve, <paramref name="thick"/> across.</summary>
+        private void CurvedRail(string name, float y0, float y1, float gx, float gz, float depth, float thick)
+        {
+            int n = BowShapes.Segments + 1;
+            // Four faces (outside, inside, top, bottom), each its own strip so the edges stay sharp.
+            var verts = new Vector3[n * 8];
+            var tris = new int[BowShapes.Segments * 24];
+            for (int i = 0; i < n; i++)
+            {
+                var p = BowPoint(i, gx, gz, depth, out var outward);
+                // Reach a little past the corner posts at the ends, like the straight rails do.
+                if (i == 0) p.x -= thick * 0.5f;
+                if (i == n - 1) p.x += thick * 0.5f;
+                var o = p + outward * (thick * 0.5f);
+                var inn = p - outward * (thick * 0.5f);
+                Vector3 oB = o + Vector3.up * y0, oT = o + Vector3.up * y1, iB = inn + Vector3.up * y0, iT = inn + Vector3.up * y1;
+                int v = i * 8;
+                verts[v] = oB; verts[v + 1] = oT;         // outside
+                verts[v + 2] = iT; verts[v + 3] = iB;     // inside
+                verts[v + 4] = oT; verts[v + 5] = iT;     // top
+                verts[v + 6] = iB; verts[v + 7] = oB;     // bottom
+            }
+            int t = 0;
+            for (int i = 0; i < BowShapes.Segments; i++)
+            {
+                for (int f = 0; f < 4; f++)
+                {
+                    int a = i * 8 + f * 2, b = a + 8;
+                    // a, a+1 run up (or across) one face at this point; b, b+1 are the same at the next point.
+                    tris[t++] = a; tris[t++] = a + 1; tris[t++] = b + 1;
+                    tris[t++] = a; tris[t++] = b + 1; tris[t++] = b;
+                }
+            }
+            var mesh = new Mesh { name = name, vertices = verts, triangles = tris };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var go = new GameObject(name);
+            go.transform.SetParent(_tank, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = _frame;
+            r.shadowCastingMode = ShadowCastingMode.On;
         }
 
         private void Box(string name, Material material, Vector3 centre, Vector3 size, Transform parent = null)
