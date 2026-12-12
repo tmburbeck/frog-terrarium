@@ -78,6 +78,9 @@ jobs:
           customImage: unityci/editor:ubuntu-6000.3.29f1-linux-il2cpp-4
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Unity test results
+          # The game-ci CLI's v0.1.80 release came out without its Linux download (404), which broke
+          # every Unity test run on 2026-12-12. Pin the last release that has it; move up when a newer one works.
+          cliVersion: v0.1.79
       - uses: actions/upload-artifact@v4
         if: always()
         with:
