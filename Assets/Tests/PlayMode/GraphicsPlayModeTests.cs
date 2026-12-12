@@ -233,6 +233,39 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator BackWall_SplitsIntoSections_EachWithItsOwnThemeAndHeight()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var room = boot.Visuals.Room;
+            Assert.AreEqual(1, room.SectionCount);
+            float fullHeight = room.BackWall.bounds.size.y;
+            world.Economy.Money += 2000; // a new game here may be in money mode
+            Assert.IsTrue(TankLooks.SetWallSections(world, 3, out string why), why);
+            Assert.IsTrue(TankLooks.UseBackWall(world, 1, 7, out why), why); // temple ruins in the middle
+            Assert.IsTrue(TankLooks.UseBackWall(world, 2, 6, out why), why); // jungle roots on the right
+            TankLooks.SetBackWallHeight(world, 2, 50);
+            yield return null;
+            Assert.AreEqual(3, room.SectionCount);
+            StringAssert.Contains("Temple ruins", room.Section(1).GetComponent<MeshFilter>().sharedMesh.name);
+            StringAssert.Contains("Jungle roots", room.Section(2).GetComponent<MeshFilter>().sharedMesh.name);
+            Assert.Less(room.Section(2).bounds.size.y, fullHeight * 0.6f, "the right section is half height");
+            Assert.Greater(room.Section(0).bounds.size.y, fullHeight * 0.9f, "the left one is still full height");
+            Assert.Less(room.Section(0).bounds.center.x, room.Section(1).bounds.center.x, "left to right");
+            Assert.Less(room.Section(1).bounds.center.x, room.Section(2).bounds.center.x, "left to right");
+            float glass = world.HalfSizeX + TankVisuals.GlassGap;
+            Assert.AreEqual(-glass, room.Section(0).bounds.min.x, 0.05f, "the sections fill the whole back glass");
+            Assert.AreEqual(glass, room.Section(2).bounds.max.x, 0.05f);
+
+            Assert.IsTrue(TankLooks.SetWallSections(world, 1, out why), why);
+            yield return null;
+            Assert.AreEqual(1, room.SectionCount);
+            Assert.IsNull(room.Section(1), "joined back into one panel");
+        }
+
+        [UnityTest]
         public IEnumerator ClimbingWallPieces_HangOnTheBackWall_WithTheirMadeShapes()
         {
             var boot = Boot();

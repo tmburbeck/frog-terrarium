@@ -144,11 +144,16 @@ namespace FrogTerrarium.Simulation
     ///
     /// Format 6 (tables 2) adds the table's finish and add-ons after that. It is only used when the
     /// table has a finish or add-ons, or is one of the tables 2 tables.
+    ///
+    /// Format 7 (living wall) adds whether plants grow on the back wall after that.
+    ///
+    /// Format 8 (buildable backdrop part 1) adds the back wall sections after that: how many, then
+    /// sections 2 to 4's theme and height. It is only used when the wall is split.
     /// </summary>
     public sealed class MapFile
     {
         public const string TextPrefix = "FTMF1:";
-        public const int FormatVersion = 7;
+        public const int FormatVersion = 8;
 
         public string Name = "Untitled map";
         /// <summary>Who made it (optional, typed by the player).</summary>
@@ -171,6 +176,10 @@ namespace FrogTerrarium.Simulation
         public bool BackWallDeep;
         /// <summary>True when plants grow on the back wall. From format 7.</summary>
         public bool BackWallLiving;
+        /// <summary>How many sections the back wall is split into, and each section's theme and height (entry 0 is <see cref="BackWall"/>'s). From format 8.</summary>
+        public byte BackWallSections = 1;
+        public byte[] SectionWalls = new byte[TankLooks.MaxWallSections];
+        public byte[] SectionHeights = { 100, 100, 100, 100 };
         /// <summary>The table's finish and add-on bits. From format 6.</summary>
         public byte TableFinish, TableAddOns;
         /// <summary>True when the map needs format 6 for its table.</summary>
@@ -213,6 +222,8 @@ namespace FrogTerrarium.Simulation
                 BuildNodes = world.Build.Nodes,
                 Table = world.Table, BackWall = world.BackWall, BackWallHeight = world.BackWallHeight,
                 BackWallHidden = world.BackWallHidden, Room = world.Room, BackWallDeep = world.BackWallDeep, BackWallLiving = world.BackWallLiving, TableFinish = world.TableFinish, TableAddOns = world.TableAddOns,
+                BackWallSections = world.BackWallSections,
+                SectionWalls = (byte[])world.SectionWalls.Clone(), SectionHeights = (byte[])world.SectionHeights.Clone(),
             };
             foreach (var d in world.Devices.All)
                 m.Devices.Add(new Device
@@ -242,7 +253,7 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    int version = BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
+                    int version = BackWallSections > 1 ? 8 : BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
                     w.Write(version);
                     w.Write(Name ?? "");
                     w.Write(Author ?? "");
@@ -288,6 +299,12 @@ namespace FrogTerrarium.Simulation
                     if (version >= 5) w.Write(BackWallDeep);
                     if (version >= 6) { w.Write(TableFinish); w.Write(TableAddOns); }
                     if (version >= 7) w.Write(BackWallLiving);
+                    if (version >= 8)
+                    {
+                        w.Write(BackWallSections);
+                        for (int i = 1; i < TankLooks.MaxWallSections; i++) w.Write(SectionWalls[i]);
+                        for (int i = 1; i < TankLooks.MaxWallSections; i++) w.Write(SectionHeights[i]);
+                    }
                 }
                 return ms.ToArray();
             }
@@ -423,6 +440,22 @@ namespace FrogTerrarium.Simulation
                         if (living > 1) throw new SaveFormatException("The map is damaged.");
                         m.BackWallLiving = living == 1;
                     }
+                    if (version >= 8)
+                    {
+                        m.BackWallSections = r.ReadByte();
+                        if (m.BackWallSections < 1 || m.BackWallSections > TankLooks.MaxWallSections) throw new SaveFormatException("The map is damaged.");
+                        for (int i = 1; i < TankLooks.MaxWallSections; i++)
+                        {
+                            m.SectionWalls[i] = r.ReadByte();
+                            if (m.SectionWalls[i] >= TankLooks.BackWalls.Length) throw new SaveFormatException("The map uses a back wall this game does not have.");
+                        }
+                        for (int i = 1; i < TankLooks.MaxWallSections; i++)
+                        {
+                            m.SectionHeights[i] = r.ReadByte();
+                            if (m.SectionHeights[i] < TankLooks.MinBackWallHeight || m.SectionHeights[i] > TankLooks.MaxBackWallHeight)
+                                throw new SaveFormatException("The map is damaged.");
+                        }
+                    }
                     return m;
                 }
             }
@@ -457,6 +490,15 @@ namespace FrogTerrarium.Simulation
             if (BackWallDeep) world.Economy.DeepReliefOwned = true;
             world.BackWallLiving = BackWallLiving;
             if (BackWallLiving) world.Economy.LivingWallOwned = true;
+            // A split back wall comes with its sections and their themes (owned, like the first one).
+            world.BackWallSections = BackWallSections;
+            for (int i = 1; i < TankLooks.MaxWallSections; i++)
+            {
+                world.SectionWalls[i] = SectionWalls[i];
+                world.SectionHeights[i] = SectionHeights[i];
+                if (i < BackWallSections && SectionWalls[i] != 0) world.Economy.BackWallsOwned |= 1u << SectionWalls[i];
+            }
+            if (BackWallSections > 1) world.Economy.WallSectionsOwned = true;
             foreach (var src in Devices)
             {
                 var d = world.Devices.Add(src.Kind, src.X, src.Z);
