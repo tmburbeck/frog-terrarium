@@ -117,6 +117,13 @@ namespace FrogTerrarium.Simulation
         Longship = 85,
         RuneStone = 86,
         FishingCabin = 87,
+        // Themed landmarks part 7, world tour: the Middle East and North Africa.
+        DomedPalace = 88,
+        Minaret = 89,
+        CourtyardFountain = 90,
+        SoukStall = 91,
+        DesertTent = 92,
+        Windcatcher = 93,
     }
 
     /// <summary>
@@ -430,6 +437,18 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.4f, SizeY = 0.7f, SizeZ = 0.14f, R = 168, G = 160, B = 150, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.FishingCabin, Cost = 90f, Name = "Red fishing cabin", Description = "Landmark. A red cabin with white trim on stilts at the water's edge (inspired by the fishermen's cabins of the Norwegian coast), with a deck and a rack of drying fish. Frogs sit at the edge of the deck as if fishing; its windows glow at night.",
                 SizeX = 1f, SizeY = 0.9f, SizeZ = 1f, R = 168, G = 40, B = 32, Shade = 0.8f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.DomedPalace, Cost = 170f, Name = "Domed palace", Description = "Landmark. A pale palace with pointed windows, a tall tiled entrance, a great turquoise dome with a gold crescent and four little white domes (inspired by Persian and Arab palaces and mosques). Shy frogs shelter inside.",
+                SizeX = 1.6f, SizeY = 1.45f, SizeZ = 1.4f, R = 234, G = 222, B = 196, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Minaret, Cost = 80f, Name = "Minaret", Description = "Landmark. A slender tower with bands of blue tile, two balconies and a gold crescent on top, like those beside mosques. Frogs climb up and walk round the balcony.",
+                SizeX = 0.4f, SizeY = 2.2f, SizeZ = 0.4f, R = 236, G = 226, B = 204, Shade = 0.2f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.CourtyardFountain, Cost = 120f, Name = "Courtyard fountain", Description = "Landmark. A tiled courtyard with an eight-sided fountain under horseshoe arches (inspired by Moorish and Moroccan courtyards). Thirsty frogs drink from it, and it keeps the air damp.",
+                SizeX = 1.4f, SizeY = 0.75f, SizeZ = 1.4f, R = 238, G = 230, B = 214, Shade = 0.3f, Damp = 3f, Drink = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.SoukStall, Cost = 50f, Name = "Souk stall", Description = "Landmark. A market stall with a striped awning, cones of coloured spices, rugs and brass lanterns that glow at night. Frogs hop up and sit among the spices.",
+                SizeX = 0.8f, SizeY = 0.8f, SizeZ = 0.6f, R = 176, G = 128, B = 80, Shade = 0.5f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.DesertTent, Cost = 60f, Name = "Desert tent", Description = "Landmark. A long low tent of dark woven goat hair on poles, with a rug and cushions inside (inspired by Bedouin tents). Frogs lounge on the cushions in the shade.",
+                SizeX = 1.2f, SizeY = 0.53f, SizeZ = 0.9f, R = 62, G = 50, B = 44, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Windcatcher, Cost = 70f, Name = "Windcatcher", Description = "Landmark. A tall mud-brick tower with a slotted top that catches the breeze (inspired by the windcatchers of Persian desert towns). It keeps the air around it cool.",
+                SizeX = 0.5f, SizeY = 1.5f, SizeZ = 0.5f, R = 200, G = 166, B = 120, Shade = 1.2f, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

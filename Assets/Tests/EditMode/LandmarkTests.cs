@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace FrogTerrarium.Tests
 {
-    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden, part 4 old churches, part 5 famous landmarks, part 6 the Nordic lands.</summary>
+    /// <summary>Themed landmarks: part 1 ancient wonders, part 2 the Japanese garden, part 3 the Chinese garden, part 4 old churches, part 5 famous landmarks, part 6 the Nordic lands, part 7 the Middle East and North Africa.</summary>
     public class LandmarkTests
     {
         private static readonly PartKind[] Ancient = { PartKind.Pyramid, PartKind.Obelisk, PartKind.FrogSphinx, PartKind.SteppedTemple, PartKind.BallCourt };
@@ -13,6 +13,7 @@ namespace FrogTerrarium.Tests
         private static readonly PartKind[] Churches = { PartKind.GothicChapel, PartKind.OnionChurch, PartKind.BellTower, PartKind.Cloister };
         private static readonly PartKind[] Famous = { PartKind.LeaningTower, PartKind.LatticeTower, PartKind.ClockTower, PartKind.StandingStones, PartKind.ArenaRuin };
         private static readonly PartKind[] Nordic = { PartKind.StaveChurch, PartKind.Longhouse, PartKind.Longship, PartKind.RuneStone, PartKind.FishingCabin };
+        private static readonly PartKind[] MiddleEast = { PartKind.DomedPalace, PartKind.Minaret, PartKind.CourtyardFountain, PartKind.SoukStall, PartKind.DesertTent, PartKind.Windcatcher };
 
         private static World Flat(ulong seed = 5)
         {
@@ -39,7 +40,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic }.SelectMany(k => k))
+            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast }.SelectMany(k => k))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -321,6 +322,34 @@ namespace FrogTerrarium.Tests
             // Raise the water over the ground: the ship stays at the water line instead of sinking to the bottom.
             w.Terrain.WaterLevel = ground + 0.3f;
             Assert.AreEqual(w.Terrain.WaterLevel - MadeShapes.LongshipDraught, w.Parts.BaseHeight(ship, w.Terrain), 1e-4f, "afloat, keel just under the water");
+        }
+
+        [Test]
+        public void MiddleEast_NeedsItsResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in MiddleEast)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("World tour: Middle East & North Africa", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.MiddleEast;
+            foreach (var kind in MiddleEast) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void ThirstyFrogs_DrinkAtTheCourtyardFountain()
+        {
+            var w = Flat();
+            var f = Place(w, PartKind.CourtyardFountain, 0f, 0f);
+            Assert.IsTrue(Parts.Info(PartKind.CourtyardFountain).Drink);
+            var xs = new System.Collections.Generic.List<float>(); var zs = new System.Collections.Generic.List<float>();
+            w.Parts.DrinkSpots(xs, zs);
+            Assert.AreEqual(1, xs.Count, "one drinking spot");
+            Assert.IsTrue(w.Parts.DrinkAt(xs[0], zs[0], w.HalfSizeX, w.HalfSizeZ), "frogs can drink there");
+            Assert.Greater(Parts.Info(PartKind.Windcatcher).Shade, 0.5f, "the windcatcher cools the air round it");
+            _ = f;
         }
 
         [Test]

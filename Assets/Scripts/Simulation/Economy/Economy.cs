@@ -28,6 +28,7 @@ namespace FrogTerrarium.Simulation
         OldChurches = 19,
         FamousLandmarks = 20,
         NordicLands = 21,
+        MiddleEast = 22,
     }
 
     public sealed class ResearchInfo
@@ -257,6 +258,8 @@ namespace FrogTerrarium.Simulation
                 Description = "Famous landmarks in miniature: a leaning tower, an iron lattice tower, a clock tower that tells the real time, standing stones and an arena ruin." },
             new ResearchInfo { Id = Research.NordicLands, Name = "World tour: Nordic lands", Points = 4, Money = 300f,
                 Description = "A stave church, a Viking longhouse with a turf roof, a longship that floats on a pond, a rune stone and a red fishing cabin on stilts." },
+            new ResearchInfo { Id = Research.MiddleEast, Name = "World tour: Middle East & North Africa", Points = 4, Money = 300f,
+                Description = "A domed palace, a minaret, a courtyard fountain frogs drink from, a souk stall, a desert tent and a windcatcher that cools the air." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -375,6 +378,13 @@ namespace FrogTerrarium.Simulation
                 case PartKind.RuneStone:
                 case PartKind.FishingCabin:
                     return Has(Research.NordicLands);
+                case PartKind.DomedPalace:
+                case PartKind.Minaret:
+                case PartKind.CourtyardFountain:
+                case PartKind.SoukStall:
+                case PartKind.DesertTent:
+                case PartKind.Windcatcher:
+                    return Has(Research.MiddleEast);
                 default: return true;
             }
         }
@@ -490,6 +500,13 @@ namespace FrogTerrarium.Simulation
                 case PartKind.RuneStone:
                 case PartKind.FishingCabin:
                     return InfoOf(Research.NordicLands).Name;
+                case PartKind.DomedPalace:
+                case PartKind.Minaret:
+                case PartKind.CourtyardFountain:
+                case PartKind.SoukStall:
+                case PartKind.DesertTent:
+                case PartKind.Windcatcher:
+                    return InfoOf(Research.MiddleEast).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

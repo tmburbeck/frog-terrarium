@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 45;
+        public const int CurrentVersion = 46;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -399,6 +399,8 @@ namespace FrogTerrarium.Simulation
                 // Version 44: nothing new is written; the famous landmarks (parts 78 to 82) are allowed.
 
                 // Version 45: nothing new is written; the Nordic lands (parts 83 to 87) are allowed.
+
+                // Version 46: nothing new is written; the Middle East and North Africa (parts 88 to 93) are allowed.
             }
         }
 
@@ -466,7 +468,8 @@ namespace FrogTerrarium.Simulation
                         case 42: return NoOldChurches(ReadV40(r)); // the same layout; the Chinese garden (pavilion, moon gate, zigzag bridge, great wall, watchtower) is allowed
                         case 43: return NoFamousLandmarks(ReadV40(r)); // the same layout; the old churches (Gothic chapel, onion-dome church, bell tower, cloister arches) are allowed
                         case 44: return NoNordicLands(ReadV40(r)); // the same layout; the famous landmarks (leaning tower, lattice tower, clock tower, standing stones, arena ruin) are allowed
-                        case 45: return ReadV40(r); // the same layout; the Nordic lands (stave church, longhouse, longship, rune stone, fishing cabin) are allowed
+                        case 45: return NoMiddleEast(ReadV40(r)); // the same layout; the Nordic lands (stave church, longhouse, longship, rune stone, fishing cabin) are allowed
+                        case 46: return ReadV40(r); // the same layout; the Middle East and North Africa (palace, minaret, fountain, souk stall, tent, windcatcher) are allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -952,6 +955,9 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Saves before version 45 cannot hold the Nordic lands pieces: one there means the save is damaged.</summary>
         private static World NoNordicLands(World world) => OnlyPartsBefore(world, PartKind.StaveChurch);
+
+        /// <summary>Saves before version 46 cannot hold the Middle East and North Africa pieces: one there means the save is damaged.</summary>
+        private static World NoMiddleEast(World world) => OnlyPartsBefore(world, PartKind.DomedPalace);
 
         /// <summary>Reads wall shaping written as columns (int16) then every point (sbyte), row by row. Shared with map files.</summary>
         internal static WallSculpt ReadWallSculpt(BinaryReader r, string damaged)
