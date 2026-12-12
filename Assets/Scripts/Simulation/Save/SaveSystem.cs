@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 39;
+        public const int CurrentVersion = 40;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -385,6 +385,10 @@ namespace FrogTerrarium.Simulation
 
                 // Version 38: nothing new is written; the wall features (parts 55 to 58) are allowed.
                 // Version 39: nothing new is written; the ancient landmarks (parts 59 to 63) are allowed.
+
+                // Version 40: the front glass's curve (0 flat, 1 bowfront, 2 deep bow), and whether it is bought.
+                w.Write(world.Bowfront);
+                w.Write(world.Economy.BowfrontOwned);
             }
         }
 
@@ -447,6 +451,7 @@ namespace FrogTerrarium.Simulation
                         case 37: return NoWallFeatures(ReadV37(r));
                         case 38: return NoLandmarks(ReadV37(r)); // the same layout; the wall features (waterfall, cave, basking rock, cricket colony) are allowed
                         case 39: return ReadV37(r); // the same layout; the ancient landmarks (pyramid, obelisk, frog sphinx, stepped temple, ball court) are allowed
+                        case 40: return ReadV40(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -899,6 +904,16 @@ namespace FrogTerrarium.Simulation
             if (sides > TankLooks.SideWallBoth) throw new SaveFormatException("Damaged save: unknown side walls.");
             world.SideWalls = sides;
             world.Economy.SideWallsOwned = ReadFlag(r);
+            return world;
+        }
+
+        private static World ReadV40(BinaryReader r)
+        {
+            var world = ReadV37(r);
+            byte bow = r.ReadByte();
+            if (bow >= TankLooks.BowNames.Length) throw new SaveFormatException("Damaged save: unknown front glass.");
+            world.Bowfront = bow;
+            world.Economy.BowfrontOwned = ReadFlag(r);
             return world;
         }
 

@@ -718,6 +718,16 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
 * Waterfall, cave and rock are also playground spots (sit under, hide, bask). In money mode they need
   the Wall features research. Saved as normal parts; version 38 marks saves that may hold them.
 
+## Bowfront tank (buildable backdrop part 5)
+
+* `World.Bowfront` (0 flat, 1 bowfront, 2 deep bow; `TankLooks.SetBowfront`, $300 once in money
+  mode, `Economy.BowfrontOwned`). Looks only: the frogs' ground stays the same rectangle.
+* `BowShapes` (engine-free) gives the curve: `Depth` (a share of the tank's length, capped so the
+  glass stays on the table top), `Offset` (a smooth arc, 0 at the corner posts) and `Outward`.
+* `TankVisuals` draws the front glass and the front top and bottom rails along the curve;
+  `TerrainView` fills the space between the ground's front edge and the glass with a sand and
+  pebble bank ("Bowfront Sand") and a soil face behind the glass. Saved from version 40; map format 11.
+
 ## Mastery reward tables
 
 * Tables 5 to 10 (`TankLooks.FirstRewardTable` on) are rewards, one per Mastery school: museum

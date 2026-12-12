@@ -153,6 +153,12 @@ namespace FrogTerrarium.Simulation
         /// section next to it. The front glass is always left clear. Saved from version 37.
         /// </summary>
         public byte SideWalls { get; set; }
+        /// <summary>
+        /// How the front glass curves out (see <see cref="TankLooks.BowNames"/>): 0 flat, 1 a gentle
+        /// bowfront, 2 a deep bow. Looks only: the frogs' ground stays the same rectangle, and the
+        /// space between the old front and the curved glass is a strip of sand and pebbles. Saved from version 40.
+        /// </summary>
+        public byte Bowfront { get; set; }
 
         /// <summary>Puts loaded wall shaping in, lined up by the middle of the wall.</summary>
         public void LoadWallSculpt(WallSculpt loaded)

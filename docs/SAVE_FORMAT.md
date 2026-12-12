@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **39**. |
+| 4 | Format version (int32, little-endian). Currently **40**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -298,6 +298,14 @@ of version 30 to 37 holding one is refused as damaged. Research bit 15 (wall fea
 kinds 59 pyramid, 60 obelisk, 61 frog sphinx, 62 stepped temple and 63 ball court) are allowed; a
 save of version 38 holding one is refused as damaged (older ones already refuse kinds from 55). Research
 bit 16 (ancient wonders) can be set.
+
+**Version 40 body:** everything in version 39, then the front glass's curve (buildable backdrop
+part 5: one byte, 0 flat, 1 bowfront, 2 deep bow; anything above 2 is refused as damaged) and
+whether curved glass has been bought (one byte, 0 or 1). Older saves load with a flat front.
+
+Shared map files are format 11 when the front glass is curved: format 10 (with the wall shaping and
+side wall byte written even when there are none), then the curve byte. A new game from such a map
+gets curved glass as bought.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
