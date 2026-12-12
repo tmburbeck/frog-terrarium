@@ -242,6 +242,9 @@ namespace FrogTerrarium.Game
             if (info.Perch) words.Add("tree frogs like to perch on it");
             if (info.Shade > 0f) words.Add("its shade keeps the ground cooler");
             if (info.Damp > 0f) words.Add("it keeps the air damp");
+            if (info.Warmth > 0f) words.Add("it warms the ground in front of it by " + info.Warmth.ToString("0") + " °C");
+            if (info.Drink) words.Add("thirsty frogs drink from it");
+            if (info.Colony) words.Add("it feeds the tank by itself");
             if (info.Stackable) words.Add("other parts can stand on it");
             if (info.Sockets.Length > 0) words.Add("it snaps to other parts with snap points");
             if (info.Path) words.Add("it follows the slope, and exploring frogs like to walk along it");

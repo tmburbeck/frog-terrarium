@@ -75,6 +75,19 @@ namespace FrogTerrarium.Simulation
         WallLedge = 52,
         VineNet = 53,
         WallPlanter = 54,
+        // Wall features (buildable backdrop part 4): they hang on the back wall like the climbing wall
+        // pieces, and each does something for the frogs.
+        WallWaterfall = 55,
+        WallCave = 56,
+        BaskingRock = 57,
+        CricketColony = 58,
+        // Themed landmarks part 1: pyramids and temples. Frog-sized pieces inspired by ancient
+        // Egypt and Mesoamerica; frogs climb them by themselves (see Playground).
+        Pyramid = 59,
+        Obelisk = 60,
+        FrogSphinx = 61,
+        SteppedTemple = 62,
+        BallCourt = 63,
     }
 
     /// <summary>
@@ -139,6 +152,12 @@ namespace FrogTerrarium.Simulation
         /// glass (see <see cref="PartStore.Snap"/>), and cannot stand on other parts.
         /// </summary>
         public bool OnBackWall;
+        /// <summary>How many °C it warms the ground under and just in front of it above the room (a heated rock). 0 = none.</summary>
+        public float Warmth;
+        /// <summary>Frogs can drink from it (a waterfall's basin): thirsty frogs come to it as well as to pools.</summary>
+        public bool Drink;
+        /// <summary>A cricket colony: it lets out a grown cricket now and then by itself while the tank is short of food.</summary>
+        public bool Colony;
         /// <summary>Snap points on its sides.</summary>
         public Socket[] Sockets;
         /// <summary>What it costs at normal size in money mode. Bigger parts cost more (by area).</summary>
@@ -316,6 +335,24 @@ namespace FrogTerrarium.Simulation
                 SizeX = 2f, SizeY = 1.8f, SizeZ = 0.3f, R = 112, G = 86, B = 58, Shade = 0.2f, OnBackWall = true, Sockets = new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) } },
             new PartInfo { Kind = PartKind.WallPlanter, Cost = 35f, Name = "Wall planter", Description = "Climbing wall. A bark pocket of ferns on the back wall, with a twig ladder. Frogs climb in to rest hidden in the leaves. Keeps the air damp.",
                 SizeX = 0.9f, SizeY = 1.7f, SizeZ = 0.55f, R = 120, G = 88, B = 60, Shade = 0.4f, Damp = 2f, Cover = true, OnBackWall = true, Sockets = new[] { new Socket(0.45f, 0f, 0f, 1f, 0f), new Socket(-0.45f, 0f, 0f, -1f, 0f) } },
+            new PartInfo { Kind = PartKind.WallWaterfall, Cost = 90f, Name = "Wall waterfall", Description = "Wall feature. Water spills from a rock lip into a basin at its foot. Thirsty frogs drink there, bored ones sit under the spray, and it keeps the whole corner damp.",
+                SizeX = 1.4f, SizeY = 2.4f, SizeZ = 0.8f, R = 120, G = 118, B = 112, Shade = 0.3f, Damp = 5f, Drink = true, OnBackWall = true, Sockets = new[] { new Socket(0.7f, 0f, 0f, 1f, 0f), new Socket(-0.7f, 0f, 0f, -1f, 0f) } },
+            new PartInfo { Kind = PartKind.WallCave, Cost = 60f, Name = "Wall cave", Description = "Wall feature. A dark rock hollow at the foot of the wall. Shy frogs crawl in to hide and nap; cool and safe inside.",
+                SizeX = 1.4f, SizeY = 1.1f, SizeZ = 0.9f, R = 112, G = 106, B = 100, Shade = 0.8f, Damp = 0.5f, Cover = true, OnBackWall = true, Sockets = new[] { new Socket(0.7f, 0f, 0f, 1f, 0f), new Socket(-0.7f, 0f, 0f, -1f, 0f) } },
+            new PartInfo { Kind = PartKind.BaskingRock, Cost = 70f, Name = "Basking rock", Description = "Wall feature. A flat rock shelf on the wall with a heating cable inside. Frogs climb up and bask; the ground in front of it stays a few degrees warmer.",
+                SizeX = 1.2f, SizeY = 1.3f, SizeZ = 0.75f, R = 150, G = 120, B = 96, Warmth = 3f, Perch = true, OnBackWall = true, Sockets = new[] { new Socket(0.6f, 0f, 0f, 1f, 0f), new Socket(-0.6f, 0f, 0f, -1f, 0f) } },
+            new PartInfo { Kind = PartKind.CricketColony, Cost = 120f, Name = "Cricket colony", Description = "Wall feature. A bark box where crickets breed. While there are too few crickets for the frogs, a grown one climbs out every half minute: no refilling, ever.",
+                SizeX = 0.8f, SizeY = 1.2f, SizeZ = 0.5f, R = 118, G = 86, B = 58, Colony = true, OnBackWall = true, Sockets = new[] { new Socket(0.4f, 0f, 0f, 1f, 0f), new Socket(-0.4f, 0f, 0f, -1f, 0f) } },
+            new PartInfo { Kind = PartKind.Pyramid, Cost = 150f, Name = "Pyramid", Description = "Landmark. A desert pyramid of stone blocks with a gold capstone. Bored frogs climb to the top, sit a while and slide down the side; shy ones hide in the doorway.",
+                SizeX = 2.4f, SizeY = 1.5f, SizeZ = 2.4f, R = 214, G = 190, B = 140, Shade = 0.7f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Obelisk, Cost = 40f, Name = "Obelisk", Description = "Landmark. A tall stone needle with a gold tip, carved with little frog pictures. Line a path with a pair of them.",
+                SizeX = 0.3f, SizeY = 1.6f, SizeZ = 0.3f, R = 200, G = 176, B = 132, Shade = 0.1f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogSphinx, Cost = 90f, Name = "Frog sphinx", Description = "Landmark. A great stone frog lying on a plinth in a striped headcloth, grinning. Frogs climb up and sit on its back.",
+                SizeX = 0.7f, SizeY = 0.65f, SizeZ = 1.3f, R = 206, G = 182, B = 136, Shade = 0.4f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.SteppedTemple, Cost = 160f, Name = "Stepped temple", Description = "Landmark. A temple pyramid of five painted tiers (inspired by Aztec and Maya temples) with a steep stair to a little shrine on top. Frogs climb the stair and rest in the shrine.",
+                SizeX = 2.2f, SizeY = 1.6f, SizeZ = 2.2f, R = 196, G = 186, B = 164, Shade = 0.7f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.BallCourt, Cost = 80f, Name = "Ball court", Description = "Landmark. A long court between sloping stone banks, with a stone ring on each. Two frogs bump a rubber ball back and forth; through a ring wins the point.",
+                SizeX = 1f, SizeY = 0.55f, SizeZ = 1.8f, R = 190, G = 176, B = 150, Shade = 0.2f, Sockets = Ends(0.9f) },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

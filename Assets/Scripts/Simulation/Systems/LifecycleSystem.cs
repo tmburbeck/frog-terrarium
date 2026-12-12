@@ -416,6 +416,46 @@ namespace FrogTerrarium.Simulation
     /// Runs the feeders twice per second: each releases a few live crickets on its timer while
     /// it has supply left. The player refills it from its inspector.
     /// </summary>
+    /// <summary>
+    /// Buildable backdrop part 4: cricket colonies on the back wall. Every <see cref="Period"/>
+    /// seconds of game time, each colony lets out one grown cricket in front of it, but only while
+    /// the tank is short of food (fewer than <see cref="PerFrog"/> crickets for each land frog).
+    /// It never needs refilling.
+    /// </summary>
+    public sealed class CricketColonySystem : ISimSystem
+    {
+        public const float Period = 30f;
+        public const float PerFrog = 2f;
+
+        public string Name => "Cricket colony";
+        public int TicksPerSecond => 1;
+
+        /// <summary>Crickets let out since the simulation started (for tests).</summary>
+        public int Released { get; private set; }
+        private long _lastPeriod = -1;
+
+        public void Tick(World world, float dt)
+        {
+            long period = (long)(world.SimTime / Period);
+            if (_lastPeriod < 0) { _lastPeriod = period; return; } // starting (or loading): wait for the next one
+            if (period == _lastPeriod) return;
+            _lastPeriod = period;
+            if (world.Parts.Count == 0 || !FeederSystem.FoodShort(world, PerFrog)) return;
+            SeededRandom rng = null;
+            foreach (var p in world.Parts.All)
+            {
+                if (!p.Info.Colony || world.Agents.Count >= World.MaxAgents) continue;
+                if (rng == null) rng = world.Random.Get(Name);
+                // Out of the door and down the twig ramp, onto the ground in front.
+                float fx = p.X + 0.2f * p.Scale, fz = p.Z - 0.5f * p.SizeZ - 0.35f;
+                world.FindDryGround(rng, fx - 0.3f, fx + 0.3f, fz - 0.3f, fz + 0.1f, out float x, out float z);
+                int i = world.AddInsect(x, z, rng);
+                world.Agents.Age[i] = SpeciesCatalog.Insect.AdultAge;
+                Released++;
+            }
+        }
+    }
+
     public sealed class FeederSystem : ISimSystem
     {
         public const int Rate = 2;

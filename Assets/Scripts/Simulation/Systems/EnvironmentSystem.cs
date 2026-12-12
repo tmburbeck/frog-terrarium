@@ -162,6 +162,8 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>How fast full shade pulls the air under a part toward 1.5 °C below the room (fraction per second).</summary>
         public const float ShadePull = 0.5f;
+        /// <summary>How fast a warm part pulls the air near it toward its warmth above the room (fraction per second).</summary>
+        public const float WarmPull = 0.5f;
 
         private static void ApplyPartEffects(World world, float dt)
         {
@@ -174,8 +176,9 @@ namespace FrogTerrarium.Simulation
             foreach (var p in parts.All)
             {
                 var info = p.Info;
-                if (info.Shade <= 0f && info.Damp <= 0f) continue;
-                const float margin = 0.25f;
+                if (info.Shade <= 0f && info.Damp <= 0f && info.Warmth <= 0f) continue;
+                // A warm part (the basking rock) also warms the ground just in front of it.
+                float margin = info.Warmth > 0f ? 0.8f : 0.25f;
                 float reach = 0.5f * (float)System.Math.Sqrt(p.SizeX * p.SizeX + p.SizeZ * p.SizeZ) + margin;
                 int c0x = (int)((p.X - reach + env.HalfSizeX) / env.CellSize), c1x = (int)((p.X + reach + env.HalfSizeX) / env.CellSize);
                 int c0z = (int)((p.Z - reach + env.HalfSizeZ) / env.CellSize), c1z = (int)((p.Z + reach + env.HalfSizeZ) / env.CellSize);
@@ -185,6 +188,7 @@ namespace FrogTerrarium.Simulation
                 if (c1z >= env.CellsZ) c1z = env.CellsZ - 1;
                 float shade = info.Shade * ShadePull * dt;
                 float damp = info.Damp * dt;
+                float warm = env.AmbientTemperature + info.Warmth * p.Scale, heat = info.Warmth > 0f ? WarmPull * dt : 0f;
                 for (int cz = c0z; cz <= c1z; cz++)
                     for (int cx = c0x; cx <= c1x; cx++)
                     {
@@ -192,6 +196,7 @@ namespace FrogTerrarium.Simulation
                         int i = cz * env.CellsX + cx;
                         if (shade > 0f && T[i] > cool) T[i] += (cool - T[i]) * shade;
                         if (H[i] < 95f) H[i] += damp;
+                        if (heat > 0f && T[i] < warm) T[i] += (warm - T[i]) * System.Math.Min(1f, heat);
                     }
             }
         }

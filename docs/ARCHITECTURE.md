@@ -706,6 +706,18 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   each with `RoomLooks.BackWallFade` along x, so the one on the side you look in from disappears.
   "No back wall" takes them away too. Saved from version 37; map format 10 when there are any.
 
+## Wall features (buildable backdrop part 4)
+
+* Four more back wall parts (`PartInfo.OnBackWall`), shapes in `MadeShapes.WallFeatures.cs`:
+  `WallWaterfall` (damp, shady, and frogs drink from its pool: `PartInfo.Drink`), `WallCave` (cover
+  and deep shade), `BaskingRock` (`PartInfo.Warmth`: `EnvironmentSystem` pulls nearby air toward
+  ambient + warmth) and `CricketColony` (`PartInfo.Colony`).
+* `PartStore.DrinkAt` / `DrinkSpots` mark the pools on the part map; `NeedsSystem` lowers thirst
+  there and `BrainSystem`'s drink branch walks to the nearest water or pool (`FindDrink`).
+* `CricketColonySystem` lets out crickets every 30 s while there are fewer than 2 per frog.
+* Waterfall, cave and rock are also playground spots (sit under, hide, bask). In money mode they need
+  the Wall features research. Saved as normal parts; version 38 marks saves that may hold them.
+
 ## Mastery reward tables
 
 * Tables 5 to 10 (`TankLooks.FirstRewardTable` on) are rewards, one per Mastery school: museum
