@@ -117,6 +117,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Foosball: Foosball(length); break;
                 case PartKind.CupPong: CupPong(length); break;
                 case PartKind.SkeeBall: SkeeBall(length); break;
+                case PartKind.BallCourt: BallGame(length); break;
                 default: Pause(new V3(0f, 0f, 0f), length); break;
             }
         }
@@ -273,6 +274,59 @@ namespace FrogTerrarium.Simulation
                     Add(rim, new V3(rim.X * 0.5f, 0.24f, 0.46f), 0.3f, 0.04f, GameSound.None, 0, 10);
                 }
                 Pause(new V3(0f, 0.24f, 0.5f), 0.7f);
+            }
+        }
+
+        /// <summary>
+        /// The ball game: the frogs bump a rubber ball with their hips from end to end, often off the
+        /// sloping banks. A miss gives the other frog the point; once in a while one sends the ball
+        /// through a stone ring, which is worth three.
+        /// </summary>
+        private void BallGame(float length)
+        {
+            float rest = MadeShapes.CourtFloor + MadeShapes.CourtBall, hip = rest + 0.06f, reach = 0.66f;
+            int from = Next() < 0.5f ? -1 : 1;
+            while (_t < length)
+            {
+                float x = Range(-0.08f, 0.08f);
+                Pause(new V3(x, hip, from * reach), 0.6f);
+                int shots = 2 + (int)(Next() * 8f);
+                for (int s = 0; ; s++)
+                {
+                    int to = -from;
+                    var at = new V3(x, hip, from * reach);
+                    if (s > 1 && Next() < 0.1f)
+                    {
+                        // Up through a ring, and down on the far side.
+                        int side = Next() < 0.5f ? -1 : 1;
+                        var ring = new V3(side * MadeShapes.CourtRingX, MadeShapes.CourtRingY, 0f);
+                        Add(at, ring, 0.75f, 0.12f, GameSound.Swish, PlayerAt(from), 3);
+                        Add(ring, new V3(ring.X * 0.6f, rest, to * 0.4f), 0.4f, 0.04f, GameSound.Tick);
+                        Pause(new V3(0f, rest, 0f), 1f);
+                        break;
+                    }
+                    if (s == shots)
+                    {
+                        // Missed: it rolls past the other frog into the end wall.
+                        Add(at, new V3(Range(-0.2f, 0.2f), rest, to * 0.84f), 0.6f, 0.05f, GameSound.Clank, PlayerAt(from));
+                        Pause(new V3(0f, rest, 0f), 0.8f);
+                        break;
+                    }
+                    float nx = Range(-0.1f, 0.1f);
+                    var next = new V3(nx, hip, to * reach);
+                    if (Next() < 0.6f)
+                    {
+                        // Off a bank on the way.
+                        int side = Next() < 0.5f ? -1 : 1;
+                        var bank = new V3(side * Range(0.22f, 0.28f), Range(0.1f, 0.2f), Range(-0.25f, 0.25f));
+                        Add(at, bank, 0.35f, 0.05f, GameSound.Clack);
+                        Add(bank, next, 0.35f, 0.05f, GameSound.Clack);
+                    }
+                    else Add(at, next, 0.55f, 0.1f, GameSound.Clack);
+                    x = nx;
+                    from = to;
+                }
+                from = -from;
             }
         }
 

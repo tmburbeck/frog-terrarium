@@ -79,7 +79,7 @@ namespace FrogTerrarium.Tests
                     Assert.AreEqual(1f, s.DirX * s.DirX + s.DirZ * s.DirZ, 1e-4f, part.Name + " spot faces somewhere");
                 }
             }
-            Assert.AreEqual(9, gathering, "four instruments and five games");
+            Assert.AreEqual(10, gathering, "four instruments, five games and the ball court");
             Assert.IsFalse(Playground.IsPiece(PartKind.Stage), "the stage is a normal part: instruments stand on it");
             Assert.IsTrue(Parts.Info(PartKind.Stage).Stackable);
         }

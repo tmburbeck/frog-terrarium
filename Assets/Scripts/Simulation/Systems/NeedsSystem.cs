@@ -94,7 +94,7 @@ namespace FrogTerrarium.Simulation
                 float slow = (asleep ? 0.5f : 1f) * AppetiteFor(a.Stage[i]) * appetite;
                 a.Hunger[i] = Clamp01(a.Hunger[i] + sp.HungerPerSecond * slow * dt);
                 a.Thirst[i] = Clamp01(a.Thirst[i] + sp.ThirstPerSecond * slow * dt);
-                if (terrain.IsWater(a.PosX[i], a.PosZ[i])) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * dt);
+                if (terrain.IsWater(a.PosX[i], a.PosZ[i]) || world.Parts.DrinkAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * dt);
                 a.Fatigue[i] = Clamp01(asleep ? a.Fatigue[i] - sp.SleepRecoveryPerSecond * dt : a.Fatigue[i] + sp.FatiguePerSecond * dt);
                 if (noNeeds) { a.Hunger[i] = 0f; a.Thirst[i] = 0f; a.Fatigue[i] = 0f; }
 

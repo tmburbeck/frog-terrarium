@@ -54,7 +54,7 @@ namespace FrogTerrarium.Game
         // Frog band and rec room moving bits.
         private const int ConeMesh = 106, LensMesh = 107, GuitarMesh = 108, BassMesh = 109, CymbalMesh = 110, PuckMesh = 111, MalletMesh = 112,
             RodOneMesh = 113, RodThreeMesh = 114, WhiteBallMesh = 115, OrangeBallMesh = 116, PaddleMesh = 117, CupMesh = 118, ButtonMesh = 119,
-            SkeeLightMesh = 120, FoosBallMesh = 121;
+            SkeeLightMesh = 120, FoosBallMesh = 121, RubberBallMesh = 122;
         // Walls, posts, slabs, decks and ramps in other materials: MaterialMeshBase + kind * 64 + material * 8 + pattern.
         private const int MaterialMeshBase = 1000;
         // Weathering (see Ageing): the level of the part being added, in steps of 1 / WearLevels.
@@ -571,6 +571,21 @@ namespace FrogTerrarium.Game
                     AddBit(SkeeLightMesh, Color32.Lerp(new Color32(30, 25, 10, 255), new Color32(255, 220, 60, 255), Mathf.Round(light * 8f) / 8f), scaled);
                     break;
                 }
+                case PartKind.BallCourt:
+                {
+                    // The rubber ball, bumped from end to end and off the banks (see MatchScript).
+                    var s = real ? Gatherings.State(_world, p) : default;
+                    var ball = new Vector3(0.08f, MadeShapes.CourtFloor + MadeShapes.CourtBall, -0.45f);
+                    bool shown = true;
+                    if (s.Playing)
+                    {
+                        var m = Gatherings.MatchFor(p, s).At(s.Time);
+                        ball = Vec(m.Ball);
+                        shown = m.BallShown;
+                    }
+                    if (shown) AddBit(RubberBallMesh, c, scaled * Matrix4x4.TRS(ball, Quaternion.identity, Vector3.one * MadeShapes.CourtBall));
+                    break;
+                }
             }
         }
 
@@ -602,6 +617,7 @@ namespace FrogTerrarium.Game
                 case WhiteBallMesh: data = MadeShapes.Ball(new V3(0.97f, 0.97f, 0.95f)); break;
                 case OrangeBallMesh: data = MadeShapes.Ball(new V3(0.9f, 0.42f, 0.12f)); break;
                 case FoosBallMesh: data = MadeShapes.Ball(new V3(0.95f, 0.95f, 0.92f)); break;
+                case RubberBallMesh: data = MadeShapes.Ball(new V3(0.16f, 0.12f, 0.1f)); break;
                 case PaddleMesh: data = MadeShapes.Paddle(); break;
                 case CupMesh: data = MadeShapes.Cup(); break;
                 case ButtonMesh: data = MadeShapes.SkeeButton(); break;

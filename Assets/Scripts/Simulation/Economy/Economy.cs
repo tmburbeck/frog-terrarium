@@ -21,6 +21,8 @@ namespace FrogTerrarium.Simulation
         FrogBand = 12,
         RecRoom = 13,
         ClimbingWall = 14,
+        WallFeatures = 15,
+        AncientWonders = 16,
     }
 
     public sealed class ResearchInfo
@@ -234,6 +236,10 @@ namespace FrogTerrarium.Simulation
                 Description = "Air hockey, foosball, ping pong, cup pong and skee-ball. Frogs pair up and play; others stop to watch." },
             new ResearchInfo { Id = Research.ClimbingWall, Name = "Climbing wall", Points = 3, Money = 200f,
                 Description = "Ledges, vine nets and planters that hang on the back wall. Frogs climb up to them by themselves." },
+            new ResearchInfo { Id = Research.WallFeatures, Name = "Wall features", Points = 4, Money = 250f,
+                Description = "A wall waterfall frogs drink from, a cave to hide in, a heated basking rock and a cricket colony that feeds the tank by itself." },
+            new ResearchInfo { Id = Research.AncientWonders, Name = "Ancient wonders", Points = 4, Money = 300f,
+                Description = "Landmarks from the ancient world: a pyramid, an obelisk, a frog sphinx, a stepped temple and a ball court. Frogs climb them and play ball." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -312,6 +318,17 @@ namespace FrogTerrarium.Simulation
                 case PartKind.VineNet:
                 case PartKind.WallPlanter:
                     return Has(Research.ClimbingWall);
+                case PartKind.WallWaterfall:
+                case PartKind.WallCave:
+                case PartKind.BaskingRock:
+                case PartKind.CricketColony:
+                    return Has(Research.WallFeatures);
+                case PartKind.Pyramid:
+                case PartKind.Obelisk:
+                case PartKind.FrogSphinx:
+                case PartKind.SteppedTemple:
+                case PartKind.BallCourt:
+                    return Has(Research.AncientWonders);
                 default: return true;
             }
         }
@@ -387,6 +404,17 @@ namespace FrogTerrarium.Simulation
                 case PartKind.VineNet:
                 case PartKind.WallPlanter:
                     return InfoOf(Research.ClimbingWall).Name;
+                case PartKind.WallWaterfall:
+                case PartKind.WallCave:
+                case PartKind.BaskingRock:
+                case PartKind.CricketColony:
+                    return InfoOf(Research.WallFeatures).Name;
+                case PartKind.Pyramid:
+                case PartKind.Obelisk:
+                case PartKind.FrogSphinx:
+                case PartKind.SteppedTemple:
+                case PartKind.BallCourt:
+                    return InfoOf(Research.AncientWonders).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }
