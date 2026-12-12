@@ -286,7 +286,7 @@ namespace FrogTerrarium.Game
             if (MenuItem(UiIcon.NewGame, "New game", Tip("New game", "Start a new tank, story or scenario."))) { ShowGameMenu = false; OpenNewGame(true); }
             if (MenuItem(UiIcon.Files, "Files", Tip("Files", "Share maps, species and blueprints with friends."))) { ShowGameMenu = false; OpenFiles(true); }
             if (MenuItem(UiIcon.Settings, "Settings (" + GameSettings.KeyFor(GameAction.SettingsWindow) + ")", Tip("Settings", "Menu style and size, camera, sound and keys."))) { ShowGameMenu = false; OpenSettings(true); }
-            if (MenuItem(UiIcon.Album, "Take a photo (" + GameSettings.KeyFor(GameAction.Photo) + ")", Tip("Photo", "Hides the menus and saves a picture to the album."))) { ShowGameMenu = false; TakePhoto(); }
+            if (MenuItem(UiIcon.Album, "Camera (" + GameSettings.KeyFor(GameAction.Photo) + ")", Tip("Camera", "Frame a shot of your frogs. Each photo gets stars and fills the photo journal."))) { ShowGameMenu = false; OpenSnapMode(true); }
             if (overlay != null && MenuItem(UiIcon.Stats, "Stats (" + GameSettings.KeyFor(GameAction.StatsOverlay) + ")", Tip("Stats", "Numbers for the curious: frame rate, frogs, insects.")))
             { ShowGameMenu = false; overlay.visible = !overlay.visible; }
             if (benchmark != null)

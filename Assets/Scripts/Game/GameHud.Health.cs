@@ -37,7 +37,7 @@ namespace FrogTerrarium.Game
             }
             else if (GUIUtility.keyboardControl == 0 && GameSettings.IsKeyEvent(e, GameAction.Photo))
             {
-                TakePhoto();
+                OpenSnapMode(true);
                 e.Use();
             }
             else if (GameSettings.IsKeyEvent(e, GameAction.SettingsWindow))

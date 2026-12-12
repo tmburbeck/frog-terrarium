@@ -435,13 +435,22 @@ namespace FrogTerrarium.Tests
             for (int k = 0; k < 3; k++) yield return null;
             boot.Hud.OpenRequests(false);
             boot.Hud.OpenAlbum(true);
-            for (int tab = 0; tab < 3; tab++)
+            for (int tab = 0; tab < 4; tab++)
             {
                 boot.Hud.AlbumTab = tab;
                 for (int k = 0; k < 3; k++) yield return null;
             }
             Assert.IsTrue(boot.Hud.ShowAlbum);
             boot.Hud.OpenAlbum(false);
+
+            // The camera: the viewfinder draws, judges the view live, keeps clicks from building, and puts away.
+            boot.Hud.OpenSnapMode(true);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(boot.Hud.IsPointerOverUi(Vector3.zero), "clicks take photos in camera mode");
+            Assert.IsNotNull(boot.Hud.JudgeView());
+            Assert.IsNotNull(boot.Hud.Journal);
+            boot.Hud.OpenSnapMode(false);
+            Assert.IsFalse(boot.Hud.SnapMode);
             yield return null;
             LogAssert.NoUnexpectedReceived();
         }

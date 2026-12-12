@@ -121,7 +121,7 @@ namespace FrogTerrarium.Simulation
                 Steps = new[]
                 {
                     S("album", "A frog became a star! The Album keeps your stars, your collection and your photos."),
-                    S("", "Press {key:Photo} any time to take a photo without the menus."),
+                    S("", "Press {key:Photo} any time to get the camera out. Each photo gets stars and fills the photo journal."),
                 },
             },
         };

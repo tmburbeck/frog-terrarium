@@ -89,7 +89,7 @@ namespace FrogTerrarium.Game
             GUILayout.Space(8f);
             if (GUILayout.Toggle(ShowHelp, new GUIContent("?", Tip("Tips", "See the mini tutorials again.")), GUI.skin.button, GUILayout.Width(26f)) != ShowHelp) OpenHelp(!ShowHelp);
             Anchor("help");
-            bool album = SmallToggle(ShowAlbum, UiIcon.Album, "Album", Tip("Frog album", GameAction.Photo, "Your photos. The key takes a new one."), 84f);
+            bool album = SmallToggle(ShowAlbum, UiIcon.Album, "Album", Tip("Frog album", GameAction.Photo, "Your photos and the photo journal. The key gets the camera out."), 84f);
             if (album != ShowAlbum) OpenAlbum(album);
             Anchor("album");
             bool requests = SmallToggle(ShowRequests, UiIcon.Requests, RequestsLabel(world), Tip("Requests", "Wishes from visitors and buyers, with rewards."), 130f);
