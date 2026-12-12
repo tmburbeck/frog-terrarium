@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 41;
+        public const int CurrentVersion = 42;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -391,6 +391,8 @@ namespace FrogTerrarium.Simulation
                 w.Write(world.Economy.BowfrontOwned);
 
                 // Version 41: nothing new is written; the Japanese garden (parts 64 to 68) is allowed.
+
+                // Version 42: nothing new is written; the Chinese garden (parts 69 to 73) is allowed.
             }
         }
 
@@ -454,7 +456,8 @@ namespace FrogTerrarium.Simulation
                         case 38: return NoLandmarks(ReadV37(r)); // the same layout; the wall features (waterfall, cave, basking rock, cricket colony) are allowed
                         case 39: return NoJapaneseGarden(ReadV37(r)); // the same layout; the ancient landmarks (pyramid, obelisk, frog sphinx, stepped temple, ball court) are allowed
                         case 40: return NoJapaneseGarden(ReadV40(r));
-                        case 41: return ReadV40(r); // the same layout; the Japanese garden (pagoda, torii gate, moon bridge, stone lantern, tea house) is allowed
+                        case 41: return NoChineseGarden(ReadV40(r)); // the same layout; the Japanese garden (pagoda, torii gate, moon bridge, stone lantern, tea house) is allowed
+                        case 42: return ReadV40(r); // the same layout; the Chinese garden (pavilion, moon gate, zigzag bridge, great wall, watchtower) is allowed
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -928,6 +931,9 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Saves before version 41 cannot hold the Japanese garden pieces: one there means the save is damaged.</summary>
         private static World NoJapaneseGarden(World world) => OnlyPartsBefore(world, PartKind.Pagoda);
+
+        /// <summary>Saves before version 42 cannot hold the Chinese garden pieces: one there means the save is damaged.</summary>
+        private static World NoChineseGarden(World world) => OnlyPartsBefore(world, PartKind.Pavilion);
 
         /// <summary>Reads wall shaping written as columns (int16) then every point (sbyte), row by row. Shared with map files.</summary>
         internal static WallSculpt ReadWallSculpt(BinaryReader r, string damaged)

@@ -443,7 +443,7 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>True for the pieces that mark the edge of a frog's territory: fences, hedges and walls (not gates or arches, which let frogs through).</summary>
         public static bool IsBoundary(PartKind kind)
-            => kind == PartKind.Wall || kind == PartKind.TallWall || kind == PartKind.RetainingWall || kind == PartKind.RuinedWall || Parts.Info(kind).Fence;
+            => kind == PartKind.Wall || kind == PartKind.TallWall || kind == PartKind.RetainingWall || kind == PartKind.RuinedWall || kind == PartKind.GreatWall || Parts.Info(kind).Fence;
 
         private readonly List<PlacedPart> _boundaries = new List<PlacedPart>();
         private int _boundaryVersion = -1;

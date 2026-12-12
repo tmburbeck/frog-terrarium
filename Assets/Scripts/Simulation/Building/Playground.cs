@@ -417,6 +417,35 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks part 3: the Chinese garden.
+            new PlayInfo
+            {
+                Kind = PartKind.Pavilion, Capacity = 3, Relief = 0.25f, Doing = "Sitting in the garden pavilion",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.6f, 0f),
+                    new RidePoint(0f, MadeShapes.PavilionFloor, -0.38f, 0.8f),          // up the steps
+                    new RidePoint(0f, MadeShapes.PavilionFloor, 0.25f, 0.3f),
+                    new RidePoint(0f, MadeShapes.PavilionBench + 0.01f, 0.4f, 0.6f, 10f), // a hop onto the back bench, in the shade
+                    new RidePoint(0f, MadeShapes.PavilionFloor, 0.2f, 0.6f),
+                    new RidePoint(0f, MadeShapes.PavilionFloor, -0.38f, 0.3f),
+                    new RidePoint(0f, 0f, -0.72f, 1.5f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.Watchtower, Capacity = 2, Relief = 0.4f, Doing = "Climbing the watchtower",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.35f, 0f),
+                    new RidePoint(0f, MadeShapes.WatchtowerDeck + 0.06f, -0.37f, 0.25f),       // up the front, clinging to the bricks
+                    new RidePoint(0f, MadeShapes.WatchtowerDeck + 0.01f, -0.22f, 0.6f),        // over the battlements
+                    new RidePoint(-0.12f, MadeShapes.WatchtowerDeck + 0.01f, -0.12f, 0.3f, 10f), // look out over the tank
+                    new RidePoint(0f, MadeShapes.WatchtowerDeck + 0.12f, -0.42f, 2f),          // and leap off
+                    new RidePoint(0f, 0f, -0.8f, 3f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),

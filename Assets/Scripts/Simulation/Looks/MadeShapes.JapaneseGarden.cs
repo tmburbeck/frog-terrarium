@@ -142,10 +142,11 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>The bridges frogs walk over the top of (the stone footbridge and the moon bridge).</summary>
-        public static bool IsBridge(PartKind kind) => kind == PartKind.Bridge || kind == PartKind.MoonBridge;
+        public static bool IsBridge(PartKind kind) => kind == PartKind.Bridge || kind == PartKind.MoonBridge || kind == PartKind.ZigzagBridge;
 
         /// <summary>A bridge's deck height at t along it, at scale 1.</summary>
-        public static float DeckAt(PartKind kind, float t) => kind == PartKind.MoonBridge ? MoonDeck(t) : BridgeDeck(t);
+        public static float DeckAt(PartKind kind, float t)
+            => kind == PartKind.MoonBridge ? MoonDeck(t) : kind == PartKind.ZigzagBridge ? ZigzagDeck : BridgeDeck(t);
 
         /// <summary>
         /// A moon bridge (a Japanese drum bridge): a thin wooden deck in a tall round arch, so it and its
