@@ -149,11 +149,14 @@ namespace FrogTerrarium.Simulation
     ///
     /// Format 8 (buildable backdrop part 1) adds the back wall sections after that: how many, then
     /// sections 2 to 4's theme and height. It is only used when the wall is split.
+    ///
+    /// Format 9 (buildable backdrop part 2) adds the wall brush's shaping after that (as in save
+    /// version 36). It is only used when the wall has been shaped.
     /// </summary>
     public sealed class MapFile
     {
         public const string TextPrefix = "FTMF1:";
-        public const int FormatVersion = 8;
+        public const int FormatVersion = 9;
 
         public string Name = "Untitled map";
         /// <summary>Who made it (optional, typed by the player).</summary>
@@ -180,6 +183,8 @@ namespace FrogTerrarium.Simulation
         public byte BackWallSections = 1;
         public byte[] SectionWalls = new byte[TankLooks.MaxWallSections];
         public byte[] SectionHeights = { 100, 100, 100, 100 };
+        /// <summary>The wall brush's shaping, or null for none. From format 9.</summary>
+        public WallSculpt WallSculpt;
         /// <summary>The table's finish and add-on bits. From format 6.</summary>
         public byte TableFinish, TableAddOns;
         /// <summary>True when the map needs format 6 for its table.</summary>
@@ -225,6 +230,11 @@ namespace FrogTerrarium.Simulation
                 BackWallSections = world.BackWallSections,
                 SectionWalls = (byte[])world.SectionWalls.Clone(), SectionHeights = (byte[])world.SectionHeights.Clone(),
             };
+            if (!world.WallSculpt.IsFlat)
+            {
+                m.WallSculpt = new WallSculpt(world.WallSculpt.Cols);
+                m.WallSculpt.CopyFrom(world.WallSculpt);
+            }
             foreach (var d in world.Devices.All)
                 m.Devices.Add(new Device
                 {
@@ -253,7 +263,7 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    int version = BackWallSections > 1 ? 8 : BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
+                    int version = WallSculpt != null && !WallSculpt.IsFlat ? 9 : BackWallSections > 1 ? 8 : BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
                     w.Write(version);
                     w.Write(Name ?? "");
                     w.Write(Author ?? "");
@@ -304,6 +314,11 @@ namespace FrogTerrarium.Simulation
                         w.Write(BackWallSections);
                         for (int i = 1; i < TankLooks.MaxWallSections; i++) w.Write(SectionWalls[i]);
                         for (int i = 1; i < TankLooks.MaxWallSections; i++) w.Write(SectionHeights[i]);
+                    }
+                    if (version >= 9)
+                    {
+                        w.Write((short)WallSculpt.Cols);
+                        foreach (var v in WallSculpt.Values) w.Write(v);
                     }
                 }
                 return ms.ToArray();
@@ -456,6 +471,7 @@ namespace FrogTerrarium.Simulation
                                 throw new SaveFormatException("The map is damaged.");
                         }
                     }
+                    if (version >= 9) m.WallSculpt = SaveSystem.ReadWallSculpt(r, "The map is damaged.");
                     return m;
                 }
             }
@@ -499,6 +515,12 @@ namespace FrogTerrarium.Simulation
                 if (i < BackWallSections && SectionWalls[i] != 0) world.Economy.BackWallsOwned |= 1u << SectionWalls[i];
             }
             if (BackWallSections > 1) world.Economy.WallSectionsOwned = true;
+            // A shaped wall comes with its shaping (and the brush, to keep working on it).
+            if (WallSculpt != null && !WallSculpt.IsFlat)
+            {
+                world.LoadWallSculpt(WallSculpt);
+                world.Economy.WallSculptOwned = true;
+            }
             foreach (var src in Devices)
             {
                 var d = world.Devices.Add(src.Kind, src.X, src.Z);

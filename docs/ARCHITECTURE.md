@@ -677,6 +677,24 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   them when a fingerprint of size, style, relief, living wall and each section's kind and height
   changes. Saved from version 35; map format 8 when the wall is split.
 
+## Wall brush (buildable backdrop part 2)
+
+* `World.WallSculpt` (`Simulation/Building/WallSculpt.cs`) is a grid of points 0.4 apart over the
+  whole back wall (all sections), each -127 (carved back) to 127 (pushed out towards the glass).
+  `Apply(WallBrush, x, y, radius, strength, dt)` is a soft round brush: push out, carve, smooth or
+  erase. It keeps its own undo and redo (`BeginStroke`, `EndStroke`, `Undo`, `Redo`, `Clear`), and
+  `Version` goes up at every change. `World.ResizeTank` keeps the shaping in place by the middle.
+* `BackWallShapes.Build(..., sculpt)` takes the shaping at each point of the panel: pushed out moves
+  the surface towards the glass (never closer than 0.04), carved moves it back by up to
+  `CarveDepth` (the panel's back moves back to make room) and darkens it. Roots, mushrooms,
+  waterfalls and plants follow the new surface.
+* `ToolController` has `Tool.SculptWall` and `WallBrushMode`; the cursor is where the mouse ray meets
+  the plane of the back glass (`WallPoint`), and `DeviceView.DrawWallRing` shows the brush.
+  Ctrl+Z / Ctrl+Y undo the wall while the wall brush is the tool. `RoomView` rebuilds the wall at
+  most every 0.12 s while it is being shaped. The Build menu's Tank section has the Wall brush
+  button ($200 once in money mode, `Economy.WallSculptOwned`), the four modes, size, strength and
+  Clear shaping. Saved from version 36; map format 9 when the wall is shaped.
+
 ## Mastery reward tables
 
 * Tables 5 to 10 (`TankLooks.FirstRewardTable` on) are rewards, one per Mastery school: museum

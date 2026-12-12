@@ -17,6 +17,7 @@ namespace FrogTerrarium.Simulation
             Environment = new EnvironmentField(halfSizeX, halfSizeZ);
             Devices = new DeviceStore();
             Parts = new PartStore();
+            WallSculpt = WallSculpt.ForTank(halfSizeX);
         }
 
         /// <summary>
@@ -141,6 +142,19 @@ namespace FrogTerrarium.Simulation
         /// <see cref="BackWallShapes.Build"/>). Bought once in money mode. Saved from version 34.
         /// </summary>
         public bool BackWallLiving { get; set; }
+        /// <summary>
+        /// The player's own shaping of the back wall with the wall brush (pushed out and carved),
+        /// across all its sections. Grows with the tank. Saved from version 36.
+        /// </summary>
+        public WallSculpt WallSculpt { get; private set; }
+
+        /// <summary>Puts loaded wall shaping in, lined up by the middle of the wall.</summary>
+        public void LoadWallSculpt(WallSculpt loaded)
+        {
+            var fresh = WallSculpt.ForTank(HalfSizeX);
+            fresh.CopyFrom(loaded);
+            WallSculpt = fresh;
+        }
         public DeviceStore Devices { get; }
         /// <summary>Building and decoration parts (rocks, logs, plants, walls, platforms...).</summary>
         public PartStore Parts { get; }
@@ -753,6 +767,8 @@ namespace FrogTerrarium.Simulation
             Environment = e;
             HalfSizeX = halfX;
             HalfSizeZ = halfZ;
+            // The wall's shaping stays where it was, in the middle of the longer wall.
+            LoadWallSculpt(WallSculpt);
             // Climbing wall pieces stay on the back wall, which has moved back (the new strip behind is empty).
             foreach (var p in Parts.All)
                 if (p.Info.OnBackWall) PartStore.ToBackWall(p, t);

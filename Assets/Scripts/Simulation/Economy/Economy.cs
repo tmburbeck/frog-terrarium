@@ -69,6 +69,8 @@ namespace FrogTerrarium.Simulation
         public bool LivingWallOwned;
         /// <summary>True once splitting the back wall into sections has been bought (see <see cref="TankLooks.SetWallSections"/>). Saved from version 35.</summary>
         public bool WallSectionsOwned;
+        /// <summary>True once the wall brush has been bought (see <see cref="TankLooks.BuyWallSculpt"/>). Saved from version 36.</summary>
+        public bool WallSculptOwned;
         /// <summary>Visitors so far.</summary>
         public long Visitors;
         /// <summary>Frogs sold so far.</summary>

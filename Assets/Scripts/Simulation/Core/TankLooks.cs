@@ -249,6 +249,21 @@ namespace FrogTerrarium.Simulation
             return true;
         }
 
+        /// <summary>What the wall brush (sculpting the back wall) costs in money mode, once.</summary>
+        public const float WallSculptCost = 200f;
+
+        public static bool WallSculptOwned(World w) => !w.Economy.Enabled || w.Economy.WallSculptOwned;
+
+        /// <summary>Buys the wall brush in money mode (free in the sandbox, and once bought). Returns false and why if there is not enough money.</summary>
+        public static bool BuyWallSculpt(World w, out string why)
+        {
+            why = "";
+            if (WallSculptOwned(w)) return true;
+            if (!w.Economy.Spend(WallSculptCost, "The wall brush", out why)) return false;
+            w.Economy.WallSculptOwned = true;
+            return true;
+        }
+
         /// <summary>What a section is called in the menus ("Left", "Middle", "Right"...), for a wall of <paramref name="count"/> sections.</summary>
         public static string SectionName(int count, int section)
         {

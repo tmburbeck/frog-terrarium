@@ -129,10 +129,10 @@ namespace FrogTerrarium.Tests
         {
             var w = new World(47);
             byte[] data = SaveSystem.ToBytes(w);
-            data[data.Length - 8] = 5; // the number of sections: three themes, three heights and the bought flag come after it
+            data[data.Length - 8 - BackdropTests.SculptBytes(w)] = 5; // the number of sections: three themes, three heights and the bought flag come after it
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
-            data[data.Length - 8] = 2;
-            data[data.Length - 4] = 7; // section 2's height
+            data[data.Length - 8 - BackdropTests.SculptBytes(w)] = 2;
+            data[data.Length - 4 - BackdropTests.SculptBytes(w)] = 7; // section 2's height
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
         }
     }

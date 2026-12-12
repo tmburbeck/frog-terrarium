@@ -6,6 +6,9 @@ namespace FrogTerrarium.Tests
     /// <summary>Room upgrades, backdrops 1: back wall choices, its height, and the room, saved with the tank.</summary>
     public class BackdropTests
     {
+        /// <summary>How many bytes version 36's wall shaping adds at the end of a save of this tank (columns, every point, the bought flag).</summary>
+        internal static int SculptBytes(World w) => 2 + w.WallSculpt.Values.Length + 1;
+
         [Test]
         public void ANewTank_HasTheStylesOwnFullHeightBackWall_AndPicksItsRoom()
         {
@@ -75,7 +78,7 @@ namespace FrogTerrarium.Tests
         {
             var w = new World(5);
             byte[] data = SaveSystem.ToBytes(w);
-            data[data.Length - 21] = 7; // the height: the hidden flag, the room, 4 bytes of back walls bought, version 30's two deep relief flags, version 31's table finish and add-ons, version 34's two living wall flags and version 35's eight bytes of sections come after it
+            data[data.Length - 21 - SculptBytes(w)] = 7; // the height: the hidden flag, the room, 4 bytes of back walls bought, version 30's two deep relief flags, version 31's table finish and add-ons, version 34's two living wall flags and version 35's eight bytes of sections come after it
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
         }
 

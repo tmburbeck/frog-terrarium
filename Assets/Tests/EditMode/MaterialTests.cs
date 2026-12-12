@@ -117,7 +117,7 @@ namespace FrogTerrarium.Tests
             // weathering and kept-look flag for the part, version 28's table and tables bought,
             // version 29's back wall, height, hidden flag, room and back walls bought, and version
             // 30's deep relief flags, version 31's table finish and add-ons, version 34's living wall flags, and version 35's eight bytes of back wall sections).
-            data[data.Length - 32] = 99;
+            data[data.Length - 32 - BackdropTests.SculptBytes(w)] = 99; // and version 36's wall shaping
             var e = Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
             StringAssert.Contains("material", e.Message);
         }
