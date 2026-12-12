@@ -266,6 +266,36 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheWallBrush_ReshapesTheBackWall()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var room = boot.Visuals.Room;
+            float flatDepth = room.BackWall.bounds.size.z;
+            int builds = room.WallBuilds;
+
+            // A ray from in front of the tank hits the back wall's plane.
+            Assert.IsTrue(ToolController.WallPoint(world, new Vector3(1f, 2f, -30f), Vector3.forward, out var spot));
+            Assert.AreEqual(1f, spot.x, 1e-4f);
+            Assert.AreEqual(2f, spot.y, 1e-4f);
+            Assert.IsFalse(ToolController.WallPoint(world, new Vector3(1f, 2f, -30f), Vector3.back, out _), "looking away");
+
+            for (int k = 0; k < 10; k++) world.WallSculpt.Apply(WallBrush.Carve, spot.x, spot.y, 1.5f, 1f, 0.5f);
+            yield return new WaitForSecondsRealtime(0.2f);
+            yield return null;
+            Assert.Greater(room.WallBuilds, builds, "the wall is rebuilt after shaping");
+            Assert.Greater(room.BackWall.bounds.size.z, flatDepth + 0.3f, "the carving reaches further back");
+            Assert.GreaterOrEqual(room.BackWall.bounds.min.z, world.HalfSizeZ + TankVisuals.GlassGap, "still outside the tank");
+
+            world.WallSculpt.Clear();
+            yield return new WaitForSecondsRealtime(0.2f);
+            yield return null;
+            Assert.AreEqual(flatDepth, room.BackWall.bounds.size.z, 0.02f, "cleared back to the theme's shape");
+        }
+
+        [UnityTest]
         public IEnumerator ClimbingWallPieces_HangOnTheBackWall_WithTheirMadeShapes()
         {
             var boot = Boot();

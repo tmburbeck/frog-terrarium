@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 35;
+        public const int CurrentVersion = 36;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -372,6 +372,12 @@ namespace FrogTerrarium.Simulation
                 for (int i = 1; i < TankLooks.MaxWallSections; i++) w.Write(world.SectionWalls[i]);
                 for (int i = 1; i < TankLooks.MaxWallSections; i++) w.Write(world.SectionHeights[i]);
                 w.Write(world.Economy.WallSectionsOwned);
+
+                // Version 36: the wall brush's shaping (columns, then every point row by row), and whether the brush is bought.
+                var sculpt = world.WallSculpt;
+                w.Write((short)sculpt.Cols);
+                foreach (var v in sculpt.Values) w.Write(v);
+                w.Write(world.Economy.WallSculptOwned);
             }
         }
 
@@ -430,6 +436,7 @@ namespace FrogTerrarium.Simulation
                         case 33: return ReadV31(r); // the same layout; the reward tables are allowed
                         case 34: return ReadV34(r);
                         case 35: return ReadV35(r);
+                        case 36: return ReadV36(r);
                         default:
                             if (version > CurrentVersion)
                                 throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -865,6 +872,30 @@ namespace FrogTerrarium.Simulation
             }
             world.Economy.WallSectionsOwned = ReadFlag(r);
             return world;
+        }
+
+        private static World ReadV36(BinaryReader r)
+        {
+            var world = ReadV35(r);
+            world.LoadWallSculpt(ReadWallSculpt(r, "Damaged save: bad wall shaping."));
+            world.Economy.WallSculptOwned = ReadFlag(r);
+            return world;
+        }
+
+        /// <summary>Reads wall shaping written as columns (int16) then every point (sbyte), row by row. Shared with map files.</summary>
+        internal static WallSculpt ReadWallSculpt(BinaryReader r, string damaged)
+        {
+            int cols = r.ReadInt16();
+            if (cols < WallSculpt.MinCols || cols > WallSculpt.MaxCols) throw new SaveFormatException(damaged);
+            var sculpt = new WallSculpt(cols);
+            byte[] data = r.ReadBytes(sculpt.Values.Length);
+            if (data.Length != sculpt.Values.Length) throw new EndOfStreamException();
+            for (int i = 0; i < data.Length; i++)
+            {
+                if (data[i] == 0x80) throw new SaveFormatException(damaged); // -128 is never written
+                sculpt.Values[i] = (sbyte)data[i];
+            }
+            return sculpt;
         }
 
         /// <summary>The newer tables (from version 31) in an older save mean the save is damaged.</summary>

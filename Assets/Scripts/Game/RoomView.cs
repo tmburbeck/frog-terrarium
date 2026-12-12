@@ -44,6 +44,13 @@ namespace FrogTerrarium.Game
         private readonly WallSection[] _sections = new WallSection[TankLooks.MaxWallSections];
         private Material _natureMaterial;
         private int _builtKey = int.MinValue;
+        private int _builtSculpt = -1;
+        private WallSculpt _builtSculptGrid;
+        private float _lastWallBuild = float.NegativeInfinity;
+        /// <summary>While the wall brush is working, the wall is rebuilt at most this often (seconds), to keep the frame rate up.</summary>
+        private const float SculptRebuildEvery = 0.12f;
+        /// <summary>How many times the back wall has been rebuilt (for tests).</summary>
+        public int WallBuilds { get; private set; }
         private float _nextLook;
 
         // The furniture on the floor round the table (RoomProps): one renderer each, so each can fade on its own when the camera comes close.
@@ -195,7 +202,8 @@ namespace FrogTerrarium.Game
         {
             int want = world.BackWallHidden || _natureMaterial == null ? 0 : TankLooks.SectionCount(world);
             int key = want == 0 ? 0 : WallKey(world, want);
-            if (key != _builtKey) BuildBackWall(world, want, key);
+            bool reshaped = want > 0 && world.WallSculpt.Version != _builtSculpt && Time.unscaledTime - _lastWallBuild >= SculptRebuildEvery;
+            if (key != _builtKey || reshaped || (want > 0 && world.WallSculpt != _builtSculptGrid)) BuildBackWall(world, want, key);
             if (SectionCount == 0) return;
 
             var cam = Camera.main;
@@ -230,7 +238,12 @@ namespace FrogTerrarium.Game
         private void BuildBackWall(World world, int count, int key)
         {
             _builtKey = key;
+            _builtSculpt = world.WallSculpt.Version;
+            _builtSculptGrid = world.WallSculpt;
+            _lastWallBuild = Time.unscaledTime;
+            WallBuilds++;
             SectionCount = count;
+            var sculpt = world.WallSculpt.IsFlat ? null : world.WallSculpt;
             int style = world.Style < TankLooks.Styles.Length ? world.Style : 0;
             float gx = world.HalfSizeX + TankVisuals.GlassGap, gz = world.HalfSizeZ + TankVisuals.GlassGap;
             float fullHeight = TankVisuals.WallHeight - TankVisuals.TopRail;
@@ -245,7 +258,9 @@ namespace FrogTerrarium.Game
                 float height = fullHeight * world.SectionHeights[i] / 100f;
                 TankLooks.SectionSpan(count, i, gx * 2f, out float middle, out float width);
                 // A one-piece wall keeps its usual layout; sections each get their own, so the same theme never repeats.
-                var data = BackWallShapes.Build(kind, style, width, height, world.BackWallDeep, world.BackWallLiving, count > 1 ? i + 1 : 0);
+                float offset = middle; // the shaping is kept in whole-wall space; the panel's x is from its own middle
+                var data = BackWallShapes.Build(kind, style, width, height, world.BackWallDeep, world.BackWallLiving, count > 1 ? i + 1 : 0,
+                    sculpt == null ? (System.Func<float, float, float>)null : (x, y) => sculpt.At(x + offset, y));
                 section.filter.sharedMesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(kind));
                 section.renderer.transform.localPosition = new Vector3(middle, 0f, gz + 0.02f);
                 var c = BackWallShapes.BaseColour(kind, style);

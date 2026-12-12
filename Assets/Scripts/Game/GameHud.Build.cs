@@ -41,7 +41,7 @@ namespace FrogTerrarium.Game
                 if (!tools.IsPlacing) tools.ChooseBuildPart(tools.BuildKind);
                 _savedBlueprints = null; // read the folder again
             }
-            else if (tools.IsPlacing) tools.SetTool(Tool.Select);
+            else if (tools.IsPlacing || tools.CurrentTool == Tool.SculptWall) tools.SetTool(Tool.Select);
         }
 
         private void DrawBuildMenu(World world, float h)
@@ -412,9 +412,60 @@ namespace FrogTerrarium.Game
                 : "Research Climbing wall (Money menu) for ledges frogs climb.", _smallStyle);
             GUILayout.EndHorizontal();
 
+            DrawWallBrush(world);
+
             GUILayout.Label("Room behind the glass (Automatic is the frog shop in money mode, a living room otherwise)", _smallStyle);
             int room = world.Room < RoomLooks.RoomNames.Length ? world.Room : 0;
             world.Room = (byte)GUILayout.SelectionGrid(room, RoomLooks.RoomNames, 5);
+        }
+
+        private static readonly string[] WallBrushNames = { "Push out", "Carve", "Smooth", "Erase" };
+
+        /// <summary>The wall brush: shape the back wall by hand (push out, carve, smooth, erase), and clear it all.</summary>
+        private void DrawWallBrush(World world)
+        {
+            if (world.BackWallHidden) return;
+            var eco = world.Economy;
+            bool owned = TankLooks.WallSculptOwned(world);
+            bool on = tools.CurrentTool == Tool.SculptWall;
+            GUILayout.BeginHorizontal();
+            GUI.enabled = on || owned || eco.CanAfford(TankLooks.WallSculptCost);
+            string label = owned ? " Wall brush" : " Wall brush " + Economy.Format(TankLooks.WallSculptCost);
+            bool want = GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(150f));
+            GUI.enabled = true;
+            if (want != on)
+            {
+                if (!want) tools.SetTool(Tool.Select);
+                else if (TankLooks.BuyWallSculpt(world, out string why))
+                {
+                    tools.SetTool(Tool.SculptWall);
+                    tools.LastAction = "Point at the back wall and hold the left mouse button to shape it.";
+                }
+                else tools.LastAction = why;
+            }
+            if (on)
+            {
+                int mode = GUILayout.SelectionGrid((int)tools.WallBrushMode, WallBrushNames, 4, GUILayout.Width(330f));
+                tools.WallBrushMode = (WallBrush)mode;
+            }
+            GUILayout.EndHorizontal();
+            if (!on && world.WallSculpt.IsFlat) return;
+            GUILayout.BeginHorizontal();
+            if (on)
+            {
+                GUILayout.Label("Size " + tools.BrushRadius.ToString("0.0"), _smallStyle, GUILayout.Width(60f));
+                tools.BrushRadius = GUILayout.HorizontalSlider(tools.BrushRadius, ToolController.MinBrushRadius, ToolController.MaxBrushRadius, GUILayout.Width(90f));
+                GUILayout.Label("Strength", _smallStyle, GUILayout.Width(60f));
+                tools.BrushStrength = GUILayout.HorizontalSlider(tools.BrushStrength, 0.1f, 1f, GUILayout.Width(90f));
+            }
+            GUI.enabled = !world.WallSculpt.IsFlat;
+            if (GUILayout.Button("Clear shaping", GUILayout.Width(110f)))
+            {
+                world.WallSculpt.Clear();
+                tools.LastAction = "The back wall is back to its theme's own shape (Ctrl+Z with the wall brush brings it back).";
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
         }
 
         /// <summary>

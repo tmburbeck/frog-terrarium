@@ -22,6 +22,8 @@ namespace FrogTerrarium.Simulation
         public const float Depth = 0.6f;
         /// <summary>How far back the panel reaches in deep relief (bolder rock with big outcrops and hollows).</summary>
         public const float DeepDepth = 1.4f;
+        /// <summary>How much further back than its theme the wall brush can carve (see <see cref="WallSculpt"/>).</summary>
+        public const float CarveDepth = 0.8f;
         /// <summary>Distance between the corners of the panel's surface.</summary>
         public const float Step = 0.16f;
         /// <summary>How many kinds of panel there are.</summary>
@@ -78,8 +80,12 @@ namespace FrogTerrarium.Simulation
         /// A panel of the given kind, <paramref name="width"/> wide and <paramref name="height"/> tall,
         /// coloured for <paramref name="style"/> where the kind follows the style set.
         /// <paramref name="variant"/> picks another layout of the same kind (0 is the usual one).
+        /// <paramref name="sculpt"/>, if given, is the player's own shaping at a point of the panel
+        /// (x, y in the panel's space; -1 carved back by up to <see cref="CarveDepth"/>, 1 pushed out
+        /// to the glass), on top of the theme's relief.
         /// </summary>
-        public static MeshData Build(int kind, int style, float width, float height, bool deep = false, bool living = false, int variant = 0)
+        public static MeshData Build(int kind, int style, float width, float height, bool deep = false, bool living = false, int variant = 0,
+            Func<float, float, float> sculpt = null)
         {
             float depth = deep ? DeepDepth : Depth;
             if (kind < 0 || kind >= KindCount) kind = RockFace;
@@ -119,6 +125,13 @@ namespace FrogTerrarium.Simulation
                     float edge = Math.Min(Math.Min(x + width * 0.5f, width * 0.5f - x), y) / 0.5f;
                     r *= Math.Max(0f, Math.Min(1f, edge)) * 0.85f + 0.15f;
                     float z = (1f - r) * depth;
+                    if (sculpt != null)
+                    {
+                        float s = Math.Max(-1f, Math.Min(1f, sculpt(x, y)));
+                        // Pushed out: towards the glass (but never touching it). Carved: further back, and darker in the hollow.
+                        z = s >= 0f ? z + (0.04f - z) * s : z - s * CarveDepth;
+                        shade *= 1f + 0.3f * Math.Min(0f, s) + 0.08f * Math.Max(0f, s);
+                    }
                     front[i, j] = z;
                     var tint = new V3(shade, shade, shade);
                     if (kind == Sandstone) tint = new V3(shade * 1.04f, shade, shade * 0.95f);
@@ -130,7 +143,7 @@ namespace FrogTerrarium.Simulation
             b.Grid(first, rows, cols);
 
             // The top edge, the two sides and the flat back, so the panel looks solid from any angle.
-            float back = depth + 0.05f;
+            float back = depth + (sculpt != null ? CarveDepth : 0f) + 0.05f;
             var plain = new V3(0.8f, 0.8f, 0.8f);
             b.BeginPiece();
             first = b.Count;

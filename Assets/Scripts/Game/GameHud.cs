@@ -171,6 +171,14 @@ namespace FrogTerrarium.Game
                     return string.Format("Click to add a {0}. Females and males alternate, so two clicks make a pair. Likes {1:0}–{2:0} °C, {3:0}–{4:0}% humidity.",
                         sp.Name.ToLowerInvariant(), sp.MinTemperature, sp.MaxTemperature, sp.MinHumidity, sp.MaxHumidity);
                 }
+                case Tool.SculptWall:
+                {
+                    string what = tools.WallBrushMode == WallBrush.PushOut ? "push the rock out towards the glass"
+                        : tools.WallBrushMode == WallBrush.Carve ? "carve hollows into the wall"
+                        : tools.WallBrushMode == WallBrush.Smooth ? "soften bumps and edges" : "put the wall back as its theme made it";
+                    return "Point at the back wall and hold left mouse to " + what + ".  " + GameSettings.KeyFor(GameAction.BrushSmaller) + " "
+                        + GameSettings.KeyFor(GameAction.BrushBigger) + " brush size,  Ctrl+Z undo.";
+                }
                 case Tool.AddCrickets: return "Click to release 10 house crickets.";
                 case Tool.Remove: return "Click a device or building part to remove it.";
                 case Tool.Build:

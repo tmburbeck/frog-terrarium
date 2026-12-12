@@ -24,6 +24,8 @@ namespace FrogTerrarium.Game
         PlaceBlueprint,
         /// <summary>Place a smart controller.</summary>
         PlaceController,
+        /// <summary>Shape the back wall with the wall brush (buildable backdrop part 2).</summary>
+        SculptWall,
     }
 
     /// <summary>
@@ -44,6 +46,10 @@ namespace FrogTerrarium.Game
 
         public Tool CurrentTool = Tool.Select;
         public GroundLayer PaintLayer = GroundLayer.Moss;
+        /// <summary>What the wall brush does (push out, carve, smooth or erase).</summary>
+        public WallBrush WallBrushMode = WallBrush.PushOut;
+        /// <summary>The wall brush is on the back wall: <see cref="CursorPoint"/> is the spot on it (x along, y up, z at the back glass).</summary>
+        public bool OnWall { get; private set; }
         public float BrushRadius = 1.2f;
         /// <summary>0..1. Raise and lower move at up to 1.5 m per second at full strength.</summary>
         public float BrushStrength = 0.5f;
@@ -126,6 +132,7 @@ namespace FrogTerrarium.Game
             if (deviceView == null || _world == null) return;
             if (HasCursor && IsBrush(CurrentTool))
                 deviceView.DrawRing(_world.Terrain, CursorPoint.x, CursorPoint.z, BrushRadius);
+            if (OnWall) deviceView.DrawWallRing(CursorPoint.x, CursorPoint.y, CursorPoint.z, BrushRadius);
             var selPart = _world.Parts.Find(SelectedPartId);
             if (selPart != null && CurrentTool != Tool.MovePart)
                 deviceView.DrawRing(_world.Terrain, selPart.X, selPart.Z, 0.5f * Mathf.Max(selPart.SizeX, selPart.SizeZ) + 0.15f);
@@ -157,10 +164,17 @@ namespace FrogTerrarium.Game
         private void UpdateCursor(World world)
         {
             HasCursor = false;
+            OnWall = false;
             LookPartId = 0;
             var cam = Camera.main;
             if (cam == null) return;
             bool looking = FirstPersonCamera.Looking;
+            if (CurrentTool == Tool.SculptWall)
+            {
+                var r = looking ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) : cam.ScreenPointToRay(Input.mousePosition);
+                if (WallPoint(world, r.origin, r.direction, out var p)) { HasCursor = true; OnWall = true; CursorPoint = p; }
+                return;
+            }
             // In first person the crosshair in the middle of the screen aims, and only so far.
             var ray = looking ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) : cam.ScreenPointToRay(Input.mousePosition);
             float reach = looking ? FirstPersonCamera.Reach : 200f;
@@ -181,6 +195,21 @@ namespace FrogTerrarium.Game
             LookPartId = part.Id;
             HasCursor = true;
             CursorPoint = ray.origin + ray.direction * Mathf.Max(0f, d - 0.03f);
+        }
+
+        /// <summary>
+        /// Where a ray meets the back wall: the plane of the back glass, within the wall's width and up
+        /// to the top of the glass. The wall brush ignores the ground and everything in the tank.
+        /// </summary>
+        public static bool WallPoint(World world, Vector3 origin, Vector3 direction, out Vector3 point)
+        {
+            point = default;
+            float glass = world.HalfSizeZ + TankVisuals.GlassGap;
+            if (direction.z <= 1e-4f) return false; // looking away from the back wall
+            float t = (glass - origin.z) / direction.z;
+            if (t <= 0f) return false;
+            point = origin + direction * t;
+            return Mathf.Abs(point.x) <= world.HalfSizeX + TankVisuals.GlassGap && point.y >= 0f && point.y <= TankVisuals.WallHeight;
         }
 
         /// <summary>First person: right click removes what the crosshair is on, middle click copies it to the hotbar.</summary>
@@ -286,6 +315,13 @@ namespace FrogTerrarium.Game
                 case Tool.PlaceBlueprint:
                     PressBuild(world);
                     break;
+                case Tool.SculptWall:
+                    if (!OnWall || world.BackWallHidden) break;
+                    if (!TankLooks.BuyWallSculpt(world, out string whyNot)) { LastAction = whyNot; break; }
+                    world.WallSculpt.BeginStroke();
+                    _stroking = true;
+                    Stroke(world, Time.unscaledDeltaTime);
+                    break;
                 default:
                     if (IsBrush(CurrentTool))
                     {
@@ -300,6 +336,11 @@ namespace FrogTerrarium.Game
         private void Stroke(World world, float dt)
         {
             if (!HasCursor) return;
+            if (CurrentTool == Tool.SculptWall)
+            {
+                if (OnWall) world.WallSculpt.Apply(WallBrushMode, CursorPoint.x, CursorPoint.y, BrushRadius, 1.6f * BrushStrength, Mathf.Min(dt, 0.05f));
+                return;
+            }
             BrushMode mode;
             float strength;
             switch (CurrentTool)
@@ -319,17 +360,20 @@ namespace FrogTerrarium.Game
             if (!_stroking) return;
             _stroking = false;
             History?.EndStroke();
+            _world?.WallSculpt.EndStroke();
         }
 
         public void Undo()
         {
             EndStroke();
+            if (CurrentTool == Tool.SculptWall && _world != null) { if (_world.WallSculpt.Undo()) LastAction = "Undo (back wall)"; return; }
             if (History != null && History.Undo()) LastAction = "Undo";
         }
 
         public void Redo()
         {
             EndStroke();
+            if (CurrentTool == Tool.SculptWall && _world != null) { if (_world.WallSculpt.Redo()) LastAction = "Redo (back wall)"; return; }
             if (History != null && History.Redo()) LastAction = "Redo";
         }
 

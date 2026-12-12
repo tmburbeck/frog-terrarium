@@ -70,7 +70,7 @@ namespace FrogTerrarium.Tests
             // The table byte comes before the tables bought (4 bytes) and version 29's back wall,
             // height, hidden flag, room (4 bytes), back walls bought (4 bytes) and version 30's deep
             // relief flags (2 bytes), version 31's finish and add-ons (2 bytes) version 34's living wall flags (2 bytes) and version 35's sections (8 bytes).
-            data[data.Length - 27] = 200;
+            data[data.Length - 27 - BackdropTests.SculptBytes(w)] = 200;
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
         }
 
@@ -200,10 +200,10 @@ namespace FrogTerrarium.Tests
             var w = new World(9);
             byte[] data = SaveSystem.ToBytes(w);
             // The add-ons and finish come just before version 34's two living wall flags and version 35's eight bytes of sections.
-            data[data.Length - 11] = 0xFF;
+            data[data.Length - 11 - BackdropTests.SculptBytes(w)] = 0xFF;
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
-            data[data.Length - 11] = 0;
-            data[data.Length - 12] = (byte)TableShapes.Finishes.Length;
+            data[data.Length - 11 - BackdropTests.SculptBytes(w)] = 0;
+            data[data.Length - 12 - BackdropTests.SculptBytes(w)] = (byte)TableShapes.Finishes.Length;
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
         }
 
