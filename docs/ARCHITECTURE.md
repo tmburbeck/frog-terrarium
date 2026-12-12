@@ -489,6 +489,11 @@ format (see `docs/SAVE_FORMAT.md`).
   (a consonant onset and a vowel glide). `FrogAudio` makes recorded stems on another thread and
   each instrument joins in when its stem is ready.
 
+* Part 6, the title theme: `ScoreComposer.ComposeTheme` is a hand-written original tune in F major
+  ("Time for Frog": a hopping clarinet melody over a bouncy piano, wood-block tick-tock for the
+  title's clock, a flute middle section), exactly `ThemeBars` bars. `ScoreRenderer.RenderLoop` lays
+  the ring-out over the start so the title loops seamlessly.
+
 ## Crash reports and playtest stats (Phase 5, part 5)
 
 * `Simulation/Core/Playtest.cs` (engine-free, tested): `PlaytestLog.Header` and `Row(loop)` make one

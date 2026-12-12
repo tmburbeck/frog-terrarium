@@ -49,6 +49,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Makes up a piece in the given mood from a seed, coloured by the season and the tank's biome.</summary>
         public static Score Compose(MusicMood mood, uint seed, MusicColour colour = default)
         {
+            if (mood == MusicMood.Title) return ComposeTheme();
             var r = new Rng(seed ^ 0xA511E9B3u);
             var s = new Score { Seed = seed, Mood = mood };
             var band = Lineup.Choose(mood, colour, seed);
@@ -247,6 +248,134 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>How many bars the tension layer loops over.</summary>
         public const int TensionBars = 4;
+
+        // ---------------------------------------------------------------- the title theme
+
+        /// <summary>Bars in one time round the title theme (it loops on the title screen).</summary>
+        public const int ThemeBars = 34;
+        /// <summary>The theme's tempo.</summary>
+        public const float ThemeBpm = 96f;
+
+        // The tune, written out by hand: (bar, beat, length in beats, MIDI note). An original melody in
+        // F major whose leaps hop like a frog; "tick-tock" wood blocks nod to the title's lily pad clock.
+        private static readonly float[,] ThemeA =
+        {
+            { 0, 0, 0.5f, 72 }, { 0, 0.5f, 0.5f, 77 }, { 0, 1, 0.5f, 76 }, { 0, 1.5f, 0.5f, 77 }, { 0, 2, 1, 72 }, { 0, 3, 1, 69 },
+            { 1, 0, 0.5f, 67 }, { 1, 0.5f, 0.5f, 72 }, { 1, 1, 1, 76 }, { 1, 2, 0.5f, 74 }, { 1, 2.5f, 0.5f, 72 }, { 1, 3, 1, 67 },
+            { 2, 0, 0.5f, 69 }, { 2, 0.5f, 0.5f, 74 }, { 2, 1, 1, 77 }, { 2, 2, 0.5f, 76 }, { 2, 2.5f, 0.5f, 74 }, { 2, 3, 1, 69 },
+            { 3, 0, 1, 70 }, { 3, 1, 0.5f, 74 }, { 3, 1.5f, 0.5f, 77 }, { 3, 2, 1.5f, 76 },
+            { 4, 0, 0.5f, 72 }, { 4, 0.5f, 0.5f, 77 }, { 4, 1, 0.5f, 76 }, { 4, 1.5f, 0.5f, 77 }, { 4, 2, 1, 72 }, { 4, 3, 1, 69 },
+            { 5, 0, 0.5f, 67 }, { 5, 0.5f, 0.5f, 72 }, { 5, 1, 0.5f, 76 }, { 5, 1.5f, 0.5f, 79 }, { 5, 2, 0.5f, 77 }, { 5, 2.5f, 0.5f, 76 }, { 5, 3, 1, 74 },
+            { 6, 0, 0.5f, 74 }, { 6, 0.5f, 0.5f, 77 }, { 6, 1, 1, 82 }, { 6, 2, 0.5f, 81 }, { 6, 2.5f, 0.5f, 79 }, { 6, 3, 0.5f, 77 }, { 6, 3.5f, 0.5f, 76 },
+            { 7, 0, 2, 77 }, { 7, 2.5f, 0.25f, 72 }, { 7, 2.75f, 1, 77 },
+        };
+        private static readonly int[] ThemeAChords = { 0, 4, 5, 3, 0, 4, 3, 0 }; // F C Dm Bb F C Bb F (steps of F major)
+
+        private static readonly float[,] ThemeB =
+        {
+            { 0, 0, 2, 81 }, { 0, 2, 1, 79 }, { 0, 3, 1, 77 },
+            { 1, 0, 2, 77 }, { 1, 2, 1, 74 }, { 1, 3, 1, 77 },
+            { 2, 0, 2, 72 }, { 2, 2, 1, 69 }, { 2, 3, 1, 72 },
+            { 3, 0, 3, 76 },
+            { 4, 0, 1.5f, 81 }, { 4, 1.5f, 0.5f, 82 }, { 4, 2, 1, 81 }, { 4, 3, 1, 79 },
+            { 5, 0, 1.5f, 77 }, { 5, 1.5f, 0.5f, 79 }, { 5, 2, 1, 77 }, { 5, 3, 1, 74 },
+            { 6, 0, 1, 79 }, { 6, 1, 1, 70 }, { 6, 2, 1, 74 }, { 6, 3, 1, 79 },
+            { 7, 0, 2, 76 }, { 7, 2, 2, 79 },
+        };
+        private static readonly int[] ThemeBChords = { 5, 3, 0, 4, 5, 3, 1, 4 }; // Dm Bb F C Dm Bb Gm C
+
+        /// <summary>
+        /// The "Time for Frog" theme for the title screen: always the same, so it becomes the game's
+        /// tune. A wood-block tick-tock intro, the hopping tune on clarinet over a bouncy piano, again
+        /// with flute and strings, a smoother middle on flute, then everyone. Exactly
+        /// <see cref="ThemeBars"/> bars, written to loop.
+        /// </summary>
+        public static Score ComposeTheme()
+        {
+            var s = new Score { Seed = MusicDirector.TitleSeed, Mood = MusicMood.Title, Title = "Time for Frog", Bpm = ThemeBpm, Key = 5, Minor = false, Bars = ThemeBars };
+            s.Lineup = new[] { "clarinet", "piano", "flute", "strings", "pizzicato", "celesta", "wood blocks" };
+            float beat = s.BeatSeconds, bar = 4f * beat;
+            int bass = 41; // F2
+            var scale = MajorScale;
+
+            void Clock(float t, float level)
+            {
+                for (int k = 0; k < 4; k++) Add(s, t + k * beat, beat * 0.4f, k % 2 == 0 ? 76 : 77, level * (k == 0 ? 1.1f : 1f), 0.3f, MusicInstrument.Drums);
+            }
+            void Bounce(float t, int degree, float level)
+            {
+                // Oom-pah: a low note on one and three, a chord on two and four (the hop of the theme).
+                var notes = ChordNotes(scale, bass, degree, false);
+                Add(s, t, beat * 0.9f, notes[0], 0.5f * level, -0.3f, MusicInstrument.Piano);
+                Add(s, t + 2f * beat, beat * 0.9f, notes[1], 0.45f * level, -0.3f, MusicInstrument.Piano);
+                foreach (int k in new[] { 2, 3, 4 })
+                {
+                    Add(s, t + beat, beat * 0.5f, notes[k], 0.36f * level, -0.1f, MusicInstrument.Piano);
+                    Add(s, t + 3f * beat, beat * 0.5f, notes[k], 0.34f * level, -0.1f, MusicInstrument.Piano);
+                }
+                Add(s, t, beat * 0.6f, notes[0] - 12, 0.55f * level, -0.2f, MusicInstrument.Pizzicato);
+                Add(s, t + 2f * beat, beat * 0.6f, notes[1] - 12, 0.5f * level, -0.2f, MusicInstrument.Pizzicato);
+            }
+            void Tune(float t, float[,] tune, MusicInstrument lead, float level, int shift = 0, MusicInstrument? doubled = null)
+            {
+                for (int k = 0; k < tune.GetLength(0); k++)
+                {
+                    float at = t + tune[k, 0] * bar + tune[k, 1] * beat;
+                    float len = tune[k, 2] * beat * 1.02f;
+                    int pitch = (int)tune[k, 3] + shift;
+                    Add(s, at, len, pitch, level, 0.2f, lead);
+                    if (doubled.HasValue) Add(s, at, len, pitch + 12, level * 0.8f, 0.35f, doubled.Value);
+                }
+            }
+            void Pad(float t, int[] chords, float level)
+            {
+                for (int b = 0; b < chords.Length; b++)
+                {
+                    var n = ChordNotes(scale, bass, chords[b], false);
+                    for (int k = 1; k <= 3; k++) Add(s, t + b * bar + 0.02f * k, bar * 0.98f, n[k] + 12, level, -0.4f + 0.4f * (k - 1), MusicInstrument.Strings);
+                }
+            }
+
+            float time = 0f;
+            // Intro: the clock ticks, the bass sets off.
+            for (int b = 0; b < 2; b++)
+            {
+                Clock(time, 0.45f);
+                if (b == 1) { Add(s, time, beat * 0.6f, bass, 0.55f, -0.2f, MusicInstrument.Pizzicato); Add(s, time + 2f * beat, beat * 0.6f, bass + 7, 0.5f, -0.2f, MusicInstrument.Pizzicato); }
+                time += bar;
+            }
+            // A: the hopping tune on clarinet.
+            for (int b = 0; b < 8; b++) { Bounce(time + b * bar, ThemeAChords[b], 1f); Clock(time + b * bar, 0.22f); }
+            Tune(time, ThemeA, MusicInstrument.Clarinet, 0.62f);
+            time += 8f * bar;
+            // A again: flute joins an octave up, strings underneath.
+            for (int b = 0; b < 8; b++) Bounce(time + b * bar, ThemeAChords[b], 1f);
+            Tune(time, ThemeA, MusicInstrument.Clarinet, 0.6f, 0, MusicInstrument.Flute);
+            Pad(time, ThemeAChords, 0.26f);
+            time += 8f * bar;
+            // B: smoother, on flute, the piano rolling chords.
+            for (int b = 0; b < 8; b++)
+            {
+                var n = ChordNotes(scale, bass, ThemeBChords[b], false);
+                for (int k = 0; k < 5; k++) Add(s, time + b * bar + k * beat * 0.5f, bar - k * beat * 0.5f, n[k], 0.38f, -0.3f, MusicInstrument.Piano);
+                Add(s, time + b * bar, bar * 0.95f, n[0] - 12, 0.4f, -0.2f, MusicInstrument.Cello);
+            }
+            Tune(time, ThemeB, MusicInstrument.Flute, 0.6f);
+            Pad(time, ThemeBChords, 0.3f);
+            time += 8f * bar;
+            // A, everyone: celesta sparkles on top, back to the clock.
+            for (int b = 0; b < 8; b++)
+            {
+                Bounce(time + b * bar, ThemeAChords[b], 1.1f);
+                Clock(time + b * bar, 0.25f);
+                if (b % 2 == 0) Add(s, time + b * bar, beat * 2f, ChordNotes(scale, bass, ThemeAChords[b], false)[3] + 24, 0.35f, 0.45f, MusicInstrument.Celesta);
+            }
+            Tune(time, ThemeA, MusicInstrument.Clarinet, 0.65f, 0, MusicInstrument.Flute);
+            Pad(time, ThemeAChords, 0.28f);
+            time += 8f * bar;
+            s.Length = time;
+            return s;
+        }
 
         private static bool SameAs(int[] a, int[] b)
         {

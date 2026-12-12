@@ -53,6 +53,29 @@ namespace FrogTerrarium.Simulation
             return pcm;
         }
 
+        /// <summary>
+        /// Renders a piece that repeats: exactly <see cref="Score.Length"/> long, with the notes that
+        /// ring past the end laid over the start, so going round sounds seamless.
+        /// </summary>
+        public static short[] RenderLoop(Score score, int sampleRate = SampleRate, MusicBank bank = null)
+        {
+            float loopLength = score.Length;
+            int loop = (int)(loopLength * sampleRate);
+            score.Length = loopLength + 3f;
+            short[] pcm;
+            try { pcm = Render(score, sampleRate, bank, true); }
+            finally { score.Length = loopLength; }
+            var outp = new short[loop * 2];
+            int frames = pcm.Length / 2;
+            for (int i = 0; i < loop * 2; i++)
+            {
+                int v = pcm[i];
+                if (loop * 2 + i < pcm.Length) v += pcm[loop * 2 + i];
+                outp[i] = (short)Math.Max(-32768, Math.Min(32767, v));
+            }
+            return outp;
+        }
+
         private static short ToShort(float x)
         {
             if (x > 1f) x = 1f; else if (x < -1f) x = -1f;

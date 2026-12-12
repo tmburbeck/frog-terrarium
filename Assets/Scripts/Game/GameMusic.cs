@@ -218,7 +218,8 @@ namespace FrogTerrarium.Game
                 {
                     NowPlaying = score;
                     var bank = Bank; // loaded here, on the main thread
-                    _rendering = Task.Run(() => ScoreRenderer.Render(score, ScoreRenderer.SampleRate, bank));
+                    bool loop = _director.Loop; // the title theme goes round seamlessly
+                    _rendering = Task.Run(() => loop ? ScoreRenderer.RenderLoop(score, ScoreRenderer.SampleRate, bank) : ScoreRenderer.Render(score, ScoreRenderer.SampleRate, bank));
                 }
             }
             if (_rendering != null && _rendering.IsCompleted)

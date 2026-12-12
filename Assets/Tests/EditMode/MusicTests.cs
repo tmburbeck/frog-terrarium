@@ -253,6 +253,20 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void TitleTheme_IsTheSameHandWrittenTune_AndLoopsExactly()
+        {
+            var a = ScoreComposer.ComposeTheme();
+            var b = ScoreComposer.Compose(MusicMood.Title, 12345u, new MusicColour(Season.Summer, Biome.Islands));
+            Assert.AreEqual("Time for Frog", a.Title);
+            Assert.AreEqual(a.Notes.Count, b.Notes.Count, "whatever the tank or season, the title has its theme");
+            Assert.AreEqual(ScoreComposer.ThemeBars * 4f * a.BeatSeconds, a.Length, 0.001f, "whole bars, so it loops on the beat");
+            Assert.AreEqual(5, a.Key, "F major");
+            var loop = ScoreRenderer.RenderLoop(a, ScoreRenderer.SampleRate, MusicBankTests.Bank());
+            Assert.AreEqual((int)(a.Length * ScoreRenderer.SampleRate) * 2, loop.Length);
+            Assert.AreEqual(ScoreComposer.ThemeBars * 4f * a.BeatSeconds, a.Length, 0.001f, "rendering leaves the score as it was");
+        }
+
+        [Test]
         public void Renderer_MakesStereoSound_EvenedOut_WithoutClipping()
         {
             var s = ScoreComposer.Compose(MusicMood.Day, 11);
