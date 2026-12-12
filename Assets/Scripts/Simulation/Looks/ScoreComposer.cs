@@ -143,6 +143,111 @@ namespace FrogTerrarium.Simulation
             return s;
         }
 
+        /// <summary>
+        /// A flourish of a few seconds for a good moment, in <paramref name="key"/> (the key of the
+        /// music that is playing, so it fits; any key if nothing is). Never in a minor key.
+        /// </summary>
+        public static Score ComposeSting(Sting kind, int key, uint seed)
+        {
+            var r = new Rng(seed ^ 0x57196u ^ ((uint)kind << 20));
+            var s = new Score { Seed = seed, Mood = MusicMood.Day, Key = ((key % 12) + 12) % 12, Bpm = 100f, Title = kind.ToString() };
+            int c = 60 + s.Key;
+            if (c > 66) c -= 12;
+            int[] I = { 0, 4, 7 }, IV = { 5, 9, 12 }, V = { 7, 11, 14 };
+            switch (kind)
+            {
+                case Sting.Discovery:
+                {
+                    // A rising arpeggio of wonder on bells, over a soft held chord with an added ninth.
+                    var bell = r.Next() < 0.5f ? MusicInstrument.Celesta : MusicInstrument.Glockenspiel;
+                    int[] up = { 0, 4, 7, 11, 14, 16, 19, 24 };
+                    for (int k = 0; k < up.Length; k++) Add(s, 0.09f * k, 1.6f - 0.1f * k, c + 12 + up[k], 0.45f + 0.03f * k, -0.4f + 0.1f * k, bell);
+                    foreach (int n in new[] { 0, 7, 14, 16 }) Add(s, 0f, 2.6f, c - 12 + n, 0.3f, 0f, MusicInstrument.Strings);
+                    Add(s, 0.75f, 1.8f, c + 24, 0.4f, 0.3f, MusicInstrument.Harp);
+                    s.Length = 4f;
+                    break;
+                }
+                case Sting.Quest:
+                {
+                    // Ta-da: a quick pick-up, then IV to I, bright and plucky.
+                    var lead = r.Next() < 0.5f ? MusicInstrument.Marimba : MusicInstrument.Pizzicato;
+                    Add(s, 0f, 0.15f, c + 7, 0.55f, 0.2f, lead);
+                    Add(s, 0.15f, 0.15f, c + 9, 0.55f, 0.2f, lead);
+                    foreach (int n in IV) Add(s, 0.3f, 0.35f, c + n, 0.55f, -0.2f, MusicInstrument.Piano);
+                    Add(s, 0.3f, 0.3f, c + 12 + 5, 0.6f, 0.2f, lead);
+                    foreach (int n in I) Add(s, 0.7f, 1.6f, c + n, 0.6f, -0.2f, MusicInstrument.Piano);
+                    Add(s, 0.7f, 1.4f, c + 12 + 12, 0.65f, 0.2f, lead);
+                    Add(s, 0.7f, 1.6f, c - 12, 0.5f, -0.1f, MusicInstrument.AcousticBass);
+                    s.Length = 3f;
+                    break;
+                }
+                case Sting.Chapter:
+                {
+                    // A small fanfare: I - IV - V - I on strings and piano, a harp sweep, a soft cymbal.
+                    float[] at = { 0f, 0.45f, 0.9f, 1.4f };
+                    int[][] chords = { I, IV, V, I };
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float len = k == 3 ? 2.6f : 0.42f;
+                        foreach (int n in chords[k]) Add(s, at[k], len, c + n, k == 3 ? 0.62f : 0.5f, 0f, MusicInstrument.Strings);
+                        foreach (int n in chords[k]) Add(s, at[k], len, c + 12 + n, k == 3 ? 0.6f : 0.5f, -0.2f, MusicInstrument.Piano);
+                        Add(s, at[k], len, c - 12 + chords[k][0], 0.5f, -0.1f, MusicInstrument.Cello);
+                    }
+                    for (int k = 0; k < 8; k++) Add(s, 1.4f + 0.05f * k, 1.5f, c + 12 + new[] { 0, 4, 7, 12, 16, 19, 24, 28 }[k], 0.45f, 0.4f, MusicInstrument.Harp);
+                    Add(s, 1.4f, 2f, 49, 0.35f, 0.3f, MusicInstrument.Drums); // crash cymbal, gently
+                    Add(s, 1.4f, 0.5f, 36, 0.5f, 0f, MusicInstrument.Drums);
+                    s.Length = 5f;
+                    break;
+                }
+                default:
+                {
+                    // A two-note chime.
+                    var bell = MusicInstrument.Glockenspiel;
+                    Add(s, 0f, 1.2f, c + 12 + 7, 0.5f, 0.2f, bell);
+                    Add(s, 0.22f, 1.6f, c + 24, 0.55f, 0.3f, bell);
+                    s.Length = 2.5f;
+                    break;
+                }
+            }
+            s.Lineup = new[] { "sting" };
+            return s;
+        }
+
+        /// <summary>
+        /// The tension layer for a tank in trouble: a low held note, a soft heartbeat of plucked
+        /// strings and an uneasy held chord. Exactly <see cref="TensionBars"/> bars long, so it loops.
+        /// </summary>
+        public static Score ComposeTension(int key, uint seed)
+        {
+            var r = new Rng(seed ^ 0x7E25u);
+            var s = new Score { Seed = seed, Mood = MusicMood.Night, Key = ((key % 12) + 12) % 12, Minor = true, Bpm = 64f, Title = "Trouble" };
+            float beat = s.BeatSeconds, bar = 4f * beat;
+            int low = 36 + s.Key;
+            if (low < 38) low += 12;
+            for (int b = 0; b < TensionBars; b++)
+            {
+                float t = b * bar;
+                // The heartbeat: two soft plucks, every bar.
+                Add(s, t, beat * 0.6f, low, 0.5f, -0.1f, MusicInstrument.Pizzicato);
+                Add(s, t + beat * 0.55f, beat * 0.6f, low, 0.38f, -0.1f, MusicInstrument.Pizzicato);
+                Add(s, t + 2f * beat, beat * 0.6f, low, 0.45f, -0.1f, MusicInstrument.Pizzicato);
+                Add(s, t + 2.55f * beat, beat * 0.6f, low, 0.34f, -0.1f, MusicInstrument.Pizzicato);
+            }
+            // A low cello and an uneasy chord (minor, with the note a half step above leaning on it).
+            Add(s, 0f, TensionBars * bar - 0.3f, low, 0.4f, -0.2f, MusicInstrument.Cello);
+            int[] chord = { 12, 15, 19 };
+            foreach (int n in chord) Add(s, 0.05f, TensionBars * bar * 0.5f - 0.2f, low + n, 0.22f, 0.3f, MusicInstrument.Strings);
+            foreach (int n in new[] { 13, 15, 19 }) Add(s, TensionBars * bar * 0.5f, TensionBars * bar * 0.5f - 0.3f, low + n, 0.22f, 0.3f, MusicInstrument.Strings);
+            if (r.Next() < 0.5f) Add(s, bar * 2f, bar, low + 25, 0.18f, 0.5f, MusicInstrument.Celesta);
+            s.Bars = TensionBars;
+            s.Length = TensionBars * bar;
+            s.Lineup = new[] { "cello", "strings", "pizzicato" };
+            return s;
+        }
+
+        /// <summary>How many bars the tension layer loops over.</summary>
+        public const int TensionBars = 4;
+
         private static bool SameAs(int[] a, int[] b)
         {
             for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;

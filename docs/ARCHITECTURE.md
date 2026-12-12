@@ -471,6 +471,15 @@ format (see `docs/SAVE_FORMAT.md`).
   range (`RangeOf`); `ScoreRenderer.TrimDb` evens out how loud each recording is. `Score.Lineup`
   names who plays. The title theme ignores colour.
 
+* Part 4, reacting to the game: `MusicMoments` watches the game's own counters (story chapter and
+  beat, `Requests.Completed`, discovered mutations and hybrids) and returns a `Sting` (Discovery,
+  Quest, Chapter, Milestone); the first look after a load only remembers. Menus call
+  `GameMusic.Cheer()` for milestones (research, contracts, upgrades). `ScoreComposer.ComposeSting`
+  writes a 2 to 5 second flourish in the key of the music playing; the piece dips under it, and
+  stings are at least 6 s apart. `MusicMoments.Trouble` (a critical alert) brings in a looping
+  tension layer (`ComposeTension`: pizzicato heartbeat, low cello, uneasy strings), rendered once
+  per tank with `forLooping` so it has no end fade. Building already has its own mood.
+
 ## Crash reports and playtest stats (Phase 5, part 5)
 
 * `Simulation/Core/Playtest.cs` (engine-free, tested): `PlaytestLog.Header` and `Row(loop)` make one

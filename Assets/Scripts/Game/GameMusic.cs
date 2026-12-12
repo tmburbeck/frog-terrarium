@@ -8,8 +8,13 @@ namespace FrogTerrarium.Game
     /// <summary>
     /// The game's background music. A <see cref="MusicDirector"/> decides when a piece plays and its
     /// mood (title, day, night, building); <see cref="ScoreComposer"/> writes the piece from the
-    /// tank's seed, coloured by the season and the tank's biome, and <see cref="ScoreRenderer"/> turns it into sound on a background thread, so
-    /// the game never stutters. Pieces fade in and out rather than cutting.
+    /// tank's seed, coloured by the season and the tank's biome, and <see cref="ScoreRenderer"/>
+    /// turns it into sound on a background thread, so the game never stutters. Pieces fade in and
+    /// out rather than cutting.
+    ///
+    /// It also reacts to the game (<see cref="MusicMoments"/>): a short flourish (a "sting") for a
+    /// discovery, a quest step, a finished chapter or a milestone, and a quiet tension layer while
+    /// the tank has a critical alert.
     ///
     /// The music is played flat (not from a place in the tank) through its own little mixer, so it
     /// can fade, cross over and dip under frog calls smoothly. It has its own Music slider in
@@ -26,31 +31,47 @@ namespace FrogTerrarium.Game
         public const float CallDip = 0.7f;
         /// <summary>Seconds the dip lasts after a call starts.</summary>
         public const float CallDipSeconds = 2.5f;
+        /// <summary>How loud the tension layer is, compared with a piece.</summary>
+        public const float TensionLevel = 0.45f;
+        /// <summary>How far the piece dips while a sting plays.</summary>
+        public const float StingDip = 0.45f;
+        /// <summary>How loud a sting is, compared with a piece (it is short, so it needn't shout).</summary>
+        public const float StingLevel = 0.7f;
+        /// <summary>At most one sting this often (seconds), so a burst of good news is one flourish.</summary>
+        public const float StingGap = 6f;
 
-        /// <summary>One piece being played (or fading out).</summary>
+        private enum Kind { Piece, Sting, Tension }
+
+        /// <summary>One sound being played (or fading out).</summary>
         private sealed class Track
         {
+            public Kind Kind;
             public short[] Pcm;       // stereo, interleaved, at ScoreRenderer.SampleRate
             public double Position;   // in frames of the source
             public float Gain;        // now
             public float Target;      // where Gain is heading
+            public float Fade = 1f / MusicDirector.FadeSeconds; // gain change per second
             public bool Loop;
             public bool Finished;
         }
 
+        private static GameMusic _instance;
         private readonly List<Track> _tracks = new List<Track>();
         private readonly object _lock = new object();
         private MusicDirector _director;
+        private readonly MusicMoments _moments = new MusicMoments();
         private World _world;
-        private Track _current;
+        private Track _current, _tension;
         private int _startedPiece;
-        private Task<short[]> _rendering;
+        private Task<short[]> _rendering, _stingRender, _tensionRender;
         private int _renderingPiece;
+        private Sting? _wantSting;
+        private float _lastSting = -100f;
+        private float _stingUntil = -1f;
         private readonly Dictionary<uint, short[]> _cache = new Dictionary<uint, short[]>();
         private double _step;
         private int _outputRate = 48000; // read on the main thread: Unity's audio thread may not ask
-        private volatile float _master;
-        private float _fadePerSecond = 1f / MusicDirector.FadeSeconds;
+        private volatile float _master, _pieceDip = 1f;
         private float _dipUntil = -1f;
         private int _seenCalls;
 
@@ -90,11 +111,24 @@ namespace FrogTerrarium.Game
         public Score NowPlaying { get; private set; }
         /// <summary>How many pieces have been turned into sound since the game began (for tests).</summary>
         public int PiecesRendered { get; private set; }
+        /// <summary>How many stings have played (for tests).</summary>
+        public int StingsPlayed { get; private set; }
+        /// <summary>The last sting that started.</summary>
+        public Sting? LastSting { get; private set; }
+        /// <summary>True while the tension layer is wanted (the tank has a critical alert).</summary>
+        public bool Tense { get; private set; }
         /// <summary>True while a piece is being written and turned into sound.</summary>
         public bool Busy => _rendering != null;
 
+        /// <summary>A little flourish for good news the menus noticed (research, a contract, an upgrade).</summary>
+        public static void Cheer(Sting kind = Sting.Milestone)
+        {
+            if (_instance != null && (_instance._wantSting == null || kind < _instance._wantSting.Value)) _instance._wantSting = kind;
+        }
+
         private void Awake()
         {
+            _instance = this;
             var src = GetComponent<AudioSource>();
             src.playOnAwake = false;
             src.spatialBlend = 0f;
@@ -107,6 +141,11 @@ namespace FrogTerrarium.Game
             int rate = AudioSettings.outputSampleRate;
             _outputRate = rate > 0 ? rate : 48000;
             _step = ScoreRenderer.SampleRate / (double)_outputRate;
+        }
+
+        private void OnDestroy()
+        {
+            if (_instance == this) _instance = null;
         }
 
         /// <summary>The cues the director listens to, read from the game.</summary>
@@ -122,6 +161,9 @@ namespace FrogTerrarium.Game
             return c;
         }
 
+        /// <summary>The key of the music now (or the tank's own), so stings and tension fit with it.</summary>
+        private int KeyNow => NowPlaying != null && NowPlaying.Mood != MusicMood.Title ? NowPlaying.Key : (int)(MusicDirector.Mix((uint)_world.Map.Seed, 77u) % 12u);
+
         private void Update()
         {
             if (runner == null || runner.Sim == null) return;
@@ -131,15 +173,36 @@ namespace FrogTerrarium.Game
                 // A new game or a load: the tank's own music, starting afresh.
                 _world = world;
                 _director = new MusicDirector(MusicDirector.Mix((uint)world.Map.Seed, (uint)(world.Map.Seed >> 32)));
-                FadeAll(MusicDirector.FadeSeconds);
+                lock (_lock) foreach (var t in _tracks) { t.Target = 0f; t.Fade = 1f / MusicDirector.FadeSeconds; t.Loop = false; t.Kind = Kind.Piece; }
                 _current = null;
+                _tension = null;
+                _tensionRender = null;
                 NowPlaying = null;
                 _startedPiece = 0;
+                _moments.Reset();
+                _wantSting = null;
             }
 
             var cues = ReadCues();
             _director.Update(Time.unscaledDeltaTime, cues);
+            UpdatePieces(world);
+            UpdateMoments(world, cues);
 
+            // Dip under a frog call that can be heard, and under a sting.
+            if (frogAudio != null && frogAudio.AudibleCalls != _seenCalls)
+            {
+                _seenCalls = frogAudio.AudibleCalls;
+                _dipUntil = Time.unscaledTime + CallDipSeconds;
+            }
+            float dip = Time.unscaledTime < _dipUntil ? CallDip : 1f;
+            _master = GameSettings.Music * dip;
+            _pieceDip = Time.unscaledTime < _stingUntil ? StingDip : 1f;
+
+            lock (_lock) _tracks.RemoveAll(t => t.Finished && t != _current && t != _tension);
+        }
+
+        private void UpdatePieces(World world)
+        {
             // A new piece: write and render it away from the main thread.
             if (_director.PieceNumber != _startedPiece && _director.Playing && _rendering == null)
             {
@@ -150,7 +213,7 @@ namespace FrogTerrarium.Game
                 // Coloured by the time of year and the tank's biome (the title theme is always the same).
                 var colour = mood == MusicMood.Title ? default : new MusicColour(RoomLooks.SeasonOf(System.DateTime.Now.Month), world.Map.Biome);
                 var score = ScoreComposer.Compose(mood, seed, colour);
-                if (_cache.TryGetValue(seed, out var pcm)) StartTrack(score, pcm);
+                if (_cache.TryGetValue(seed, out var pcm)) StartPiece(score, pcm);
                 else
                 {
                     NowPlaying = score;
@@ -165,7 +228,7 @@ namespace FrogTerrarium.Game
                 if (task.Status == TaskStatus.RanToCompletion && _renderingPiece == _director.PieceNumber && _director.Playing)
                 {
                     if (_director.Mood == MusicMood.Title) _cache[_director.PieceSeed] = task.Result;
-                    StartTrack(NowPlaying, task.Result);
+                    StartPiece(NowPlaying, task.Result);
                 }
             }
 
@@ -176,38 +239,79 @@ namespace FrogTerrarium.Game
                 lock (_lock) { _current.Target = _director.Level; ended = _current.Finished; }
                 if (ended) { _current = null; _director.PieceEnded(); }
             }
-            if (!_director.Playing && _current != null) { FadeAll(MusicDirector.FadeSeconds); _current = null; }
-
-            // Dip under a frog call that can be heard.
-            if (frogAudio != null && frogAudio.AudibleCalls != _seenCalls)
+            if (!_director.Playing && _current != null)
             {
-                _seenCalls = frogAudio.AudibleCalls;
-                _dipUntil = Time.unscaledTime + CallDipSeconds;
+                lock (_lock) _current.Target = 0f;
+                _current = null;
             }
-            float dip = Time.unscaledTime < _dipUntil ? CallDip : 1f;
-            _master = GameSettings.Music * dip;
-
-            lock (_lock) _tracks.RemoveAll(t => t.Finished && t != _current);
         }
 
-        private void StartTrack(Score score, short[] pcm)
+        /// <summary>Stings for good moments, and the tension layer while the tank is in trouble.</summary>
+        private void UpdateMoments(World world, MusicCues cues)
+        {
+            var found = _moments.Check(world);
+            if (found.HasValue && (_wantSting == null || found.Value < _wantSting.Value)) _wantSting = found;
+            if (cues.Title) _wantSting = null;
+
+            if (_wantSting.HasValue && _stingRender == null && Time.unscaledTime - _lastSting >= StingGap)
+            {
+                var kind = _wantSting.Value;
+                _wantSting = null;
+                _lastSting = Time.unscaledTime;
+                var score = ScoreComposer.ComposeSting(kind, KeyNow, (uint)(StingsPlayed + 1) * 2654435761u);
+                var bank = Bank;
+                LastSting = kind;
+                _stingRender = Task.Run(() => ScoreRenderer.Render(score, ScoreRenderer.SampleRate, bank));
+            }
+            if (_stingRender != null && _stingRender.IsCompleted)
+            {
+                var task = _stingRender;
+                _stingRender = null;
+                if (task.Status == TaskStatus.RanToCompletion)
+                {
+                    StingsPlayed++;
+                    var pcm = task.Result;
+                    _stingUntil = Time.unscaledTime + pcm.Length / 2f / ScoreRenderer.SampleRate;
+                    lock (_lock) _tracks.Add(new Track { Kind = Kind.Sting, Pcm = pcm, Gain = StingLevel, Target = StingLevel, Fade = 4f });
+                }
+            }
+
+            Tense = !cues.Title && MusicMoments.Trouble(world);
+            if (Tense && _tension == null && _tensionRender == null)
+            {
+                var score = ScoreComposer.ComposeTension(KeyNow, (uint)world.Map.Seed);
+                var bank = Bank;
+                _tensionRender = Task.Run(() => ScoreRenderer.Render(score, ScoreRenderer.SampleRate, bank, true));
+            }
+            if (_tensionRender != null && _tensionRender.IsCompleted)
+            {
+                var task = _tensionRender;
+                _tensionRender = null;
+                if (task.Status == TaskStatus.RanToCompletion)
+                {
+                    _tension = new Track { Kind = Kind.Tension, Pcm = task.Result, Loop = true, Fade = 1f / 4f };
+                    lock (_lock) _tracks.Add(_tension);
+                }
+            }
+            if (_tension != null)
+            {
+                // A band on stage, or a paused game, keep it quieter still.
+                float want = Tense ? TensionLevel * (cues.BandPlaying || cues.Paused ? 0.5f : 1f) : 0f;
+                lock (_lock) _tension.Target = want;
+            }
+        }
+
+        private void StartPiece(Score score, short[] pcm)
         {
             NowPlaying = score;
             PiecesRendered++;
-            var t = new Track { Pcm = pcm, Gain = 0f, Target = _director.Level, Loop = _director.Loop };
+            var t = new Track { Kind = Kind.Piece, Pcm = pcm, Gain = 0f, Target = _director.Level, Loop = _director.Loop };
             lock (_lock)
             {
-                foreach (var old in _tracks) old.Target = 0f;
+                foreach (var old in _tracks) if (old.Kind == Kind.Piece) old.Target = 0f;
                 _tracks.Add(t);
             }
             _current = t;
-            _fadePerSecond = 1f / MusicDirector.FadeSeconds;
-        }
-
-        private void FadeAll(float seconds)
-        {
-            lock (_lock) foreach (var t in _tracks) t.Target = 0f;
-            _fadePerSecond = 1f / Mathf.Max(0.1f, seconds);
         }
 
         /// <summary>
@@ -216,18 +320,20 @@ namespace FrogTerrarium.Game
         /// </summary>
         private void OnAudioFilterRead(float[] data, int channels)
         {
-            float master = _master;
-            float fadeStep = _fadePerSecond / _outputRate;
+            float master = _master, pieceDip = _pieceDip;
+            float perSample = 1f / _outputRate;
             lock (_lock)
             {
                 for (int k = 0; k < _tracks.Count; k++)
                 {
                     var t = _tracks[k];
                     if (t.Finished) continue;
+                    if (t.Kind == Kind.Tension && t.Gain <= 0f && t.Target <= 0f) continue; // resting, kept for later
                     var pcm = t.Pcm;
                     int frames = pcm.Length / 2;
                     double pos = t.Position;
-                    float gain = t.Gain, target = t.Target;
+                    float gain = t.Gain, target = t.Target, fadeStep = t.Fade * perSample;
+                    float bus = master * (t.Kind == Kind.Piece ? pieceDip : 1f);
                     for (int i = 0; i < data.Length; i += channels)
                     {
                         if (gain < target) gain = Mathf.Min(target, gain + fadeStep);
@@ -241,15 +347,15 @@ namespace FrogTerrarium.Game
                         float f = (float)(pos - a);
                         float l = (pcm[2 * a] + (pcm[2 * a + 2] - pcm[2 * a]) * f) * (1f / 32768f);
                         float r = (pcm[2 * a + 1] + (pcm[2 * a + 3] - pcm[2 * a + 1]) * f) * (1f / 32768f);
-                        float g = gain * master;
+                        float g = gain * bus;
                         if (channels == 1) data[i] += (l + r) * 0.5f * g;
                         else { data[i] += l * g; data[i + 1] += r * g; }
                         pos += _step;
                     }
                     t.Position = pos;
                     t.Gain = gain;
-                    // A track faded right out (an old piece, or a cut) is done.
-                    if (gain <= 0f && target <= 0f && pos > 0) t.Finished = true;
+                    // A piece or sting faded right out is done.
+                    if (t.Kind != Kind.Tension && gain <= 0f && target <= 0f && pos > 0) t.Finished = true;
                 }
             }
         }

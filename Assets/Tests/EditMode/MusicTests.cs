@@ -194,6 +194,65 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void Moments_NoticeQuestsChaptersAndDiscoveries_ButNotOnLoad()
+        {
+            var w = new World(4);
+            w.Requests.Completed = 5;
+            w.DiscoveredMutations = 1;
+            var m = new MusicMoments();
+            Assert.IsNull(m.Check(w), "the first look only remembers (loading a game is not a fanfare)");
+            Assert.IsNull(m.Check(w));
+            Assert.IsFalse(MusicMoments.Trouble(w), "a fresh tank has no critical alert");
+
+            w.DiscoveredMutations = 3;
+            Assert.AreEqual(Sting.Discovery, m.Check(w));
+            w.DiscoveredHybrids = 1;
+            Assert.AreEqual(Sting.Discovery, m.Check(w));
+            w.Requests.Completed = 6;
+            Assert.AreEqual(Sting.Quest, m.Check(w));
+            Assert.IsNull(m.Check(w));
+
+            w.Story = new StoryState { Chapter = 1, Beat = 0 };
+            m.Check(w);
+            w.Story.Beat = 1;
+            Assert.AreEqual(Sting.Quest, m.Check(w), "a story step");
+            w.Story.Chapter = 2;
+            w.Story.Beat = 0;
+            w.Requests.Completed = 7;
+            Assert.AreEqual(Sting.Chapter, m.Check(w), "a new chapter wins over anything else at the same time");
+            w.Story.Ended = true;
+            Assert.AreEqual(Sting.Chapter, m.Check(w), "the story's end");
+
+            m.Reset();
+            w.Requests.Completed = 20;
+            Assert.IsNull(m.Check(w), "after a reset (a new game or a load), only remembers again");
+        }
+
+        [Test]
+        public void Stings_AreShortBrightAndInTheGivenKey_TensionLoopsExactly()
+        {
+            int[] major = { 0, 2, 4, 5, 7, 9, 11 };
+            foreach (Sting kind in Enum.GetValues(typeof(Sting)))
+                for (int key = 0; key < 12; key += 5)
+                {
+                    var s = ScoreComposer.ComposeSting(kind, key, 9u);
+                    Assert.That(s.Length, Is.InRange(2f, 6f), kind + " is short");
+                    Assert.Greater(s.Notes.Count, 1);
+                    foreach (var n in s.Notes)
+                    {
+                        if (n.Instrument == MusicInstrument.Drums) continue;
+                        Assert.Contains(((n.Pitch - key) % 12 + 12) % 12, major, kind + " fits the music in its key");
+                        Assert.Less(n.Start, s.Length);
+                    }
+                }
+            var t = ScoreComposer.ComposeTension(2, 5u);
+            Assert.AreEqual(ScoreComposer.TensionBars * 4f * t.BeatSeconds, t.Length, 0.001f, "loops on the bar");
+            foreach (var n in t.Notes) Assert.LessOrEqual(n.Start + n.Length, t.Length + 0.001f, "nothing hangs over the loop point");
+            var pcm = ScoreRenderer.Render(t, ScoreRenderer.SampleRate, null, true);
+            Assert.AreNotEqual(0, pcm[pcm.Length - 2] | pcm[pcm.Length - 1] | pcm[pcm.Length - 200], "a loop is not faded at its end");
+        }
+
+        [Test]
         public void Renderer_MakesStereoSound_EvenedOut_WithoutClipping()
         {
             var s = ScoreComposer.Compose(MusicMood.Day, 11);

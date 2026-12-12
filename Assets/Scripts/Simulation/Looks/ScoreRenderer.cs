@@ -21,9 +21,10 @@ namespace FrogTerrarium.Simulation
         /// <summary>
         /// Renders the whole piece as interleaved stereo 16-bit samples. With a <paramref name="bank"/>,
         /// notes play on its recorded instruments; without one (or for an instrument it lacks), on
-        /// the code-made piano.
+        /// the code-made piano. <paramref name="forLooping"/> leaves out the fade at the end, for
+        /// pieces that repeat seamlessly.
         /// </summary>
-        public static short[] Render(Score score, int sampleRate = SampleRate, MusicBank bank = null)
+        public static short[] Render(Score score, int sampleRate = SampleRate, MusicBank bank = null, bool forLooping = false)
         {
             int frames = Math.Max(1, (int)(score.Length * sampleRate));
             var left = new float[frames];
@@ -41,8 +42,8 @@ namespace FrogTerrarium.Simulation
             for (int i = 0; i < frames; i++) peak = Math.Max(peak, Math.Max(Math.Abs(left[i]), Math.Abs(right[i])));
             float gain = Math.Min(40f, Peak / peak);
             var pcm = new short[frames * 2];
-            // A short fade at the very end so it never clicks.
-            int tail = Math.Min(frames, sampleRate / 4);
+            // A short fade at the very end so it never clicks (a loop instead runs straight round).
+            int tail = forLooping ? 1 : Math.Min(frames, sampleRate / 4);
             for (int i = 0; i < frames; i++)
             {
                 float g = gain * (i >= frames - tail ? (frames - i) / (float)tail : 1f);

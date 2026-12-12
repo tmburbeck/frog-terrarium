@@ -83,7 +83,7 @@ namespace FrogTerrarium.Game
         private static void PlayFor(NoteKind kind, string text)
         {
             if (kind == NoteKind.Bad) UiAudio.Play(UiSound.Oops);
-            else if (kind == NoteKind.Good && UiFeedback.IsMilestone(text)) UiAudio.Play(UiSound.Done);
+            else if (kind == NoteKind.Good && UiFeedback.IsMilestone(text)) { UiAudio.Play(UiSound.Done); GameMusic.Cheer(Sting.Milestone); }
         }
 
         private void EnsureFeedbackStyles()

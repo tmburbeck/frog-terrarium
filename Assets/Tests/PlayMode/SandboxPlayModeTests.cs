@@ -645,6 +645,20 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Music_PlaysAStingForGoodNews()
+        {
+            // Music plan part 4: good news brings a short flourish, even between pieces.
+            var boot = Boot(2, 0);
+            yield return null;
+            GameMusic.Cheer(Sting.Quest);
+            float waited = 0f;
+            while (boot.Music.StingsPlayed == 0 && waited < 15f) { yield return null; waited += Time.unscaledDeltaTime; }
+            Assert.AreEqual(1, boot.Music.StingsPlayed, "the sting played");
+            Assert.AreEqual(Sting.Quest, boot.Music.LastSting);
+            Assert.IsFalse(boot.Music.Tense, "a fresh tank is not in trouble");
+        }
+
+        [UnityTest]
         public IEnumerator Sandbox_StartsAndTicks()
         {
             var boot = Boot();
