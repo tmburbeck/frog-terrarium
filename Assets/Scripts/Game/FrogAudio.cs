@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using FrogTerrarium.Simulation;
 using UnityEngine;
 
@@ -213,6 +214,7 @@ namespace FrogTerrarium.Game
 
         private readonly Dictionary<int, Gig> _gigs = new Dictionary<int, Gig>();
         private readonly Dictionary<long, AudioClip> _stems = new Dictionary<long, AudioClip>();
+        private readonly Dictionary<long, Task<float[]>> _stemTasks = new Dictionary<long, Task<float[]>>();
         private readonly Queue<long> _stemOrder = new Queue<long>();
         private readonly Dictionary<int, int> _matchEvents = new Dictionary<int, int>();
         private readonly List<int> _gone = new List<int>();
@@ -258,8 +260,11 @@ namespace FrogTerrarium.Game
                     var src = gig.Parts[(int)part];
                     if (src == null)
                     {
+                        // Recorded instruments take a moment to make (on another thread): join in when ready.
+                        var clip = StemFor(world, gig.Song, part, p);
+                        if (clip == null) continue;
                         src = NewLoopSource("Band " + part);
-                        src.clip = StemFor(world, gig.Song, part, p);
+                        src.clip = clip;
                         gig.Parts[(int)part] = src;
                     }
                     src.transform.position = at;
@@ -332,7 +337,23 @@ namespace FrogTerrarium.Game
             }
             long key = ((long)song.Seed << 20) ^ ((long)part << 16) ^ (long)(pitch / 50f) << 4 ^ (long)(purity * 8f);
             if (_stems.TryGetValue(key, out var clip) && clip != null) return clip;
-            clip = ToClip(MusicSynth.Render(song, part, pitch, purity), song.Title + " " + part);
+            var bank = part == BandPart.Vocals ? null : GameMusic.Bank;
+            float[] samples;
+            if (bank == null) samples = MusicSynth.Render(song, part, pitch, purity);
+            else
+            {
+                // Guitar, bass and drums on recorded instruments, made away from the main thread.
+                if (!_stemTasks.TryGetValue(key, out var task))
+                {
+                    _stemTasks[key] = Task.Run(() => MusicSynth.Render(song, part, pitch, purity, bank));
+                    return null;
+                }
+                if (!task.IsCompleted) return null;
+                _stemTasks.Remove(key);
+                if (task.Status != TaskStatus.RanToCompletion) samples = MusicSynth.Render(song, part, pitch, purity);
+                else samples = task.Result;
+            }
+            clip = ToClip(samples, song.Title + " " + part);
             StemsMade++;
             _stems[key] = clip;
             _stemOrder.Enqueue(key);

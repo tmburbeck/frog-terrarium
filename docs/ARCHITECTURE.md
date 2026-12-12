@@ -456,6 +456,44 @@ format (see `docs/SAVE_FORMAT.md`).
   frog calls (`FrogAudio.AudibleCalls`). `GameSettings.Music` is the new Music slider (PlayerPrefs).
   Nothing here changes the save format.
 
+* Part 2, recorded instruments: `MusicBank` (plain C#) holds 20 instruments cut from the free
+  GeneralUser GS SoundFont by `tools/MusicBank` into `Resources/FrogTerrarium/Music/MusicBank.bytes`
+  (11 MB, 32 kHz). `SoundFont` is a small SF2 reader used only by the tool. `ScoreRenderer.Render`
+  takes the bank and plays each note like a SoundFont player (zone by key and loudness, pitch by
+  resampling, loop while held, volume envelope, darker when soft); without it, the code-made piano.
+  `GameMusic.Bank` loads it once from Resources.
+
+* Part 3, moods with colour: `ScoreComposer.Compose(mood, seed, MusicColour)` picks a lineup (lead,
+  a second lead for the B section, hands, and optional pad, bass, bells and percussion) from the
+  mood, then the season (winter bells, spring woodwinds, summer guitar, autumn cello) and the biome
+  (rainforest marimba and hand drums, desert guitar and more minor keys, riverbank harp, island
+  steel drums, volcanic low strings and toms). Notes are moved by octaves into each instrument's
+  range (`RangeOf`); `ScoreRenderer.TrimDb` evens out how loud each recording is. `Score.Lineup`
+  names who plays. The title theme ignores colour.
+
+* Part 4, reacting to the game: `MusicMoments` watches the game's own counters (story chapter and
+  beat, `Requests.Completed`, discovered mutations and hybrids) and returns a `Sting` (Discovery,
+  Quest, Chapter, Milestone); the first look after a load only remembers. Menus call
+  `GameMusic.Cheer()` for milestones (research, contracts, upgrades). `ScoreComposer.ComposeSting`
+  writes a 2 to 5 second flourish in the key of the music playing; the piece dips under it, and
+  stings are at least 6 s apart. `MusicMoments.Trouble` (a critical alert) brings in a looping
+  tension layer (`ComposeTension`: pizzicato heartbeat, low cello, uneasy strings), rendered once
+  per tank with `forLooping` so it has no end fade. Building already has its own mood.
+
+* Part 5, the band: `MusicSynth.Compose` now picks a `BandGenre` (rock, swamp blues, surf rock,
+  reggae, lullaby; techno and drum and bass are kept for the Alternative reality mode) with its own
+  tempo, length (`Song.Bars`: 16 with a verse and chorus, 12 for the blues, 8) and swing.
+  `BandScore` writes each part's notes for the genre and `RenderRecorded` plays guitar, bass and
+  drums on the music bank, folds the ring-out over the start so the loop is seamless, and makes it
+  mono at the band's 22 kHz. Vocals stay code-made in the singer's own voice, now with syllables
+  (a consonant onset and a vowel glide). `FrogAudio` makes recorded stems on another thread and
+  each instrument joins in when its stem is ready.
+
+* Part 6, the title theme: `ScoreComposer.ComposeTheme` is a hand-written original tune in F major
+  ("Time for Frog": a hopping clarinet melody over a bouncy piano, wood-block tick-tock for the
+  title's clock, a flute middle section), exactly `ThemeBars` bars. `ScoreRenderer.RenderLoop` lays
+  the ring-out over the start so the title loops seamlessly.
+
 ## Crash reports and playtest stats (Phase 5, part 5)
 
 * `Simulation/Core/Playtest.cs` (engine-free, tested): `PlaytestLog.Header` and `Row(loop)` make one

@@ -111,8 +111,9 @@ namespace FrogTerrarium.Tests
             for (uint seed = 1; seed < 30; seed++)
             {
                 var s = MusicSynth.Compose(seed);
-                Assert.That(s.Bpm, Is.InRange(90f, 140f));
-                Assert.That(s.Length, Is.InRange(12f, 22f), "a short loop");
+                Assert.That(s.Bpm, Is.InRange(70f, 155f));
+                Assert.That(s.Length, Is.InRange(18f, 40f), "a song with room for a verse and a chorus, still a loop");
+                Assert.AreEqual(s.Bars, s.Chords.Length);
                 Assert.IsFalse(string.IsNullOrEmpty(s.Title));
                 if (s.Title != a.Title || s.Bpm != a.Bpm) different++;
             }
@@ -132,6 +133,33 @@ namespace FrogTerrarium.Tests
                 foreach (float v in s) { peak = Math.Max(peak, Math.Abs(v)); energy += v * v; }
                 Assert.That(peak, Is.InRange(0.5f, 1f), part.ToString());
                 Assert.Greater(energy / s.Length, 0.002, part + " is not silent");
+            }
+        }
+
+        [Test]
+        public void Bands_PlayEveryGenre_OnRecordedInstruments_OneLoopLong()
+        {
+            var seen = new System.Collections.Generic.HashSet<BandGenre>();
+            for (uint seed = 1; seed < 60 && seen.Count < 5; seed++) seen.Add(MusicSynth.Compose(seed).Genre);
+            Assert.AreEqual(5, seen.Count, "rock, swamp blues, surf rock, reggae and lullaby all turn up");
+
+            var bank = MusicBankTests.Bank();
+            foreach (BandGenre genre in Enum.GetValues(typeof(BandGenre)))
+            {
+                Song song = null;
+                for (uint seed = 1; song == null; seed++) { var s = MusicSynth.Compose(seed); if (s.Genre == genre) song = s; }
+                if (genre == BandGenre.SwampBlues) Assert.AreEqual(12, song.Bars, "twelve-bar blues");
+                foreach (var part in new[] { BandPart.Drums, BandPart.Bass, BandPart.Guitar })
+                {
+                    var score = MusicSynth.BandScore(song, part);
+                    Assert.Greater(score.Notes.Count, song.Bars, genre + " " + part + " plays");
+                    foreach (var n in score.Notes) Assert.Less(n.Start, song.Length, "every note starts inside the loop");
+                }
+                var stem = MusicSynth.Render(song, BandPart.Drums, 1000f, 0.5f, bank);
+                Assert.AreEqual(song.Samples, stem.Length, genre + " drums loop with the others");
+                double energy = 0;
+                foreach (float v in stem) energy += v * v;
+                Assert.Greater(energy / stem.Length, 0.002, genre + " drums are heard");
             }
         }
 

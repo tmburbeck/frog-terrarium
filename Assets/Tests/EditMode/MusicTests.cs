@@ -131,6 +131,7 @@ namespace FrogTerrarium.Tests
                     int[] scale = s.Minor ? new[] { 0, 2, 3, 5, 7, 8, 10 } : new[] { 0, 2, 4, 5, 7, 9, 11 };
                     foreach (var n in s.Notes)
                     {
+                        if (n.Instrument == MusicInstrument.Drums) continue; // drum keys pick a drum, not a note
                         Assert.That(n.Pitch, Is.InRange(28, 100), "a comfortable piano range");
                         Assert.That(n.Velocity, Is.InRange(0.05f, 1f));
                         Assert.GreaterOrEqual(n.Start, 0f);
@@ -157,6 +158,112 @@ namespace FrogTerrarium.Tests
             Assert.AreNotEqual(ScoreComposer.Compose(MusicMood.Day, 1).Title + ScoreComposer.Compose(MusicMood.Day, 1).Key,
                 ScoreComposer.Compose(MusicMood.Day, 2).Title + ScoreComposer.Compose(MusicMood.Day, 2).Key);
             Assert.AreEqual("Time for Frog", ScoreComposer.Compose(MusicMood.Title, MusicDirector.TitleSeed).Title);
+        }
+
+        [Test]
+        public void Lineups_FollowTheSeasonAndBiome_AndStayInTheirRange()
+        {
+            int bells = 0, steel = 0, handDrums = 0, winterKeyFails = 0;
+            for (uint seed = 1; seed <= 40; seed++)
+            {
+                var winter = ScoreComposer.Compose(MusicMood.Day, seed, new MusicColour(Season.Winter, Biome.Classic));
+                foreach (var n in winter.Notes)
+                    if (n.Instrument == MusicInstrument.Glockenspiel || n.Instrument == MusicInstrument.Celesta) { bells++; break; }
+                var islands = ScoreComposer.Compose(MusicMood.Day, seed, new MusicColour(null, Biome.Islands));
+                foreach (var n in islands.Notes)
+                    if (n.Instrument == MusicInstrument.SteelDrums) { steel++; break; }
+                var jungle = ScoreComposer.Compose(MusicMood.Day, seed, new MusicColour(null, Biome.Rainforest));
+                foreach (var n in jungle.Notes)
+                    if (n.Instrument == MusicInstrument.Drums) { handDrums++; break; }
+                Assert.Greater(winter.Lineup.Length, 1, "says who plays");
+                foreach (var sc in new[] { winter, islands, jungle })
+                    foreach (var n in sc.Notes)
+                    {
+                        ScoreComposer.RangeOf(n.Instrument, out int lo, out int hi);
+                        if (n.Pitch < lo || n.Pitch > hi) winterKeyFails++;
+                    }
+            }
+            Assert.Greater(bells, 30, "winter brings bells");
+            Assert.Greater(steel, 20, "islands bring steel drums");
+            Assert.Greater(handDrums, 15, "the rainforest brings hand drums");
+            Assert.AreEqual(0, winterKeyFails, "every instrument plays in its comfortable range");
+
+            var theme = ScoreComposer.Compose(MusicMood.Title, MusicDirector.TitleSeed, new MusicColour(Season.Winter, Biome.Volcanic));
+            var plain = ScoreComposer.Compose(MusicMood.Title, MusicDirector.TitleSeed);
+            Assert.AreEqual(plain.Notes.Count, theme.Notes.Count, "the theme is the same whatever the tank");
+        }
+
+        [Test]
+        public void Moments_NoticeQuestsChaptersAndDiscoveries_ButNotOnLoad()
+        {
+            var w = new World(4);
+            w.Requests.Completed = 5;
+            w.DiscoveredMutations = 1;
+            var m = new MusicMoments();
+            Assert.IsNull(m.Check(w), "the first look only remembers (loading a game is not a fanfare)");
+            Assert.IsNull(m.Check(w));
+            Assert.IsFalse(MusicMoments.Trouble(w), "a fresh tank has no critical alert");
+
+            w.DiscoveredMutations = 3;
+            Assert.AreEqual(Sting.Discovery, m.Check(w));
+            w.DiscoveredHybrids = 1;
+            Assert.AreEqual(Sting.Discovery, m.Check(w));
+            w.Requests.Completed = 6;
+            Assert.AreEqual(Sting.Quest, m.Check(w));
+            Assert.IsNull(m.Check(w));
+
+            w.Story = new StoryState { Chapter = 1, Beat = 0 };
+            m.Check(w);
+            w.Story.Beat = 1;
+            Assert.AreEqual(Sting.Quest, m.Check(w), "a story step");
+            w.Story.Chapter = 2;
+            w.Story.Beat = 0;
+            w.Requests.Completed = 7;
+            Assert.AreEqual(Sting.Chapter, m.Check(w), "a new chapter wins over anything else at the same time");
+            w.Story.Ended = true;
+            Assert.AreEqual(Sting.Chapter, m.Check(w), "the story's end");
+
+            m.Reset();
+            w.Requests.Completed = 20;
+            Assert.IsNull(m.Check(w), "after a reset (a new game or a load), only remembers again");
+        }
+
+        [Test]
+        public void Stings_AreShortBrightAndInTheGivenKey_TensionLoopsExactly()
+        {
+            int[] major = { 0, 2, 4, 5, 7, 9, 11 };
+            foreach (Sting kind in Enum.GetValues(typeof(Sting)))
+                for (int key = 0; key < 12; key += 5)
+                {
+                    var s = ScoreComposer.ComposeSting(kind, key, 9u);
+                    Assert.That(s.Length, Is.InRange(2f, 6f), kind + " is short");
+                    Assert.Greater(s.Notes.Count, 1);
+                    foreach (var n in s.Notes)
+                    {
+                        if (n.Instrument == MusicInstrument.Drums) continue;
+                        Assert.Contains(((n.Pitch - key) % 12 + 12) % 12, major, kind + " fits the music in its key");
+                        Assert.Less(n.Start, s.Length);
+                    }
+                }
+            var t = ScoreComposer.ComposeTension(2, 5u);
+            Assert.AreEqual(ScoreComposer.TensionBars * 4f * t.BeatSeconds, t.Length, 0.001f, "loops on the bar");
+            foreach (var n in t.Notes) Assert.LessOrEqual(n.Start + n.Length, t.Length + 0.001f, "nothing hangs over the loop point");
+            var pcm = ScoreRenderer.Render(t, ScoreRenderer.SampleRate, null, true);
+            Assert.AreNotEqual(0, pcm[pcm.Length - 2] | pcm[pcm.Length - 1] | pcm[pcm.Length - 200], "a loop is not faded at its end");
+        }
+
+        [Test]
+        public void TitleTheme_IsTheSameHandWrittenTune_AndLoopsExactly()
+        {
+            var a = ScoreComposer.ComposeTheme();
+            var b = ScoreComposer.Compose(MusicMood.Title, 12345u, new MusicColour(Season.Summer, Biome.Islands));
+            Assert.AreEqual("Time for Frog", a.Title);
+            Assert.AreEqual(a.Notes.Count, b.Notes.Count, "whatever the tank or season, the title has its theme");
+            Assert.AreEqual(ScoreComposer.ThemeBars * 4f * a.BeatSeconds, a.Length, 0.001f, "whole bars, so it loops on the beat");
+            Assert.AreEqual(5, a.Key, "F major");
+            var loop = ScoreRenderer.RenderLoop(a, ScoreRenderer.SampleRate, MusicBankTests.Bank());
+            Assert.AreEqual((int)(a.Length * ScoreRenderer.SampleRate) * 2, loop.Length);
+            Assert.AreEqual(ScoreComposer.ThemeBars * 4f * a.BeatSeconds, a.Length, 0.001f, "rendering leaves the score as it was");
         }
 
         [Test]

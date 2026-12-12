@@ -18,30 +18,32 @@ namespace FrogTerrarium.Simulation
         /// <summary>How loud the loudest moment of a piece is after evening out (1 = full scale).</summary>
         public const float Peak = 0.7f;
 
-        /// <summary>Renders the whole piece as interleaved stereo 16-bit samples.</summary>
-        public static short[] Render(Score score, int sampleRate = SampleRate)
+        /// <summary>
+        /// Renders the whole piece as interleaved stereo 16-bit samples. With a <paramref name="bank"/>,
+        /// notes play on its recorded instruments; without one (or for an instrument it lacks), on
+        /// the code-made piano. <paramref name="forLooping"/> leaves out the fade at the end, for
+        /// pieces that repeat seamlessly.
+        /// </summary>
+        public static short[] Render(Score score, int sampleRate = SampleRate, MusicBank bank = null, bool forLooping = false)
         {
             int frames = Math.Max(1, (int)(score.Length * sampleRate));
             var left = new float[frames];
             var right = new float[frames];
+            var zones = new System.Collections.Generic.List<BankZone>();
             foreach (var n in score.Notes)
             {
-                switch (n.Instrument)
-                {
-                    default:
-                        Piano(left, right, n, sampleRate);
-                        break;
-                }
+                if (bank != null && bank.Has(n.Instrument) && bank.Rate == sampleRate) Sampled(left, right, n, sampleRate, bank, zones);
+                else Piano(left, right, n, sampleRate);
             }
             var verb = new Reverb(sampleRate, 0.82f, 0.25f);
             verb.Process(left, right, 0.22f);
 
             float peak = 1e-6f;
             for (int i = 0; i < frames; i++) peak = Math.Max(peak, Math.Max(Math.Abs(left[i]), Math.Abs(right[i])));
-            float gain = Math.Min(8f, Peak / peak);
+            float gain = Math.Min(40f, Peak / peak);
             var pcm = new short[frames * 2];
-            // A short fade at the very end so it never clicks.
-            int tail = Math.Min(frames, sampleRate / 4);
+            // A short fade at the very end so it never clicks (a loop instead runs straight round).
+            int tail = forLooping ? 1 : Math.Min(frames, sampleRate / 4);
             for (int i = 0; i < frames; i++)
             {
                 float g = gain * (i >= frames - tail ? (frames - i) / (float)tail : 1f);
@@ -49,6 +51,29 @@ namespace FrogTerrarium.Simulation
                 pcm[2 * i + 1] = ToShort(right[i] * g);
             }
             return pcm;
+        }
+
+        /// <summary>
+        /// Renders a piece that repeats: exactly <see cref="Score.Length"/> long, with the notes that
+        /// ring past the end laid over the start, so going round sounds seamless.
+        /// </summary>
+        public static short[] RenderLoop(Score score, int sampleRate = SampleRate, MusicBank bank = null)
+        {
+            float loopLength = score.Length;
+            int loop = (int)(loopLength * sampleRate);
+            score.Length = loopLength + 3f;
+            short[] pcm;
+            try { pcm = Render(score, sampleRate, bank, true); }
+            finally { score.Length = loopLength; }
+            var outp = new short[loop * 2];
+            int frames = pcm.Length / 2;
+            for (int i = 0; i < loop * 2; i++)
+            {
+                int v = pcm[i];
+                if (loop * 2 + i < pcm.Length) v += pcm[loop * 2 + i];
+                outp[i] = (short)Math.Max(-32768, Math.Min(32767, v));
+            }
+            return outp;
         }
 
         private static short ToShort(float x)
@@ -134,6 +159,120 @@ namespace FrogTerrarium.Simulation
                         sum += amp[k];
                     }
                     if (sum * env < 0.0005) break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Evens out the recorded instruments: some are recorded much louder than others (measured
+        /// against the piano, one note each at the same loudness, then most of the gap taken off).
+        /// </summary>
+        public static float TrimDb(MusicInstrument i)
+        {
+            switch (i)
+            {
+                case MusicInstrument.Kalimba: return -5.5f;
+                case MusicInstrument.Marimba: return -2f;
+                case MusicInstrument.Strings: return -3f;
+                case MusicInstrument.Pizzicato: return -1.5f;
+                case MusicInstrument.Harp: return -8.5f;
+                case MusicInstrument.Flute: return -8f;
+                case MusicInstrument.Clarinet: return -4.5f;
+                case MusicInstrument.Bassoon: return -10f;
+                case MusicInstrument.Cello: return -10f;
+                case MusicInstrument.Glockenspiel: return 1.5f;
+                case MusicInstrument.Celesta: return -9f;
+                case MusicInstrument.SteelDrums: return -1.5f;
+                case MusicInstrument.Pad: return -3.5f;
+                case MusicInstrument.AcousticBass: return -3.5f;
+                case MusicInstrument.CleanGuitar: return -3.5f;
+                case MusicInstrument.OverdriveGuitar: return -7.5f;
+                case MusicInstrument.FingerBass: return -7.5f;
+                case MusicInstrument.Drums: return -5f;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>
+        /// A note on a recorded instrument, the way a SoundFont player does it: pick the recording
+        /// for the key and loudness, play it faster or slower for the pitch, loop it while held,
+        /// shape it with its envelope (swell, hold, fade to a steady level, fade out after letting
+        /// go), soften it when played gently, and place it left or right.
+        /// </summary>
+        private static void Sampled(float[] left, float[] right, ScoreNote n, int sr, MusicBank bank, System.Collections.Generic.List<BankZone> zones)
+        {
+            int key = n.Pitch;
+            int vel = Math.Max(1, Math.Min(127, (int)Math.Round(n.Velocity * 127f)));
+            bank.ZonesFor(n.Instrument, key, vel, zones);
+            int start = (int)(n.Start * sr);
+            if (start >= left.Length) return;
+            // Louder when played harder (the SoundFont default: about the square of how hard).
+            double velGain = n.Velocity * n.Velocity;
+            foreach (var z in zones)
+            {
+                int sStart = bank.SampleStart[z.Sample], sLen = bank.SampleLength[z.Sample];
+                if (sLen < 2) continue;
+                var data = bank.Data;
+                double cents = (key - z.RootKey) * 100.0 * z.KeyTracking + z.TuneCents;
+                double step = Math.Pow(2.0, cents / 1200.0) * bank.Rate / sr;
+                double gain = velGain * Math.Pow(10.0, (TrimDb(n.Instrument) - z.AttenuationDb) / 20.0) * 0.5;
+                double pan = Math.Max(-1.0, Math.Min(1.0, z.Pan + n.Pan * 0.6));
+                double panL = Math.Cos((pan + 1.0) * Math.PI / 4.0), panR = Math.Sin((pan + 1.0) * Math.PI / 4.0);
+                bool loops = z.Loops && z.LoopEnd > z.LoopStart + 4 && z.LoopEnd <= sLen && z.LoopStart >= 0;
+
+                // Envelope, in decibels below full (0 = full, 100 = silent).
+                double attack = Math.Max(0.001, z.Attack);
+                double hold = z.Hold * Math.Pow(2.0, z.KeyToHold * (60 - key) / 1200.0);
+                double decay = Math.Max(0.001, z.Decay * Math.Pow(2.0, z.KeyToDecay * (60 - key) / 1200.0));
+                double sustain = z.SustainDb;
+                double release = Math.Max(0.02, Math.Min(4.0, z.Release));
+                int held = (int)(n.Length * sr);
+                int maxLen = Math.Min(left.Length - start, held + (int)((release + 0.05) * sr));
+
+                // Gentle notes are darker: a two-pole low-pass below the instrument's own brightness.
+                double fc = z.FilterHz * Math.Pow(2.0, -2.0 * (1.0 - n.Velocity));
+                bool filter = fc < sr * 0.45;
+                double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+                if (filter)
+                {
+                    double w0 = 2.0 * Math.PI * fc / sr, cw = Math.Cos(w0), alpha = Math.Sin(w0) / (2.0 * 0.707);
+                    double a0 = 1.0 + alpha;
+                    b0 = (1.0 - cw) / 2.0 / a0; b1 = (1.0 - cw) / a0; b2 = b0; a1 = -2.0 * cw / a0; a2 = (1.0 - alpha) / a0;
+                }
+                double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+
+                // The level falls a set number of decibels per sample, so it is a steady multiplication.
+                double pos = 0.0, level = 1.0;
+                double sustainLevel = Math.Pow(10.0, -sustain / 20.0);
+                double decayFactor = Math.Pow(10.0, -100.0 / (decay * sr) / 20.0);
+                double releaseFactor = Math.Pow(10.0, -100.0 / (release * sr) / 20.0);
+                int attackEnd = (int)(attack * sr), holdEnd = attackEnd + (int)(hold * sr);
+                for (int i = 0; i < maxLen; i++)
+                {
+                    int ip = (int)pos;
+                    if (ip + 1 >= sLen && !loops) break;
+                    double frac = pos - ip;
+                    int next = ip + 1;
+                    if (loops && next >= z.LoopEnd) next = z.LoopStart + (next - z.LoopEnd);
+                    double smp = (data[sStart + ip] + (data[sStart + Math.Min(sLen - 1, next)] - data[sStart + ip]) * frac) * (1.0 / 32768.0);
+                    if (filter)
+                    {
+                        double y = b0 * smp + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+                        x2 = x1; x1 = smp; y2 = y1; y1 = y;
+                        smp = y;
+                    }
+
+                    if (i >= held) level *= releaseFactor;
+                    else if (i >= holdEnd && level > sustainLevel) level = Math.Max(sustainLevel, level * decayFactor);
+                    if (level < 0.00001) break;
+                    double amp = i < attackEnd ? level * i / attackEnd : level;
+
+                    double outv = smp * amp * gain;
+                    left[start + i] += (float)(outv * panL);
+                    right[start + i] += (float)(outv * panR);
+
+                    pos += step;
+                    if (loops && pos >= z.LoopEnd) pos -= z.LoopEnd - z.LoopStart;
                 }
             }
         }
