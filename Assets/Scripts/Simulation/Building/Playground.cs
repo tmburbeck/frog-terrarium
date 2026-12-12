@@ -310,6 +310,47 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Wall features (buildable backdrop part 4), also on the back wall.
+            new PlayInfo
+            {
+                Kind = PartKind.WallWaterfall, Capacity = 2, Relief = 0.3f, Doing = "Sitting under the wall waterfall",
+                Route = new[]
+                {
+                    new RidePoint(0.35f, 0f, -0.65f, 0f),
+                    new RidePoint(0.25f, MadeShapes.BasinWater, -0.15f, 0.8f),   // a hop over the rim of the basin
+                    new RidePoint(0.04f, MadeShapes.BasinWater, 0.03f, 0.3f, 6f), // sit in the spray
+                    new RidePoint(-0.2f, MadeShapes.BasinWater, -0.2f, 0.4f),
+                    new RidePoint(-0.3f, 0f, -0.75f, 1.5f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.WallCave, Capacity = 2, Relief = 0.25f, Doing = "Hiding in the wall cave",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.8f, 0f),
+                    new RidePoint(0f, 0f, -0.35f, 0.3f),
+                    new RidePoint(0.05f, MadeShapes.CaveBed, 0.12f, 0.3f),         // up onto the mossy bed inside
+                    new RidePoint(0.06f, MadeShapes.CaveBed, 0.14f, 0.1f, 10f),    // curl up out of sight
+                    new RidePoint(0.02f, 0f, -0.4f, 0.4f),
+                    new RidePoint(0.1f, 0f, -0.85f, 0.4f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.BaskingRock, Capacity = 2, Relief = 0.25f, Doing = "Basking on the warm rock",
+                Route = new[]
+                {
+                    new RidePoint(-0.36f, 0f, -0.6f, 0f),
+                    new RidePoint(-0.36f, 0.34f, -0.12f, 1.2f),                    // up the steps
+                    new RidePoint(-0.32f, 0.7f, 0f, 1.2f),
+                    new RidePoint(-0.05f, MadeShapes.BaskTop, 0.02f, 1f),
+                    new RidePoint(0.1f, MadeShapes.BaskTop, -0.04f, 0.2f, 8f),     // bask
+                    new RidePoint(0.2f, 0.6f, -0.5f, 2.5f),                         // and hop down
+                    new RidePoint(0.25f, 0f, -0.8f, 2.5f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),

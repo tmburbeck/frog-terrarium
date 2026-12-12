@@ -544,10 +544,10 @@ namespace FrogTerrarium.Simulation
 
             _frogTrees[Goal.Drink] = BtNode.Selector("Drink",
                 BtNode.Sequence("Soak",
-                    BtNode.Condition("In water", InWater),
+                    BtNode.Condition("In water or at a basin", AtDrink),
                     BtNode.Action("Sit and soak", SitStill)),
                 BtNode.Sequence("Go to water",
-                    BtNode.Condition("Knows where water is", FindWater),
+                    BtNode.Condition("Knows where to drink", FindDrink),
                     BtNode.Action("Hop to water", c => GoToTarget(c, Sp(c).TravelSpeed * Small(c), 0.02f))),
                 BtNode.Action("Search for water", c => Wander(c, Sp(c).TravelSpeed * Small(c), 0.1f)));
 
@@ -882,6 +882,36 @@ namespace FrogTerrarium.Simulation
             MoveToward(a, i, a.PosX[t], a.PosZ[t], speed);
             return BtStatus.Running;
         }
+
+        private static bool AtDrink(AgentContext c)
+        {
+            var w = c.World;
+            float x = c.Agents.PosX[c.Index], z = c.Agents.PosZ[c.Index];
+            return w.Terrain.IsWater(x, z) || w.Parts.DrinkAt(x, z, w.HalfSizeX, w.HalfSizeZ);
+        }
+
+        private static readonly List<float> DrinkX = new List<float>(), DrinkZ = new List<float>();
+
+        /// <summary>Like <see cref="FindWater"/>, but a wall waterfall's basin will do too (for a drink, not for eggs).</summary>
+        private static bool FindDrink(AgentContext c)
+        {
+            DrinkX.Clear(); DrinkZ.Clear();
+            c.World.Parts.DrinkSpots(DrinkX, DrinkZ);
+            if (DrinkX.Count == 0) return FindWater(c);
+            var a = c.Agents; int i = c.Index;
+            if (a.Timer[i] > 0f) return true; // keep the spot picked recently
+            bool found = FindWater(c);
+            float best = found ? Dist2(a.TargetX[i] - a.PosX[i], a.TargetZ[i] - a.PosZ[i]) : float.MaxValue;
+            for (int k = 0; k < DrinkX.Count; k++)
+            {
+                float d2 = Dist2(DrinkX[k] - a.PosX[i], DrinkZ[k] - a.PosZ[i]);
+                if (d2 < best) { best = d2; a.TargetX[i] = DrinkX[k]; a.TargetZ[i] = DrinkZ[k]; }
+            }
+            a.Timer[i] = 5f;
+            return true;
+        }
+
+        private static float Dist2(float dx, float dz) => dx * dx + dz * dz;
 
         private static bool FindWater(AgentContext c)
         {
