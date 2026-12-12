@@ -124,6 +124,11 @@ namespace FrogTerrarium.Simulation
         SoukStall = 91,
         DesertTent = 92,
         Windcatcher = 93,
+        // Themed landmarks part 8, world tour: Mexico and Latin America.
+        MissionChurch = 94,
+        Hacienda = 95,
+        PapelPicado = 96,
+        AndeanTerraces = 97,
     }
 
     /// <summary>
@@ -449,6 +454,14 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1.2f, SizeY = 0.53f, SizeZ = 0.9f, R = 62, G = 50, B = 44, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.Windcatcher, Cost = 70f, Name = "Windcatcher", Description = "Landmark. A tall mud-brick tower with a slotted top that catches the breeze (inspired by the windcatchers of Persian desert towns). It keeps the air around it cool.",
                 SizeX = 0.5f, SizeY = 1.5f, SizeZ = 0.5f, R = 200, G = 166, B = 120, Shade = 1.2f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.MissionChurch, Cost = 150f, Name = "Mission church", Description = "Landmark. A whitewashed adobe church with a curved front, buttresses and a bell gable of three bronze bells under a cross (inspired by the old Spanish missions of Mexico and California). Shy frogs shelter inside.",
+                SizeX = 1.2f, SizeY = 1.5f, SizeZ = 1.6f, R = 240, G = 230, B = 210, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Hacienda, Cost = 160f, Name = "Hacienda", Description = "Landmark. A ranch house of three white wings with red tile roofs round a courtyard, a porch of wooden posts and a fountain of blue-and-white tiles. Thirsty frogs drink at the fountain and sit on its rim; shy ones shelter under the porch.",
+                SizeX = 1.6f, SizeY = 0.8f, SizeZ = 1.3f, R = 242, G = 234, B = 218, Shade = 0.8f, Cover = true, Damp = 2f, Drink = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.PapelPicado, Cost = 18f, Name = "Papel picado", Description = "Light. Strings of bright cut-paper flags, as hung for fiestas in Mexico, with little bulbs between them that glow at night. Drag to string them across the tank, pole to pole.",
+                SizeX = 2f, SizeY = 0.9f, SizeZ = 0.06f, R = 90, G = 70, B = 50, LightRange = 1.4f, LightY = 0.7f, Sockets = FenceEnds2 },
+            new PartInfo { Kind = PartKind.AndeanTerraces, Cost = 120f, Name = "Andean terraces", Description = "Landmark. Curving dry-stone farm terraces stepping up a hillside, with crop rows on each level, a stone stair up the middle and a llama at the top (inspired by the terraces of the Andes). Frogs climb the stair to the top.",
+                SizeX = 1.6f, SizeY = 0.95f, SizeZ = 1.4f, R = 150, G = 140, B = 124, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

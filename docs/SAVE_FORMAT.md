@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **46**. |
+| 4 | Format version (int32, little-endian). Currently **47**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -334,6 +334,11 @@ red fishing cabin) are allowed; a version 44 save holding one is refused as dama
 7: part kinds 88 domed palace, 89 minaret, 90 courtyard fountain, 91 souk stall, 92 desert tent and
 93 windcatcher) are allowed; a version 45 save holding one is refused as damaged. Research bit 22
 (World tour: Middle East & North Africa) can be set.
+
+**Version 47 body:** the same as version 40. Mexico and Latin America (themed landmarks part 8: part
+kinds 94 mission church, 95 hacienda, 96 papel picado and 97 Andean terraces) are allowed; a version
+46 save holding one is refused as damaged. Research bit 23 (World tour: Mexico & Latin America) can
+be set.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
