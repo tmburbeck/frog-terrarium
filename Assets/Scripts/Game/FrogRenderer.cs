@@ -171,6 +171,7 @@ namespace FrogTerrarium.Game
             foreach (var b in _batches.Values) b.Items.Clear();
             foreach (var b in _skin) { b.Items.Clear(); b.Looks.Clear(); }
             _eyes.Items.Clear(); _eyes.Iris.Clear(); _eyes.Skin.Clear();
+            Skipped = 0;
             var eggColour = new Color(0.86f, 0.86f, 0.74f);
             var yolk = new Color(0.12f, 0.1f, 0.08f);
             for (int i = 0; i < a.Count; i++)
@@ -181,6 +182,8 @@ namespace FrogTerrarium.Game
                 var stage = a.Stage[i];
                 // Part way between the last two movement steps, so nothing jumps 30 times a second.
                 var pos = RenderClock.PositionOf(a, i);
+                // Off screen: not drawn at all (a laptop spent 11 ms a frame drawing 500 animals).
+                if (!ViewCulling.Visible(pos + Vector3.up * size * 0.5f, size * 1.5f + 0.1f)) { Skipped++; continue; }
                 if (stage == LifeStage.Egg)
                 {
                     var egg = Matrix4x4.TRS(pos + Vector3.up * size * 0.5f, Quaternion.identity, Vector3.one * size);
@@ -570,6 +573,9 @@ namespace FrogTerrarium.Game
             }
             batch.Items.Add(m);
         }
+
+        /// <summary>Frogs, tadpoles and eggs not drawn last frame because they were outside the camera's view.</summary>
+        public int Skipped { get; private set; }
 
         /// <summary>How many separate things the last frame drew (for tests and the stats overlay).</summary>
         public int LastInstanceCount

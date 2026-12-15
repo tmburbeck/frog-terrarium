@@ -308,7 +308,7 @@ namespace FrogTerrarium.Game
         private void UpdateFocus()
         {
             if (_focus == null) return;
-            _focus.active = GameSettings.DepthOfField && !FirstPersonCamera.Active; // blur would hide what you are building up close
+            _focus.active = GameSettings.DepthOfField && !FirstPersonCamera.Active && !AutoSharpness.EffectsOff; // blur would hide what you are building up close
             var cam = Camera.main;
             var orbit = cam != null ? cam.GetComponent<OrbitCamera>() : null;
             if (orbit == null) return;

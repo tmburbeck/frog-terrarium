@@ -264,7 +264,7 @@ namespace FrogTerrarium.Game
         private static bool _loaded;
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience, _music = DefaultMusic;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f, DefaultMusic = 0.5f;
-        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true;
+        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true;
         private static int _tankNight, _menuStyle = (int)DefaultMenuStyle;
         /// <summary>The menu look a new player gets: the cosy paper and wood one Tim picked.</summary>
         public const UiTheme DefaultMenuStyle = UiTheme.FieldJournal;
@@ -307,6 +307,8 @@ namespace FrogTerrarium.Game
         public static readonly string[] TankNightNames = { "Follow the clock", "Always day", "Always night" };
         /// <summary>The tank's lamp dims at night, so lamp posts and string lights stand out.</summary>
         public static bool NightDims { get { Load(); return _nightDims; } set => _nightDims = value; }
+        /// <summary>Draws the picture a little smaller when frames get slow (see AutoSharpness).</summary>
+        public static bool AutoSharpness { get { Load(); return _autoSharpness; } set => _autoSharpness = value; }
 
         /// <summary>Soft sounds when menu buttons are pressed, money comes in, or something can't be done.</summary>
         public static bool MenuSounds { get { Load(); return _menuSounds; } set => _menuSounds = value; }
@@ -341,6 +343,7 @@ namespace FrogTerrarium.Game
             _decorations = PlayerPrefs.GetInt(Prefix + "Decorations", 1) != 0;
             _tankNight = Math.Max(0, Math.Min(TankNightNames.Length - 1, PlayerPrefs.GetInt(Prefix + "TankNight", 0)));
             _nightDims = PlayerPrefs.GetInt(Prefix + "NightDims", 1) != 0;
+            _autoSharpness = PlayerPrefs.GetInt(Prefix + "AutoSharpness", 1) != 0;
             _menuSounds = PlayerPrefs.GetInt(Prefix + "MenuSounds", 1) != 0;
             _menuMotion = PlayerPrefs.GetInt(Prefix + "MenuMotion", 1) != 0;
             _volume = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "Volume", DefaultVolume));
@@ -367,6 +370,7 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetInt(Prefix + "Decorations", _decorations ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "TankNight", _tankNight);
             PlayerPrefs.SetInt(Prefix + "NightDims", _nightDims ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "AutoSharpness", _autoSharpness ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "MenuSounds", _menuSounds ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "MenuMotion", _menuMotion ? 1 : 0);
             PlayerPrefs.SetFloat(Prefix + "Volume", _volume);
@@ -384,7 +388,7 @@ namespace FrogTerrarium.Game
             _invertY = _colourBlind = _highContrast = false;
             _depthOfField = true;
             _tips = true;
-            _decorations = _nightDims = _menuSounds = _menuMotion = true;
+            _decorations = _nightDims = _menuSounds = _menuMotion = _autoSharpness = true;
             _tankNight = 0;
             _menuStyle = (int)DefaultMenuStyle;
             _volume = DefaultVolume;

@@ -113,7 +113,7 @@ namespace FrogTerrarium.Game
                 urp.supportsHDR = level < NoHdr;
                 urp.supportsCameraOpaqueTexture = level < Simple;
                 urp.supportsCameraDepthTexture = level < Simple;
-                SetAmbientOcclusion(urp, level < Simple);
+                SetAmbientOcclusion(urp, level < Simple && !AutoSharpness.EffectsOff);
             }
             if (cam == null) cam = Camera.main;
             if (cam == null) return;
