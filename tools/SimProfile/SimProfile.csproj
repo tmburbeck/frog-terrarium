@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The heavy-tank profiler: builds a big tank full of frogs, crickets and building parts, runs the
+    simulation for a minute of game time and prints how long each system takes and how much memory
+    it allocates per frame (allocations make the garbage collector pause the game).
+    Run with: dotnet run -c Release (inside tools/SimProfile). Optional numbers: frogs, crickets, parts, seconds.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/Simulation/**/*.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>

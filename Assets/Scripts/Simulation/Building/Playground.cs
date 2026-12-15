@@ -1073,10 +1073,41 @@ namespace FrogTerrarium.Simulation
         public static bool IsGathering(PartKind kind) => InfoOf(kind)?.Spots != null;
 
         /// <summary>The playground details of a kind of part, or null if it is not a playground piece.</summary>
-        public static PlayInfo InfoOf(PartKind kind)
+        public static PlayInfo InfoOf(PartKind kind) => (_byKind ?? BuildTables())[(int)kind];
+
+        // Looked up by kind in a table, since the frog brains ask thousands of times a tick.
+        private static PlayInfo[] _byKind;
+        private static float[] _reach;
+
+        private static PlayInfo[] BuildTables()
         {
-            foreach (var info in All) if (info.Kind == kind) return info;
-            return null;
+            var table = new PlayInfo[256];
+            var reach = new float[256];
+            foreach (var info in All)
+            {
+                int k = (int)info.Kind;
+                if (table[k] != null) continue;
+                table[k] = info;
+                float r = 0f;
+                if (info.Route != null && info.Route.Length > 0) r = (float)Math.Sqrt(info.Route[0].X * info.Route[0].X + info.Route[0].Z * info.Route[0].Z);
+                if (info.Spots != null)
+                    foreach (var spot in info.Spots) r = Math.Max(r, (float)Math.Sqrt(spot.X * spot.X + spot.Z * spot.Z));
+                reach[k] = r;
+            }
+            _reach = reach;
+            _byKind = table;
+            return table;
+        }
+
+        /// <summary>
+        /// How far from a piece's centre its entry or any of its spots can be, in metres at normal
+        /// size. A frog further than this plus the search radius from the centre cannot reach it, so
+        /// the brain can skip it without working out the exact entry.
+        /// </summary>
+        public static float EntryReach(PartKind kind)
+        {
+            if (_byKind == null) BuildTables();
+            return _reach[(int)kind];
         }
 
         /// <summary>Where a frog gets on a piece, on the ground.</summary>
@@ -1106,6 +1137,13 @@ namespace FrogTerrarium.Simulation
         /// first with second, third with fourth, and so on.
         /// </summary>
         public static PlacedPart PartnerOf(PartStore parts, PlacedPart pad)
+        {
+            if (pad == null || pad.Kind != PartKind.Teleporter) return null;
+            return parts.TeleportPartner(pad);
+        }
+
+        /// <summary>Works out a pad's partner from scratch (the store keeps the answers until parts change).</summary>
+        internal static PlacedPart FindPartner(PartStore parts, PlacedPart pad)
         {
             int k = 0;
             PlacedPart previous = null;
@@ -1468,21 +1506,29 @@ namespace FrogTerrarium.Simulation
         /// Where a frog should go to get on a piece: for a game, the free end nearest to it; for
         /// anything else, the entry.
         /// </summary>
-        public static void EntryFor(World world, PlacedPart p, float fromX, float fromZ, out float x, out float z)
+        public static void EntryFor(World world, PlacedPart p, float fromX, float fromZ, out float x, out float z) =>
+            EntryFor(world, p, fromX, fromZ, -1, out x, out z);
+
+        /// <summary>
+        /// As above, when the caller already knows how many frogs ride the piece (-1 = not known).
+        /// With no riders every spot is free, which saves looking through every animal in the tank.
+        /// </summary>
+        public static void EntryFor(World world, PlacedPart p, float fromX, float fromZ, int riders, out float x, out float z)
         {
             var info = InfoOf(p.Kind);
             if (info.Spots == null || info.Spots.Length == 1) { Entry(p, out x, out z); return; }
-            int best = NearestFreeSpot(world, p, fromX, fromZ, -1);
+            int best = NearestFreeSpot(world, p, fromX, fromZ, -1, riders == 0);
             SpotPosition(p, best < 0 ? 0 : best, out x, out z);
         }
 
-        private static int NearestFreeSpot(World world, PlacedPart p, float fromX, float fromZ, int except)
+        private static int NearestFreeSpot(World world, PlacedPart p, float fromX, float fromZ, int except, bool allFree = false)
         {
             int best = -1;
             float bestD = float.MaxValue;
-            for (int k = 0; k < InfoOf(p.Kind).Spots.Length; k++)
+            var spots = InfoOf(p.Kind).Spots;
+            for (int k = 0; k < spots.Length; k++)
             {
-                if (SpotTaken(world, p, k, except)) continue;
+                if (!allFree && SpotTaken(world, p, k, except)) continue;
                 SpotPosition(p, k, out float x, out float z);
                 float d = (x - fromX) * (x - fromX) + (z - fromZ) * (z - fromZ);
                 if (d < bestD) { bestD = d; best = k; }

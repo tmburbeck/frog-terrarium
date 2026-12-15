@@ -432,10 +432,10 @@ namespace FrogTerrarium.Simulation
             {
                 // Not bored enough to look for a ride, but happy to join a band that is forming
                 // or to give a waiting frog a game (enough to stop wandering about, not more).
-                if (bored < Playground.JoinAbove || FindPiece(c, true) == null) return 0f;
+                if (bored < Playground.JoinAbove || !AnyPiece(c, true)) return 0f;
                 return 0.3f;
             }
-            if (FindPiece(c) == null) return 0f;
+            if (!AnyPiece(c, false)) return 0f;
             // Low priority: never more urgent than real needs. Bold frogs are keener.
             float s = 0.16f + 0.3f * Math.Max(0f, bored - Playground.PlayAbove) / (1f - Playground.PlayAbove);
             s *= 0.7f + 0.6f * a.Genes[i].Boldness;
@@ -447,7 +447,16 @@ namespace FrogTerrarium.Simulation
         /// best nearby piece with room. Each frog has its own favourites, and shy frogs skip busy pieces.
         /// </summary>
         /// <param name="onlyForming">Only bands that are forming and games with a frog waiting for an opponent.</param>
-        private PlacedPart FindPiece(AgentContext c, bool onlyForming = false)
+        private PlacedPart FindPiece(AgentContext c, bool onlyForming = false) => FindPiece(c, onlyForming, false);
+
+        /// <summary>
+        /// True if <see cref="FindPiece(AgentContext, bool)"/> would find a piece. Scoring only needs to
+        /// know that, so it stops at the first piece that would do instead of weighing them all (most
+        /// bored frogs end up doing something else, and they ask again every tick).
+        /// </summary>
+        private bool AnyPiece(AgentContext c, bool onlyForming) => FindPiece(c, onlyForming, true) != null;
+
+        private PlacedPart FindPiece(AgentContext c, bool onlyForming, bool firstFound)
         {
             var a = c.Agents; int i = c.Index;
             var parts = c.World.Parts;
@@ -461,17 +470,23 @@ namespace FrogTerrarium.Simulation
             bool shy = a.Genes[i].Boldness < Playground.ShyBelow;
             PlacedPart best = null;
             float bestCost = float.MaxValue;
+            float px = a.PosX[i], pz = a.PosZ[i];
             foreach (var p in parts.PlayPieces)
             {
-                int riders = Riders(p.Id);
                 var info = Playground.InfoOf(p.Kind);
-                if (riders >= info.Capacity || !Playground.Usable(parts, p)) continue;
                 if (onlyForming && !info.Gathering) continue;
-                Playground.EntryFor(c.World, p, a.PosX[i], a.PosZ[i], out float ex, out float ez);
+                // Too far for even the furthest entry or spot of this piece: skip the exact sums.
+                float reach = Playground.SearchRadius + Playground.EntryReach(p.Kind) * p.Scale;
+                float cx = p.X - px, cz = p.Z - pz;
+                if (cx * cx + cz * cz > reach * reach) continue;
+                int riders = Riders(p.Id);
+                if (riders >= info.Capacity || !Playground.Usable(parts, p)) continue;
+                Playground.EntryFor(c.World, p, px, pz, riders, out float ex, out float ez);
                 float dx = ex - a.PosX[i], dz = ez - a.PosZ[i];
                 float d = (float)Math.Sqrt(dx * dx + dz * dz);
                 if (d > Playground.SearchRadius) continue;
                 if (shy && (riders > 0 || c.Hash.CountWithin(a, ex, ez, 1f, AgentKind.Frog, i, _onLand) >= 2)) continue;
+                if (firstFound && !onlyForming) return p;
                 float cost = d + Favourite(a.Id[i], p.Id) + 1.5f * riders;
                 if (info.Gathering)
                 {
@@ -480,6 +495,7 @@ namespace FrogTerrarium.Simulation
                     if (onlyForming && waiting == 0) continue;
                     cost -= Playground.FormingPull * waiting + 1.5f * riders;
                 }
+                if (firstFound) return p;
                 if (cost < bestCost) { bestCost = cost; best = p; }
             }
             return best;

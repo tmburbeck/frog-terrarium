@@ -44,8 +44,11 @@ sysinfo.txt
 # Standalone sim-core test project output
 /tools/SimCoreTests/bin/
 /tools/SimCoreTests/obj/
+/tools/SimProfile/bin/
+/tools/SimProfile/obj/
 /tools/UiPreview/SkinDump/bin/
 /tools/UiPreview/SkinDump/obj/
 
 # Unity-generated project files for the test tool are allowed
 !/tools/SimCoreTests/SimCoreTests.csproj
+!/tools/SimProfile/SimProfile.csproj
