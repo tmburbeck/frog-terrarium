@@ -720,6 +720,37 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks part 12: a Western frontier town.
+            new PlayInfo
+            {
+                Kind = PartKind.Saloon, Capacity = 2, Relief = 0.3f, Doing = "Up on the saloon balcony",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.5f, 0f),
+                    new RidePoint(0.56f, 0f, -0.45f, 0.8f),
+                    new RidePoint(0.56f, 0f, 0.18f, 0.8f),                                      // round to the foot of the stair
+                    new RidePoint(0.56f, MadeShapes.SaloonBalcony + 0.01f, -0.18f, 0.3f),       // up the side stair
+                    new RidePoint(0.2f, MadeShapes.SaloonBalcony + 0.01f, -0.32f, 0.5f, 10f),   // a sit on the balcony
+                    new RidePoint(0.2f, MadeShapes.SaloonBalcony + 0.1f, -0.48f, 1.2f),         // a leap off the balcony
+                    new RidePoint(0.2f, 0f, -0.62f, 2f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.GeneralStore, Capacity = 1, Relief = 0.25f, Doing = "Sitting on a barrel outside the store",
+                Route = new[]
+                {
+                    new RidePoint(-0.67f, 0f, -0.45f, 0f),
+                    new RidePoint(-0.67f, MadeShapes.BarrelTop + 0.01f, -0.27f, 0.6f, 10f),
+                    new RidePoint(-0.67f, 0f, -0.55f, 0.8f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.WaterTower, Capacity = 2, Relief = 0.4f, Doing = "Walking round the water tower",
+                Route = TowerWalkRoute(),
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),
@@ -908,6 +939,27 @@ namespace FrogTerrarium.Simulation
             }
             route.Add(new RidePoint(0f, 0.02f, -0.45f, 0.35f));
             route.Add(new RidePoint(0f, 0f, -0.6f, 0.6f));
+            return route.ToArray();
+        }
+
+        /// <summary>Up the water tower's ladder to the walkway, once round the tank, then down again.</summary>
+        private static RidePoint[] TowerWalkRoute()
+        {
+            var i = Parts.Info(PartKind.WaterTower);
+            float y = MadeShapes.TankWalk + 0.01f, ring = i.SizeX * 0.5f - 0.06f;
+            var route = new List<RidePoint>
+            {
+                new RidePoint(0f, 0f, -0.5f * i.SizeZ, 0f),
+                new RidePoint(0f, 0.02f, -0.28f, 0.5f),                                         // onto the ladder
+                new RidePoint(0f, y, -ring, 0.25f),                                             // up to the walkway
+            };
+            for (int k = 0; k <= 8; k++)
+            {
+                double a = Math.PI * 2 * k / 8;
+                route.Add(new RidePoint((float)Math.Sin(a) * ring, y, -(float)Math.Cos(a) * ring, 0.45f, k == 4 ? 6f : 0f));
+            }
+            route.Add(new RidePoint(0f, 0.02f, -0.28f, 0.35f));
+            route.Add(new RidePoint(0f, 0f, -0.45f, 0.6f));
             return route.ToArray();
         }
 

@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **50**. |
+| 4 | Format version (int32, little-endian). Currently **51**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -354,6 +354,11 @@ kinds 106 Dutch windmill, 107 Swiss chalet, 108 Greek island chapel, 109 Venetia
 heads and 111 overwater hut) are allowed; a version 49 save holding one is refused as damaged.
 Research bit 26 (World tour: Europe & the Pacific) can be set. The windmill's sails turn with the
 game's clock and are not saved.
+
+**Version 51 body:** the same as version 40. The Western frontier town (themed landmarks part 12: part
+kinds 112 saloon, 113 general store and sheriff's office, 114 water tower, 115 hitching rail and 116
+frontier chapel) is allowed; a version 50 save holding one is refused as damaged. Research bit 27
+(Wild West: frontier town) can be set.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

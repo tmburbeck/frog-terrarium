@@ -33,6 +33,7 @@ namespace FrogTerrarium.Simulation
         Africa = 24,
         SouthAsia = 25,
         EuropePacific = 26,
+        FrontierTown = 27,
     }
 
     public sealed class ResearchInfo
@@ -272,6 +273,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A sandstone palace with chhatris, a stepwell frogs drink from, a Thai house on stilts and a temple tower inspired by Angkor." },
             new ResearchInfo { Id = Research.EuropePacific, Name = "World tour: Europe & the Pacific", Points = 5, Money = 400f,
                 Description = "A Dutch windmill with turning sails, a Swiss chalet, a Greek island chapel, a Venetian bridge, moai heads and an overwater hut." },
+            new ResearchInfo { Id = Research.FrontierTown, Name = "Wild West: frontier town", Points = 4, Money = 300f,
+                Description = "A saloon with swinging doors, a general store and sheriff's office, a water tower, hitching rails along a boardwalk and a little frontier chapel." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -419,6 +422,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.MoaiHeads:
                 case PartKind.OverwaterHut:
                     return Has(Research.EuropePacific);
+                case PartKind.Saloon:
+                case PartKind.GeneralStore:
+                case PartKind.WaterTower:
+                case PartKind.HitchingRail:
+                case PartKind.FrontierChapel:
+                    return Has(Research.FrontierTown);
                 default: return true;
             }
         }
@@ -563,6 +572,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.MoaiHeads:
                 case PartKind.OverwaterHut:
                     return InfoOf(Research.EuropePacific).Name;
+                case PartKind.Saloon:
+                case PartKind.GeneralStore:
+                case PartKind.WaterTower:
+                case PartKind.HitchingRail:
+                case PartKind.FrontierChapel:
+                    return InfoOf(Research.FrontierTown).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }
