@@ -25,15 +25,31 @@ namespace FrogTerrarium.Simulation
         private readonly List<PlacedPart> _parts = new List<PlacedPart>();
         private int _nextId = 1;
 
-        public IReadOnlyList<PlacedPart> All => _parts;
+        /// <summary>Every part, in placing order. (A <see cref="PartList"/>, so a foreach over it makes no garbage.)</summary>
+        public PartList All => new PartList(_parts);
         public int Count => _parts.Count;
         public int NextId => _nextId;
         /// <summary>Goes up by one whenever a part is added, removed or changed.</summary>
         public int Version { get; private set; }
 
+        private readonly Dictionary<int, PlacedPart> _byId = new Dictionary<int, PlacedPart>();
+        private int _byIdVersion = -1;
+
+        /// <summary>
+        /// The part with this id, or null. Uses a lookup table rebuilt only when parts change, since
+        /// the frog brains ask hundreds of times a tick (a heavy tank has up to 600 parts).
+        /// </summary>
         public PlacedPart Find(int id)
         {
             if (id == 0) return null;
+            if (_byIdVersion != Version)
+            {
+                _byId.Clear();
+                foreach (var p in _parts) _byId[p.Id] = p;
+                _byIdVersion = Version;
+            }
+            if (_byId.TryGetValue(id, out var found) && found.Id == id) return found;
+            // Someone changed a part's id without telling the store: fall back to looking at every part.
             foreach (var p in _parts) if (p.Id == id) return p;
             return null;
         }
@@ -382,6 +398,9 @@ namespace FrogTerrarium.Simulation
                 float best = float.MinValue;
                 foreach (var p in _bridges)
                 {
+                    // Quick test first: outside the circle round the bridge, it cannot be under (x, z).
+                    float dx = x - p.X, dz = z - p.Z, sx = p.SizeX, sz = p.SizeZ;
+                    if (4f * (dx * dx + dz * dz) > sx * sx + sz * sz) continue;
                     if (!Parts.Contains(p, x, z)) continue;
                     float top = Walker.TopAt(p, BaseHeight(p, terrain), x, z);
                     if (top > best) best = top;
@@ -394,7 +413,7 @@ namespace FrogTerrarium.Simulation
         private int _lightVersion = -1;
 
         /// <summary>The light pieces in the tank (lamp posts, path lights...). Rebuilt only when parts change.</summary>
-        public IReadOnlyList<PlacedPart> Lights
+        public PartList Lights
         {
             get
             {
@@ -406,7 +425,7 @@ namespace FrogTerrarium.Simulation
                         foreach (var p in _parts) if (p.Info.LightRange > 0f) _lights.Add(p);
                         _lightVersion = Version;
                     }
-                    return _lights;
+                    return new PartList(_lights);
                 }
             }
         }
@@ -601,8 +620,27 @@ namespace FrogTerrarium.Simulation
         private readonly List<PlacedPart> _play = new List<PlacedPart>();
         private int _playVersion = -1;
 
+        private readonly Dictionary<PlacedPart, PlacedPart> _partners = new Dictionary<PlacedPart, PlacedPart>();
+        private int _partnersVersion = -1;
+
+        /// <summary>A teleporter pad's partner pad, or null (see <see cref="Playground.PartnerOf"/>). Remembered until parts change.</summary>
+        internal PlacedPart TeleportPartner(PlacedPart pad)
+        {
+            if (_partnersVersion != Version)
+            {
+                _partners.Clear();
+                _partnersVersion = Version;
+            }
+            if (!_partners.TryGetValue(pad, out var partner))
+            {
+                partner = Playground.FindPartner(this, pad);
+                _partners[pad] = partner;
+            }
+            return partner;
+        }
+
         /// <summary>The playground pieces in the tank (slides, staircases, tunnels), in placing order.</summary>
-        public IReadOnlyList<PlacedPart> PlayPieces
+        public PartList PlayPieces
         {
             get
             {
@@ -612,7 +650,7 @@ namespace FrogTerrarium.Simulation
                     foreach (var p in _parts) if (Playground.IsPiece(p.Kind)) _play.Add(p);
                     _playVersion = Version;
                 }
-                return _play;
+                return new PartList(_play);
             }
         }
 
@@ -632,5 +670,23 @@ namespace FrogTerrarium.Simulation
             foreach (var p in _parts) if (p.Id >= nextId) return;
             _nextId = Math.Max(1, nextId);
         }
+    }
+
+    /// <summary>
+    /// A read-only view of a list of parts. It works like IReadOnlyList, but a foreach over it uses
+    /// the list's own enumerator, so walking the parts every tick makes no garbage (garbage makes the
+    /// game pause now and then to clean up, which shows as a stutter).
+    /// </summary>
+    public readonly struct PartList : IReadOnlyList<PlacedPart>
+    {
+        private readonly List<PlacedPart> _list;
+
+        internal PartList(List<PlacedPart> list) { _list = list; }
+
+        public int Count => _list.Count;
+        public PlacedPart this[int index] => _list[index];
+        public List<PlacedPart>.Enumerator GetEnumerator() => _list.GetEnumerator();
+        IEnumerator<PlacedPart> IEnumerable<PlacedPart>.GetEnumerator() => _list.GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => _list.GetEnumerator();
     }
 }

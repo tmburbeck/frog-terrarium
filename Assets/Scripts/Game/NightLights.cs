@@ -26,6 +26,8 @@ namespace FrogTerrarium.Game
         private readonly List<Light> _pool = new List<Light>();
         private readonly List<PlacedPart> _nearest = new List<PlacedPart>();
         private float _night = -1f;
+        private Vector3 _focus;
+        private Comparison<PlacedPart> _byDistance;
 
         /// <summary>How dark it is now, 0 day to 1 night.</summary>
         public float Night => Mathf.Max(0f, _night);
@@ -71,7 +73,8 @@ namespace FrogTerrarium.Game
                 Vector3 focus = orbit != null ? orbit.target : (cam != null ? cam.transform.position : Vector3.zero);
                 var lights = world.Parts.Lights;
                 for (int k = 0; k < lights.Count; k++) _nearest.Add(lights[k]);
-                _nearest.Sort((p, q) => Dist2(p, focus).CompareTo(Dist2(q, focus)));
+                _focus = focus;
+                _nearest.Sort(_byDistance ??= (p, q) => Dist2(p, _focus).CompareTo(Dist2(q, _focus))); // made once: no garbage each frame
                 if (_nearest.Count > MaxLights) _nearest.RemoveRange(MaxLights, _nearest.Count - MaxLights);
             }
             while (_pool.Count < _nearest.Count) _pool.Add(MakeLight(_pool.Count));

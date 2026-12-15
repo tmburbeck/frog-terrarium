@@ -34,7 +34,16 @@ namespace FrogTerrarium.Game
             public Material Material;
             public MaterialPropertyBlock Colour;
             public readonly List<Matrix4x4> Items = new List<Matrix4x4>();
+            /// <summary>How many of Items are still parts (they come first and are kept from frame to frame).</summary>
+            public int StillCount;
         }
+
+        // Parts that never move (everything but the pieces in AddMade's moving-bits switch) are worked
+        // out only when something changes, not every frame: a big build has hundreds of them.
+        private int _stillPartsVersion = -1, _stillTerrainVersion = -1, _stillMoving = -1, _stillWear = -1;
+        private bool _stillNature;
+        private World _stillWorld;
+        private int _stillShapes, _stillNatural, _stillMade;
 
         /// <summary>How many shapes were drawn last frame (for tests).</summary>
         public int ShapesDrawn { get; private set; }
@@ -47,6 +56,10 @@ namespace FrogTerrarium.Game
 
         /// <summary>How many moving bits (fans, cars, pulleys, lights) were drawn last frame (for tests).</summary>
         public int MovingBitsDrawn { get; private set; }
+
+        /// <summary>Milliseconds the last frame spent working out where every part's shapes go (for the speed test).</summary>
+        public double LastBuildMs { get; private set; }
+        private readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
 
         // Made shapes, keyed by a number (see MadeMesh): a part's body by its kind, a moving bit by FirstBitId and up.
         private readonly Dictionary<int, Mesh> _madeMeshes = new Dictionary<int, Mesh>();
@@ -99,22 +112,34 @@ namespace FrogTerrarium.Game
         {
             if (runner == null || runner.Sim == null || _material == null || _cube == null) return;
             var world = runner.Sim.World;
-            foreach (var b in _batches.Values) b.Items.Clear();
-            ShapesDrawn = 0;
-            NaturalDrawn = 0;
-            MadeDrawn = 0;
-            MovingBitsDrawn = 0;
-
+            _clock.Restart();
             int moving = tools != null && tools.CurrentTool == Tool.MovePart ? tools.SelectedPartId : 0;
             _world = world;
-            foreach (var p in world.Parts.All)
+
+            // Weathering changes slowly; a sum of every part's wear step tells when any of them moved on.
+            int wear = 0;
+            foreach (var p in world.Parts.All) wear = wear * 31 + WearLevelOf(p);
+            bool nature = NatureReady;
+            if (world != _stillWorld || world.Parts.Version != _stillPartsVersion || world.Terrain.Version != _stillTerrainVersion
+                || moving != _stillMoving || wear != _stillWear || nature != _stillNature)
             {
-                // Weathering is drawn in a few steps, so pieces that look alike still share a batch.
-                _wearLevel = Ageing.Ages(p.Kind) ? Mathf.RoundToInt(Mathf.Clamp01(p.Wear) * WearLevels) : 0;
-                var colour = new Color32(p.R, p.G, p.B, 255);
-                if (p.Id == moving) colour = Color32.Lerp(colour, new Color32(255, 255, 255, 255), 0.5f); // lifted
-                AddPart(p, world.Parts.BaseHeight(p, world.Terrain), colour);
+                foreach (var b in _batches.Values) { b.Items.Clear(); b.StillCount = 0; }
+                ShapesDrawn = 0; NaturalDrawn = 0; MadeDrawn = 0; MovingBitsDrawn = 0;
+                foreach (var p in world.Parts.All)
+                    if (!Animated(p.Kind)) AddPlaced(world, p, moving);
+                foreach (var b in _batches.Values) b.StillCount = b.Items.Count;
+                _stillShapes = ShapesDrawn; _stillNatural = NaturalDrawn; _stillMade = MadeDrawn;
+                _stillWorld = world; _stillPartsVersion = world.Parts.Version; _stillTerrainVersion = world.Terrain.Version;
+                _stillMoving = moving; _stillWear = wear; _stillNature = nature;
             }
+            else
+            {
+                foreach (var b in _batches.Values)
+                    if (b.Items.Count > b.StillCount) b.Items.RemoveRange(b.StillCount, b.Items.Count - b.StillCount);
+            }
+            ShapesDrawn = _stillShapes; NaturalDrawn = _stillNatural; MadeDrawn = _stillMade; MovingBitsDrawn = 0;
+            foreach (var p in world.Parts.All)
+                if (Animated(p.Kind)) AddPlaced(world, p, moving);
 
             _wearLevel = 0; // ghosts are always new
             if (tools != null)
@@ -132,6 +157,7 @@ namespace FrogTerrarium.Game
                 }
             }
 
+            LastBuildMs = _clock.Elapsed.TotalMilliseconds;
             // Headless runs (automated tests) have no GPU to draw with, but still count the shapes.
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
             foreach (var b in _batches.Values)
@@ -145,6 +171,39 @@ namespace FrogTerrarium.Game
                     if (n == _batch.Length) { Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n); n = 0; }
                 }
                 if (n > 0) Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n);
+            }
+        }
+
+        /// <summary>Adds a placed part, lifted-looking if it is the one being moved.</summary>
+        private void AddPlaced(World world, PlacedPart p, int moving)
+        {
+            // Weathering is drawn in a few steps, so pieces that look alike still share a batch.
+            _wearLevel = WearLevelOf(p);
+            var colour = new Color32(p.R, p.G, p.B, 255);
+            if (p.Id == moving) colour = Color32.Lerp(colour, new Color32(255, 255, 255, 255), 0.5f); // lifted
+            AddPart(p, world.Parts.BaseHeight(p, world.Terrain), colour);
+        }
+
+        private static int WearLevelOf(PlacedPart p) => Ageing.Ages(p.Kind) ? Mathf.RoundToInt(Mathf.Clamp01(p.Wear) * WearLevels) : 0;
+
+        /// <summary>
+        /// True for parts that change from frame to frame (spinning fans, lifts, glowing pads, band and
+        /// game pieces, clock hands, windmill sails...): every kind in AddMade's moving-bits switch, and
+        /// every playground piece to be safe. A new moving piece must be added here too, or it will freeze.
+        /// </summary>
+        public static bool Animated(PartKind kind)
+        {
+            if (Playground.IsPiece(kind)) return true;
+            switch (kind)
+            {
+                case PartKind.AirTunnel: case PartKind.Elevator: case PartKind.Teleporter: case PartKind.Stage:
+                case PartKind.Guitar: case PartKind.BassGuitar: case PartKind.DrumKit: case PartKind.AirHockey:
+                case PartKind.Foosball: case PartKind.PingPong: case PartKind.CupPong: case PartKind.SkeeBall:
+                case PartKind.BallCourt: case PartKind.ClockTower: case PartKind.DutchWindmill: case PartKind.Tumbleweeds:
+                case PartKind.WindPump:
+                    return true;
+                default:
+                    return false;
             }
         }
 
