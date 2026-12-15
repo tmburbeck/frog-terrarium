@@ -79,6 +79,8 @@ namespace FrogTerrarium.Game
             PartView.runner = Runner;
             PartView.tools = Tools;
             Benchmark.parts = PartView;
+            Overlay.parts = PartView;
+            gameObject.AddComponent<AutoSharpness>();
             Tools.runner = Runner;
             Tools.hud = Hud;
             Tools.deviceView = devices;

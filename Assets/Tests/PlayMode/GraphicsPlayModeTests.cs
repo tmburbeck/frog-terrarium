@@ -702,5 +702,51 @@ namespace FrogTerrarium.Tests
             }
             Assert.IsEmpty(missed, "these have moving bits: add them to PartView.Animated");
         }
+
+        [UnityTest]
+        public IEnumerator PiecesAndFrogs_OffScreen_AreNotDrawn_ButStillCounted()
+        {
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            world.Parts.Clear();
+            Assert.IsNotNull(world.Parts.Place(new PlacedPart { Kind = PartKind.Rock, X = -3f, Z = 0f, Scale = 1f, R = 120, G = 120, B = 120 }, world.Terrain, out string why), why);
+            Assert.IsNotNull(world.Parts.Place(new PlacedPart { Kind = PartKind.AirTunnel, X = 3f, Z = 0f, Scale = 1f, R = 90, G = 170, B = 200 }, world.Terrain, out why), why);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, boot.PartView.PartsSkipped, "the camera sees the whole tank");
+            int shapes = boot.PartView.ShapesDrawn;
+
+            // Look straight up at the ceiling: nothing in the tank is on screen.
+            var cam = Camera.main;
+            var orbit = cam.GetComponent<OrbitCamera>();
+            if (orbit != null) orbit.enabled = false;
+            cam.transform.SetPositionAndRotation(new Vector3(0f, 30f, 0f), Quaternion.LookRotation(Vector3.up));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(2, boot.PartView.PartsSkipped, "both pieces are off screen");
+            Assert.AreEqual(shapes, boot.PartView.ShapesDrawn, "they are still worked out and counted");
+            Assert.IsFalse(ViewCulling.Visible(new Vector3(0f, 0f, 0f), 0.5f));
+
+            if (orbit != null) orbit.enabled = true;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, boot.PartView.PartsSkipped, "back on screen, back in the picture");
+        }
+
+        [UnityTest]
+        public IEnumerator AutoSharpness_DrawsAtFullQuality_WhenSwitchedOffOrMeasuring()
+        {
+            var boot = Boot();
+            yield return null;
+            Assert.IsNotNull(boot.GetComponent<AutoSharpness>());
+            bool before = GameSettings.AutoSharpness;
+            GameSettings.AutoSharpness = false;
+            yield return null;
+            Assert.AreEqual(0, AutoSharpness.Step);
+            Assert.AreEqual(1f, AutoSharpness.Scale);
+            Assert.IsFalse(AutoSharpness.EffectsOff);
+            GameSettings.AutoSharpness = before;
+        }
     }
 }

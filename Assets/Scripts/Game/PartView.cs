@@ -34,9 +34,28 @@ namespace FrogTerrarium.Game
             public Material Material;
             public MaterialPropertyBlock Colour;
             public readonly List<Matrix4x4> Items = new List<Matrix4x4>();
-            /// <summary>How many of Items are still parts (they come first and are kept from frame to frame).</summary>
-            public int StillCount;
         }
+
+        /// <summary>One shape worked out: which batch it goes in, and where.</summary>
+        private struct Entry
+        {
+            public Batch Batch;
+            public Matrix4x4 Matrix;
+        }
+
+        /// <summary>A still part's shapes (a run of entries) and the box round them, for skipping it when off screen.</summary>
+        private struct StillPart
+        {
+            public Bounds Box;
+            public int Start, Count;
+        }
+
+        private readonly List<Entry> _stillEntries = new List<Entry>(), _frameEntries = new List<Entry>();
+        private readonly List<StillPart> _stillParts = new List<StillPart>();
+        private List<Entry> _target;
+
+        /// <summary>Parts not drawn last frame because they were outside the camera's view.</summary>
+        public int PartsSkipped { get; private set; }
 
         // Parts that never move (everything but the pieces in AddMade's moving-bits switch) are worked
         // out only when something changes, not every frame: a big build has hundreds of them.
@@ -116,6 +135,9 @@ namespace FrogTerrarium.Game
             int moving = tools != null && tools.CurrentTool == Tool.MovePart ? tools.SelectedPartId : 0;
             _world = world;
 
+            foreach (var b in _batches.Values) b.Items.Clear();
+            PartsSkipped = 0;
+
             // Weathering changes slowly; a sum of every part's wear step tells when any of them moved on.
             int wear = 0;
             foreach (var p in world.Parts.All) wear = wear * 31 + WearLevelOf(p);
@@ -123,27 +145,48 @@ namespace FrogTerrarium.Game
             if (world != _stillWorld || world.Parts.Version != _stillPartsVersion || world.Terrain.Version != _stillTerrainVersion
                 || moving != _stillMoving || wear != _stillWear || nature != _stillNature)
             {
-                foreach (var b in _batches.Values) { b.Items.Clear(); b.StillCount = 0; }
+                // Lots of colours tried with the sliders: start the batches afresh.
+                if (_batches.Count > 2000) _batches.Clear();
+                _stillEntries.Clear();
+                _stillParts.Clear();
+                _target = _stillEntries;
                 ShapesDrawn = 0; NaturalDrawn = 0; MadeDrawn = 0; MovingBitsDrawn = 0;
                 foreach (var p in world.Parts.All)
-                    if (!Animated(p.Kind)) AddPlaced(world, p, moving);
-                foreach (var b in _batches.Values) b.StillCount = b.Items.Count;
+                {
+                    if (Animated(p.Kind)) continue;
+                    int from = _stillEntries.Count;
+                    AddPlaced(world, p, moving);
+                    if (_stillEntries.Count > from)
+                        _stillParts.Add(new StillPart { Start = from, Count = _stillEntries.Count - from, Box = BoxOf(_stillEntries, from, _stillEntries.Count) });
+                }
                 _stillShapes = ShapesDrawn; _stillNatural = NaturalDrawn; _stillMade = MadeDrawn;
                 _stillWorld = world; _stillPartsVersion = world.Parts.Version; _stillTerrainVersion = world.Terrain.Version;
                 _stillMoving = moving; _stillWear = wear; _stillNature = nature;
             }
-            else
-            {
-                foreach (var b in _batches.Values)
-                    if (b.Items.Count > b.StillCount) b.Items.RemoveRange(b.StillCount, b.Items.Count - b.StillCount);
-            }
             ShapesDrawn = _stillShapes; NaturalDrawn = _stillNatural; MadeDrawn = _stillMade; MovingBitsDrawn = 0;
+            foreach (var sp in _stillParts)
+            {
+                if (!ViewCulling.Visible(sp.Box)) { PartsSkipped++; continue; }
+                Push(_stillEntries, sp.Start, sp.Start + sp.Count);
+            }
+
+            // Moving pieces are worked out every frame (their fans, lifts and lights move), then skipped if off screen.
+            _frameEntries.Clear();
+            _target = _frameEntries;
             foreach (var p in world.Parts.All)
-                if (Animated(p.Kind)) AddPlaced(world, p, moving);
+            {
+                if (!Animated(p.Kind)) continue;
+                int from = _frameEntries.Count;
+                AddPlaced(world, p, moving);
+                if (_frameEntries.Count == from) continue;
+                if (ViewCulling.Visible(BoxOf(_frameEntries, from, _frameEntries.Count))) Push(_frameEntries, from, _frameEntries.Count);
+                else PartsSkipped++;
+            }
 
             _wearLevel = 0; // ghosts are always new
             if (tools != null)
             {
+                int from = _frameEntries.Count;
                 var tint = tools.GhostValid ? new Color32(90, 230, 110, 255) : new Color32(240, 70, 60, 255);
                 if (tools.Ghost != null)
                 {
@@ -155,7 +198,10 @@ namespace FrogTerrarium.Game
                     var g = tools.BlueprintGhost[k];
                     AddPart(g, tools.BlueprintGhostHeights[k] + 0.01f, Color32.Lerp(new Color32(g.R, g.G, g.B, 255), tint, 0.55f));
                 }
+                Push(_frameEntries, from, _frameEntries.Count);
             }
+            // Ghost colours change with the sliders without the parts changing: keep the batches from piling up.
+            if (_batches.Count > 4000) _stillPartsVersion = -1;
 
             LastBuildMs = _clock.Elapsed.TotalMilliseconds;
             // Headless runs (automated tests) have no GPU to draw with, but still count the shapes.
@@ -366,11 +412,18 @@ namespace FrogTerrarium.Game
             }
         }
 
-        private void ClearUnused()
+        /// <summary>Puts entries [from, to) into their batches to be drawn this frame.</summary>
+        private static void Push(List<Entry> entries, int from, int to)
         {
-            var empty = new List<long>();
-            foreach (var kv in _batches) if (kv.Value.Items.Count == 0) empty.Add(kv.Key);
-            foreach (long k in empty) _batches.Remove(k);
+            for (int k = from; k < to; k++) entries[k].Batch.Items.Add(entries[k].Matrix);
+        }
+
+        /// <summary>The box round entries [from, to): their meshes as placed.</summary>
+        private static Bounds BoxOf(List<Entry> entries, int from, int to)
+        {
+            var box = ViewCulling.Transform(entries[from].Batch.Mesh.bounds, entries[from].Matrix);
+            for (int k = from + 1; k < to; k++) box.Encapsulate(ViewCulling.Transform(entries[k].Batch.Mesh.bounds, entries[k].Matrix));
+            return box;
         }
 
         private void Add(Mesh mesh, Color32 c, Matrix4x4 root, Vector3 at, Quaternion turn, Vector3 size)
@@ -384,13 +437,12 @@ namespace FrogTerrarium.Game
             long key = ((long)_wearLevel << 48) | ((long)c.r << 40) | ((long)c.g << 32) | ((long)c.b << 24) | (uint)meshId;
             if (!_batches.TryGetValue(key, out var batch))
             {
-                if (_batches.Count > 2000) ClearUnused(); // lots of colours tried with the sliders
                 batch = new Batch { Mesh = mesh, Material = material, Colour = new MaterialPropertyBlock() };
                 batch.Colour.SetColor(GameMaterials.ColourProperty, (Color)c);
                 batch.Colour.SetFloat(WearProperty, _wearLevel / (float)WearLevels);
                 _batches[key] = batch;
             }
-            batch.Items.Add(matrix);
+            (_target ?? _frameEntries).Add(new Entry { Batch = batch, Matrix = matrix });
             ShapesDrawn++;
         }
 

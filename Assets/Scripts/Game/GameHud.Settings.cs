@@ -122,6 +122,9 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Menus glide into place as they open. Switch off for menus that simply appear.", _smallStyle);
             GameSettings.DepthOfField = GUILayout.Toggle(GameSettings.DepthOfField, " Camera focus blur");
             GUILayout.Label("Keeps what the camera looks at sharp and softly blurs the rest, like a close-up photo.", _smallStyle);
+            GameSettings.AutoSharpness = GUILayout.Toggle(GameSettings.AutoSharpness, " Stay smooth on slower computers");
+            GUILayout.Label("When frames get slow, the picture is drawn a little smaller and the soft corner shading and focus blur pause, "
+                + "until there is room again. Now: " + (AutoSharpness.Step == 0 ? "full quality" : Mathf.RoundToInt(AutoSharpness.Scale * 100f) + "% size" + (AutoSharpness.EffectsOff ? ", effects paused" : "")) + ".", _smallStyle);
             bool simple = GraphicsSafety.Level >= GraphicsSafety.Simple;
             bool wantSimple = GUILayout.Toggle(simple, " Simple graphics");
             if (wantSimple != simple) GraphicsSafety.Level = wantSimple ? GraphicsSafety.Simple : GraphicsSafety.Full;
