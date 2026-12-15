@@ -32,6 +32,7 @@ namespace FrogTerrarium.Simulation
         LatinAmerica = 23,
         Africa = 24,
         SouthAsia = 25,
+        EuropePacific = 26,
     }
 
     public sealed class ResearchInfo
@@ -269,6 +270,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A great stone enclosure with a conical tower, a round thatched hut, a boldly painted wall and a tree house in a baobab." },
             new ResearchInfo { Id = Research.SouthAsia, Name = "World tour: South & Southeast Asia", Points = 4, Money = 300f,
                 Description = "A sandstone palace with chhatris, a stepwell frogs drink from, a Thai house on stilts and a temple tower inspired by Angkor." },
+            new ResearchInfo { Id = Research.EuropePacific, Name = "World tour: Europe & the Pacific", Points = 5, Money = 400f,
+                Description = "A Dutch windmill with turning sails, a Swiss chalet, a Greek island chapel, a Venetian bridge, moai heads and an overwater hut." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -409,6 +412,13 @@ namespace FrogTerrarium.Simulation
                 case PartKind.StiltHouse:
                 case PartKind.TempleTower:
                     return Has(Research.SouthAsia);
+                case PartKind.DutchWindmill:
+                case PartKind.SwissChalet:
+                case PartKind.GreekChapel:
+                case PartKind.VenetianBridge:
+                case PartKind.MoaiHeads:
+                case PartKind.OverwaterHut:
+                    return Has(Research.EuropePacific);
                 default: return true;
             }
         }
@@ -546,6 +556,13 @@ namespace FrogTerrarium.Simulation
                 case PartKind.StiltHouse:
                 case PartKind.TempleTower:
                     return InfoOf(Research.SouthAsia).Name;
+                case PartKind.DutchWindmill:
+                case PartKind.SwissChalet:
+                case PartKind.GreekChapel:
+                case PartKind.VenetianBridge:
+                case PartKind.MoaiHeads:
+                case PartKind.OverwaterHut:
+                    return InfoOf(Research.EuropePacific).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }
