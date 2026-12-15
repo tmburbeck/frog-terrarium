@@ -17,6 +17,7 @@ namespace FrogTerrarium.Tests
         private static readonly PartKind[] LatinAmerica = { PartKind.MissionChurch, PartKind.Hacienda, PartKind.PapelPicado, PartKind.AndeanTerraces };
         private static readonly PartKind[] Africa = { PartKind.StoneEnclosure, PartKind.ThatchedHut, PartKind.PaintedWall, PartKind.BaobabTreeHouse };
         private static readonly PartKind[] SouthAsia = { PartKind.ChhatriPalace, PartKind.Stepwell, PartKind.StiltHouse, PartKind.TempleTower };
+        private static readonly PartKind[] EuropePacific = { PartKind.DutchWindmill, PartKind.SwissChalet, PartKind.GreekChapel, PartKind.VenetianBridge, PartKind.MoaiHeads, PartKind.OverwaterHut };
 
         private static World Flat(ulong seed = 5)
         {
@@ -43,7 +44,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa, SouthAsia }.SelectMany(k => k))
+            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa, SouthAsia, EuropePacific }.SelectMany(k => k))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -467,6 +468,45 @@ namespace FrogTerrarium.Tests
             }
             Assert.IsTrue(Parts.Info(PartKind.Stepwell).Drink);
             Assert.IsTrue(Parts.Info(PartKind.StiltHouse).Cover);
+        }
+
+        [Test]
+        public void EuropePacific_NeedsItsResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in EuropePacific)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("World tour: Europe & the Pacific", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.EuropePacific;
+            foreach (var kind in EuropePacific) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void FrogsHopUpAndOverTheVenetianBridge()
+        {
+            var w = Flat();
+            var bridge = Place(w, PartKind.VenetianBridge, 0f, 0f);
+            float ground = w.Parts.BaseHeight(bridge, w.Terrain);
+            Assert.AreEqual(ground + MadeShapes.VeniceEnd + MadeShapes.VeniceRise, w.Parts.BridgeTop(w.Terrain, 0f, 0f), 0.01f, "on the top step");
+            Assert.Less(w.Parts.BridgeTop(w.Terrain, 0f, -0.68f), ground + 0.1f, "low at the ends");
+            Assert.AreEqual(ground + MadeShapes.VeniceEnd + MadeShapes.VeniceRise, MovementSystem.SurfaceHeight(w, 0f, 0f), 0.01f, "frogs stand on the steps");
+            // The deck goes up in steps, never down, from the end to the middle.
+            for (int k = 1; k <= 10; k++)
+                Assert.GreaterOrEqual(MadeShapes.VeniceDeck(k / 20f), MadeShapes.VeniceDeck((k - 1) / 20f));
+        }
+
+        [Test]
+        public void WindmillSails_TurnAndFitTheMill()
+        {
+            Assert.AreNotEqual(MadeShapes.SailTurn(0), MadeShapes.SailTurn(1.0), "the sails turn");
+            Assert.AreEqual(MadeShapes.SailTurn(0), MadeShapes.SailTurn(12.0), 0.01f, "once round every 12 seconds");
+            MadeShapes.WindmillSails().Bounds(out var min, out var max);
+            var i = Parts.Info(PartKind.DutchWindmill);
+            Assert.LessOrEqual(max.X, i.SizeX * 0.5f + 0.03f, "the sails fit inside the mill's footprint");
+            Assert.Greater(MadeShapes.MillHubY - MadeShapes.MillSail, 0.1f, "the sails clear the ground");
         }
 
         [Test]

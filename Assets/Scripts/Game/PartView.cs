@@ -54,7 +54,7 @@ namespace FrogTerrarium.Game
         // Frog band and rec room moving bits.
         private const int ConeMesh = 106, LensMesh = 107, GuitarMesh = 108, BassMesh = 109, CymbalMesh = 110, PuckMesh = 111, MalletMesh = 112,
             RodOneMesh = 113, RodThreeMesh = 114, WhiteBallMesh = 115, OrangeBallMesh = 116, PaddleMesh = 117, CupMesh = 118, ButtonMesh = 119,
-            SkeeLightMesh = 120, FoosBallMesh = 121, RubberBallMesh = 122, ClockHandMesh = 123;
+            SkeeLightMesh = 120, FoosBallMesh = 121, RubberBallMesh = 122, ClockHandMesh = 123, WindmillSailsMesh = 124;
         // Walls, posts, slabs, decks and ramps in other materials: MaterialMeshBase + kind * 64 + material * 8 + pattern.
         private const int MaterialMeshBase = 1000;
         // Weathering (see Ageing): the level of the part being added, in steps of 1 / WearLevels.
@@ -600,6 +600,11 @@ namespace FrogTerrarium.Game
                     }
                     break;
                 }
+                case PartKind.DutchWindmill:
+                    // The sails turn slowly on their hub, each mill a little out of step with the others.
+                    AddBit(WindmillSailsMesh, c, scaled * Matrix4x4.TRS(new Vector3(0f, MadeShapes.MillHubY, MadeShapes.MillHubZ),
+                        Quaternion.Euler(0f, 0f, MadeShapes.SailTurn(t + p.Id * 1.7)), Vector3.one));
+                    break;
             }
         }
 
@@ -633,6 +638,7 @@ namespace FrogTerrarium.Game
                 case FoosBallMesh: data = MadeShapes.Ball(new V3(0.95f, 0.95f, 0.92f)); break;
                 case RubberBallMesh: data = MadeShapes.Ball(new V3(0.16f, 0.12f, 0.1f)); break;
                 case ClockHandMesh: data = MadeShapes.ClockHand(); break;
+                case WindmillSailsMesh: data = MadeShapes.WindmillSails(); break;
                 case PaddleMesh: data = MadeShapes.Paddle(); break;
                 case CupMesh: data = MadeShapes.Cup(); break;
                 case ButtonMesh: data = MadeShapes.SkeeButton(); break;

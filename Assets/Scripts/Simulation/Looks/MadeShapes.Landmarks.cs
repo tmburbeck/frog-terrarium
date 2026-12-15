@@ -148,7 +148,7 @@ namespace FrogTerrarium.Simulation
         // ---- Landmarks ----
 
         /// <summary>True for the themed landmark pieces.</summary>
-        public static bool IsLandmark(PartKind kind) => kind >= PartKind.Pyramid && kind <= PartKind.TempleTower;
+        public static bool IsLandmark(PartKind kind) => kind >= PartKind.Pyramid && kind <= PartKind.OverwaterHut;
 
         /// <summary>A landmark at scale 1, filling its part's size box.</summary>
         private static MeshData LandmarkPiece(PartKind kind)
@@ -203,6 +203,12 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Stepwell: return Stepwell(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.StiltHouse: return StiltHouse(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.TempleTower: return TempleTower(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.DutchWindmill: return DutchWindmill(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.SwissChalet: return SwissChalet(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.GreekChapel: return GreekChapel(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.VenetianBridge: return VenetianBridge(i.SizeX, i.SizeZ);
+                case PartKind.MoaiHeads: return MoaiHeads(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.OverwaterHut: return OverwaterHut(i.SizeX, i.SizeY, i.SizeZ);
                 default: return null;
             }
         }

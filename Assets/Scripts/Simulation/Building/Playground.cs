@@ -677,6 +677,49 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            // Landmarks part 11, world tour: Europe and the Pacific.
+            new PlayInfo
+            {
+                Kind = PartKind.DutchWindmill, Capacity = 2, Relief = 0.4f, Doing = "Walking round the windmill gallery",
+                Route = MillRoute(),
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.SwissChalet, Capacity = 2, Relief = 0.3f, Doing = "Sitting on the chalet balcony among the flowers",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.5f, 0f),
+                    new RidePoint(0.48f, 0f, -0.2f, 0.8f),                                      // round to the foot of the stair
+                    new RidePoint(0.48f, MadeShapes.ChaletBalcony + 0.01f, -0.45f, 0.3f),       // up the stair
+                    new RidePoint(0.1f, MadeShapes.ChaletBalcony + 0.01f, -0.45f, 0.5f, 10f),   // a sit among the flowers
+                    new RidePoint(0.1f, MadeShapes.ChaletBalcony + 0.1f, -0.58f, 1.2f),         // a hop off the balcony
+                    new RidePoint(0.1f, 0f, -0.7f, 2f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.MoaiHeads, Capacity = 3, Relief = 0.3f, Doing = "Sitting at the feet of the moai",
+                Route = new[]
+                {
+                    new RidePoint(0.3f, 0f, -0.225f, 0f),
+                    new RidePoint(0.3f, MadeShapes.AhuTop + 0.01f, -0.12f, 0.6f, 12f),
+                    new RidePoint(0.3f, 0f, -0.4f, 0.8f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.OverwaterHut, Capacity = 2, Relief = 0.3f, Doing = "Sitting on the deck of the overwater hut",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.45f, 0f),
+                    new RidePoint(0f, 0.02f, -0.5f, 0.5f),                                      // onto the ladder
+                    new RidePoint(0f, MadeShapes.OverwaterDeck + 0.01f, -0.38f, 0.25f),
+                    new RidePoint(0.22f, MadeShapes.OverwaterDeck + 0.01f, -0.36f, 0.5f, 10f),  // a sit at the deck's edge
+                    new RidePoint(0.22f, MadeShapes.OverwaterDeck + 0.1f, -0.52f, 1.2f),        // a leap into the water
+                    new RidePoint(0.25f, 0f, -0.7f, 2f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),
@@ -844,6 +887,27 @@ namespace FrogTerrarium.Simulation
             route.AddRange(up);
             route.Add(new RidePoint(0.04f, MadeShapes.StepwellRim + 0.01f, -half - 0.04f, 0.45f));
             route.Add(new RidePoint(0.04f, 0f, -0.5f * i.SizeZ - 0.1f, 0.6f));
+            return route.ToArray();
+        }
+
+        /// <summary>Up the windmill's ladder to the gallery, once round it, a rest at the back, then down again.</summary>
+        private static RidePoint[] MillRoute()
+        {
+            var i = Parts.Info(PartKind.DutchWindmill);
+            float y = MadeShapes.MillGallery + 0.01f, ring = 0.36f;
+            var route = new List<RidePoint>
+            {
+                new RidePoint(0f, 0f, -0.5f * i.SizeZ, 0f),
+                new RidePoint(0f, 0.02f, -0.45f, 0.5f),                                         // onto the ladder
+                new RidePoint(0f, y, -ring - 0.03f, 0.25f),                                     // up to the gallery
+            };
+            for (int k = 0; k <= 8; k++)
+            {
+                double a = Math.PI * 2 * k / 8;
+                route.Add(new RidePoint((float)Math.Sin(a) * ring, y, -(float)Math.Cos(a) * ring, 0.45f, k == 4 ? 6f : 0f));
+            }
+            route.Add(new RidePoint(0f, 0.02f, -0.45f, 0.35f));
+            route.Add(new RidePoint(0f, 0f, -0.6f, 0.6f));
             return route.ToArray();
         }
 

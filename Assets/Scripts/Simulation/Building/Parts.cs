@@ -139,6 +139,13 @@ namespace FrogTerrarium.Simulation
         Stepwell = 103,
         StiltHouse = 104,
         TempleTower = 105,
+        // Themed landmarks part 11, world tour: Europe and the Pacific.
+        DutchWindmill = 106,
+        SwissChalet = 107,
+        GreekChapel = 108,
+        VenetianBridge = 109,
+        MoaiHeads = 110,
+        OverwaterHut = 111,
     }
 
     /// <summary>
@@ -488,6 +495,18 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1f, SizeY = 1.1f, SizeZ = 1f, R = 168, G = 110, B = 70, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.TempleTower, Cost = 180f, Name = "Temple tower", Description = "Landmark. Three stepped sandstone terraces with a tall lotus-bud tower in the middle and four smaller ones at the corners (inspired by Angkor Wat in Cambodia). Frogs climb the steep front stair to the top terrace.",
                 SizeX = 1.4f, SizeY = 1.8f, SizeZ = 1.4f, R = 190, G = 176, B = 150, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.DutchWindmill, Cost = 150f, Name = "Dutch windmill", Description = "Landmark. A tall eight-sided windmill with a wooden gallery round its middle and four great sails that turn slowly in the breeze. Frogs climb the ladder and walk round the gallery.",
+                SizeX = 1.3f, SizeY = 1.7f, SizeZ = 0.95f, R = 70, G = 80, B = 72, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.SwissChalet, Cost = 120f, Name = "Swiss chalet", Description = "Landmark. A pine chalet on a stone ground floor, with a wide low roof, green shutters and a balcony full of red flowers (inspired by the chalets of the Alps). Frogs climb the outside stair to the balcony; shy ones shelter inside.",
+                SizeX = 1.1f, SizeY = 1f, SizeZ = 1f, R = 176, G = 120, B = 70, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.GreekChapel, Cost = 90f, Name = "Greek island chapel", Description = "Landmark. A little whitewashed chapel with a blue barrel roof, a blue dome with a cross and a bell gable (inspired by the chapels of the Greek islands). Shy frogs shelter inside.",
+                SizeX = 0.8f, SizeY = 1.1f, SizeZ = 0.9f, R = 250, G = 250, B = 246, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.VenetianBridge, Cost = 60f, Name = "Venetian bridge", Description = "Landmark. A white stone footbridge with a single arch, a stepped deck up and over, balustrades and little lamps that glow at night (inspired by the bridges of Venice). Frogs hop up the steps and over it like a path.",
+                SizeX = 0.5f, SizeY = 0.65f, SizeZ = 1.4f, R = 214, G = 200, B = 176, Shade = 0.2f, Path = true, Sockets = Ends(0.7f) },
+            new PartInfo { Kind = PartKind.MoaiHeads, Cost = 110f, Name = "Moai heads", Description = "Landmark. Three great stone heads with heavy brows and red topknots, standing in a row on a stone platform (inspired by the moai of Rapa Nui, Easter Island). Frogs hop up and sit at their feet.",
+                SizeX = 1.4f, SizeY = 0.95f, SizeZ = 0.45f, R = 120, G = 112, B = 106, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.OverwaterHut, Cost = 100f, Name = "Overwater hut", Description = "Landmark. A thatched hut on tall stilts with a deck all round and a ladder down to the water (inspired by the overwater huts of Polynesia). Build it in a pond. Frogs climb up and sit on the deck; its lantern glows at night.",
+                SizeX = 0.9f, SizeY = 1.05f, SizeZ = 0.9f, R = 214, G = 186, B = 140, Shade = 0.8f, Cover = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };
