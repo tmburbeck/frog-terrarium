@@ -158,10 +158,18 @@ namespace FrogTerrarium.Tests
             TestContext.WriteLine($"Heavy tank: {w.Agents.Count} animals, {placed} parts, {perFrame:0.00} ms of simulation per frame");
             // Generous, so a slow CI machine or a debug build never fails it by chance; the slow
             // playground search was several times over this.
-            Assert.Less(perFrame, PerformanceBudgetMs);
+            Assert.Less(perFrame, Budget());
         }
 
         /// <summary>The whole simulation's share of a 60 FPS frame.</summary>
         private const double PerformanceBudgetMs = 4.0;
+
+        /// <summary>
+        /// The budget for this test run. Unity's editor runs tests on Mono with debugging on, about
+        /// five times slower than plain .NET (this measured 1.1 ms with .NET and 5.4 ms in the Unity
+        /// editor on CI), so it gets a budget scaled to match. The slow playground search measured
+        /// 7 ms with .NET, which would be about 35 ms in the editor: both budgets still catch it.
+        /// </summary>
+        private static double Budget() => Type.GetType("Mono.Runtime") != null ? PerformanceBudgetMs * 3 : PerformanceBudgetMs;
     }
 }
