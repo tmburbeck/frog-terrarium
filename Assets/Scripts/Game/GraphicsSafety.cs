@@ -128,7 +128,8 @@ namespace FrogTerrarium.Game
             }
         }
 
-        private static void SetAmbientOcclusion(UniversalRenderPipelineAsset urp, bool on)
+        /// <summary>Turns the ambient occlusion pass on or off (also used by the speed test's breakdown).</summary>
+        internal static void SetAmbientOcclusion(UniversalRenderPipelineAsset urp, bool on)
         {
             try
             {
