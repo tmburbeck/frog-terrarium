@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 52;
+        public const int CurrentVersion = 53;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -422,70 +422,80 @@ namespace FrogTerrarium.Simulation
                 int version = r.ReadInt32();
                 try
                 {
-                    switch (version)
-                    {
-                        case 1: return WithClassicMap(ReadV1(r));
-                        case 2: return WithClassicMap(ReadV2(r));
-                        case 3: return WithClassicMap(ReadV3(r));
-                        case 4: return WithClassicMap(ReadV4(r));
-                        case 5: return WithClassicMap(ReadV5(r));
-                        case 6: return WithClassicMap(ReadV6(r));
-                        case 7: return WithClassicMap(ReadV7(r));
-                        case 8: return WithClassicMap(ReadV8(r));
-                        case 9: return WithClassicMap(ReadV9(r));
-                        case 10: return WithClassicMap(ReadV10(r));
-                        case 11: return ReadV11(r);
-                        case 12: return ReadV12(r);
-                        case 13: return OnlyPartsBefore(ReadV13(r), PartKind.Elevator);
-                        case 14: return OnlyPartsBefore(ReadV13(r), PartKind.Stage); // the same layout; elevators and teleporter pads are allowed
-                        case 15: return OnlyPartsBefore(ReadV13(r), PartKind.SteppingStones); // the same layout; the frog band and rec room pieces are allowed
-                        case 16: return OnlyPartsBefore(ReadV16(r), PartKind.SteppingStones);
-                        case 17: return OnlyPartsBefore(ReadV17(r), PartKind.SteppingStones);
-                        case 18: return OnlyPartsBefore(ReadV18(r), PartKind.SteppingStones);
-                        case 19: return OnlyPartsBefore(ReadV19(r), PartKind.SteppingStones);
-                        case 20: return OnlyPartsBefore(ReadV20(r), PartKind.SteppingStones);
-                        case 21: return OnlyPartsBefore(ReadV21(r), PartKind.SteppingStones);
-                        case 22: return OnlyPartsBefore(ReadV21(r), PartKind.PicketFence);
-                        case 23: return OnlyPartsBefore(ReadV21(r), PartKind.LampPost);
-                        case 24: return OnlyPartsBefore(ReadV21(r), PartKind.TallWall);
-                        case 25: return OnlyPartsBefore(ReadV21(r), PartKind.Brick);
-                        case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
-                        case 27: return OnlyPartsBefore(ReadV27(r), PartKind.WallLedge);
-                        case 28: return OnlyTablesBefore(OnlyPartsBefore(ReadV28(r), PartKind.WallLedge), 3);
-                        case 29: return OnlyRoomsBefore(OnlyTablesBefore(OnlyPartsBefore(ReadV29(r), PartKind.WallLedge), 3), FirstNewRoom);
-                        case 30: return NoWallFeatures(OnlyRoomsBefore(OnlyTablesBefore(ReadV30(r), 3), FirstNewRoom));
-                        case 31: return NoWallFeatures(OnlyTablesBefore(OnlyRoomsBefore(ReadV31(r), FirstNewRoom), TankLooks.FirstRewardTable));
-                        case 32: return NoWallFeatures(OnlyTablesBefore(ReadV31(r), TankLooks.FirstRewardTable)); // the same layout; the new rooms are allowed
-                        case 33: return NoWallFeatures(ReadV31(r)); // the same layout; the reward tables are allowed
-                        case 34: return NoWallFeatures(ReadV34(r));
-                        case 35: return NoWallFeatures(ReadV35(r));
-                        case 36: return NoWallFeatures(ReadV36(r));
-                        case 37: return NoWallFeatures(ReadV37(r));
-                        case 38: return NoLandmarks(ReadV37(r)); // the same layout; the wall features (waterfall, cave, basking rock, cricket colony) are allowed
-                        case 39: return NoJapaneseGarden(ReadV37(r)); // the same layout; the ancient landmarks (pyramid, obelisk, frog sphinx, stepped temple, ball court) are allowed
-                        case 40: return NoJapaneseGarden(ReadV40(r));
-                        case 41: return NoChineseGarden(ReadV40(r)); // the same layout; the Japanese garden (pagoda, torii gate, moon bridge, stone lantern, tea house) is allowed
-                        case 42: return NoOldChurches(ReadV40(r)); // the same layout; the Chinese garden (pavilion, moon gate, zigzag bridge, great wall, watchtower) is allowed
-                        case 43: return NoFamousLandmarks(ReadV40(r)); // the same layout; the old churches (Gothic chapel, onion-dome church, bell tower, cloister arches) are allowed
-                        case 44: return NoNordicLands(ReadV40(r)); // the same layout; the famous landmarks (leaning tower, lattice tower, clock tower, standing stones, arena ruin) are allowed
-                        case 45: return NoMiddleEast(ReadV40(r)); // the same layout; the Nordic lands (stave church, longhouse, longship, rune stone, fishing cabin) are allowed
-                        case 46: return NoLatinAmerica(ReadV40(r)); // the same layout; the Middle East and North Africa (palace, minaret, fountain, souk stall, tent, windcatcher) are allowed
-                        case 47: return NoAfrica(ReadV40(r)); // the same layout; Mexico and Latin America (mission church, hacienda, papel picado, Andean terraces) are allowed
-                        case 48: return NoSouthAsia(ReadV40(r)); // the same layout; Africa (stone enclosure, thatched hut, painted wall, baobab tree house) is allowed
-                        case 49: return NoEuropePacific(ReadV40(r)); // the same layout; South and Southeast Asia (palace, stepwell, stilt house, temple tower) are allowed
-                        case 50: return NoFrontierTown(ReadV40(r)); // the same layout; Europe and the Pacific (windmill, chalet, Greek chapel, Venetian bridge, moai, overwater hut) are allowed
-                        case 51: return NoOpenRange(ReadV40(r)); // the same layout; the Western frontier town (saloon, store, water tower, hitching rail, chapel) is allowed
-                        case 52: return ReadV40(r); // the same layout; the wild West's open range (cacti, tumbleweeds, wagon, mine, wind pump, cabin, campfire) is allowed
-                        default:
-                            if (version > CurrentVersion)
-                                throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
-                            throw new SaveFormatException($"Unknown save version {version}.");
-                    }
+                    var world = ReadVersion(r, version);
+                    return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
                 {
                     throw new SaveFormatException("Save file is cut short or damaged.");
                 }
+            }
+        }
+
+        /// <summary>The version that brought the theme sets' grounds and landmark requests.</summary>
+        private const int FirstThemeSetsVersion = 53;
+
+        private static World ReadVersion(BinaryReader r, int version)
+        {
+            switch (version)
+            {
+                case 1: return WithClassicMap(ReadV1(r));
+                case 2: return WithClassicMap(ReadV2(r));
+                case 3: return WithClassicMap(ReadV3(r));
+                case 4: return WithClassicMap(ReadV4(r));
+                case 5: return WithClassicMap(ReadV5(r));
+                case 6: return WithClassicMap(ReadV6(r));
+                case 7: return WithClassicMap(ReadV7(r));
+                case 8: return WithClassicMap(ReadV8(r));
+                case 9: return WithClassicMap(ReadV9(r));
+                case 10: return WithClassicMap(ReadV10(r));
+                case 11: return ReadV11(r);
+                case 12: return ReadV12(r);
+                case 13: return OnlyPartsBefore(ReadV13(r), PartKind.Elevator);
+                case 14: return OnlyPartsBefore(ReadV13(r), PartKind.Stage); // the same layout; elevators and teleporter pads are allowed
+                case 15: return OnlyPartsBefore(ReadV13(r), PartKind.SteppingStones); // the same layout; the frog band and rec room pieces are allowed
+                case 16: return OnlyPartsBefore(ReadV16(r), PartKind.SteppingStones);
+                case 17: return OnlyPartsBefore(ReadV17(r), PartKind.SteppingStones);
+                case 18: return OnlyPartsBefore(ReadV18(r), PartKind.SteppingStones);
+                case 19: return OnlyPartsBefore(ReadV19(r), PartKind.SteppingStones);
+                case 20: return OnlyPartsBefore(ReadV20(r), PartKind.SteppingStones);
+                case 21: return OnlyPartsBefore(ReadV21(r), PartKind.SteppingStones);
+                case 22: return OnlyPartsBefore(ReadV21(r), PartKind.PicketFence);
+                case 23: return OnlyPartsBefore(ReadV21(r), PartKind.LampPost);
+                case 24: return OnlyPartsBefore(ReadV21(r), PartKind.TallWall);
+                case 25: return OnlyPartsBefore(ReadV21(r), PartKind.Brick);
+                case 26: return ReadV21(r); // the same layout; the part 6 bricks and structures are allowed
+                case 27: return OnlyPartsBefore(ReadV27(r), PartKind.WallLedge);
+                case 28: return OnlyTablesBefore(OnlyPartsBefore(ReadV28(r), PartKind.WallLedge), 3);
+                case 29: return OnlyRoomsBefore(OnlyTablesBefore(OnlyPartsBefore(ReadV29(r), PartKind.WallLedge), 3), FirstNewRoom);
+                case 30: return NoWallFeatures(OnlyRoomsBefore(OnlyTablesBefore(ReadV30(r), 3), FirstNewRoom));
+                case 31: return NoWallFeatures(OnlyTablesBefore(OnlyRoomsBefore(ReadV31(r), FirstNewRoom), TankLooks.FirstRewardTable));
+                case 32: return NoWallFeatures(OnlyTablesBefore(ReadV31(r), TankLooks.FirstRewardTable)); // the same layout; the new rooms are allowed
+                case 33: return NoWallFeatures(ReadV31(r)); // the same layout; the reward tables are allowed
+                case 34: return NoWallFeatures(ReadV34(r));
+                case 35: return NoWallFeatures(ReadV35(r));
+                case 36: return NoWallFeatures(ReadV36(r));
+                case 37: return NoWallFeatures(ReadV37(r));
+                case 38: return NoLandmarks(ReadV37(r)); // the same layout; the wall features (waterfall, cave, basking rock, cricket colony) are allowed
+                case 39: return NoJapaneseGarden(ReadV37(r)); // the same layout; the ancient landmarks (pyramid, obelisk, frog sphinx, stepped temple, ball court) are allowed
+                case 40: return NoJapaneseGarden(ReadV40(r));
+                case 41: return NoChineseGarden(ReadV40(r)); // the same layout; the Japanese garden (pagoda, torii gate, moon bridge, stone lantern, tea house) is allowed
+                case 42: return NoOldChurches(ReadV40(r)); // the same layout; the Chinese garden (pavilion, moon gate, zigzag bridge, great wall, watchtower) is allowed
+                case 43: return NoFamousLandmarks(ReadV40(r)); // the same layout; the old churches (Gothic chapel, onion-dome church, bell tower, cloister arches) are allowed
+                case 44: return NoNordicLands(ReadV40(r)); // the same layout; the famous landmarks (leaning tower, lattice tower, clock tower, standing stones, arena ruin) are allowed
+                case 45: return NoMiddleEast(ReadV40(r)); // the same layout; the Nordic lands (stave church, longhouse, longship, rune stone, fishing cabin) are allowed
+                case 46: return NoLatinAmerica(ReadV40(r)); // the same layout; the Middle East and North Africa (palace, minaret, fountain, souk stall, tent, windcatcher) are allowed
+                case 47: return NoAfrica(ReadV40(r)); // the same layout; Mexico and Latin America (mission church, hacienda, papel picado, Andean terraces) are allowed
+                case 48: return NoSouthAsia(ReadV40(r)); // the same layout; Africa (stone enclosure, thatched hut, painted wall, baobab tree house) is allowed
+                case 49: return NoEuropePacific(ReadV40(r)); // the same layout; South and Southeast Asia (palace, stepwell, stilt house, temple tower) are allowed
+                case 50: return NoFrontierTown(ReadV40(r)); // the same layout; Europe and the Pacific (windmill, chalet, Greek chapel, Venetian bridge, moai, overwater hut) are allowed
+                case 51: return NoOpenRange(ReadV40(r)); // the same layout; the Western frontier town (saloon, store, water tower, hitching rail, chapel) is allowed
+                case 52: return ReadV40(r); // the same layout; the wild West's open range (cacti, tumbleweeds, wagon, mine, wind pump, cabin, campfire) is allowed
+                case 53: return ReadV40(r); // the same layout; the theme sets' grounds and landmark requests are allowed
+                default:
+                    if (version > CurrentVersion)
+                        throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
+                    throw new SaveFormatException($"Unknown save version {version}.");
             }
         }
 
@@ -701,7 +711,7 @@ namespace FrogTerrarium.Simulation
             {
                 var q = new Request { Id = r.ReadInt32() };
                 byte kind = r.ReadByte();
-                if (kind > (byte)RequestKind.Wish) throw new SaveFormatException("Damaged save: unknown request.");
+                if (kind > (byte)RequestKind.Landmarks) throw new SaveFormatException("Damaged save: unknown request.");
                 q.Kind = (RequestKind)kind;
                 q.A = r.ReadByte();
                 q.Target = r.ReadInt32();
@@ -716,6 +726,7 @@ namespace FrogTerrarium.Simulation
                 q.Research = r.ReadByte();
                 q.Giver = r.ReadString();
                 bool badDetail = q.Kind == RequestKind.Mutant ? q.A >= Mutations.Count
+                               : q.Kind == RequestKind.Landmarks ? q.A >= ThemeSets.Count
                                : q.Kind == RequestKind.Wish && (q.A >= 100 ? q.A - 100 >= Mutations.Count : q.A >= SpeciesCatalog.Frogs.Length);
                 if (badDetail || float.IsNaN(q.Progress) || float.IsNaN(q.Reward) || double.IsNaN(q.Deadline) || q.Target < 0 || q.Xp < 0)
                     throw new SaveFormatException("Damaged save: bad request.");
@@ -976,6 +987,15 @@ namespace FrogTerrarium.Simulation
         private static World NoFrontierTown(World world) => OnlyPartsBefore(world, PartKind.Saloon);
 
         private static World NoOpenRange(World world) => OnlyPartsBefore(world, PartKind.Saguaro);
+
+        /// <summary>The theme sets' grounds and landmark requests (version 53) in an older save mean the save is damaged.</summary>
+        private static World NoThemeSets(World world)
+        {
+            if (world.Style >= TankLooks.FirstThemeStyle) throw new SaveFormatException("Damaged save: unknown tank style.");
+            foreach (var q in world.Requests.Open)
+                if (q.Kind == RequestKind.Landmarks) throw new SaveFormatException("Damaged save: unknown request.");
+            return world;
+        }
 
         /// <summary>Reads wall shaping written as columns (int16) then every point (sbyte), row by row. Shared with map files.</summary>
         internal static WallSculpt ReadWallSculpt(BinaryReader r, string damaged)

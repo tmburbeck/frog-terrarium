@@ -88,6 +88,8 @@ namespace FrogTerrarium.Game
             string what = colon > 0 ? page.Substring(colon + 1) : page;
             if (kind == "moment" && System.Enum.TryParse(what, out ShotMoment m)) return PhotoJudge.MomentHint(m);
             if (kind == "mutation") return "A frog that shows " + PhotoJudge.PageName(page).ToLowerInvariant() + ".";
+            if (kind == "landmark" && int.TryParse(what, out int set) && set >= 0 && set < ThemeSets.Count)
+                return "A frog on or beside a landmark from the " + ThemeSets.All[set].Name + " set.";
             return "A good, close shot of a " + PhotoJudge.PageName(page).ToLowerInvariant() + ".";
         }
     }

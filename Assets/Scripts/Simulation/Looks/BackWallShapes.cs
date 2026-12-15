@@ -32,7 +32,15 @@ namespace FrogTerrarium.Simulation
             JungleRoots = 5, TempleRuins = 6, MushroomCave = 7, WaterfallRock = 8;
 
         /// <summary>The panel kind each style set comes with (Moonlit has the rock face).</summary>
-        public static int ForStyle(int style) => style >= 1 && style <= 4 ? style : RockFace;
+        public static int ForStyle(int style)
+        {
+            switch (style)
+            {
+                case 6: return RiverStones;  // Zen garden
+                case 8: case 9: return Sandstone; // Red rock, Savanna
+                default: return style >= 1 && style <= 4 ? style : RockFace;
+            }
+        }
 
         /// <summary>What the panel is called in the menus.</summary>
         public static string Name(int kind)

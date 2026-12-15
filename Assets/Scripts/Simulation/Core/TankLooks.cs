@@ -99,7 +99,26 @@ namespace FrogTerrarium.Simulation
             new TankStyle { Name = "Moonlit", Cost = 200f, Description = "Blue-black earth, teal moss, silver sand and slate, under night blue.",
                 Ground = new byte[] { 40, 44, 62, 40, 110, 100, 170, 178, 190, 84, 92, 110 }, BackR = 10, BackG = 14, BackB = 34,
                 Palette = new byte[] { 70, 80, 120, 40, 120, 110, 190, 195, 210, 120, 90, 170, 30, 34, 50, 230, 230, 170 } },
+            // Themed landmarks part 14: grounds for the theme sets (see ThemeSets).
+            new TankStyle { Name = "Zen garden", Cost = 150f, Description = "Dark soil, deep green moss, white raked gravel and grey stone.",
+                Ground = new byte[] { 58, 46, 38, 52, 96, 48, 214, 210, 198, 110, 112, 112 }, BackR = 26, BackG = 34, BackB = 30,
+                Palette = new byte[] { 176, 48, 38, 70, 52, 40, 150, 150, 146, 80, 120, 60, 236, 232, 222, 40, 40, 42 } },
+            new TankStyle { Name = "Meadow", Cost = 150f, Description = "Brown loam, bright grass, pale sand and old grey stone.",
+                Ground = new byte[] { 92, 70, 48, 88, 150, 56, 200, 188, 150, 140, 138, 128 }, BackR = 40, BackG = 60, BackB = 40,
+                Palette = new byte[] { 226, 216, 196, 180, 96, 64, 90, 110, 140, 90, 150, 60, 240, 240, 236, 80, 60, 44 } },
+            new TankStyle { Name = "Red rock", Cost = 150f, Description = "Rust-red earth, sage scrub, warm sand and red sandstone.",
+                Ground = new byte[] { 150, 72, 42, 128, 136, 92, 220, 180, 130, 160, 70, 48 }, BackR = 110, BackG = 62, BackB = 40,
+                Palette = new byte[] { 168, 132, 98, 210, 160, 120, 60, 150, 150, 130, 140, 95, 160, 60, 40, 236, 226, 206 } },
+            new TankStyle { Name = "Savanna", Cost = 150f, Description = "Ochre earth, dry golden grass, pale sand and weathered stone.",
+                Ground = new byte[] { 140, 96, 56, 168, 150, 72, 222, 196, 146, 126, 110, 92 }, BackR = 96, BackG = 74, BackB = 46,
+                Palette = new byte[] { 196, 140, 60, 170, 90, 60, 200, 170, 110, 60, 44, 34, 236, 230, 214, 60, 90, 140 } },
         };
+
+        /// <summary>Style numbers the theme sets use.</summary>
+        public const int RainforestStyle = 1, DesertStyle = 2, RiverbankStyle = 3, ZenStyle = 6, MeadowStyle = 7, RedRockStyle = 8, SavannaStyle = 9;
+
+        /// <summary>The first style added with the theme sets (version 53): older saves only hold 0 to 5.</summary>
+        public const int FirstThemeStyle = 6;
 
         /// <summary>The tables the tank can stand on. Never reorder: saves store the number. Add new ones to the end.</summary>
         public static readonly TankTable[] Tables =

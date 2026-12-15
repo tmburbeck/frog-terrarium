@@ -39,6 +39,8 @@ namespace FrogTerrarium.Simulation
         public ShotMoment Doing;
         /// <summary>Near a glowing light at night.</summary>
         public bool ByLight;
+        /// <summary>The landmark theme set of a landmark it is on or beside, plus one (see <see cref="ThemeSets.SetAt"/>); 0 = none.</summary>
+        public byte Landmark;
     }
 
     /// <summary>What the judge thought of a photo.</summary>
@@ -73,6 +75,9 @@ namespace FrogTerrarium.Simulation
 
         public static readonly int MomentCount = Enum.GetValues(typeof(ShotMoment)).Length;
 
+        /// <summary>The extra for a frog posing at a landmark: a postcard shot.</summary>
+        public const float LandmarkBonus = 0.15f;
+
         public static PhotoResult Judge(IList<PhotoSubject> subjects)
         {
             var result = new PhotoResult();
@@ -96,6 +101,7 @@ namespace FrogTerrarium.Simulation
             result.Pages.Add(MomentPage(main.Doing));
             if (main.Doing != ShotMoment.Together && HasCompany(subjects, result.Main)) result.Pages.Add(MomentPage(ShotMoment.Together));
             if (main.ByLight && main.Doing != ShotMoment.NightLights) result.Pages.Add(MomentPage(ShotMoment.NightLights));
+            if (main.Landmark > 0 && main.Landmark <= ThemeSets.Count) result.Pages.Add(LandmarkPage(main.Landmark - 1));
             result.Caption = Caption(main, HasCompany(subjects, result.Main));
             return result;
         }
@@ -113,6 +119,7 @@ namespace FrogTerrarium.Simulation
             if (s.Mutations != 0) points += 0.1f;
             if (s.Hybrid) points += 0.05f;
             if (s.ByLight) points += 0.1f;
+            if (s.Landmark > 0) points += LandmarkBonus;
             if (HasCompany(subjects, k)) points += 0.15f;
             return points;
         }
@@ -147,6 +154,8 @@ namespace FrogTerrarium.Simulation
         public static string SpeciesPage(int species) => "species:" + species;
         public static string MutationPage(int mutation) => "mutation:" + mutation;
         public static string MomentPage(ShotMoment m) => "moment:" + m;
+        /// <summary>A postcard page: a frog at a landmark from one theme set.</summary>
+        public static string LandmarkPage(int set) => "landmark:" + set;
 
         /// <summary>The name of a journal page, for its card.</summary>
         public static string PageName(string page)
@@ -157,6 +166,7 @@ namespace FrogTerrarium.Simulation
             if (kind == "species" && int.TryParse(what, out int sp) && sp >= 0 && sp < SpeciesCatalog.Frogs.Length) return SpeciesCatalog.Frogs[sp].Name;
             if (kind == "mutation" && int.TryParse(what, out int m) && m >= 0 && m < Mutations.Count) return Mutations.All[m].Name;
             if (kind == "moment" && Enum.TryParse(what, out ShotMoment moment)) return MomentName(moment);
+            if (kind == "landmark" && int.TryParse(what, out int set) && set >= 0 && set < ThemeSets.Count) return "Postcard: " + ThemeSets.All[set].Name;
             return what;
         }
 
@@ -214,7 +224,8 @@ namespace FrogTerrarium.Simulation
                 default: doing = ""; break;
             }
             string with = company && s.Doing != ShotMoment.Together ? ", with a friend" : "";
-            string text = who + doing + with;
+            string where = s.Landmark > 0 && s.Landmark <= ThemeSets.Count ? " " + ThemeSets.All[s.Landmark - 1].Place : "";
+            string text = who + doing + where + with;
             return char.ToUpperInvariant(text[0]) + text.Substring(1);
         }
     }

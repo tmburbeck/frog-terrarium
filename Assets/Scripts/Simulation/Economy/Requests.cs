@@ -28,6 +28,8 @@ namespace FrogTerrarium.Simulation
         Variety = 9,
         /// <summary>A passing visitor wants to see a species (A below 100) or a mutation (A - 100).</summary>
         Wish = 10,
+        /// <summary>Have this many pieces of a landmark theme set (A, see <see cref="ThemeSets"/>) in the tank.</summary>
+        Landmarks = 11,
     }
 
     /// <summary>One request: what is asked, how far along it is, and what it pays. Saved from version 17.</summary>
@@ -70,6 +72,8 @@ namespace FrogTerrarium.Simulation
                 case RequestKind.Decorate: return "Have " + Target + " building parts in the tank";
                 case RequestKind.Variety: return "Keep " + Target + " different species in the tank";
                 case RequestKind.Wish: return "wants to see " + RequestBoard.WishName(A);
+                case RequestKind.Landmarks:
+                    return "Build a corner of the " + (A < ThemeSets.Count ? ThemeSets.All[A].Name : "landmarks") + ": have " + Target + " of its pieces in the tank";
                 default: return "Something odd";
             }
         }
@@ -202,13 +206,14 @@ namespace FrogTerrarium.Simulation
             if (world.DiscoveredMutations != 0) list.Add(RequestKind.Mutant);
             if (world.Parts.Count + 3 <= PartStore.MaxParts) list.Add(RequestKind.Decorate);
             if (SpeciesPresent(world) < UnlockedSpecies(world)) list.Add(RequestKind.Variety);
+            if (world.Parts.Count + 2 <= PartStore.MaxParts && LandmarkSets(world).Count > 0) list.Add(RequestKind.Landmarks);
             return list;
         }
 
         /// <summary>The kinds each school likes to be asked for: requests lean toward the tank's build.</summary>
         private static readonly RequestKind[][] SchoolKinds =
         {
-            new[] { RequestKind.Visitors, RequestKind.Decorate, RequestKind.Variety },        // Showroom
+            new[] { RequestKind.Visitors, RequestKind.Decorate, RequestKind.Variety, RequestKind.Landmarks }, // Showroom
             new[] { RequestKind.Mutant, RequestKind.Froglets, RequestKind.Variety },         // Breeder's Lab
             new[] { RequestKind.Healthy, RequestKind.Froglets },                             // Wild Habitat
             new[] { RequestKind.Rides, RequestKind.Crowd, RequestKind.Shows },               // Funhouse
@@ -283,6 +288,13 @@ namespace FrogTerrarium.Simulation
                 case RequestKind.Healthy: r.Target = weekly ? 30 : 10; break;
                 case RequestKind.Decorate: r.Target = Math.Min(PartStore.MaxParts, world.Parts.Count + rng.Range(3, 7)); break;
                 case RequestKind.Variety: r.Target = SpeciesPresent(world) + 1; break;
+                case RequestKind.Landmarks:
+                {
+                    var sets = LandmarkSets(world);
+                    r.A = (byte)sets[rng.Range(0, sets.Count)];
+                    r.Target = Math.Min(PartStore.MaxParts, Math.Max(3, ThemeSets.CountIn(world, r.A) + rng.Range(2, 4)));
+                    break;
+                }
             }
             float money = DailyReward(world);
             r.Reward = weekly ? 5f * money : money;
@@ -390,6 +402,7 @@ namespace FrogTerrarium.Simulation
                         r.Progress = species;
                         break;
                     case RequestKind.Wish: r.Progress = WishMet(world, r.A) ? 1f : 0f; break;
+                    case RequestKind.Landmarks: r.Progress = ThemeSets.CountIn(world, r.A); break;
                     default: continue;
                 }
                 if (r.Progress >= r.Target) Complete(world, r);
@@ -424,6 +437,15 @@ namespace FrogTerrarium.Simulation
         }
 
         // ------------------------------------------------------------------ helpers
+
+        /// <summary>The landmark sets a request may ask for: those whose research is done.</summary>
+        public static List<int> LandmarkSets(World world)
+        {
+            var list = new List<int>();
+            for (int s = 0; s < ThemeSets.Count; s++)
+                if (world.Economy.Enabled && world.Economy.Has(ThemeSets.All[s].Research)) list.Add(s);
+            return list;
+        }
 
         /// <summary>How many species have a froglet or older in the tank.</summary>
         public static int SpeciesPresent(World world)

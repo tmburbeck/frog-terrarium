@@ -31,13 +31,19 @@ namespace FrogTerrarium.Simulation
         Drums = 19,
     }
 
-    /// <summary>What colours a piece besides its mood: the time of year and the tank's biome.</summary>
+    /// <summary>What colours a piece besides its mood: the time of year, the tank's biome and its landmark theme.</summary>
     public struct MusicColour
     {
         /// <summary>The time of year, or none (no seasonal colour).</summary>
         public Season? Season;
         public Biome Biome;
-        public MusicColour(Season? season, Biome biome) { Season = season; Biome = biome; }
+        /// <summary>The landmark theme set the tank is full of, plus one (see <see cref="ThemeSets.Dominant"/>); 0 = none.</summary>
+        public byte Theme;
+        public MusicColour(Season? season, Biome biome, int themeSet = -1)
+        {
+            Season = season; Biome = biome;
+            Theme = (byte)(themeSet >= 0 && themeSet < ThemeSets.Count ? themeSet + 1 : 0);
+        }
     }
 
     /// <summary>One note of a piece: when it starts and how long it is held (seconds), which key, how hard.</summary>
