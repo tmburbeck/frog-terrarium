@@ -48,13 +48,21 @@ namespace FrogTerrarium.Game
         /// <summary>How many moving bits (fans, cars, pulleys, lights) were drawn last frame (for tests).</summary>
         public int MovingBitsDrawn { get; private set; }
 
-        // Made shapes, keyed by a small number (see MadeMesh).
+        // Made shapes, keyed by a number (see MadeMesh): a part's body by its kind, a moving bit by FirstBitId and up.
         private readonly Dictionary<int, Mesh> _madeMeshes = new Dictionary<int, Mesh>();
-        private const int FanMesh = 100, CarMesh = 101, PulleyMesh = 102, CableMesh = 103, GlowMesh = 104, HoverMesh = 105;
+        /// <summary>
+        /// The first moving bit's id. Part bodies are keyed by their kind, so every part kind must stay below
+        /// this (the bits once started at 100, and the landmark kinds from 100 up were drawn as fans and balls).
+        /// </summary>
+        public const int FirstBitId = 900;
+        private const int FanMesh = FirstBitId, CarMesh = FirstBitId + 1, PulleyMesh = FirstBitId + 2, CableMesh = FirstBitId + 3, GlowMesh = FirstBitId + 4, HoverMesh = FirstBitId + 5;
         // Frog band and rec room moving bits.
-        private const int ConeMesh = 106, LensMesh = 107, GuitarMesh = 108, BassMesh = 109, CymbalMesh = 110, PuckMesh = 111, MalletMesh = 112,
-            RodOneMesh = 113, RodThreeMesh = 114, WhiteBallMesh = 115, OrangeBallMesh = 116, PaddleMesh = 117, CupMesh = 118, ButtonMesh = 119,
-            SkeeLightMesh = 120, FoosBallMesh = 121, RubberBallMesh = 122, ClockHandMesh = 123, WindmillSailsMesh = 124;
+        private const int ConeMesh = FirstBitId + 6, LensMesh = FirstBitId + 7, GuitarMesh = FirstBitId + 8, BassMesh = FirstBitId + 9, CymbalMesh = FirstBitId + 10,
+            PuckMesh = FirstBitId + 11, MalletMesh = FirstBitId + 12, RodOneMesh = FirstBitId + 13, RodThreeMesh = FirstBitId + 14, WhiteBallMesh = FirstBitId + 15,
+            OrangeBallMesh = FirstBitId + 16, PaddleMesh = FirstBitId + 17, CupMesh = FirstBitId + 18, ButtonMesh = FirstBitId + 19, SkeeLightMesh = FirstBitId + 20,
+            FoosBallMesh = FirstBitId + 21, RubberBallMesh = FirstBitId + 22, ClockHandMesh = FirstBitId + 23, WindmillSailsMesh = FirstBitId + 24;
+        // Batch keys for the moving bits, clear of the bodies' (200 + kind) and the material pieces' (MaterialMeshBase and up).
+        private const int BitBatchBase = 400000;
         // Walls, posts, slabs, decks and ramps in other materials: MaterialMeshBase + kind * 64 + material * 8 + pattern.
         private const int MaterialMeshBase = 1000;
         // Weathering (see Ageing): the level of the part being added, in steps of 1 / WearLevels.
@@ -612,7 +620,7 @@ namespace FrogTerrarium.Game
         {
             var mesh = MadeMesh(id);
             if (mesh == null) return;
-            AddWith(mesh, _leaves, 200 + id, c, matrix);
+            AddWith(mesh, _leaves, BitBatchBase + id, c, matrix);
             MovingBitsDrawn++;
         }
 

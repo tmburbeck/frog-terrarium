@@ -38,6 +38,15 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void EveryPartKind_IsBelowTheMovingBitIds()
+        {
+            // Part bodies are looked up by kind and moving bits by id from FirstBitId up, in one table.
+            // A kind at or above it would be drawn as a fan blade or a ball instead of its own shape.
+            int highest = Parts.All.Max(i => (int)i.Kind);
+            Assert.Less(highest, PartView.FirstBitId, "part kinds must stay below the moving bits' ids");
+        }
+
+        [Test]
         public void Project_UsesTheUniversalRenderPipeline()
         {
             Assert.IsInstanceOf<UniversalRenderPipelineAsset>(GraphicsSettings.defaultRenderPipeline,
