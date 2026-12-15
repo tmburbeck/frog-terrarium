@@ -61,6 +61,12 @@ namespace FrogTerrarium.Simulation
             if (colour.Season == Simulation.Season.Autumn) minorChance += 0.1f;
             s.Minor = r.Next() < minorChance;
             if (mood == MusicMood.Title) s.Minor = false;
+            // A landmark theme brings its own mode most of the time (drawn from its own numbers, so
+            // the rest of the piece is the same as it would have been).
+            var theme = ThemeOf(colour);
+            var themeRng = new Rng(seed ^ 0x7E3A11E5u);
+            bool themed = theme != null && themeRng.Next() < ThemeChance;
+            if (themed && theme.Minor.HasValue) s.Minor = theme.Minor.Value;
             s.Key = r.Int(12);
             switch (mood)
             {
@@ -70,9 +76,12 @@ namespace FrogTerrarium.Simulation
                 default: s.Bpm = 68f + r.Int(16); break;
             }
             s.Title = mood == MusicMood.Title ? "Time for Frog" : TitleStart[r.Int(TitleStart.Length)] + " " + TitleEnd[r.Int(TitleEnd.Length)];
+            if (themed) { s.Title = theme.Titles[themeRng.Int(theme.Titles.Length)] + " " + TitleEnd[themeRng.Int(TitleEnd.Length)]; s.Bpm += theme.BpmShift; }
 
             var scale = s.Minor ? MinorScale : MajorScale;
             var progs = s.Minor ? MinorProgressions : MajorProgressions;
+            if (themed && theme.Scale != null) { scale = theme.Scale; progs = theme.Progressions; }
+            var tuneScale = themed && theme.TuneScale != null ? theme.TuneScale : scale;
             int[] progA = progs[r.Int(progs.Length)];
             int[] progB = progs[r.Int(progs.Length)];
             for (int tries = 0; tries < 4 && SameAs(progA, progB); tries++) progB = progs[r.Int(progs.Length)];
@@ -125,7 +134,7 @@ namespace FrogTerrarium.Simulation
                     }
                     // The tune: the motif over bars 1-2, its answer over bars 3-4.
                     int lift = repeat ? 1 : 0;
-                    melodyAt = Tune(s, ref r, band.Lead(isB), scale, tuneBase, prog, motif, t, beat, melodyAt + lift, cadence, last && cadence, isB);
+                    melodyAt = Tune(s, ref r, band.Lead(isB), tuneScale, tuneBase, prog, motif, t, beat, melodyAt + lift, cadence, last && cadence, isB);
                     t += 4f * bar;
                 }
             }
@@ -676,6 +685,19 @@ namespace FrogTerrarium.Simulation
                         break;
                 }
 
+                // The landmark theme's colour: its own voices, most of the time.
+                var theme = ThemeOf(colour);
+                var tr = new Rng(seed ^ 0x7E3A11E5u);
+                if (theme != null && tr.Next() < ThemeChance)
+                {
+                    b.LeadA = theme.Leads[tr.Int(theme.Leads.Length)];
+                    b.Hand = theme.Hands[tr.Int(theme.Hands.Length)];
+                    if (theme.Pad.HasValue) b.Pad = theme.Pad;
+                    if (theme.Bass.HasValue) b.Bass = theme.Bass;
+                    if (theme.Sparkle.HasValue) b.Sparkle = theme.Sparkle;
+                    if (theme.Percussion != null && mood != MusicMood.Night) { b.Percussion = theme.Percussion; b.PercussionLevel = theme.PercussionLevel; }
+                }
+
                 // The middle section: a different voice sings the tune.
                 b.LeadB = Pick(ref r, MusicInstrument.Flute, MusicInstrument.Clarinet, MusicInstrument.Piano, MusicInstrument.Strings, MusicInstrument.Cello);
                 if (b.LeadB == b.LeadA) b.LeadB = b.LeadA == MusicInstrument.Piano ? MusicInstrument.Flute : MusicInstrument.Piano;
@@ -689,10 +711,80 @@ namespace FrogTerrarium.Simulation
                 var list = new List<string>();
                 void Add(MusicInstrument? i) { if (i.HasValue) { string n = NameOf(i.Value); if (!list.Contains(n)) list.Add(n); } }
                 Add(LeadA); Add(Hand); Add(LeadB); Add(Pad); Add(Bass); Add(Sparkle);
-                if (Percussion != null) list.Add(Percussion[0] == 70 ? "shaker" : Percussion[0] == 63 ? "hand drums" : "drums");
+                if (Percussion != null) list.Add(Percussion[0] == 70 ? "shaker" : Percussion[0] == 63 ? "hand drums" : Percussion[0] == 76 ? "wood blocks" : "drums");
                 return list.ToArray();
             }
         }
+
+        // ------------------------------------------------------------------ landmark themes
+
+        /// <summary>How often a piece in a themed tank takes the theme's colour (the rest stay plain, for variety).</summary>
+        public const float ThemeChance = 0.75f;
+
+        /// <summary>How a landmark theme set colours the music (see <see cref="ThemeSets"/>; same order).</summary>
+        private sealed class ThemeMusic
+        {
+            /// <summary>The mode for the chords (seven notes), or null to keep major or minor.</summary>
+            public int[] Scale;
+            /// <summary>Four-chord phrases that suit <see cref="Scale"/>.</summary>
+            public int[][] Progressions;
+            /// <summary>The notes the tune may use (seven slots, some doubled for a five-note scale), or null for the chord scale.</summary>
+            public int[] TuneScale;
+            public bool? Minor;
+            public MusicInstrument[] Leads, Hands;
+            public MusicInstrument? Pad, Bass, Sparkle;
+            public int[] Percussion;
+            public float PercussionLevel = 0.7f;
+            public float BpmShift;
+            public string[] Titles;
+        }
+
+        // Modes: an old desert mode (a flattened second over a major third), the Dorian folk and
+        // church mode, and Mixolydian (major with a flat seventh).
+        private static readonly int[] DesertMode = { 0, 1, 4, 5, 7, 8, 10 };
+        private static readonly int[] Dorian = { 0, 2, 3, 5, 7, 9, 10 };
+        private static readonly int[] Mixolydian = { 0, 2, 4, 5, 7, 9, 10 };
+        private static readonly int[][] DesertChords = { new[] { 0, 1, 0, 6 }, new[] { 0, 1, 6, 0 }, new[] { 0, 3, 1, 0 }, new[] { 6, 1, 0, 0 } };
+        private static readonly int[][] DorianChords = { new[] { 0, 3, 0, 6 }, new[] { 0, 6, 3, 0 }, new[] { 0, 2, 3, 0 }, new[] { 6, 3, 0, 0 }, new[] { 0, 3, 6, 4 } };
+        private static readonly int[][] MixolydianChords = { new[] { 0, 6, 3, 0 }, new[] { 0, 3, 6, 0 }, new[] { 0, 4, 3, 0 }, new[] { 3, 6, 0, 0 }, new[] { 0, 6, 4, 3 } };
+        // Five-note tunes, written as seven slots so the tune's steps still work.
+        private static readonly int[] MajorFive = { 0, 2, 4, 4, 7, 9, 9 };
+        private static readonly int[] MinorFive = { 0, 3, 3, 5, 7, 10, 10 };
+
+        private static readonly ThemeMusic[] Themes =
+        {
+            new ThemeMusic { Scale = DesertMode, Progressions = DesertChords, Leads = new[] { MusicInstrument.Flute, MusicInstrument.Clarinet }, Hands = new[] { MusicInstrument.Harp, MusicInstrument.NylonGuitar },
+                Pad = MusicInstrument.Pad, Percussion = new[] { 63, 0, 62, 64, 0, 62, 63, 0 }, Titles = new[] { "Sphinx", "Pyramid", "Sun Temple", "Obelisk" } },
+            new ThemeMusic { TuneScale = MinorFive, Minor = true, Leads = new[] { MusicInstrument.Flute }, Hands = new[] { MusicInstrument.Harp, MusicInstrument.Pizzicato },
+                BpmShift = -6f, Titles = new[] { "Pagoda", "Lantern", "Koi Pond", "Tea House", "Torii" } },
+            new ThemeMusic { TuneScale = MajorFive, Minor = false, Leads = new[] { MusicInstrument.Flute, MusicInstrument.Clarinet }, Hands = new[] { MusicInstrument.Harp, MusicInstrument.Pizzicato },
+                Sparkle = MusicInstrument.Glockenspiel, Titles = new[] { "Pavilion", "Moon Gate", "Jade", "Lotus" } },
+            new ThemeMusic { Scale = Dorian, Progressions = DorianChords, Minor = true, Leads = new[] { MusicInstrument.Strings, MusicInstrument.Clarinet, MusicInstrument.Cello }, Hands = new[] { MusicInstrument.Harp, MusicInstrument.Piano },
+                Pad = MusicInstrument.Strings, Bass = MusicInstrument.Cello, Sparkle = MusicInstrument.Glockenspiel, BpmShift = -6f, Titles = new[] { "Cloister", "Bell Tower", "Vespers", "Chapel" } },
+            new ThemeMusic { Minor = false, Leads = new[] { MusicInstrument.Clarinet, MusicInstrument.Flute }, Hands = new[] { MusicInstrument.Pizzicato, MusicInstrument.Piano },
+                Bass = MusicInstrument.AcousticBass, Titles = new[] { "Grand Tour", "Postcard", "Clock Tower", "Leaning" } },
+            new ThemeMusic { Scale = Dorian, Progressions = DorianChords, Minor = true, Leads = new[] { MusicInstrument.Flute, MusicInstrument.Cello }, Hands = new[] { MusicInstrument.Harp },
+                Pad = MusicInstrument.Strings, Bass = MusicInstrument.Cello, Titles = new[] { "Fjord", "Longship", "Rune Stone", "Northern" } },
+            new ThemeMusic { Scale = DesertMode, Progressions = DesertChords, Leads = new[] { MusicInstrument.Clarinet, MusicInstrument.Flute }, Hands = new[] { MusicInstrument.NylonGuitar },
+                Percussion = new[] { 63, 0, 0, 62, 64, 0, 62, 0 }, Titles = new[] { "Oasis", "Courtyard", "Souk", "Minaret" } },
+            new ThemeMusic { Minor = false, Leads = new[] { MusicInstrument.Marimba, MusicInstrument.NylonGuitar, MusicInstrument.Clarinet }, Hands = new[] { MusicInstrument.NylonGuitar },
+                Bass = MusicInstrument.AcousticBass, Percussion = new[] { 70, 70, 70, 70, 70, 70, 70, 70 }, PercussionLevel = 0.5f, BpmShift = 6f, Titles = new[] { "Fiesta", "Hacienda", "Plaza", "Mission" } },
+            new ThemeMusic { TuneScale = MajorFive, Minor = false, Leads = new[] { MusicInstrument.Kalimba, MusicInstrument.Marimba }, Hands = new[] { MusicInstrument.Marimba },
+                Bass = MusicInstrument.AcousticBass, Percussion = new[] { 63, 0, 62, 64, 0, 62, 63, 0 }, BpmShift = 4f, Titles = new[] { "Baobab", "Savanna", "Kalimba", "Sundown" } },
+            new ThemeMusic { Scale = Mixolydian, Progressions = MixolydianChords, Minor = false, Leads = new[] { MusicInstrument.Flute, MusicInstrument.Clarinet }, Hands = new[] { MusicInstrument.Harp },
+                Pad = MusicInstrument.Pad, Percussion = new[] { 63, 0, 64, 0, 63, 63, 64, 0 }, PercussionLevel = 0.55f, Titles = new[] { "Monsoon", "Stepwell", "Lotus", "Temple" } },
+            new ThemeMusic { Minor = false, Leads = new[] { MusicInstrument.Clarinet, MusicInstrument.Flute }, Hands = new[] { MusicInstrument.Pizzicato, MusicInstrument.Harp },
+                Titles = new[] { "Windmill", "Canal", "Island", "Chalet" } },
+            new ThemeMusic { Scale = Mixolydian, Progressions = MixolydianChords, Minor = false, Leads = new[] { MusicInstrument.Piano, MusicInstrument.Clarinet }, Hands = new[] { MusicInstrument.Piano },
+                Bass = MusicInstrument.AcousticBass, BpmShift = 10f, Titles = new[] { "Saloon", "Main Street", "Boardwalk", "Sheriff's" } },
+            new ThemeMusic { TuneScale = MajorFive, Minor = false, Leads = new[] { MusicInstrument.Clarinet, MusicInstrument.Flute, MusicInstrument.NylonGuitar }, Hands = new[] { MusicInstrument.NylonGuitar },
+                Bass = MusicInstrument.AcousticBass, Percussion = new[] { 76, 0, 77, 0, 76, 0, 77, 0 }, PercussionLevel = 0.45f, Titles = new[] { "Open Range", "Campfire", "Tumbleweed", "Prairie" } },
+        };
+
+        private static ThemeMusic ThemeOf(MusicColour colour) => colour.Theme > 0 && colour.Theme <= Themes.Length ? Themes[colour.Theme - 1] : null;
+
+        /// <summary>The number of landmark themes the music knows (one per theme set).</summary>
+        public static int ThemeCount => Themes.Length;
 
         /// <summary>An instrument's name for people.</summary>
         public static string NameOf(MusicInstrument i)

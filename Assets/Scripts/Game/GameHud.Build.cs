@@ -297,6 +297,9 @@ namespace FrogTerrarium.Game
                 GUILayout.EndHorizontal();
             }
 
+            // Theme sets: a landmark set's matching ground and back wall in one click.
+            DrawThemeSets(world, eco);
+
             // The table the tank stands on: looks only.
             int table = world.Table < TankLooks.Tables.Length ? world.Table : 0;
             GUILayout.Label("Table: " + TankLooks.Tables[table].Name + ". " + TankLooks.Tables[table].Description, _smallStyle);
@@ -637,6 +640,35 @@ namespace FrogTerrarium.Game
         }
 
         /// <summary>The weathering row: how mossy or rusty it is, clean it, age it, or keep its look.</summary>
+        /// <summary>
+        /// The theme set buttons: each puts on a landmark set's matching ground and back wall at once
+        /// (buying them in money mode if needed). The music follows the set with the most pieces.
+        /// </summary>
+        private void DrawThemeSets(World world, Economy eco)
+        {
+            int playing = ThemeSets.Dominant(world);
+            GUILayout.Label("Theme sets: one click for a landmark set's ground and back wall. The music leans toward the set with the most pieces in the tank"
+                + (playing >= 0 ? " (now: " + ThemeSets.All[playing].Name + ", " + ThemeSets.All[playing].Music + ")." : "."), _smallStyle);
+            for (int k = 0; k < ThemeSets.Count; k += 3)
+            {
+                GUILayout.BeginHorizontal();
+                for (int j = k; j < k + 3 && j < ThemeSets.Count; j++)
+                {
+                    var t = ThemeSets.All[j];
+                    float cost = ThemeSets.Cost(world, j);
+                    bool on = ThemeSets.IsOn(world, j);
+                    string label = cost > 0f ? t.Name + " " + Economy.Format(cost) : t.Name;
+                    GUI.enabled = on || eco.CanAfford(cost);
+                    if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(170f)) && !on)
+                        tools.LastAction = ThemeSets.Apply(world, j, out string why)
+                            ? t.Name + " theme: " + TankLooks.Styles[t.Style].Name.ToLowerInvariant() + " ground and " + TankLooks.BackWalls[t.BackWall].Name.ToLowerInvariant() + " back wall."
+                            : why;
+                    GUI.enabled = true;
+                }
+                GUILayout.EndHorizontal();
+            }
+        }
+
         private void DrawWeathering(World world, PlacedPart p)
         {
             GUILayout.BeginHorizontal();

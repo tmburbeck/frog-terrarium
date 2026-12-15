@@ -210,8 +210,9 @@ namespace FrogTerrarium.Game
                 _renderingPiece = _startedPiece;
                 var mood = _director.Mood;
                 uint seed = _director.PieceSeed;
-                // Coloured by the time of year and the tank's biome (the title theme is always the same).
-                var colour = mood == MusicMood.Title ? default : new MusicColour(RoomLooks.SeasonOf(System.DateTime.Now.Month), world.Map.Biome);
+                // Coloured by the time of year, the tank's biome and the landmark set it is full of
+                // (the title theme is always the same).
+                var colour = mood == MusicMood.Title ? default : new MusicColour(RoomLooks.SeasonOf(System.DateTime.Now.Month), world.Map.Biome, ThemeSets.Dominant(world));
                 var score = ScoreComposer.Compose(mood, seed, colour);
                 if (_cache.TryGetValue(seed, out var pcm)) StartPiece(score, pcm);
                 else

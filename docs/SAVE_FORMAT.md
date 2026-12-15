@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **52**. |
+| 4 | Format version (int32, little-endian). Currently **53**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -365,6 +365,12 @@ kinds 117 saguaro cacti, 118 tumbleweeds, 119 covered wagon, 120 mine entrance, 
 cabin and 123 campfire) is allowed; a version 51 save holding one is refused as damaged. Research bit 28
 (Wild West: the open range) can be set. The rolling tumbleweed and the wind pump's wheel move with the
 game's clock and are not saved.
+
+**Version 53 body:** the same as version 40. Themed landmarks part 14, theme sets: the tank style may
+also be 6 (Zen garden), 7 (Meadow), 8 (Red rock) or 9 (Savanna), and a request may be kind 11 (have
+some pieces of a landmark theme set in the tank; its detail byte is the set, 0 to 12, see `ThemeSets`).
+A save from version 52 or older holding either is refused as damaged. Which set the music leans toward
+is worked out from the parts in the tank and is not saved.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

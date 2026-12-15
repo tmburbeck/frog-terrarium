@@ -100,6 +100,7 @@ namespace FrogTerrarium.Game
                     ByLight = night && world.Parts.LightNear(a.PosX[i], a.PosZ[i], 0f) != null,
                 };
                 s.Doing = MomentOf(world, a, i, size, frogs, s.ByLight);
+                s.Landmark = (byte)(ThemeSets.SetAt(world, a.PosX[i], a.PosZ[i], a.RidePart[i]) + 1);
                 _subjects.Add(s);
             }
             return _subjects;
