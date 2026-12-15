@@ -88,7 +88,7 @@ namespace FrogTerrarium.Simulation
             // Barrels by the door and a lamp that glows at night.
             for (int s = -1; s <= 1; s += 2)
                 Lathe(b, new V3(s * (hx - 0.08f), 0.05f, front - 0.1f), new[] { 0f, 0.04f, 0.08f, 0.12f }, new[] { 0.04f, 0.048f, 0.048f, 0.04f }, 12, Surface.Planks, OldTimber, 0f, 0f, true);
-            Bead(b, new V3(0.12f, 0.33f, front - 0.04f), new V3(0.015f, 0.022f, 0.015f), Surface.Glow, new V3(1f, 0.8f, 0.5f), 0f, NightGlow);
+            Bead(b, new V3(0.12f, 0.33f, front - 0.04f), new V3(0.015f, 0.022f, 0.015f), Surface.Glow, new V3(1f, 0.8f, 0.5f), 0f, NightGlow + 1f);
             return b.Build();
         }
 

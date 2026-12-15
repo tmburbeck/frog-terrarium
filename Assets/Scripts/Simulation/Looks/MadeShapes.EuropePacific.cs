@@ -280,7 +280,7 @@ namespace FrogTerrarium.Simulation
             {
                 var foot = new V3(s * (hx - 0.015f), VeniceDeck(0.5f) + 0.06f, 0f);
                 Rod(b, foot, foot + new V3(0f, 0.18f, 0f), 0.006f, Surface.Metal, new V3(0.15f, 0.15f, 0.15f), 0f, 6);
-                Bead(b, foot + new V3(0f, 0.2f, 0f), new V3(0.018f, 0.025f, 0.018f), Surface.Glow, new V3(1f, 0.85f, 0.55f), 0f, NightGlow);
+                Bead(b, foot + new V3(0f, 0.2f, 0f), new V3(0.018f, 0.025f, 0.018f), Surface.Glow, new V3(1f, 0.85f, 0.55f), 0f, NightGlow + 1f);
             }
             return b.Build();
         }
@@ -371,7 +371,7 @@ namespace FrogTerrarium.Simulation
             for (int k = 1; k < 5; k++)
                 b.Box(new V3(0f, d * k / 5f, lz - 0.04f + 0.06f * k / 5f), new V3(0.1f, 0.012f, 0.02f), Surface.Planks, stilt, 0f, 1);
             // A paddle board leaning on the rail and a hanging lantern that glows at night.
-            Bead(b, new V3(wx + 0.05f, d + wall - 0.03f, 0.04f - wz - 0.05f), new V3(0.02f, 0.03f, 0.02f), Surface.Glow, new V3(1f, 0.8f, 0.5f), 0f, NightGlow);
+            Bead(b, new V3(wx + 0.05f, d + wall - 0.03f, 0.04f - wz - 0.05f), new V3(0.02f, 0.03f, 0.02f), Surface.Glow, new V3(1f, 0.8f, 0.5f), 0f, NightGlow + 1f);
             return b.Build();
         }
     }

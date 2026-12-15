@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **51**. |
+| 4 | Format version (int32, little-endian). Currently **52**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -359,6 +359,12 @@ game's clock and are not saved.
 kinds 112 saloon, 113 general store and sheriff's office, 114 water tower, 115 hitching rail and 116
 frontier chapel) is allowed; a version 50 save holding one is refused as damaged. Research bit 27
 (Wild West: frontier town) can be set.
+
+**Version 52 body:** the same as version 40. The wild West's open range (themed landmarks part 13: part
+kinds 117 saguaro cacti, 118 tumbleweeds, 119 covered wagon, 120 mine entrance, 121 wind pump, 122 log
+cabin and 123 campfire) is allowed; a version 51 save holding one is refused as damaged. Research bit 28
+(Wild West: the open range) can be set. The rolling tumbleweed and the wind pump's wheel move with the
+game's clock and are not saved.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

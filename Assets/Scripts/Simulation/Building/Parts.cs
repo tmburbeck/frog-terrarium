@@ -152,6 +152,14 @@ namespace FrogTerrarium.Simulation
         WaterTower = 114,
         HitchingRail = 115,
         FrontierChapel = 116,
+        // Themed landmarks part 13: the wild West out on the open range.
+        Saguaro = 117,
+        Tumbleweeds = 118,
+        CoveredWagon = 119,
+        MineEntrance = 120,
+        WindPump = 121,
+        LogCabin = 122,
+        Campfire = 123,
     }
 
     /// <summary>
@@ -523,6 +531,20 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1f, SizeY = 0.28f, SizeZ = 0.3f, R = 170, G = 140, B = 104, Sockets = FenceEnds },
             new PartInfo { Kind = PartKind.FrontierChapel, Cost = 110f, Name = "Frontier chapel", Description = "Landmark. A little white clapboard chapel with a steep shingle roof and a bell tower over the door, topped with a steeple and a cross. Shy frogs shelter inside.",
                 SizeX = 0.8f, SizeY = 1.4f, SizeZ = 1.1f, R = 246, G = 244, B = 236, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Saguaro, Cost = 40f, Name = "Saguaro cacti", Description = "Landmark. A tall ribbed saguaro cactus with its arms raised and flowers on its tips, with a barrel cactus and a prickly pear at its foot.",
+                SizeX = 0.6f, SizeY = 1.1f, SizeZ = 0.5f, R = 110, G = 150, B = 92, Shade = 0.2f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Tumbleweeds, Cost = 30f, Name = "Tumbleweeds", Description = "Landmark. A strip of dry desert scrub with a dead bush, a bleached skull on a rock, and a tumbleweed that rolls to and fro in the wind.",
+                SizeX = 1.2f, SizeY = 0.3f, SizeZ = 0.5f, R = 214, G = 186, B = 140, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.CoveredWagon, Cost = 90f, Name = "Covered wagon", Description = "Landmark. A pioneer's wagon with a white canvas cover, big spoked wheels and a lantern at the back. Frogs climb in at the back and ride along; shy ones shelter inside.",
+                SizeX = 1f, SizeY = 0.6f, SizeZ = 0.55f, R = 238, G = 232, B = 214, Shade = 0.6f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.MineEntrance, Cost = 120f, Name = "Mine entrance", Description = "Landmark. A timber-framed tunnel dug into a rocky hill, with rails running out of it and an ore cart full of rock (and a little gold). Frogs hop into the cart; shy ones shelter in the tunnel. Its lantern glows at night.",
+                SizeX = 1.2f, SizeY = 0.7f, SizeZ = 0.9f, R = 200, G = 150, B = 108, Shade = 0.7f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.WindPump, Cost = 100f, Name = "Wind pump", Description = "Landmark. A ranch wind pump: a steel lattice tower whose bladed wheel spins in the wind, pumping water into a trough at its foot. Thirsty frogs drink from the trough.",
+                SizeX = 0.7f, SizeY = 1.5f, SizeZ = 0.8f, R = 196, G = 196, B = 190, Shade = 0.2f, Damp = 1.5f, Drink = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.LogCabin, Cost = 130f, Name = "Log cabin", Description = "Landmark. A homesteader's cabin of round logs with a stone chimney, a porch with a rocking chair and a woodpile. Frogs sit on the woodpile; shy ones shelter inside. Its windows glow at night.",
+                SizeX = 1.1f, SizeY = 0.85f, SizeZ = 0.9f, R = 176, G = 130, B = 92, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Campfire, Cost = 40f, Name = "Campfire", Description = "Landmark. A campfire in a ring of stones with a pot on a tripod and logs to sit on. It lights the ground at night, warms the ground round it, and frogs sit by the fire.",
+                SizeX = 0.7f, SizeY = 0.35f, SizeZ = 0.7f, R = 150, G = 110, B = 80, LightRange = 1.2f, LightY = 0.12f, Warmth = 3f, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

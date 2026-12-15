@@ -34,6 +34,7 @@ namespace FrogTerrarium.Simulation
         SouthAsia = 25,
         EuropePacific = 26,
         FrontierTown = 27,
+        OpenRange = 28,
     }
 
     public sealed class ResearchInfo
@@ -275,6 +276,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A Dutch windmill with turning sails, a Swiss chalet, a Greek island chapel, a Venetian bridge, moai heads and an overwater hut." },
             new ResearchInfo { Id = Research.FrontierTown, Name = "Wild West: frontier town", Points = 4, Money = 300f,
                 Description = "A saloon with swinging doors, a general store and sheriff's office, a water tower, hitching rails along a boardwalk and a little frontier chapel." },
+            new ResearchInfo { Id = Research.OpenRange, Name = "Wild West: the open range", Points = 4, Money = 300f,
+                Description = "Saguaro cacti, rolling tumbleweeds, a covered wagon, a mine entrance with an ore cart, a wind pump and trough, a log cabin and a campfire." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -428,6 +431,14 @@ namespace FrogTerrarium.Simulation
                 case PartKind.HitchingRail:
                 case PartKind.FrontierChapel:
                     return Has(Research.FrontierTown);
+                case PartKind.Saguaro:
+                case PartKind.Tumbleweeds:
+                case PartKind.CoveredWagon:
+                case PartKind.MineEntrance:
+                case PartKind.WindPump:
+                case PartKind.LogCabin:
+                case PartKind.Campfire:
+                    return Has(Research.OpenRange);
                 default: return true;
             }
         }
@@ -578,6 +589,14 @@ namespace FrogTerrarium.Simulation
                 case PartKind.HitchingRail:
                 case PartKind.FrontierChapel:
                     return InfoOf(Research.FrontierTown).Name;
+                case PartKind.Saguaro:
+                case PartKind.Tumbleweeds:
+                case PartKind.CoveredWagon:
+                case PartKind.MineEntrance:
+                case PartKind.WindPump:
+                case PartKind.LogCabin:
+                case PartKind.Campfire:
+                    return InfoOf(Research.OpenRange).Name;
                 default: return InfoOf(Research.Carpentry).Name;
             }
         }

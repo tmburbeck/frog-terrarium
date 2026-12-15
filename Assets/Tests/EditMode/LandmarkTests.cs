@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using FrogTerrarium.Simulation;
 using NUnit.Framework;
@@ -19,6 +20,7 @@ namespace FrogTerrarium.Tests
         private static readonly PartKind[] SouthAsia = { PartKind.ChhatriPalace, PartKind.Stepwell, PartKind.StiltHouse, PartKind.TempleTower };
         private static readonly PartKind[] EuropePacific = { PartKind.DutchWindmill, PartKind.SwissChalet, PartKind.GreekChapel, PartKind.VenetianBridge, PartKind.MoaiHeads, PartKind.OverwaterHut };
         private static readonly PartKind[] FrontierTown = { PartKind.Saloon, PartKind.GeneralStore, PartKind.WaterTower, PartKind.HitchingRail, PartKind.FrontierChapel };
+        private static readonly PartKind[] OpenRange = { PartKind.Saguaro, PartKind.Tumbleweeds, PartKind.CoveredWagon, PartKind.MineEntrance, PartKind.WindPump, PartKind.LogCabin, PartKind.Campfire };
 
         private static World Flat(ulong seed = 5)
         {
@@ -45,7 +47,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa, SouthAsia, EuropePacific, FrontierTown }.SelectMany(k => k))
+            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa, SouthAsia, EuropePacific, FrontierTown, OpenRange }.SelectMany(k => k))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -523,6 +525,84 @@ namespace FrogTerrarium.Tests
             e.Researched |= 1u << (int)Research.FrontierTown;
             foreach (var kind in FrontierTown) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
             Assert.IsTrue(Runs.Takes(PartKind.HitchingRail), "hitching rails are drawn in runs along a street");
+        }
+
+        [Test]
+        public void OpenRange_NeedsItsResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in OpenRange)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("Wild West: the open range", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.OpenRange;
+            foreach (var kind in OpenRange) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+        }
+
+        [Test]
+        public void Campfire_LightsAndWarms_ButIsNotDrawnInRuns()
+        {
+            var info = Parts.Info(PartKind.Campfire);
+            Assert.Greater(info.LightRange, 0f, "it lights the ground at night");
+            Assert.Greater(info.Warmth, 0f, "it warms the ground round it");
+            Assert.IsFalse(Runs.Takes(PartKind.Campfire), "one campfire at a time, not a row of them");
+            Assert.IsTrue(Runs.Takes(PartKind.StoneLantern), "other lights still run");
+        }
+
+        [Test]
+        public void ThirstyFrogs_DrinkAtTheWindPumpTrough()
+        {
+            var w = Flat();
+            Place(w, PartKind.WindPump, 0f, 0f);
+            var xs = new System.Collections.Generic.List<float>(); var zs = new System.Collections.Generic.List<float>();
+            w.Parts.DrinkSpots(xs, zs);
+            Assert.AreEqual(1, xs.Count, "one drinking spot");
+            Assert.IsTrue(w.Parts.DrinkAt(xs[0], zs[0], w.HalfSizeX, w.HalfSizeZ), "frogs can drink there");
+        }
+
+        [Test]
+        public void Tumbleweed_RollsToAndFro_OnItsStrip()
+        {
+            var i = Parts.Info(PartKind.Tumbleweeds);
+            float lo = 0f, hi = 0f;
+            for (double t = 0; t < 30; t += 0.1)
+            {
+                MadeShapes.TumbleweedRoll(t, i.SizeX, out float x, out float y, out float turn);
+                Assert.LessOrEqual(Math.Abs(x) + MadeShapes.TumbleR, i.SizeX * 0.5f, "it stays on its strip");
+                Assert.GreaterOrEqual(y, MadeShapes.TumbleR - 1e-4f, "it rolls on the ground, not through it");
+                Assert.AreEqual(-x / MadeShapes.TumbleR * 180f / (float)Math.PI, turn, 0.01f, "it turns as far as it rolls");
+                lo = Math.Min(lo, x); hi = Math.Max(hi, x);
+            }
+            Assert.Greater(hi - lo, i.SizeX * 0.6f, "it rolls most of the way along");
+            MadeShapes.TumbleweedBall().Bounds(out var min, out var max);
+            Assert.LessOrEqual(max.X, MadeShapes.TumbleR + 0.01f);
+            Assert.GreaterOrEqual(MadeShapes.TumbleZ - MadeShapes.TumbleR, -i.SizeZ * 0.5f, "its line is inside the strip");
+        }
+
+        [Test]
+        public void PumpWheel_TurnsAndFitsThePump()
+        {
+            Assert.AreNotEqual(MadeShapes.PumpTurn(0), MadeShapes.PumpTurn(1.0), "the wheel turns");
+            MadeShapes.PumpWheelBlades().Bounds(out var min, out var max);
+            var i = Parts.Info(PartKind.WindPump);
+            Assert.LessOrEqual(max.X, i.SizeX * 0.5f, "the wheel fits inside the pump's footprint");
+            Assert.LessOrEqual(MadeShapes.PumpHubY + max.Y, i.SizeY, "and under its height");
+        }
+
+        [Test]
+        public void EveryLandmarkLamp_GlowsAtNight()
+        {
+            // A lamp's glow is w = NightGlow + strength: exactly NightGlow would never light up.
+            foreach (PartKind kind in Enum.GetValues(typeof(PartKind)))
+            {
+                if (!MadeShapes.IsLandmark(kind)) continue;
+                var m = MadeShapes.Part(kind);
+                for (int k = 0; k < m.Positions.Length; k++)
+                    if ((int)m.Extras[k * 4] == (int)Surface.Glow && m.Extras[k * 4 + 3] >= MadeShapes.NightGlow)
+                        Assert.Greater(m.Extras[k * 4 + 3], MadeShapes.NightGlow + 0.1f, kind + " has a lamp that never lights");
+            }
         }
 
         [Test]
