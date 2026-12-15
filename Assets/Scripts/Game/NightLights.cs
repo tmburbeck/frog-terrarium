@@ -19,6 +19,8 @@ namespace FrogTerrarium.Game
 
         /// <summary>At most this many real lights at once, for Tim's laptop.</summary>
         public const int MaxLights = 4;
+        /// <summary>True while the speed test measures the game without lamp lights.</summary>
+        public static bool Off;
         /// <summary>How much the tank lamp dims at full night (when that setting is on).</summary>
         public const float NightDimming = 0.6f;
 
@@ -62,7 +64,7 @@ namespace FrogTerrarium.Game
 
         private void UpdateLights(World world)
         {
-            bool want = _night > 0.15f && GraphicsSafety.Level < GraphicsSafety.Simple
+            bool want = !Off && _night > 0.15f && GraphicsSafety.Level < GraphicsSafety.Simple
                         && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
             _nearest.Clear();
             if (want)

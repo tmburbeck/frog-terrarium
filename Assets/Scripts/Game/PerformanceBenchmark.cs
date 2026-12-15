@@ -1,6 +1,9 @@
 using System.IO;
+using System.Text;
 using FrogTerrarium.Simulation;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace FrogTerrarium.Game
 {
@@ -12,6 +15,11 @@ namespace FrogTerrarium.Game
     /// measuring, so the result shows what the PC can really do rather than the monitor's refresh rate.
     /// The result shows in the debug overlay and is saved to benchmark.txt next to the saves.
     ///
+    /// Then comes the breakdown: for a few seconds each, one costly thing is switched off (shadows,
+    /// screen effects, ambient occlusion, edge smoothing, lamp lights, the animals, the pieces) or
+    /// the picture is drawn smaller, and the frame time is measured again. The difference is what
+    /// that thing costs on this computer, so a slow laptop shows exactly where its time goes.
+    ///
     /// The tank is put back exactly as it was when the test ends: the extra animals, the money they
     /// cost and the dirt they made all go. (The first playtest showed why: pressing it in money mode
     /// left 100 free frogs that dirtied the tank and emptied the bank for the rest of the game.)
@@ -20,6 +28,19 @@ namespace FrogTerrarium.Game
     {
         public SimulationRunner runner;
         public PartView parts;
+
+        /// <summary>The breakdown steps, in order: what each one switches off.</summary>
+        public static readonly string[] PhaseNames =
+        {
+            "shadows off", "screen effects off (glow, focus blur, colour)", "ambient occlusion off", "edge smoothing off",
+            "lamp lights off", "frogs and crickets hidden", "pieces hidden", "drawn at 3/4 size", "drawn at 1/2 size",
+            "shadows, effects, occlusion and smoothing all off",
+        };
+        public const float PhaseSettle = 0.5f, PhaseSeconds = 3f;
+        /// <summary>Average milliseconds per frame in each breakdown step (0 = not measured).</summary>
+        public double[] PhaseMs { get; } = new double[PhaseNames.Length];
+        /// <summary>The breakdown step running now, or -1.</summary>
+        public int Phase { get; private set; } = -1;
 
         public const int TargetFrogs = 100, TargetInsects = 400;
         /// <summary>Building pieces the test tops the tank up to, and how many of them at least are lamps.</summary>
@@ -46,6 +67,11 @@ namespace FrogTerrarium.Game
         private int _nightBefore = -1;
         private double _partsMs;
         private int _partsCount, _lightsCount, _shapes;
+        private bool _mainDone;
+        private float _fps, _phaseTime, _phaseMeasured, _scaleOfPicture = -1f;
+        private int _phaseFrames;
+        private double _mainMs, _msPerTick, _partsMsPerFrame;
+        private int _agentsAverage, _shapesPerFrame;
 
         private void Update()
         {
@@ -54,6 +80,7 @@ namespace FrogTerrarium.Game
 #endif
             if (!Running) return;
             float dt = Time.unscaledDeltaTime;
+            if (_mainDone) { StepBreakdown(dt); return; }
             _elapsed += dt;
             _frames++;
             float ms = dt * 1000f;
@@ -63,7 +90,7 @@ namespace FrogTerrarium.Game
             if (parts != null) { _partsMs += parts.LastBuildMs; _shapes += parts.ShapesDrawn; }
             _agentSum += runner.Sim.World.Agents.Count;
             Status = string.Format("Benchmark running... {0:0} s left", Duration - _elapsed);
-            if (_elapsed >= Duration) Finish();
+            if (_elapsed >= Duration) EndMain();
         }
 
         public void Begin()
@@ -98,6 +125,8 @@ namespace FrogTerrarium.Game
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             _elapsed = 0f; _worstMs = 0f; _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0; _partsMs = 0; _shapes = 0;
+            _mainDone = false; Phase = -1;
+            for (int k = 0; k < PhaseMs.Length; k++) PhaseMs[k] = 0;
             _brainTicksAtStart = BrainTicks();
             Running = true;
             AnyRunning = true;
@@ -157,9 +186,104 @@ namespace FrogTerrarium.Game
             if (Running) Finish();
         }
 
-        private void Finish()
+        /// <summary>For tests: ends the main measurement now and starts the breakdown.</summary>
+        public void SkipToBreakdown()
+        {
+            if (Running && !_mainDone) EndMain();
+        }
+
+        /// <summary>The 20 seconds are up: works out the main result, then starts the breakdown.</summary>
+        private void EndMain()
         {
             if (_elapsed <= 0f) _elapsed = 0.001f;
+            _fps = _frames / _elapsed;
+            _mainMs = 1000.0 * _elapsed / Mathf.Max(1, _frames);
+            // Read before the tank is put back: putting it back starts a fresh simulation with fresh counts.
+            long ticks = BrainTicks() - _brainTicksAtStart;
+            _msPerTick = ticks > 0 ? _simMs / ticks : 0;
+            _agentsAverage = _agentSum / Mathf.Max(1, _frames);
+            _partsMsPerFrame = _partsMs / Mathf.Max(1, _frames);
+            _shapesPerFrame = _shapes / Mathf.Max(1, _frames);
+            _mainDone = true;
+            StartPhase(0);
+        }
+
+        private void StartPhase(int k)
+        {
+            Phase = k;
+            _phaseTime = 0f; _phaseMeasured = 0f; _phaseFrames = 0;
+            ApplyPhase(k);
+            Status = string.Format("Benchmark: measuring what costs most, step {0} of {1} ({2})...", k + 1, PhaseNames.Length, PhaseNames[k]);
+        }
+
+        private void StepBreakdown(float dt)
+        {
+            _phaseTime += dt;
+            if (_phaseTime > PhaseSettle) { _phaseMeasured += dt; _phaseFrames++; }
+            if (_phaseTime < PhaseSettle + PhaseSeconds) return;
+            PhaseMs[Phase] = 1000.0 * _phaseMeasured / Mathf.Max(1, _phaseFrames);
+            RestoreGraphics();
+            if (Phase + 1 < PhaseNames.Length) StartPhase(Phase + 1);
+            else Finish();
+        }
+
+        private static UniversalRenderPipelineAsset Pipeline => GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+
+        /// <summary>Switches off what breakdown step k measures (RestoreGraphics puts it all back).</summary>
+        private void ApplyPhase(int k)
+        {
+            var cam = Camera.main;
+            var data = cam != null ? cam.GetUniversalAdditionalCameraData() : null;
+            var urp = Pipeline;
+            if (urp != null && _scaleOfPicture < 0f) _scaleOfPicture = urp.renderScale;
+            bool all = k == 9;
+            if ((k == 0 || all) && data != null) data.renderShadows = false;
+            if ((k == 1 || all) && data != null) data.renderPostProcessing = false;
+            if ((k == 2 || all) && urp != null) GraphicsSafety.SetAmbientOcclusion(urp, false);
+            if (k == 3 || all)
+            {
+                if (urp != null) urp.msaaSampleCount = 1;
+                if (cam != null) cam.allowMSAA = false;
+            }
+            if (k == 4) NightLights.Off = true;
+            if (k == 5) runner.DrawAnimals = false;
+            if (k == 6 && parts != null) parts.enabled = false;
+            if (k == 7 && urp != null) urp.renderScale = 0.75f;
+            if (k == 8 && urp != null) urp.renderScale = 0.5f;
+        }
+
+        /// <summary>Puts every graphics setting the breakdown touches back as the game had it.</summary>
+        private void RestoreGraphics()
+        {
+            var cam = Camera.main;
+            var data = cam != null ? cam.GetUniversalAdditionalCameraData() : null;
+            if (data != null) data.renderShadows = true;
+            var urp = Pipeline;
+            if (urp != null && _scaleOfPicture > 0f) urp.renderScale = _scaleOfPicture;
+            _scaleOfPicture = -1f;
+            GraphicsSafety.Apply(cam); // edge smoothing, screen effects and ambient occlusion, as the graphics level wants them
+            NightLights.Off = false;
+            if (runner != null) runner.DrawAnimals = true;
+            if (parts != null) parts.enabled = true;
+        }
+
+        private void Finish()
+        {
+            if (!_mainDone)
+            {
+                // Ended early (by a test): no breakdown.
+                _mainDone = true;
+                if (_elapsed <= 0f) _elapsed = 0.001f;
+                _fps = _frames / _elapsed;
+                _mainMs = 1000.0 * _elapsed / Mathf.Max(1, _frames);
+                long ticks = BrainTicks() - _brainTicksAtStart;
+                _msPerTick = ticks > 0 ? _simMs / ticks : 0;
+                _agentsAverage = _agentSum / Mathf.Max(1, _frames);
+                _partsMsPerFrame = _partsMs / Mathf.Max(1, _frames);
+                _shapesPerFrame = _shapes / Mathf.Max(1, _frames);
+            }
+            if (Phase >= 0) RestoreGraphics();
+            Phase = -1;
             Running = false;
             AnyRunning = false;
             PutTankBack();
@@ -167,16 +291,21 @@ namespace FrogTerrarium.Game
             QualitySettings.vSyncCount = _savedVSync;
             Application.targetFrameRate = _savedTargetFps;
 
-            float fps = _frames / _elapsed;
-            long ticks = BrainTicks() - _brainTicksAtStart;
-            double msPerTick = ticks > 0 ? _simMs / ticks : 0;
-            int agents = _agentSum / Mathf.Max(1, _frames);
-            bool pass = fps >= TargetFps && msPerTick < TickBudgetMs;
-            Status = string.Format("Benchmark {0}: {1:0} FPS average, worst frame {2:0.0} ms, {3} slow frames, sim {4:0.00} ms per tick, {5} animals, {6} pieces ({7} lamps). Your tank is back as it was.",
-                pass ? "PASSED" : "FAILED", fps, _worstMs, _slowFrames, msPerTick, agents, _partsCount, _lightsCount);
+            bool pass = _fps >= TargetFps && _msPerTick < TickBudgetMs;
+            var sb = new StringBuilder();
+            sb.AppendFormat("Benchmark {0}: {1:0} FPS average ({2:0.0} ms a frame), worst frame {3:0.0} ms, {4} slow frames, sim {5:0.00} ms per tick, {6} animals, {7} pieces ({8} lamps). Your tank is back as it was.",
+                pass ? "PASSED" : "FAILED", _fps, _mainMs, _worstMs, _slowFrames, _msPerTick, _agentsAverage, _partsCount, _lightsCount);
+            int biggest = -1;
+            for (int k = 0; k < 7; k++) // the switches, not the smaller pictures
+                if (PhaseMs[k] > 0 && (biggest < 0 || PhaseMs[k] < PhaseMs[biggest])) biggest = k;
+            if (biggest >= 0) sb.AppendFormat("\nBiggest single cost: {0} saves {1:0.0} ms a frame.", PhaseNames[biggest], _mainMs - PhaseMs[biggest]);
+            for (int k = 0; k < PhaseNames.Length; k++)
+                if (PhaseMs[k] > 0) sb.AppendFormat("\n  {0}: {1:0.0} ms a frame ({2:0} FPS, saves {3:0.0} ms)", PhaseNames[k], PhaseMs[k], 1000.0 / PhaseMs[k], _mainMs - PhaseMs[k]);
+            Status = sb.ToString();
             string details = Status + "\n"
-                + string.Format("Pieces: {0:0.00} ms per frame placing {1} shapes.\n", _partsMs / Mathf.Max(1, _frames), _shapes / Mathf.Max(1, _frames))
+                + string.Format("Pieces: {0:0.00} ms per frame placing {1} shapes.\n", _partsMsPerFrame, _shapesPerFrame)
                 + "Target: " + TargetFps + " FPS and under " + TickBudgetMs + " ms per tick with " + (TargetFrogs + TargetInsects) + " animals.\n"
+                + "Graphics level: " + GraphicsSafety.LevelName(GraphicsSafety.Level) + "\n"
                 + "GPU: " + SystemInfo.graphicsDeviceName + "\nCPU: " + SystemInfo.processorType + " (" + SystemInfo.processorCount + " threads)\n"
                 + "RAM: " + SystemInfo.systemMemorySize + " MB\nScreen: " + Screen.width + "x" + Screen.height + "\n"
                 + "Date: " + System.DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\n";

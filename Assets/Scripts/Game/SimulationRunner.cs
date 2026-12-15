@@ -145,10 +145,13 @@ namespace FrogTerrarium.Game
             return 1f;
         }
 
+        /// <summary>False while the speed test measures the game without the animals drawn.</summary>
+        public bool DrawAnimals { get; set; } = true;
+
         private void LateUpdate()
         {
             // Headless runs (automated tests, servers) have no GPU to draw with.
-            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null || !DrawAnimals) return;
             Frogs?.Draw(Sim.World, Time.time, Time.deltaTime * Sim.TimeScale);
             if (Insects != null && Insects.Ready) Insects.Draw(Sim.World.Agents, Time.time, true, Time.deltaTime * Sim.TimeScale);
             else DrawInsects();

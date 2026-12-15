@@ -122,6 +122,37 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Benchmark_Breakdown_SwitchesThingsOffOneAtATime_ThenPutsThemBack()
+        {
+            var boot = Boot();
+            yield return null;
+            var cam = Camera.main;
+            Assert.IsNotNull(cam);
+            var data = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam);
+            bool shadowsBefore = data.renderShadows, effectsBefore = data.renderPostProcessing;
+            boot.Benchmark.Begin();
+            // Long enough for the frog brains to think a few times, so there is a simulation time to report.
+            float waited = 0f;
+            while (waited < 0.6f) { yield return null; waited += Time.unscaledDeltaTime; }
+            boot.Benchmark.SkipToBreakdown();
+            Assert.AreEqual(0, boot.Benchmark.Phase, "the breakdown starts with the shadows");
+            Assert.IsFalse(data.renderShadows, "shadows are off while they are measured");
+            StringAssert.Contains("measuring what costs most", boot.Benchmark.Status);
+            for (int i = 0; i < 3; i++) yield return null;
+
+            boot.Benchmark.EndNow();
+            Assert.IsFalse(boot.Benchmark.Running);
+            Assert.AreEqual(-1, boot.Benchmark.Phase);
+            Assert.AreEqual(shadowsBefore, data.renderShadows, "shadows are back");
+            Assert.AreEqual(effectsBefore, data.renderPostProcessing, "screen effects are back");
+            Assert.IsFalse(NightLights.Off);
+            Assert.IsTrue(boot.Runner.DrawAnimals);
+            Assert.IsTrue(boot.PartView.enabled);
+            StringAssert.Contains("sim ", boot.Benchmark.Status);
+            StringAssert.DoesNotContain("sim 0.00 ms per tick", boot.Benchmark.Status, "the simulation time is read before the tank is put back");
+        }
+
+        [UnityTest]
         public IEnumerator Frogs_HaveBrains_InTheRealGameLoop()
         {
             var boot = Boot(6, 40);
