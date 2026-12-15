@@ -652,5 +652,55 @@ namespace FrogTerrarium.Tests
             Assert.Greater(cube.mipmapCount, 4, "rough surfaces need the blurrier mip levels");
             Object.DestroyImmediate(cube);
         }
+
+        [UnityTest]
+        public IEnumerator StillParts_AreKeptBetweenFrames_AndRedrawnWhenTheyChange()
+        {
+            // Stability pass part 2: parts that never move are worked out once, not every frame.
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            world.Parts.Clear();
+            var rock = world.Parts.Place(new PlacedPart { Kind = PartKind.Rock, X = -4f, Z = 0f, Scale = 1f, R = 120, G = 120, B = 120 }, world.Terrain, out string why);
+            Assert.IsNotNull(rock, why);
+            var tunnel = world.Parts.Place(new PlacedPart { Kind = PartKind.AirTunnel, X = 3f, Z = 0f, Scale = 1f, R = 90, G = 170, B = 200 }, world.Terrain, out why);
+            Assert.IsNotNull(tunnel, why);
+            yield return null;
+            int shapes = boot.PartView.ShapesDrawn, made = boot.PartView.MadeDrawn;
+            Assert.Greater(boot.PartView.MovingBitsDrawn, 0, "the fan turns");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(shapes, boot.PartView.ShapesDrawn, "kept parts are not counted twice");
+            Assert.AreEqual(made, boot.PartView.MadeDrawn);
+
+            var wall = world.Parts.Place(new PlacedPart { Kind = PartKind.Wall, X = 0f, Z = 3f, Scale = 1f, R = 200, G = 180, B = 140 }, world.Terrain, out why);
+            Assert.IsNotNull(wall, why);
+            yield return null;
+            Assert.Greater(boot.PartView.ShapesDrawn, shapes, "a new part shows straight away");
+            Assert.IsTrue(world.Parts.Remove(wall.Id));
+            yield return null;
+            Assert.AreEqual(shapes, boot.PartView.ShapesDrawn, "a removed part goes straight away");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
+        public IEnumerator EveryPartWithMovingBits_IsMarkedAsMoving()
+        {
+            // A part with moving bits that was not marked would be drawn once and then freeze.
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var missed = new System.Collections.Generic.List<string>();
+            foreach (var info in Parts.All)
+            {
+                if (PartView.Animated(info.Kind)) continue;
+                world.Parts.Clear();
+                var p = world.Parts.Place(new PlacedPart { Kind = info.Kind, X = 0f, Z = 0f, Scale = 1f, R = info.R, G = info.G, B = info.B }, world.Terrain, out _);
+                if (p == null) continue; // a wall-only piece and the like; the moving ones all stand on the floor
+                yield return null;
+                if (boot.PartView.MovingBitsDrawn > 0) missed.Add(info.Name);
+            }
+            Assert.IsEmpty(missed, "these have moving bits: add them to PartView.Animated");
+        }
     }
 }

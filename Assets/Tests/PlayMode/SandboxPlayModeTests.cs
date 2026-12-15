@@ -97,8 +97,12 @@ namespace FrogTerrarium.Tests
             // The on-screen Speed test button needs these, for laptops where F8 does something else.
             Assert.AreSame(boot.Benchmark, boot.Hud.benchmark);
             Assert.AreSame(boot.Overlay, boot.Hud.overlay);
+            int partsBefore = before.Parts.Count, nightBefore = GameSettings.TankNight;
             boot.Benchmark.Begin();
             Assert.IsTrue(boot.Benchmark.Running);
+            Assert.Greater(boot.Runner.Sim.World.Parts.Count, partsBefore + 50, "the speed test builds plenty of pieces");
+            Assert.Greater(boot.Runner.Sim.World.Parts.Lights.Count, 0, "and lamps, lit at night");
+            Assert.AreEqual(2, GameSettings.TankNight);
             Assert.GreaterOrEqual(boot.Runner.Sim.World.Agents.Count, 500);
             Assert.AreEqual(PerformanceBenchmark.TargetFrogs, boot.Runner.Sim.World.Agents.CountOf(FrogTerrarium.Simulation.AgentKind.Frog));
             for (int i = 0; i < 5; i++) yield return null;
@@ -112,6 +116,8 @@ namespace FrogTerrarium.Tests
             var after = boot.Runner.Sim.World;
             Assert.AreEqual(frogsBefore, after.Agents.CountOf(FrogTerrarium.Simulation.AgentKind.Frog), "the speed test's frogs go away again");
             Assert.AreEqual(moneyBefore, after.Economy.Money, 0.01, "and cost nothing");
+            Assert.AreEqual(partsBefore, after.Parts.Count, "its pieces go away too");
+            Assert.AreEqual(nightBefore, GameSettings.TankNight, "and the night setting is back as it was");
             StringAssert.Contains("back as it was", boot.Benchmark.Status);
         }
 

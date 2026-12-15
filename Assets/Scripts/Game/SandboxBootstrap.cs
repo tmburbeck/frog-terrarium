@@ -78,6 +78,7 @@ namespace FrogTerrarium.Game
             devices.tools = Tools;
             PartView.runner = Runner;
             PartView.tools = Tools;
+            Benchmark.parts = PartView;
             Tools.runner = Runner;
             Tools.hud = Hud;
             Tools.deviceView = devices;

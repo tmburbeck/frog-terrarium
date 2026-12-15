@@ -6,7 +6,8 @@ namespace FrogTerrarium.Game
 {
     /// <summary>
     /// The performance check: press B (or F8, or the Speed test button) to top the tank up to 500 animals (100 frogs of all
-    /// species and 400 crickets), then measure frame rate and simulation time for 20 seconds. The target is
+    /// species and 400 crickets) and 150 building pieces of every kind (landmarks, playground pieces and
+    /// lamps among them), switch to night so the lamps light up, then measure frame rate and simulation time for 20 seconds. The target is
     /// 60 frames per second with the simulation under 4 ms per tick. V-sync is switched off while
     /// measuring, so the result shows what the PC can really do rather than the monitor's refresh rate.
     /// The result shows in the debug overlay and is saved to benchmark.txt next to the saves.
@@ -18,8 +19,11 @@ namespace FrogTerrarium.Game
     public sealed class PerformanceBenchmark : MonoBehaviour
     {
         public SimulationRunner runner;
+        public PartView parts;
 
         public const int TargetFrogs = 100, TargetInsects = 400;
+        /// <summary>Building pieces the test tops the tank up to, and how many of them at least are lamps.</summary>
+        public const int TargetParts = 150, TargetLamps = 12;
         public const float Duration = 20f;
         public const float TargetFps = 60f;
         public const double TickBudgetMs = 4.0;
@@ -39,6 +43,9 @@ namespace FrogTerrarium.Game
         private byte[] _tankBefore;
         private World _testWorld;
         private float _scaleBefore;
+        private int _nightBefore = -1;
+        private double _partsMs;
+        private int _partsCount, _lightsCount, _shapes;
 
         private void Update()
         {
@@ -53,6 +60,7 @@ namespace FrogTerrarium.Game
             if (ms > _worstMs) _worstMs = ms;
             if (ms > 1000f / 30f) _slowFrames++;
             _simMs += runner.Sim.LastAdvanceMs;
+            if (parts != null) { _partsMs += parts.LastBuildMs; _shapes += parts.ShapesDrawn; }
             _agentSum += runner.Sim.World.Agents.Count;
             Status = string.Format("Benchmark running... {0:0} s left", Duration - _elapsed);
             if (_elapsed >= Duration) Finish();
@@ -78,15 +86,42 @@ namespace FrogTerrarium.Game
                 world.FindDryGround(rng, -world.HalfSizeX, world.HalfSizeX, -world.HalfSizeZ, world.HalfSizeZ, out float x, out float z);
                 world.AddInsect(x, z, rng);
             }
+            AddParts(world, rng);
+            _partsCount = world.Parts.Count;
+            _lightsCount = world.Parts.Lights.Count;
+            // Night, so the lamps are lit (the real lights are the costly part on a laptop).
+            _nightBefore = GameSettings.TankNight;
+            GameSettings.TankNight = 2;
             runner.Sim.TimeScale = 1f;
             _savedVSync = QualitySettings.vSyncCount;
             _savedTargetFps = Application.targetFrameRate;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
-            _elapsed = 0f; _worstMs = 0f; _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0;
+            _elapsed = 0f; _worstMs = 0f; _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0; _partsMs = 0; _shapes = 0;
             _brainTicksAtStart = BrainTicks();
             Running = true;
             AnyRunning = true;
+        }
+
+        /// <summary>
+        /// Tops the tank up with building pieces of every kind, lamps first, in free spots. Pieces
+        /// that will not fit anywhere are skipped (the tank is put back afterwards anyway).
+        /// </summary>
+        private static void AddParts(World world, SeededRandom rng)
+        {
+            var lamps = new System.Collections.Generic.List<PartKind>();
+            foreach (var info in Parts.All) if (info.LightRange > 0f) lamps.Add(info.Kind);
+            int target = Mathf.Min(TargetParts, PartStore.MaxParts);
+            for (int tries = 0; world.Parts.Count < target && tries < target * 20; tries++)
+            {
+                bool lamp = lamps.Count > 0 && world.Parts.Lights.Count < TargetLamps;
+                var kind = lamp ? lamps[(int)(rng.NextFloat() * lamps.Count) % lamps.Count]
+                                : Parts.All[(int)(rng.NextFloat() * Parts.All.Length) % Parts.All.Length].Kind;
+                var info = Parts.Info(kind);
+                if (info.OnBackWall) continue;
+                float x = (rng.NextFloat() * 2f - 1f) * world.HalfSizeX * 0.9f, z = (rng.NextFloat() * 2f - 1f) * world.HalfSizeZ * 0.9f;
+                world.Parts.Place(new PlacedPart { Kind = kind, X = x, Z = z, Scale = 1f, R = info.R, G = info.G, B = info.B }, world.Terrain, out _);
+            }
         }
 
         /// <summary>
@@ -128,6 +163,7 @@ namespace FrogTerrarium.Game
             Running = false;
             AnyRunning = false;
             PutTankBack();
+            if (_nightBefore >= 0) { GameSettings.TankNight = _nightBefore; _nightBefore = -1; }
             QualitySettings.vSyncCount = _savedVSync;
             Application.targetFrameRate = _savedTargetFps;
 
@@ -136,9 +172,10 @@ namespace FrogTerrarium.Game
             double msPerTick = ticks > 0 ? _simMs / ticks : 0;
             int agents = _agentSum / Mathf.Max(1, _frames);
             bool pass = fps >= TargetFps && msPerTick < TickBudgetMs;
-            Status = string.Format("Benchmark {0}: {1:0} FPS average, worst frame {2:0.0} ms, {3} slow frames, sim {4:0.00} ms per tick, {5} animals. Your tank is back as it was.",
-                pass ? "PASSED" : "FAILED", fps, _worstMs, _slowFrames, msPerTick, agents);
+            Status = string.Format("Benchmark {0}: {1:0} FPS average, worst frame {2:0.0} ms, {3} slow frames, sim {4:0.00} ms per tick, {5} animals, {6} pieces ({7} lamps). Your tank is back as it was.",
+                pass ? "PASSED" : "FAILED", fps, _worstMs, _slowFrames, msPerTick, agents, _partsCount, _lightsCount);
             string details = Status + "\n"
+                + string.Format("Pieces: {0:0.00} ms per frame placing {1} shapes.\n", _partsMs / Mathf.Max(1, _frames), _shapes / Mathf.Max(1, _frames))
                 + "Target: " + TargetFps + " FPS and under " + TickBudgetMs + " ms per tick with " + (TargetFrogs + TargetInsects) + " animals.\n"
                 + "GPU: " + SystemInfo.graphicsDeviceName + "\nCPU: " + SystemInfo.processorType + " (" + SystemInfo.processorCount + " threads)\n"
                 + "RAM: " + SystemInfo.systemMemorySize + " MB\nScreen: " + Screen.width + "x" + Screen.height + "\n"
