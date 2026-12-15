@@ -146,6 +146,12 @@ namespace FrogTerrarium.Simulation
         VenetianBridge = 109,
         MoaiHeads = 110,
         OverwaterHut = 111,
+        // Themed landmarks part 12: a Western frontier town.
+        Saloon = 112,
+        GeneralStore = 113,
+        WaterTower = 114,
+        HitchingRail = 115,
+        FrontierChapel = 116,
     }
 
     /// <summary>
@@ -507,6 +513,16 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1.4f, SizeY = 0.95f, SizeZ = 0.45f, R = 120, G = 112, B = 106, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.OverwaterHut, Cost = 100f, Name = "Overwater hut", Description = "Landmark. A thatched hut on tall stilts with a deck all round and a ladder down to the water (inspired by the overwater huts of Polynesia). Build it in a pond. Frogs climb up and sit on the deck; its lantern glows at night.",
                 SizeX = 0.9f, SizeY = 1.05f, SizeZ = 0.9f, R = 214, G = 186, B = 140, Shade = 0.8f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Saloon, Cost = 150f, Name = "Saloon", Description = "Landmark. A two-storey timber saloon with a tall false front, swinging half-doors, a porch, and a balcony along the upper floor with a stair up the side. Frogs climb to the balcony; shy ones shelter inside. Its porch lamp glows at night.",
+                SizeX = 1.3f, SizeY = 1.3f, SizeZ = 1f, R = 168, G = 132, B = 98, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.GeneralStore, Cost = 130f, Name = "General store and sheriff's office", Description = "Landmark. Two timber shops under their own false fronts: a general store with barrels and crates on the porch, and a sheriff's office with a barred window and a gold star. Frogs sit on the barrels; shy ones shelter inside.",
+                SizeX = 1.5f, SizeY = 0.9f, SizeZ = 0.9f, R = 186, G = 150, B = 112, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.WaterTower, Cost = 90f, Name = "Water tower", Description = "Landmark. A round wooden water tank bound with iron hoops, high on a braced timber trestle, with a ladder up to the walkway round it and a spout for the trains. Frogs climb up and sit on the walkway.",
+                SizeX = 0.7f, SizeY = 1.4f, SizeZ = 0.7f, R = 150, G = 112, B = 80, Shade = 0.4f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.HitchingRail, Cost = 15f, Name = "Hitching rail", Description = "Landmark. A length of plank boardwalk with a hitching rail along the front, as outside every shop in a frontier town. Drag it out in runs along the street.",
+                SizeX = 1f, SizeY = 0.28f, SizeZ = 0.3f, R = 170, G = 140, B = 104, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.FrontierChapel, Cost = 110f, Name = "Frontier chapel", Description = "Landmark. A little white clapboard chapel with a steep shingle roof and a bell tower over the door, topped with a steeple and a cross. Shy frogs shelter inside.",
+                SizeX = 0.8f, SizeY = 1.4f, SizeZ = 1.1f, R = 246, G = 244, B = 236, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

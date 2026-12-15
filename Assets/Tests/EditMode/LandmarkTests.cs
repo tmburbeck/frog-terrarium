@@ -18,6 +18,7 @@ namespace FrogTerrarium.Tests
         private static readonly PartKind[] Africa = { PartKind.StoneEnclosure, PartKind.ThatchedHut, PartKind.PaintedWall, PartKind.BaobabTreeHouse };
         private static readonly PartKind[] SouthAsia = { PartKind.ChhatriPalace, PartKind.Stepwell, PartKind.StiltHouse, PartKind.TempleTower };
         private static readonly PartKind[] EuropePacific = { PartKind.DutchWindmill, PartKind.SwissChalet, PartKind.GreekChapel, PartKind.VenetianBridge, PartKind.MoaiHeads, PartKind.OverwaterHut };
+        private static readonly PartKind[] FrontierTown = { PartKind.Saloon, PartKind.GeneralStore, PartKind.WaterTower, PartKind.HitchingRail, PartKind.FrontierChapel };
 
         private static World Flat(ulong seed = 5)
         {
@@ -44,7 +45,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_FitTheirSizeBoxes_AndStandOnTheGround()
         {
-            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa, SouthAsia, EuropePacific }.SelectMany(k => k))
+            foreach (var kind in new[] { Ancient, Japanese, Chinese, Churches, Famous, Nordic, MiddleEast, LatinAmerica, Africa, SouthAsia, EuropePacific, FrontierTown }.SelectMany(k => k))
             {
                 var info = Parts.Info(kind);
                 string name = kind.ToString();
@@ -507,6 +508,21 @@ namespace FrogTerrarium.Tests
             var i = Parts.Info(PartKind.DutchWindmill);
             Assert.LessOrEqual(max.X, i.SizeX * 0.5f + 0.03f, "the sails fit inside the mill's footprint");
             Assert.Greater(MadeShapes.MillHubY - MadeShapes.MillSail, 0.1f, "the sails clear the ground");
+        }
+
+        [Test]
+        public void FrontierTown_NeedsItsResearch()
+        {
+            var e = new Economy { Enabled = true };
+            foreach (var kind in FrontierTown)
+            {
+                Assert.IsTrue(MadeShapes.IsLandmark(kind), kind + " is a landmark");
+                Assert.IsFalse(e.PartUnlocked(kind), kind + " is locked at first");
+                Assert.AreEqual("Wild West: frontier town", Economy.UnlockedBy(kind));
+            }
+            e.Researched |= 1u << (int)Research.FrontierTown;
+            foreach (var kind in FrontierTown) Assert.IsTrue(e.PartUnlocked(kind), kind + " unlocks");
+            Assert.IsTrue(Runs.Takes(PartKind.HitchingRail), "hitching rails are drawn in runs along a street");
         }
 
         [Test]
