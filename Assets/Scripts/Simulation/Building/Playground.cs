@@ -751,6 +751,56 @@ namespace FrogTerrarium.Simulation
                 Route = TowerWalkRoute(),
             },
 
+            // Landmarks part 13: the wild West out on the open range.
+            new PlayInfo
+            {
+                Kind = PartKind.CoveredWagon, Capacity = 2, Relief = 0.3f, Doing = "Riding in the covered wagon",
+                Route = new[]
+                {
+                    new RidePoint(0.3f, 0f, -0.275f, 0f),
+                    new RidePoint(0.5f, 0f, -0.05f, 0.6f),                                       // round to the back
+                    new RidePoint(0.33f, MadeShapes.WagonFloor + 0.01f, 0f, 0.4f),              // hop up into the wagon
+                    new RidePoint(0.02f, MadeShapes.WagonFloor + 0.01f, 0.05f, 0.6f, 10f),      // a ride under the canvas
+                    new RidePoint(0.33f, MadeShapes.WagonFloor + 0.01f, 0f, 0.6f),
+                    new RidePoint(0.5f, 0f, 0.05f, 0.4f),                                       // hop down at the back
+                    new RidePoint(0.3f, 0f, -0.33f, 0.8f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.MineEntrance, Capacity = 1, Relief = 0.3f, Doing = "Sitting in the mine cart",
+                Route = new[]
+                {
+                    new RidePoint(0.12f, 0f, -0.45f, 0f),
+                    new RidePoint(0f, MadeShapes.CartTop + 0.01f, MadeShapes.CartZ, 0.5f, 8f),  // hop into the ore cart
+                    new RidePoint(-0.12f, 0f, -0.2f, 0.5f),                                     // hop out by the tunnel
+                    new RidePoint(0f, 0f, -0.05f, 0.6f, 3f),                                    // a peek into the mine
+                    new RidePoint(0.1f, 0f, -0.48f, 1.2f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.LogCabin, Capacity = 1, Relief = 0.25f, Doing = "Sitting on the woodpile",
+                Route = new[]
+                {
+                    new RidePoint(-0.3f, 0f, -0.45f, 0f),
+                    new RidePoint(-0.52f, 0f, -0.12f, 0.8f),
+                    new RidePoint(-0.46f, MadeShapes.WoodpileTop + 0.01f, 0.02f, 0.4f, 10f),     // up onto the logs
+                    new RidePoint(-0.53f, 0f, -0.15f, 0.5f),
+                    new RidePoint(-0.3f, 0f, -0.48f, 0.8f),
+                },
+            },
+            new PlayInfo
+            {
+                Kind = PartKind.Campfire, Capacity = 2, Relief = 0.3f, Doing = "Warming up by the campfire",
+                Route = new[]
+                {
+                    new RidePoint(0.05f, 0f, -0.35f, 0f),
+                    new RidePoint(0.05f, MadeShapes.CampSeat + 0.005f, -0.25f, 0.4f, 12f),      // a sit on the log by the fire
+                    new RidePoint(-0.05f, 0f, -0.4f, 0.5f),
+                },
+            },
+
             // The frog band: each instrument has one frog. Instruments on the same stage play together.
             Gather(PartKind.Microphone, 0.5f, 36f, true, true, "Singing with the band", "Waiting at the microphone for the rest of the band",
                 new Socket(0f, 0f, -0.1f, 0f, 1f)),

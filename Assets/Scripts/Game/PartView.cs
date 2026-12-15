@@ -60,7 +60,8 @@ namespace FrogTerrarium.Game
         private const int ConeMesh = FirstBitId + 6, LensMesh = FirstBitId + 7, GuitarMesh = FirstBitId + 8, BassMesh = FirstBitId + 9, CymbalMesh = FirstBitId + 10,
             PuckMesh = FirstBitId + 11, MalletMesh = FirstBitId + 12, RodOneMesh = FirstBitId + 13, RodThreeMesh = FirstBitId + 14, WhiteBallMesh = FirstBitId + 15,
             OrangeBallMesh = FirstBitId + 16, PaddleMesh = FirstBitId + 17, CupMesh = FirstBitId + 18, ButtonMesh = FirstBitId + 19, SkeeLightMesh = FirstBitId + 20,
-            FoosBallMesh = FirstBitId + 21, RubberBallMesh = FirstBitId + 22, ClockHandMesh = FirstBitId + 23, WindmillSailsMesh = FirstBitId + 24;
+            FoosBallMesh = FirstBitId + 21, RubberBallMesh = FirstBitId + 22, ClockHandMesh = FirstBitId + 23, WindmillSailsMesh = FirstBitId + 24,
+            TumbleweedMesh = FirstBitId + 25, PumpWheelMesh = FirstBitId + 26;
         // Batch keys for the moving bits, clear of the bodies' (200 + kind) and the material pieces' (MaterialMeshBase and up).
         private const int BitBatchBase = 400000;
         // Walls, posts, slabs, decks and ramps in other materials: MaterialMeshBase + kind * 64 + material * 8 + pattern.
@@ -613,6 +614,18 @@ namespace FrogTerrarium.Game
                     AddBit(WindmillSailsMesh, c, scaled * Matrix4x4.TRS(new Vector3(0f, MadeShapes.MillHubY, MadeShapes.MillHubZ),
                         Quaternion.Euler(0f, 0f, MadeShapes.SailTurn(t + p.Id * 1.7)), Vector3.one));
                     break;
+                case PartKind.Tumbleweeds:
+                {
+                    // The tumbleweed rolls to and fro along the strip in the wind.
+                    MadeShapes.TumbleweedRoll(t + p.Id * 2.3, p.Info.SizeX, out float x, out float y, out float turn);
+                    AddBit(TumbleweedMesh, c, scaled * Matrix4x4.TRS(new Vector3(x, y, MadeShapes.TumbleZ), Quaternion.Euler(0f, 0f, turn), Vector3.one));
+                    break;
+                }
+                case PartKind.WindPump:
+                    // The wheel spins on its hub in front of the tower.
+                    AddBit(PumpWheelMesh, c, scaled * Matrix4x4.TRS(new Vector3(0f, MadeShapes.PumpHubY, MadeShapes.PumpHubZ),
+                        Quaternion.Euler(0f, 0f, MadeShapes.PumpTurn(t + p.Id * 0.9)), Vector3.one));
+                    break;
             }
         }
 
@@ -647,6 +660,8 @@ namespace FrogTerrarium.Game
                 case RubberBallMesh: data = MadeShapes.Ball(new V3(0.16f, 0.12f, 0.1f)); break;
                 case ClockHandMesh: data = MadeShapes.ClockHand(); break;
                 case WindmillSailsMesh: data = MadeShapes.WindmillSails(); break;
+                case TumbleweedMesh: data = MadeShapes.TumbleweedBall(); break;
+                case PumpWheelMesh: data = MadeShapes.PumpWheelBlades(); break;
                 case PaddleMesh: data = MadeShapes.Paddle(); break;
                 case CupMesh: data = MadeShapes.Cup(); break;
                 case ButtonMesh: data = MadeShapes.SkeeButton(); break;
