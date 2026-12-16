@@ -199,6 +199,38 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void ATerritorialMale_LeavesAFrogPlayingInTheBandAlone()
+        {
+            var w = Flat(1);
+            int owner = w.Agents.Id[w.AddFrog(-4f, 0f, 0, Sex.Male)];
+            var loop = SimulationFactory.CreateDefault(w);
+            BrainSystem brain = null;
+            foreach (var e in loop.Systems) if (e.System is BrainSystem b) brain = b;
+            for (int k = 0; k < 30; k++) Step(loop, w);
+            var a = w.Agents;
+            int o = a.IndexOf(owner);
+            Assert.IsTrue(a.HasHome[o]);
+            var drums = Place(w, PartKind.DrumKit, a.HomeX[o] + 0.6f, a.HomeZ[o]);
+            int drummer = a.Id[w.AddFrog(drums.X, drums.Z, 0, Sex.Male)];
+            int d = a.IndexOf(drummer);
+            a.RidePart[d] = drums.Id; // already sat at the drums (a lone drum kit is a band of one)
+            a.RideTime[d] = 0f;
+            for (int k = 0; k < 60; k++) Step(loop, w);
+            Assert.AreEqual(0, brain.Disputes, "nobody picks a fight with the drummer mid-song");
+            Assert.AreEqual(drums.Id, a.RidePart[a.IndexOf(drummer)]);
+        }
+
+        [Test]
+        public void SkeeBall_IsAFullGameOfAboutNineBalls()
+        {
+            var m = new MatchScript();
+            m.Build(PartKind.SkeeBall, 3, Playground.SkeeBallGame);
+            int presses = 0;
+            foreach (var leg in m.Legs) if (leg.Sound == GameSound.Click) presses++;
+            Assert.That(presses, Is.InRange(8, 11));
+        }
+
+        [Test]
         public void ASlightlyBoredFrog_JoinsAFrogWaitingForAGame()
         {
             var w = Flat();

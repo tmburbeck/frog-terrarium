@@ -96,7 +96,8 @@ namespace FrogTerrarium.Simulation
             _ctx.IndexOfId = id => _indexOfId.TryGetValue(id, out int idx) ? idx : -1;
             _ctx.WaterPointsX = _waterX;
             _ctx.WaterPointsZ = _waterZ;
-            _rival = (s, j) => s.Stage[j] == LifeStage.Adult && s.Sex[j] == Sex.Male && s.Species[j] == _wantSpecies && s.Retreat[j] <= 0f;
+            _rival = (s, j) => s.Stage[j] == LifeStage.Adult && s.Sex[j] == Sex.Male && s.Species[j] == _wantSpecies && s.Retreat[j] <= 0f
+                && s.RidePart[j] == 0; // a frog busy playing (in the band, at a table, on a slide) is left alone
             _company = (s, j) => s.Stage[j] >= LifeStage.Froglet && s.Species[j] == _wantSpecies;
             _bigOtherFrog = (s, j) => s.Stage[j] >= LifeStage.Adult && s.Species[j] != _wantSpecies && BodySize(s, j) > _wantBiggerThan;
 
@@ -352,7 +353,7 @@ namespace FrogTerrarium.Simulation
             if (a.Goal[i] == Goal.Defend && a.TargetId[i] > 0)
             {
                 int t = c.IndexOfId(a.TargetId[i]);
-                if (t >= 0 && !c.Removed[t] && a.Retreat[t] <= 0f && InTerritory(a, i, t, radius + 0.3f) && !BehindFence(c, i, t)) return t;
+                if (t >= 0 && !c.Removed[t] && a.Retreat[t] <= 0f && a.RidePart[t] == 0 && InTerritory(a, i, t, radius + 0.3f) && !BehindFence(c, i, t)) return t;
             }
             _wantSpecies = a.Species[i];
             int r = c.Hash.FindNearest(a, a.PosX[i], a.PosZ[i], RivalSightRadius, AgentKind.Frog, i, c.Removed, _rival);
