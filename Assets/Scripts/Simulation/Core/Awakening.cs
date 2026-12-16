@@ -1,0 +1,302 @@
+using System;
+
+namespace FrogTerrarium.Simulation
+{
+    /// <summary>A story card shown in Alternative reality. Never renumber: saves store which ones were seen.</summary>
+    public enum AwakeningCard : byte
+    {
+        /// <summary>"The Wink": shown when a tank is awakened.</summary>
+        Prologue = 0,
+        /// <summary>The first frog with the Spark.</summary>
+        FirstLeap = 1,
+        /// <summary>The second leap: it is not a one-off.</summary>
+        SecondLeap = 2,
+        /// <summary>A quarter of grown frogs carry the Spark: culture is next.</summary>
+        CultureReady = 3,
+    }
+
+    /// <summary>A card's words. {pip} is the first frog to wake (Pip in a story tank).</summary>
+    public sealed class AwakeningCardInfo
+    {
+        public AwakeningCard Id;
+        public string Title = "";
+        public string Speaker = "";
+        public string Text = "";
+    }
+
+    /// <summary>
+    /// Alternative reality (Phase 7): frogs slowly waking up. Part 1 holds the base of the mode:
+    ///
+    /// * It is switched on for a tank by <see cref="Start"/> ("Awaken this tank" after the story, or
+    ///   a sandbox game started awake). Nothing here runs in a normal tank.
+    /// * Awakening is genetic. The Spark (<see cref="Mutation.Spark"/>) never turns up as an ordinary
+    ///   mutation: it only arrives in rare <b>leaps</b>, after long calm stretches (punctuated
+    ///   equilibrium). Leaps come sooner in a healthy, varied tank, and twice as fast in Chaos mode.
+    ///   Sparked frogs pass the Spark on like any dominant mutation, so breeding decides which family
+    ///   leads.
+    /// * The Era meter (<see cref="Stage"/>, <see cref="CultureProgress"/>) shows how far the tank
+    ///   has come. Stage 1 "Sudden leaps" starts with the first leap; stage 2 "Culture" needs a
+    ///   quarter of the grown frogs (and at least <see cref="CultureMinSparked"/>) to carry the Spark.
+    /// * Short story cards (<see cref="Cards"/>) mark each step.
+    ///
+    /// All randomness comes from the "awakening" stream. Saved from version 54.
+    /// </summary>
+    public sealed class AwakeningState
+    {
+        /// <summary>The stage names, by stage number (0 = waiting for the first leap).</summary>
+        public static readonly string[] StageNames = { "Stirring", "Sudden leaps", "Culture", "Identity and factions", "Language", "Technology ages", "Far future" };
+        /// <summary>The stages that can be played so far. Later ones come in updates.</summary>
+        public const int BuiltStages = 1;
+
+        /// <summary>Leap progress needed for the first leap: a few minutes of a decent tank.</summary>
+        public const float FirstLeapMin = 240f, FirstLeapMax = 420f;
+        /// <summary>Leap progress needed for each later leap: the long calm stretches between jumps.</summary>
+        public const float LeapMin = 1800f, LeapMax = 3000f;
+        /// <summary>Share of grown frogs with the Spark that opens stage 2.</summary>
+        public const float CultureShare = 0.25f;
+        /// <summary>And at least this many of them.</summary>
+        public const int CultureMinSparked = 4;
+        /// <summary>The tank health is looked at this often (seconds).</summary>
+        public const float HealthEvery = 10f;
+
+        /// <summary>The mode is on for this tank.</summary>
+        public bool On;
+        /// <summary>0 waiting for the first leap, 1 sudden leaps, 2 culture (and later stages in updates).</summary>
+        public byte Stage;
+        /// <summary>Leaps so far.</summary>
+        public int Leaps;
+        /// <summary>Progress towards the next leap, and how much it needs.</summary>
+        public float Charge, NextLeap;
+        /// <summary>Simulation time when the tank was awakened, and of the first leap (-1 = not yet).</summary>
+        public double StartTime, FirstLeapTime = -1.0;
+        /// <summary>The first frog to wake (Pip in a story tank, if it is still about), 0 = none chosen yet.</summary>
+        public int FirstFrog;
+        /// <summary>The frog of the most recent leap.</summary>
+        public int LastLeapFrog;
+        /// <summary>Tank health score (0 to 100) last looked at, and seconds until the next look.</summary>
+        public byte Health = 50;
+        public float HealthTimer;
+        /// <summary>Cards seen, one bit each (see <see cref="AwakeningCard"/>).</summary>
+        public ushort CardsSeen;
+        /// <summary>The card waiting to be read: its number + 1, or 0 for none.</summary>
+        public byte Pending;
+
+        public static readonly AwakeningCardInfo[] Cards =
+        {
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.Prologue, Title = "The Wink", Speaker = "Mo",
+                Text = "I didn't sleep a wink. Well. {pip} did, and then winked at me. Twice.\n\n"
+                    + "Ms. Vell came by this morning. She took one look at the tank and went very quiet. Then she said: "
+                    + "\"It's started, then. Don't fight it. Keep them healthy, keep them busy, and watch.\"\n\n"
+                    + "If this tank came from your shop, the old shop is saved just as it was. This tank is the one that's changing.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.FirstLeap, Title = "The first spark", Speaker = "Mo",
+                Text = "Come quick! {leap} just... looked at the elevator. Then at the food ledge. Then back at the elevator. Then it pressed the button.\n\n"
+                    + "Ms. Vell calls it the Spark. It runs in families, so its young may have it too. "
+                    + "Leaps like this are rare, but a healthy, busy tank gets more of them.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.SecondLeap, Title = "Another one", Speaker = "Ms. Vell",
+                Text = "A second leap. {leap} this time. So it wasn't a fluke.\n\n"
+                    + "Long quiet stretches, then a sudden jump. That's how it always goes. Breed the sparked ones, "
+                    + "and when a quarter of your grown frogs carry it, they'll start to make things of their own.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.CultureReady, Title = "Something new", Speaker = "Mo",
+                Text = "They've started lining up pebbles. In patterns. And one of them is wearing a leaf. On purpose, I think.\n\n"
+                    + "A quarter of your grown frogs have the Spark now. Culture is on its way: frog-made art, fashion and food come in a coming update.",
+            },
+        };
+
+        public static AwakeningCardInfo CardInfo(AwakeningCard c) => Cards[(int)c];
+
+        public string StageName => StageNames[Stage < StageNames.Length ? Stage : StageNames.Length - 1];
+        public bool Seen(AwakeningCard c) => (CardsSeen & (1 << (int)c)) != 0;
+        /// <summary>The card waiting to be read, or null.</summary>
+        public AwakeningCardInfo PendingCard => Pending > 0 && Pending <= Cards.Length ? Cards[Pending - 1] : null;
+
+        /// <summary>Shows a card (once ever per tank).</summary>
+        public void Queue(AwakeningCard c)
+        {
+            if (Seen(c)) return;
+            CardsSeen |= (ushort)(1 << (int)c);
+            Pending = (byte)((int)c + 1);
+        }
+
+        /// <summary>The card was read.</summary>
+        public void Dismiss() => Pending = 0;
+
+        /// <summary>
+        /// Awakens a tank: the mode starts, the prologue card waits to be read, and the first leap is
+        /// set a few minutes away. The first frog is Pip in a story tank (if it is still in the tank).
+        /// </summary>
+        public static void Start(World world)
+        {
+            var s = world.Awakening;
+            if (s.On) return;
+            var rng = world.Random.Get("awakening");
+            s.On = true;
+            s.Stage = 0;
+            s.Leaps = 0;
+            s.Charge = 0f;
+            s.NextLeap = rng.Range(FirstLeapMin, FirstLeapMax);
+            s.StartTime = world.SimTime;
+            s.FirstLeapTime = -1.0;
+            s.HealthTimer = 0f;
+            s.FirstFrog = world.Story != null && world.Agents.IndexOf(world.Story.PipId) >= 0 ? world.Story.PipId : 0;
+            s.Queue(AwakeningCard.Prologue);
+            world.Announce("Something is changing in the frogs...");
+        }
+
+        /// <summary>Grown frogs (juveniles and older) in the tank, and how many of them carry the Spark.</summary>
+        public static void CountSparked(World world, out int grown, out int sparked)
+        {
+            var a = world.Agents;
+            grown = 0; sparked = 0;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog || a.Stage[i] < LifeStage.Juvenile) continue;
+                grown++;
+                if (HasSpark(a, i)) sparked++;
+            }
+        }
+
+        public static bool HasSpark(AgentStore a, int i) => Mutations.Shows(a.Genes[i].Visible, Mutation.Spark);
+
+        /// <summary>How close stage 2 is, 0 to 1 (both the share and the head count must be met).</summary>
+        public static float CultureProgress(World world)
+        {
+            CountSparked(world, out int grown, out int sparked);
+            if (sparked == 0) return 0f;
+            float byShare = grown > 0 ? (sparked / (float)grown) / CultureShare : 0f;
+            float byCount = sparked / (float)CultureMinSparked;
+            float p = Math.Min(byShare, byCount);
+            return p > 1f ? 1f : p;
+        }
+
+        /// <summary>
+        /// How fast leap progress builds, per second: 0.5 in a poor tank up to about 1.9 in a healthy,
+        /// varied one with frogs at play; twice that in Chaos mode.
+        /// </summary>
+        public float LeapRate(World world)
+        {
+            float rate = 0.5f + Health / 100f;
+            rate += 0.1f * Math.Min(4, Variety(world));
+            if (world.Chaos) rate *= 2f;
+            return rate;
+        }
+
+        /// <summary>Different species among the grown frogs.</summary>
+        private static int Variety(World world)
+        {
+            var a = world.Agents;
+            uint seen = 0;
+            for (int i = 0; i < a.Count; i++)
+                if (a.Kind[i] == AgentKind.Frog && a.Stage[i] >= LifeStage.Juvenile && a.Species[i] < 32) seen |= 1u << a.Species[i];
+            int n = 0;
+            for (; seen != 0; seen &= seen - 1) n++;
+            return n;
+        }
+
+        /// <summary>Seconds of leap progress still needed at the current rate (for the Era meter).</summary>
+        public float SecondsToLeap(World world)
+        {
+            float rate = LeapRate(world);
+            return rate > 0f ? Math.Max(0f, NextLeap - Charge) / rate : float.PositiveInfinity;
+        }
+
+        /// <summary>One second of the mode (see <see cref="AwakeningSystem"/>).</summary>
+        public void Step(World world, float dt)
+        {
+            if (!On) return;
+            HealthTimer -= dt;
+            if (HealthTimer <= 0f)
+            {
+                HealthTimer = HealthEvery;
+                int score = TankHealth.Compute(world).Score;
+                Health = (byte)(score < 0 ? 0 : (score > 100 ? 100 : score));
+            }
+
+            Charge += LeapRate(world) * dt;
+            if (Charge >= NextLeap && Leap(world))
+            {
+                Charge = 0f;
+                NextLeap = world.Random.Get("awakening").Range(LeapMin, LeapMax);
+            }
+
+            if (Stage == 1 && Leaps >= 1 && CultureProgress(world) >= 1f) Queue(AwakeningCard.CultureReady);
+        }
+
+        /// <summary>
+        /// A leap: one frog gets the Spark. The first leap goes to the first frog (Pip) if it can; later
+        /// ones prefer young frogs that are not sparked yet. False if there is no frog to wake.
+        /// </summary>
+        public bool Leap(World world)
+        {
+            var a = world.Agents;
+            int pick = -1;
+            int first = FirstFrog != 0 ? a.IndexOf(FirstFrog) : -1;
+            if (Leaps == 0 && first >= 0 && a.Kind[first] == AgentKind.Frog && a.Stage[first] >= LifeStage.Froglet && !HasSpark(a, first))
+                pick = first;
+            if (pick < 0)
+            {
+                // Young frogs first (froglets and juveniles), then grown ones; never eggs or tadpoles.
+                int young = 0, older = 0;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    if (a.Kind[i] != AgentKind.Frog || a.Stage[i] < LifeStage.Froglet || HasSpark(a, i)) continue;
+                    if (a.Stage[i] <= LifeStage.Juvenile) young++; else older++;
+                }
+                int pool = young > 0 ? young : older;
+                if (pool == 0) return false;
+                int k = world.Random.Get("awakening").Range(0, pool);
+                for (int i = 0; i < a.Count; i++)
+                {
+                    if (a.Kind[i] != AgentKind.Frog || a.Stage[i] < LifeStage.Froglet || HasSpark(a, i)) continue;
+                    if ((a.Stage[i] <= LifeStage.Juvenile) != (young > 0)) continue;
+                    if (k-- == 0) { pick = i; break; }
+                }
+                if (pick < 0) return false;
+            }
+
+            var g = a.Genes[pick];
+            g.Alleles = Mutations.WithCopies(g.Alleles, Mutation.Spark, Math.Max(1, Mutations.Copies(g.Alleles, Mutation.Spark)));
+            a.Genes[pick] = g;
+            Leaps++;
+            LastLeapFrog = a.Id[pick];
+            if (FirstFrog == 0) FirstFrog = a.Id[pick];
+            if (Stage == 0) { Stage = 1; FirstLeapTime = world.SimTime; }
+            world.DiscoveredMutations |= (ushort)(1 << (int)Mutation.Spark);
+
+            string name = SpeciesCatalog.FrogName(a.Id[pick]);
+            world.NewsAt("A leap! " + name + " has the Spark.", a.PosX[pick], a.PosZ[pick]);
+            world.Moments.Ping(world, HighlightKind.Leap, name + " just woke up", a.PosX[pick], a.PosZ[pick], a.Id[pick]);
+            if (Leaps == 1) Queue(AwakeningCard.FirstLeap);
+            else if (Leaps == 2) Queue(AwakeningCard.SecondLeap);
+            return true;
+        }
+
+        /// <summary>A card's words with the frogs' names filled in.</summary>
+        public string Fill(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            string pip = FirstFrog != 0 ? SpeciesCatalog.FrogName(FirstFrog) : "Your oldest frog";
+            string leap = LastLeapFrog != 0 ? SpeciesCatalog.FrogName(LastLeapFrog) : pip;
+            return text.Replace("{pip}", pip).Replace("{leap}", leap);
+        }
+    }
+
+    /// <summary>Runs Alternative reality once a second (only does anything in an awakened tank).</summary>
+    public sealed class AwakeningSystem : ISimSystem
+    {
+        public string Name => "Awakening";
+        public int TicksPerSecond => 1;
+
+        public void Tick(World world, float dt) => world.Awakening.Step(world, dt);
+    }
+}

@@ -72,6 +72,12 @@ namespace FrogTerrarium.Simulation
                 look.Toe = look.Toe.Times(0.5f);
             }
 
+            if (Mutations.Shows(muts, Mutation.Spark))
+            {
+                // Alternative reality: a sparked frog's eyes have a pale, knowing glint.
+                look.Iris = Rgb.Lerp(look.Iris, new Rgb(0.6f, 0.95f, 1f), 0.55f);
+            }
+
             // The colour gene: darker and duller at -1, lighter and brighter at +1; bolder markings at +1.
             float hue = Math.Max(-1f, Math.Min(1f, genes.Hue));
             look.Back = look.Back.Times(0.88f + 0.12f * hue);

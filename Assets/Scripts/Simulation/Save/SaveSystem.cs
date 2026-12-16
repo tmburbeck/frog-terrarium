@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 53;
+        public const int CurrentVersion = 54;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -401,6 +401,26 @@ namespace FrogTerrarium.Simulation
                 // Version 45: nothing new is written; the Nordic lands (parts 83 to 87) are allowed.
 
                 // Version 46: nothing new is written; the Middle East and North Africa (parts 88 to 93) are allowed.
+                // Versions 47 to 53: nothing new is written (more landmark sets, then theme sets).
+
+                // Version 54: Alternative reality.
+                var aw = world.Awakening;
+                w.Write(aw.On);
+                if (aw.On)
+                {
+                    w.Write(aw.Stage);
+                    w.Write(aw.Leaps);
+                    w.Write(aw.Charge);
+                    w.Write(aw.NextLeap);
+                    w.Write(aw.StartTime);
+                    w.Write(aw.FirstLeapTime);
+                    w.Write(aw.FirstFrog);
+                    w.Write(aw.LastLeapFrog);
+                    w.Write(aw.Health);
+                    w.Write(aw.HealthTimer);
+                    w.Write(aw.CardsSeen);
+                    w.Write(aw.Pending);
+                }
             }
         }
 
@@ -423,6 +443,7 @@ namespace FrogTerrarium.Simulation
                 try
                 {
                     var world = ReadVersion(r, version);
+                    if (version < FirstAwakeningVersion) NoSpark(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -434,6 +455,8 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The version that brought the theme sets' grounds and landmark requests.</summary>
         private const int FirstThemeSetsVersion = 53;
+        /// <summary>The version that brought Alternative reality (and the Spark).</summary>
+        private const int FirstAwakeningVersion = 54;
 
         private static World ReadVersion(BinaryReader r, int version)
         {
@@ -492,6 +515,7 @@ namespace FrogTerrarium.Simulation
                 case 51: return NoOpenRange(ReadV40(r)); // the same layout; the Western frontier town (saloon, store, water tower, hitching rail, chapel) is allowed
                 case 52: return ReadV40(r); // the same layout; the wild West's open range (cacti, tumbleweeds, wagon, mine, wind pump, cabin, campfire) is allowed
                 case 53: return ReadV40(r); // the same layout; the theme sets' grounds and landmark requests are allowed
+                case 54: return ReadV54(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -985,6 +1009,61 @@ namespace FrogTerrarium.Simulation
         private static World NoEuropePacific(World world) => OnlyPartsBefore(world, PartKind.DutchWindmill);
 
         private static World NoFrontierTown(World world) => OnlyPartsBefore(world, PartKind.Saloon);
+
+        /// <summary>
+        /// Version 54: everything in version 40 (the layout used up to 53), then Alternative reality:
+        /// on (bool), and when on: stage (byte), leaps (int32), leap progress and the progress needed
+        /// (two floats), time awakened and time of the first leap (two doubles), the first frog's id
+        /// and the last leap's frog id (two int32), the last health score (byte), seconds to the next
+        /// health look (float), cards seen (uint16) and the card waiting (byte).
+        /// </summary>
+        private static World ReadV54(BinaryReader r)
+        {
+            var world = ReadV40(r);
+            var aw = world.Awakening;
+            aw.On = r.ReadBoolean();
+            if (aw.On)
+            {
+                aw.Stage = r.ReadByte();
+                if (aw.Stage >= AwakeningState.StageNames.Length) throw new SaveFormatException("Damaged save: unknown Alternative reality stage.");
+                aw.Leaps = r.ReadInt32();
+                aw.Charge = ReadFinite(r);
+                aw.NextLeap = ReadFinite(r);
+                aw.StartTime = r.ReadDouble();
+                aw.FirstLeapTime = r.ReadDouble();
+                aw.FirstFrog = r.ReadInt32();
+                aw.LastLeapFrog = r.ReadInt32();
+                aw.Health = r.ReadByte();
+                aw.HealthTimer = ReadFinite(r);
+                aw.CardsSeen = r.ReadUInt16();
+                aw.Pending = r.ReadByte();
+                if (aw.Leaps < 0 || aw.Pending > AwakeningState.Cards.Length) throw new SaveFormatException("Damaged save: bad Alternative reality.");
+            }
+            else if (HasSpark(world)) throw new SaveFormatException("Damaged save: a frog with the Spark in a tank that is not awake.");
+            return world;
+        }
+
+        private static float ReadFinite(BinaryReader r)
+        {
+            float v = r.ReadSingle();
+            if (float.IsNaN(v) || float.IsInfinity(v)) throw new SaveFormatException("Damaged save: a bad number.");
+            return v;
+        }
+
+        private static bool HasSpark(World world)
+        {
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+                if (a.Kind[i] == AgentKind.Frog && Mutations.Copies(a.Genes[i].Alleles, Mutation.Spark) > 0) return true;
+            return false;
+        }
+
+        /// <summary>Saves before version 54 cannot hold the Spark (Alternative reality): a frog with it means the save is damaged.</summary>
+        private static World NoSpark(World world)
+        {
+            if (HasSpark(world)) throw new SaveFormatException("Damaged save: unknown mutation.");
+            return world;
+        }
 
         private static World NoOpenRange(World world) => OnlyPartsBefore(world, PartKind.Saguaro);
 

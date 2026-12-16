@@ -16,6 +16,8 @@ namespace FrogTerrarium.Game
 
         private static GUISkin _skin, _defaultSkin;
         private static UiTheme _theme;
+        /// <summary>The tank on screen is awake (Alternative reality): the menus switch to the Lab console look.</summary>
+        public static bool AwakeTank;
         private static bool _contrast;
         private static Font _body, _bold, _title, _logo;
         private static bool _fontsLoaded;
@@ -58,7 +60,7 @@ namespace FrogTerrarium.Game
         /// <summary>Makes the menu skin (again, if the style changed) and switches GUI drawing to it.</summary>
         public static GUISkin Apply()
         {
-            var theme = GameSettings.MenuStyle;
+            var theme = AwakeTank && GameSettings.LabMenusWhenAwake ? UiTheme.LabConsole : GameSettings.MenuStyle;
             bool contrast = GameSettings.HighContrast;
             if (_skin == null || theme != _theme || contrast != _contrast) Build(theme, contrast);
             GUI.skin = _skin;

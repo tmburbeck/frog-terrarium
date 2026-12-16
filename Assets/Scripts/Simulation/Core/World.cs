@@ -178,6 +178,8 @@ namespace FrogTerrarium.Simulation
         public RequestBoard Requests { get; } = new RequestBoard();
         /// <summary>Play moments: highlights, choice events, star frogs, shows (Phase 6). Saved from version 18.</summary>
         public MomentBoard Moments { get; } = new MomentBoard();
+        /// <summary>Alternative reality (Phase 7): frogs waking up. Off in a normal tank. Saved from version 54.</summary>
+        public AwakeningState Awakening { get; } = new AwakeningState();
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>
         public System.Collections.Generic.List<EscapedFrog> Escaped { get; } = new System.Collections.Generic.List<EscapedFrog>();
 
@@ -400,6 +402,9 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Shows a piece of news about the whole tank (centred on the tank).</summary>
         public void Announce(string text) => SetNews(text, 0f, 0f);
+
+        /// <summary>Shows a piece of news at a place in the tank.</summary>
+        public void NewsAt(string text, float x, float z) => SetNews(text, x, z);
 
         /// <summary>The scenario being played, or null in a free game. Saved from version 12.</summary>
         public ScenarioState Scenario { get; set; }

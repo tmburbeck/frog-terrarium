@@ -573,6 +573,51 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator AwakenThisTank_KeepsTheShop_AndTheFrogsStartToWake()
+        {
+            // Phase 7 part 1: the story's ending, then "Awaken this tank": the shop is kept in its own
+            // save, this tank wakes up and plays on, and the kept shop opens again as it was.
+            var boot = Boot(4, 10);
+            yield return null;
+            boot.Runner.StartStory(42);
+            var world = boot.Runner.Sim.World;
+            for (int guard = 0; guard < 200 && !world.Story.Ended; guard++)
+            {
+                var beat = world.Story.Current;
+                if (beat.Choice != null) Story.Choose(world, 0);
+                else if (beat.Card) Story.Continue(world);
+                else Story.Finish(world);
+            }
+            Assert.IsTrue(world.Story.Ended);
+            string kept = boot.Runner.ShopSavePath;
+            try
+            {
+                Assert.IsTrue(boot.Runner.AwakenThisTank());
+                Assert.IsTrue(File.Exists(kept), "the shop is kept in its own save");
+                Assert.IsTrue(world.Awakening.On);
+                Assert.AreEqual(AwakeningCard.Prologue, world.Awakening.PendingCard.Id);
+                boot.Hud.OpenMoneyMenu(true);
+                for (int k = 0; k < 10; k++) yield return null;
+                boot.Hud.OpenMoneyMenu(false);
+                world.Awakening.Dismiss();
+                world.Awakening.Charge = world.Awakening.NextLeap;
+                boot.Runner.Sim.Advance(2.0); // the awakening runs once a second
+                yield return null;
+                Assert.GreaterOrEqual(world.Awakening.Leaps, 1, "a leap once its time comes");
+
+                boot.Runner.LoadShopSave();
+                Assert.IsFalse(boot.Runner.Sim.World.Awakening.On, "the kept shop is as it was");
+                Assert.IsTrue(boot.Runner.Sim.World.Story.Ended);
+                for (int k = 0; k < 3; k++) yield return null;
+            }
+            finally
+            {
+                if (File.Exists(kept)) File.Delete(kept);
+            }
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator HealthScreenAndSmartDevices_WorkInTheGame()
         {
             // Phase 3 part 4: the tank health screen, a smart controller, and the device inspector for
@@ -919,7 +964,7 @@ namespace FrogTerrarium.Tests
         public IEnumerator SettingsWindow_OpensAndEveryOptionDraws()
         {
             // Keep the player's own settings: these tests use the same place on this computer.
-            string[] keys = { "Keys", "UiScale", "OrbitSpeed", "ZoomSpeed", "PanSpeed", "InvertY", "ColourBlind", "HighContrast", "Volume", "Ambience", "ShareStats", "MenuStyle", "MenuSounds", "MenuMotion" };
+            string[] keys = { "Keys", "UiScale", "OrbitSpeed", "ZoomSpeed", "PanSpeed", "InvertY", "ColourBlind", "HighContrast", "Volume", "Ambience", "ShareStats", "MenuStyle", "MenuSounds", "MenuMotion", "AltReality", "LabMenusWhenAwake" };
             bool IsFloat(int k) => (k >= 1 && k <= 4) || k == 8 || k == 9;
             var before = new string[keys.Length];
             for (int k = 0; k < keys.Length; k++)

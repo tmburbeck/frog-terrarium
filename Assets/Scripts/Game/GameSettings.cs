@@ -264,7 +264,7 @@ namespace FrogTerrarium.Game
         private static bool _loaded;
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience, _music = DefaultMusic;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f, DefaultMusic = 0.5f;
-        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true;
+        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true, _altReality, _labMenus = true;
         private static int _tankNight, _menuStyle = (int)DefaultMenuStyle;
         /// <summary>The menu look a new player gets: the cosy paper and wood one Tim picked.</summary>
         public const UiTheme DefaultMenuStyle = UiTheme.FieldJournal;
@@ -295,6 +295,11 @@ namespace FrogTerrarium.Game
 
         /// <summary>The camera keeps what it looks at sharp and blurs things nearer or further away, like a close-up photo.</summary>
         public static bool DepthOfField { get { Load(); return _depthOfField; } set => _depthOfField = value; }
+
+        /// <summary>Alternative reality is unlocked on this computer: by finishing the story, or early from Settings.</summary>
+        public static bool AltRealityUnlocked { get { Load(); return _altReality; } set => _altReality = value; }
+        /// <summary>An awakened tank (Alternative reality) switches the menus to the Lab console look.</summary>
+        public static bool LabMenusWhenAwake { get { Load(); return _labMenus; } set => _labMenus = value; }
 
         /// <summary>Show the mini tutorials (spotlight tips) when something new unlocks.</summary>
         public static bool Tips { get { Load(); return _tips; } set => _tips = value; }
@@ -350,6 +355,8 @@ namespace FrogTerrarium.Game
             _ambience = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "Ambience", DefaultAmbience));
             _music = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "Music", DefaultMusic));
             _shareStats = PlayerPrefs.GetInt(Prefix + "ShareStats", 0) != 0;
+            _altReality = PlayerPrefs.GetInt(Prefix + "AltReality", 0) != 0;
+            _labMenus = PlayerPrefs.GetInt(Prefix + "LabMenusWhenAwake", 1) != 0;
         }
 
         /// <summary>Remembers the settings on this computer.</summary>
@@ -377,6 +384,8 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetFloat(Prefix + "Ambience", _ambience);
             PlayerPrefs.SetFloat(Prefix + "Music", _music);
             PlayerPrefs.SetInt(Prefix + "ShareStats", _shareStats ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "AltReality", _altReality ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "LabMenusWhenAwake", _labMenus ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -389,6 +398,7 @@ namespace FrogTerrarium.Game
             _depthOfField = true;
             _tips = true;
             _decorations = _nightDims = _menuSounds = _menuMotion = _autoSharpness = true;
+            _labMenus = true;
             _tankNight = 0;
             _menuStyle = (int)DefaultMenuStyle;
             _volume = DefaultVolume;
