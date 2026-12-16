@@ -35,43 +35,154 @@ namespace FrogTerrarium.Simulation
         public const int SampleRate = 22050;
         public static readonly int KindCount = Enum.GetValues(typeof(SoundKind)).Length;
 
+        /// <summary>How many slightly different takes of each call (and each grunt) the game makes, so calls don't repeat exactly.</summary>
+        public const int CallTakes = 4;
+
         /// <summary>How long one call of this species lasts, in seconds.</summary>
-        public static float CallLength(FrogSpecies sp) => Math.Max(1, sp.CallPulses) / Math.Max(0.5f, sp.CallRate) + 0.05f;
+        public static float CallLength(FrogSpecies sp) => CallLength(sp, Math.Max(1, sp.CallPulses));
+
+        /// <summary>How long <paramref name="notes"/> notes of this species' call last, in seconds.</summary>
+        public static float CallLength(FrogSpecies sp, int notes) => Math.Max(1, notes) / Math.Max(0.5f, sp.CallRate) + 0.05f;
 
         /// <summary>
         /// A species' call: <see cref="FrogSpecies.CallPulses"/> notes at <see cref="FrogSpecies.CallRate"/>
-        /// a second. Each note is a tone at <see cref="FrogSpecies.CallPitch"/> that drops a little as it
-        /// ends; buzzy voices are rattled by a fast pulse (the "rr" in a croak), pure voices stay smooth.
+        /// a second ("wark-wark-wark"). See <see cref="Call(FrogSpecies, uint, int)"/>.
         /// </summary>
-        public static float[] Call(FrogSpecies sp, uint seed = 1)
+        public static float[] Call(FrogSpecies sp, uint seed = 1) => Call(sp, seed, Math.Max(1, sp.CallPulses));
+
+        /// <summary>
+        /// A frog voice, made the way a real frog makes one: the vocal cords give out a train of little
+        /// clicks, and the throat and air sac ring with them at the species' pitch
+        /// (<see cref="FrogSpecies.CallPitch"/>). Rough voices (low <see cref="FrogSpecies.CallPurity"/>)
+        /// click slowly, so you hear each click as the rattle of a croak, and each note breaks in two
+        /// ("rib-bit", "crr-awk"); pure voices click as fast as their pitch and ring longer, so they
+        /// come out as a soft hooting "oop". Every click is a touch uneven in timing and strength,
+        /// which is what makes it sound alive rather than like a beep.
+        ///
+        /// Different <paramref name="seed"/>s give slightly different takes of the same call (pitch,
+        /// timing, the shape of each note). <paramref name="notes"/> = 1 gives a single short croak.
+        /// </summary>
+        public static float[] Call(FrogSpecies sp, uint seed, int notes)
         {
-            float length = CallLength(sp);
+            notes = Math.Max(1, notes);
+            float length = CallLength(sp, notes);
             var s = new float[(int)(length * SampleRate)];
-            var rng = new Noise(seed);
-            int pulses = Math.Max(1, sp.CallPulses);
+            var rng = new Noise(seed * 2654435761u + (uint)(sp.CallPitch * 7f));
+            float purity = Clamp01(sp.CallPurity);
+            float buzz = 1f - purity;
             float gap = 1f / Math.Max(0.5f, sp.CallRate);
-            float note = Math.Min(gap * 0.7f, 0.28f);
-            float buzz = 1f - Clamp01(sp.CallPurity);
-            float rasp = 70f + sp.CallPitch * 0.08f;  // rattles per second in a buzzy croak
-            double phase = 0, raspPhase = 0;
-            for (int n = 0; n < s.Length; n++)
+            float baseNote = Math.Min(gap * 0.72f, 0.3f);
+            // This take's own small differences: a little higher or lower, a little quicker or slower.
+            float takePitch = 1f + 0.04f * rng.Next();
+            float takeTilt = 0.06f * rng.Next();
+            // Rough voices rattle at 50-200 clicks a second (higher voices rattle faster).
+            float rasp = Math.Max(50f, Math.Min(200f, 45f + sp.CallPitch * 0.09f)) * (1f + 0.08f * rng.Next());
+            bool twoPart = buzz > 0.45f && baseNote >= 0.1f;
+
+            var r1 = new Resonator();
+            var r2 = new Resonator();
+            var r0 = new Resonator();
+            float breathLp = 0f;
+            // Soft voices lose their top end (a hoot is round); rough voices keep more of it.
+            float cut = Math.Min(6000f, sp.CallPitch * (2f + 5f * buzz));
+            float smooth = 1f - (float)Math.Exp(-2 * Math.PI * cut / SampleRate);
+            float lp1 = 0f, lp2 = 0f, hpIn = 0f, hpOut = 0f;
+            for (int k = 0; k < notes; k++)
             {
-                float t = n / (float)SampleRate;
-                int k = (int)(t / gap);
-                float local = t - k * gap;
-                if (k >= pulses || local > note) { phase = 0; continue; }
-                float u = local / note;
-                float pitch = sp.CallPitch * (1.04f - 0.1f * u);
-                phase += 2 * Math.PI * pitch / SampleRate;
-                raspPhase += 2 * Math.PI * rasp / SampleRate;
-                // A few harmonics give the croak its body; buzzy voices get more of them.
-                float tone = (float)(Math.Sin(phase) + buzz * (0.6 * Math.Sin(2 * phase) + 0.35 * Math.Sin(3 * phase) + 0.2 * Math.Sin(5 * phase)));
-                float rattle = 1f - buzz * 0.85f * (float)(0.5 + 0.5 * Math.Sin(raspPhase));
-                float env = Envelope(u, 0.08f, 0.35f);
-                s[n] = tone * rattle * env + buzz * 0.04f * env * rng.Next();
+                float noteStart = k * gap + 0.012f * rng.Next();
+                float note = baseNote * (1f + 0.08f * rng.Next());
+                // The last note of a series often sags a little, like a real chorus caller running out of air.
+                float notePitch = sp.CallPitch * takePitch * (1f + 0.025f * rng.Next()) * (k == notes - 1 && notes > 2 ? 0.96f : 1f);
+                float noteLoud = 0.85f + 0.15f * rng.Next();
+                int first = Math.Max(0, (int)(noteStart * SampleRate));
+                int last = Math.Min(s.Length, (int)((noteStart + note) * SampleRate) + (int)(0.06f * SampleRate));
+                float nextClick = 0f;
+                for (int n = first; n < last; n++)
+                {
+                    float local = n / (float)SampleRate - noteStart;
+                    float u = local / note;
+                    // Where in the note: a "rib" and a "bit" with a tiny gap between, or one smooth hoot.
+                    float env, contour;
+                    if (u > 1f) { env = 0f; contour = 0.9f; }
+                    else if (twoPart)
+                    {
+                        const float split = 0.55f, hole = 0.08f;
+                        if (u < split) { float v = u / split; env = Swell(v, 0.06f, 0.35f); contour = 0.94f + 0.06f * v; }
+                        else if (u < split + hole) { env = 0f; contour = 1f; }
+                        else { float v = (u - split - hole) / (1f - split - hole); env = 0.9f * Swell(v, 0.05f, 0.6f); contour = 1.08f - 0.14f * v + takeTilt; }
+                    }
+                    else
+                    {
+                        env = Swell(u, buzz > 0.5f ? 0.05f : 0.18f, 0.45f);
+                        contour = 0.97f + 0.08f * (float)Math.Sin(Math.PI * Math.Min(1f, u * 1.3f)) - 0.06f * u + takeTilt * u;
+                    }
+                    float f = notePitch * contour;
+
+                    // The clicks of the vocal cords: slow and rattly for a croak, at the pitch for a hoot.
+                    float rate = rasp + (f - rasp) * purity * purity;
+                    float click = 0f;
+                    if (env > 0f && local >= nextClick)
+                    {
+                        click = env * noteLoud * (1f + 0.25f * buzz * rng.Next());
+                        nextClick = local + (1f + 0.06f * rng.Next()) / rate;
+                    }
+                    if (env <= 0f) nextClick = local;
+                    // A little breathy air through it, mostly in rough voices.
+                    breathLp += 0.3f * (rng.Next() - breathLp);
+                    float air = breathLp * env * noteLoud * (0.02f + 0.08f * buzz);
+
+                    float x = click + air;
+                    // Throat and sac ring at the call's pitch (narrow for a hoot, wide for a croak),
+                    // with a weaker ring higher up and a low "body" thump under rough voices.
+                    float bw1 = f * (0.05f + 0.35f * buzz);
+                    float y = r1.Run(x, f, bw1)
+                            + (0.25f + 0.35f * buzz) * r2.Run(x, f * 2.3f, f * (0.2f + 0.4f * buzz))
+                            + 0.2f * buzz * r0.Run(x, Math.Max(90f, f * 0.42f), f * 0.25f);
+                    lp1 += smooth * (y - lp1);
+                    lp2 += smooth * (lp1 - lp2);
+                    // Take away the slow drift a train of clicks leaves behind (below about 60 Hz).
+                    hpOut = 0.983f * hpOut + lp2 - hpIn;
+                    hpIn = lp2;
+                    s[n] += hpOut;
+                }
             }
+            // Gently round off any hard click at the very start and end.
+            int fade = Math.Min(s.Length / 2, SampleRate / 200);
+            for (int n = 0; n < fade; n++) { float g = n / (float)fade; s[n] *= g; s[s.Length - 1 - n] *= g; }
             Normalise(s, 0.9f);
             return s;
+        }
+
+        /// <summary>Rises quickly at the start (over <paramref name="attack"/>), then dies away over the last <paramref name="release"/> of the note.</summary>
+        private static float Swell(float u, float attack, float release)
+        {
+            if (u < 0f || u > 1f) return 0f;
+            float up = u < attack ? (float)Math.Sin(0.5 * Math.PI * u / attack) : 1f;
+            float down = u > 1f - release ? (float)Math.Pow((1f - u) / release, 1.5) : 1f;
+            return up * down;
+        }
+
+        /// <summary>
+        /// A ringing filter (a two-pole resonator): fed clicks, it rings at <c>freq</c> for longer the
+        /// narrower its <c>width</c> (both in hertz). This is how a throat or an air sac colours a voice.
+        /// </summary>
+        private struct Resonator
+        {
+            private float _x1, _x2, _y1, _y2;
+            public float Run(float x, float freq, float width)
+            {
+                freq = Math.Min(freq, SampleRate * 0.45f);
+                double r = Math.Exp(-Math.PI * Math.Max(10f, width) / SampleRate);
+                double a1 = -2 * r * Math.Cos(2 * Math.PI * freq / SampleRate);
+                double a2 = r * r;
+                // Same loudness at its ring whatever the width, and nothing at all at the very bottom or top.
+                float y = (float)((1 - a2) * 0.5 * (x - _x2) - a1 * _y1 - a2 * _y2);
+                _x2 = _x1;
+                _x1 = x;
+                _y2 = _y1;
+                _y1 = y;
+                return y;
+            }
         }
 
         /// <summary>One of the other sounds: splashes, crickets, gulps and the playground pieces.</summary>
@@ -97,16 +208,23 @@ namespace FrogTerrarium.Simulation
                 }
                 case SoundKind.Plop:
                 {
-                    // A small, quick drop of a pitch: an egg or a froglet going in.
-                    var s = Buffer(0.12f);
-                    double ph = 0;
+                    // Something small slipping into water: a soft wet patter with a low, rounded
+                    // bubble under it (no bright "bloop", which wore thin when it played a lot).
+                    var s = Buffer(0.16f);
+                    var bubble = new Resonator();
+                    var wet = new Resonator();
+                    float start = 380f + 120f * rng.Next();
+                    float soft = 0f;
                     for (int n = 0; n < s.Length; n++)
                     {
                         float t = n / (float)SampleRate;
-                        ph += 2 * Math.PI * (1400 - 6000 * t) / SampleRate;
-                        s[n] = (float)Math.Sin(ph) * (float)Math.Exp(-t * 30f);
+                        soft += 0.2f * (rng.Next() - soft);
+                        float hiss = wet.Run(soft, 1100f + 300f * rng.Next(), 900f) * (float)Math.Exp(-t * 80f);
+                        float knock = n < 3 ? 1f : 0f;
+                        float low = bubble.Run(knock, start * (1f + 0.6f * t / 0.16f), 60f) * (float)Math.Exp(-t * 28f);
+                        s[n] = 0.5f * hiss + 10f * low;
                     }
-                    return Normalise(s, 0.6f);
+                    return Normalise(s, 0.45f);
                 }
                 case SoundKind.Cricket:
                 {
@@ -125,16 +243,25 @@ namespace FrogTerrarium.Simulation
                 }
                 case SoundKind.Gulp:
                 {
-                    // The tongue: a quick "thwip" (a fast drop in pitch) then a soft click.
-                    var s = Buffer(0.14f);
-                    double ph = 0;
+                    // The tongue: a quick soft wet smack as it lands, then a little gulp low in the
+                    // throat. Each seed is a slightly different take, so a feeding frenzy isn't one
+                    // sound over and over.
+                    var s = Buffer(0.18f);
+                    var smack = new Resonator();
+                    var throat = new Resonator();
+                    float smackAt = 1300f + 500f * rng.Next();
+                    float gulpAt = 0.07f + 0.02f * rng.Next();
+                    float gulpPitch = 150f + 30f * rng.Next();
                     for (int n = 0; n < s.Length; n++)
                     {
                         float t = n / (float)SampleRate;
-                        ph += 2 * Math.PI * (2200 * Math.Exp(-t * 35) + 180) / SampleRate;
-                        s[n] = (float)Math.Sin(ph) * (float)Math.Exp(-t * 28f) + (t > 0.09f && t < 0.095f ? 0.4f * rng.Next() : 0f);
+                        float wet = smack.Run(rng.Next(), smackAt, 1200f) * (float)Math.Exp(-t * 160f);
+                        float g = t - gulpAt;
+                        float kick = g >= 0f && g < 0.003f ? rng.Next() + 0.5f : 0f;
+                        float low = throat.Run(kick, gulpPitch * (1f - 0.8f * Math.Max(0f, g)), 70f);
+                        s[n] = wet + 12f * low * (g > 0f ? (float)Math.Exp(-g * 30f) : 1f);
                     }
-                    return Normalise(s, 0.6f);
+                    return Normalise(s, 0.4f);
                 }
                 case SoundKind.Slide:
                 case SoundKind.Tunnel:

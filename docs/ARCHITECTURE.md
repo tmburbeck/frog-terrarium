@@ -428,14 +428,22 @@ format (see `docs/SAVE_FORMAT.md`).
   * `SoundSynth` makes every sound as samples: each species' call from its voice numbers
     (`FrogSpecies.CallPitch`, `CallPulses`, `CallRate`, `CallPurity`; hybrids blend them), and the
     other sounds (`SoundKind`). It has its own small noise maker and never uses `World.Random`.
+    Calls are made like a real frog's voice (source and filter): a train of slightly uneven clicks
+    (slow for a rough croak, at the pitch for a pure hoot) rings two resonators at `CallPitch` and
+    2.3 times it, plus a low body ring for rough voices. Rough voices split each note into a
+    "rib-bit". `Call(sp, seed)` gives a different take per seed (`CallTakes`), and
+    `Call(sp, seed, 1)` a single croak. The tongue and the egg plop are soft wet sounds with takes.
 * `Game/FrogRenderer` poses each frog every frame: a uniform-scale root (position, facing, pitch
   about the hips), the stretched body and belly on top, eyes and pupils, three-bone back legs and
   two-bone front legs whose directions are slerped between folded, stretched and kicking poses,
   feet, teeth, claws, the throat sac and the tongue. The hop phase advances by distance covered,
   so faster frogs hop more often. Drawn with GPU instancing in batches of one shape and one colour.
 * `Game/FrogAudio` turns the sounds into clips once, plays them from a pool of 12 positional
-  sources, starts calls for calm adult males (at most 3 at a time), and notices splashes (a frog
-  entering deep water), tongue strikes (strike cooldown jumping up), new eggs and rides starting.
+  sources, starts calls for settled adult males (at most 4 at a time; others of the same species
+  answer more readily for 5 s, a chorus), lets any nearby awake grown or juvenile frog give a single
+  short croak now and then, picks a random take of each call or sound so repeats differ, and notices
+  splashes (a frog entering deep water), tongue strikes (strike cooldown jumping up; at most one
+  tongue sound every 0.3 s), new eggs and rides starting.
   `ThroatOf(id)` tells the renderer how full a caller's throat is. Volume and Background are new
   settings (PlayerPrefs, not saves). Nothing here changes the save format.
 

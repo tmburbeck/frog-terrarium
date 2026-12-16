@@ -20,17 +20,27 @@ namespace FrogTerrarium.Game
         public SimulationRunner runner;
 
         /// <summary>At most this many frogs call at once, so a big tank is a chorus, not a din.</summary>
-        public const int MaxCallers = 3;
+        public const int MaxCallers = 4;
         /// <summary>Roughly how often a calm adult male calls, per second.</summary>
-        public const float CallChance = 1f / 30f;
+        public const float CallChance = 1f / 15f;
+        /// <summary>How much likelier other males of the same species are to answer, just after one calls (frogs call in choruses).</summary>
+        public const float ChorusBoost = 6f;
+        /// <summary>Roughly how often any awake grown frog gives a single short croak, per second.</summary>
+        public const float CroakChance = 1f / 70f;
+        /// <summary>The fewest seconds between two tongue sounds anywhere, so a feeding frenzy doesn't rattle.</summary>
+        public const float GulpGap = 0.3f;
+        /// <summary>How many slightly different takes of each other sound are made, so repeats don't sound identical.</summary>
+        private const int SoundTakes = 3;
         /// <summary>Sounds further than this from the camera are not played at all.</summary>
         public const float Hearing = 30f;
         private const int Voices = 12;
 
         private readonly AudioSource[] _sources = new AudioSource[Voices];
         private int _next;
-        private AudioClip[] _sounds;
-        private readonly Dictionary<FrogSpecies, AudioClip> _calls = new Dictionary<FrogSpecies, AudioClip>();
+        private AudioClip[][] _sounds;
+        private readonly Dictionary<FrogSpecies, AudioClip[]> _calls = new Dictionary<FrogSpecies, AudioClip[]>();
+        private readonly Dictionary<FrogSpecies, AudioClip[]> _croaks = new Dictionary<FrogSpecies, AudioClip[]>();
+        private readonly float[] _chorusUntil = new float[256];
 
         private sealed class Heard
         {
@@ -42,9 +52,11 @@ namespace FrogTerrarium.Game
         }
         private readonly Dictionary<int, Heard> _frogs = new Dictionary<int, Heard>();
         private int _frame, _newestSeen = int.MaxValue;
-        private float _clock, _nextCricket, _nextPlop;
+        private float _clock, _nextCricket, _nextPlop, _nextGulp, _nextCroak;
         private World _world;
 
+        /// <summary>How many single croaks have been heard since the game began (for tests).</summary>
+        public int CroaksHeard { get; private set; }
         /// <summary>How many calls have started since the game began (for tests).</summary>
         public int CallsStarted { get; private set; }
         /// <summary>How many calls near enough to hear have started (the music dips a little under each).</summary>
@@ -54,8 +66,12 @@ namespace FrogTerrarium.Game
 
         private void Awake()
         {
-            _sounds = new AudioClip[SoundSynth.KindCount];
-            for (int k = 0; k < _sounds.Length; k++) _sounds[k] = ToClip(SoundSynth.Make((SoundKind)k), ((SoundKind)k).ToString());
+            _sounds = new AudioClip[SoundSynth.KindCount][];
+            for (int k = 0; k < _sounds.Length; k++)
+            {
+                _sounds[k] = new AudioClip[SoundTakes];
+                for (int t = 0; t < SoundTakes; t++) _sounds[k][t] = ToClip(SoundSynth.Make((SoundKind)k, (uint)(t + 1)), (SoundKind)k + " " + (t + 1));
+            }
             for (int k = 0; k < Voices; k++)
             {
                 var go = new GameObject("Sound " + k);
@@ -78,15 +94,32 @@ namespace FrogTerrarium.Game
             return clip;
         }
 
-        /// <summary>The call clip for a species (hybrids get their own blended voice, made the first time it is needed).</summary>
-        public AudioClip CallOf(FrogSpecies sp)
+        /// <summary>
+        /// A call clip for a species: one of a few slightly different takes, picked at random, so a
+        /// frog never says exactly the same thing twice in a row. Hybrids get their own blended
+        /// voice. <paramref name="croak"/> gives a single short croak instead of the full call.
+        /// </summary>
+        public AudioClip CallOf(FrogSpecies sp, bool croak = false)
         {
-            if (!_calls.TryGetValue(sp, out var clip))
+            var takes = CallTakesOf(sp, croak);
+            return takes[Random.Range(0, takes.Length)];
+        }
+
+        /// <summary>Every take of a species' call (or single croak), made the first time they are needed and then reused.</summary>
+        public AudioClip[] CallTakesOf(FrogSpecies sp, bool croak = false)
+        {
+            var cache = croak ? _croaks : _calls;
+            if (!cache.TryGetValue(sp, out var takes))
             {
-                clip = ToClip(SoundSynth.Call(sp, (uint)(sp.CallPitch * 10f)), sp.Name + " call");
-                _calls[sp] = clip;
+                takes = new AudioClip[SoundSynth.CallTakes];
+                for (int t = 0; t < takes.Length; t++)
+                {
+                    uint seed = (uint)(t + 1) + (croak ? 100u : 0u);
+                    takes[t] = ToClip(croak ? SoundSynth.Call(sp, seed, 1) : SoundSynth.Call(sp, seed), sp.Name + (croak ? " croak " : " call ") + (t + 1));
+                }
+                cache[sp] = takes;
             }
-            return clip;
+            return takes;
         }
 
         /// <summary>How full this frog's throat sac is right now (0 to 1): it swells with each note of a call.</summary>
@@ -155,7 +188,11 @@ namespace FrogTerrarium.Game
                 if (!fresh && near)
                 {
                     if (water && !heard.InWater) Play(SoundKind.Splash, pos, Mathf.Clamp(size * 3.5f, 0.3f, 1f), Random.Range(0.85f, 1.15f) * Mathf.Clamp(0.25f / Mathf.Max(0.05f, size), 0.7f, 1.6f));
-                    if (a.Goal[i] == Goal.Eat && cooldown > heard.Cooldown + 0.3f) Play(SoundKind.Gulp, pos, 0.5f, Random.Range(0.9f, 1.15f));
+                    if (a.Goal[i] == Goal.Eat && cooldown > heard.Cooldown + 0.3f && _clock > _nextGulp)
+                    {
+                        Play(SoundKind.Gulp, pos, 0.3f, Random.Range(0.85f, 1.2f));
+                        _nextGulp = _clock + GulpGap;
+                    }
                     if (ride != 0 && heard.Ride != ride)
                     {
                         var part = world.Parts.Find(ride);
@@ -166,14 +203,24 @@ namespace FrogTerrarium.Game
                 heard.Cooldown = cooldown;
                 heard.Ride = ride;
 
-                // Calling: calm adult males call now and then, in their species' voice.
-                bool canCall = a.Sex[i] == Sex.Male && (stage == LifeStage.Adult || stage == LifeStage.Elder)
-                    && a.Goal[i] != Goal.Sleep && a.Goal[i] != Goal.Flee && a.Goal[i] != Goal.Escape && ride == 0
-                    && a.Comfort[i] > 0.5f && _clock - heard.CallStart > heard.CallLength + 3f;
-                if (canCall && calling < MaxCallers && Random.value < CallChance * dt)
+                // Calling: settled adult males call now and then, in their species' voice. Once one
+                // calls, others of his kind are likelier to answer for a few seconds (a chorus).
+                bool grown = stage == LifeStage.Adult || stage == LifeStage.Elder;
+                bool awake = a.Goal[i] != Goal.Sleep && a.Goal[i] != Goal.Flee && a.Goal[i] != Goal.Escape && ride == 0;
+                bool quiet = _clock - heard.CallStart > heard.CallLength + 3f;
+                bool canCall = a.Sex[i] == Sex.Male && grown && awake && quiet && a.Comfort[i] > 0.35f;
+                float chance = CallChance * (_clock < _chorusUntil[a.Species[i]] ? ChorusBoost : 1f);
+                if (canCall && calling < MaxCallers && Random.value < chance * dt)
                 {
                     StartCall(a, i, heard, sp, near);
                     calling++;
+                }
+                // Any awake grown or half-grown frog nearby gives a single short croak now and then.
+                else if (near && awake && quiet && (grown || stage == LifeStage.Juvenile) && _clock > _nextCroak
+                    && calling < MaxCallers && Random.value < CroakChance * dt)
+                {
+                    StartCroak(a, i, heard, sp, size);
+                    _nextCroak = _clock + 1.5f;
                 }
             }
             if (maxId > newest) _newestSeen = maxId;
@@ -417,11 +464,24 @@ namespace FrogTerrarium.Game
             heard.CallStart = _clock;
             heard.CallLength = SoundSynth.CallLength(sp);
             heard.CallRate = Mathf.Max(0.5f, sp.CallRate);
+            _chorusUntil[a.Species[i]] = _clock + 5f;
             CallsStarted++;
             if (audible) AudibleCalls++;
             if (audible)
-                PlayClip(CallOf(sp), new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]), loud ? 1f : 0.65f,
-                    1f / Mathf.Sqrt(Mathf.Clamp(a.Genes[i].Size, 0.6f, 1.6f)), loud ? 3f : 2f);
+                PlayClip(CallOf(sp), new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]), loud ? 1f : 0.85f,
+                    Random.Range(0.97f, 1.03f) / Mathf.Sqrt(Mathf.Clamp(a.Genes[i].Size, 0.6f, 1.6f)), loud ? 4f : 3f);
+        }
+
+        /// <summary>A single short croak (the throat swells once): quieter than a call, and young frogs croak higher.</summary>
+        private void StartCroak(AgentStore a, int i, Heard heard, FrogSpecies sp, float size)
+        {
+            heard.CallStart = _clock;
+            heard.CallLength = SoundSynth.CallLength(sp, 1);
+            heard.CallRate = Mathf.Max(0.5f, sp.CallRate);
+            CroaksHeard++;
+            float young = Mathf.Clamp(sp.AdultSize / Mathf.Max(0.02f, size), 1f, 1.5f);
+            PlayClip(CallOf(sp, croak: true), new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]), 0.5f,
+                Random.Range(0.95f, 1.05f) * young / Mathf.Sqrt(Mathf.Clamp(a.Genes[i].Size, 0.6f, 1.6f)), 2.5f);
         }
 
         private static int PickInsect(AgentStore a, int insects)
@@ -447,7 +507,8 @@ namespace FrogTerrarium.Game
         private void Play(SoundKind kind, Vector3 pos, float volume, float pitch)
         {
             Played[(int)kind]++;
-            PlayClip(_sounds[(int)kind], pos, volume, pitch, 2f);
+            var takes = _sounds[(int)kind];
+            PlayClip(takes[Random.Range(0, takes.Length)], pos, volume, pitch, 2f);
         }
 
         private void PlayClip(AudioClip clip, Vector3 pos, float volume, float pitch, float minDistance)

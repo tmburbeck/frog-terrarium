@@ -164,6 +164,60 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void Calls_ComeInDifferentTakes_AndASingleCroak()
+        {
+            foreach (var sp in SpeciesCatalog.Frogs)
+            {
+                var first = SoundSynth.Call(sp, 1);
+                var second = SoundSynth.Call(sp, 2);
+                Assert.AreEqual(first.Length, second.Length, sp.Name + " takes last as long (the throat keeps time)");
+                CollectionAssert.AreNotEqual(first, second, sp.Name + " takes differ a little");
+                Assert.That(LoudestPitch(second), Is.InRange(sp.CallPitch * 0.6f, sp.CallPitch * 1.4f), sp.Name + " takes still sound like the same frog");
+
+                var croak = SoundSynth.Call(sp, 1, 1);
+                Assert.AreEqual((int)(SoundSynth.CallLength(sp, 1) * SoundSynth.SampleRate), croak.Length, sp.Name);
+                float peak = 0f;
+                foreach (float v in croak) { Assert.IsFalse(float.IsNaN(v)); peak = Math.Max(peak, Math.Abs(v)); }
+                Assert.That(peak, Is.InRange(0.5f, 1f), sp.Name + " croak is heard and never clips");
+            }
+        }
+
+        [Test]
+        public void Calls_RingAtTheSpeciesPitch()
+        {
+            // The loudest part of each call should sit near the species' pitch (where a real frog's
+            // call is loudest), not down in the rattle or up in a whistle.
+            foreach (var sp in SpeciesCatalog.Frogs)
+                Assert.That(LoudestPitch(SoundSynth.Call(sp)), Is.InRange(sp.CallPitch * 0.6f, sp.CallPitch * 1.4f), sp.Name + " is loudest near its pitch");
+        }
+
+        /// <summary>The pitch (100 Hz to 4 kHz) where a sound is loudest.</summary>
+        private static float LoudestPitch(float[] sound)
+        {
+            float best = 0f, bestF = 0f;
+            for (float f = 100f; f < 4000f; f *= 1.03f)
+            {
+                double re = 0, im = 0;
+                for (int n = 0; n < sound.Length; n++)
+                {
+                    double ph = 2 * Math.PI * f * n / SoundSynth.SampleRate;
+                    re += sound[n] * Math.Cos(ph);
+                    im += sound[n] * Math.Sin(ph);
+                }
+                float power = (float)(re * re + im * im);
+                if (power > best) { best = power; bestF = f; }
+            }
+            return bestF;
+        }
+
+        [Test]
+        public void TongueAndPlop_HaveDifferentTakes()
+        {
+            foreach (var kind in new[] { SoundKind.Gulp, SoundKind.Plop })
+                CollectionAssert.AreNotEqual(SoundSynth.Make(kind, 1), SoundSynth.Make(kind, 2), kind + " takes differ");
+        }
+
+        [Test]
         public void Hybrids_SoundBetweenTheirParents()
         {
             var a = SpeciesCatalog.Frogs[0];

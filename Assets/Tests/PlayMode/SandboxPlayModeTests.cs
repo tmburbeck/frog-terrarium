@@ -817,9 +817,12 @@ namespace FrogTerrarium.Tests
             Assert.IsNotNull(boot.Audio, "the tank has sound");
             foreach (var sp in SpeciesCatalog.Frogs)
             {
-                var clip = boot.Audio.CallOf(sp);
-                Assert.Greater(clip.length, 0.3f, sp.Name + " has a call");
-                Assert.AreSame(clip, boot.Audio.CallOf(sp), "made once, then reused");
+                var takes = boot.Audio.CallTakesOf(sp);
+                Assert.AreEqual(SoundSynth.CallTakes, takes.Length, sp.Name + " has a few takes of its call");
+                foreach (var take in takes) Assert.Greater(take.length, 0.3f, sp.Name + " has a call");
+                Assert.AreSame(takes, boot.Audio.CallTakesOf(sp), "made once, then reused");
+                CollectionAssert.Contains(takes, boot.Audio.CallOf(sp), "a call is one of the takes");
+                Assert.Greater(boot.Audio.CallOf(sp, croak: true).length, 0.1f, sp.Name + " has a single croak");
             }
             var a = boot.Runner.Sim.World.Agents;
             int male = -1;
