@@ -64,7 +64,7 @@ namespace FrogTerrarium.Game
             string[] tabs = young ? YoungTabs : FrogTabs;
             int tab = Mathf.Clamp(_frogTab, 0, tabs.Length - 1);
             float body = young ? (tab == 0 ? 120f : 200f) : tab == 0 ? 250f : tab == 1 ? 250f : 230f;
-            float ph = 210f + body + (a.Growth[i] < sp.AdultAt ? 24f : 0f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f) + (star ? 70f : 0f);
+            float ph = 210f + body + (young ? 0f : 18f) + (a.Growth[i] < sp.AdultAt ? 24f : 0f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f) + (star ? 70f : 0f);
             float top = TopRightY(w - pw - 12f);
             ph = Mathf.Min(ph, Mathf.Max(360f, _buildBarTop - 8f - top));
             var r = Panel(new Rect(w - pw - 12f, top, pw, ph));
@@ -97,8 +97,8 @@ namespace FrogTerrarium.Game
                 : string.Format("{0} ({1})", sp.Name, sp.LatinName), _cardSmall);
             GUILayout.Label(string.Format("{0} min old", Mathf.FloorToInt(a.Age[i] / 60f)), _cardSmall);
             GUILayout.Label(Activity(world, i), _cardActivity);
-            string body = BodyLine(world, i);
-            if (body != null) GUILayout.Label(body, _cardSmall);
+            string bodyLine = BodyLine(world, i);
+            if (bodyLine != null) GUILayout.Label(bodyLine, _cardSmall);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
             if (a.Growth[i] < sp.AdultAt)
