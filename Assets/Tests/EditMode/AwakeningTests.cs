@@ -170,5 +170,113 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(w.Awakening.Leaps, copy.Awakening.Leaps);
             Assert.AreEqual(w.Awakening.Charge, copy.Awakening.Charge, 1e-3f);
         }
+
+        // ---------------------------------------------------------------- part 2: clever sparked frogs
+
+        private static void Spark(World w, int i)
+        {
+            var g = w.Agents.Genes[i];
+            g.Alleles = Mutations.WithCopies(g.Alleles, Mutation.Spark, 1);
+            w.Agents.Genes[i] = g;
+        }
+
+        private static void Rested(World w)
+        {
+            var a = w.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                a.Hunger[i] = 0f; a.Thirst[i] = 0f; a.Fatigue[i] = 0f;
+            }
+        }
+
+        [Test]
+        public void AtNight_SparkedFrogsGatherInACircle_RoundTheFirstToWake()
+        {
+            var w = World.CreateStarterTank(909, 8, 0);
+            AwakeningState.Start(w);
+            w.Awakening.Charge = w.Awakening.NextLeap;
+            Assert.IsTrue(w.Awakening.Leap(w));
+            var a = w.Agents;
+            int n = 0;
+            for (int i = 0; i < a.Count; i++)
+                if (a.Kind[i] == AgentKind.Frog && a.Stage[i] >= LifeStage.Juvenile) { Spark(w, i); n++; }
+            Assume.That(n, Is.GreaterThanOrEqualTo(BrainSystem.CircleMin));
+            w.Night = 1f;
+            var brain = new BrainSystem();
+            var loop = new SimulationLoop(w);
+            loop.AddSystem(brain);
+            loop.AddSystem(new MovementSystem());
+            for (int k = 0; k < 90 * 4; k++) { Rested(w); loop.Advance(0.25); }
+
+            int leader = a.IndexOf(w.Awakening.FirstFrog);
+            Assert.IsTrue(brain.InCircle(w.Awakening.FirstFrog));
+            float r = System.Math.Min(1.2f, 0.25f + 0.05f * n);
+            int onRing = 0;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (i == leader || !brain.InCircle(a.Id[i])) continue;
+                float dx = a.PosX[i] - a.PosX[leader], dz = a.PosZ[i] - a.PosZ[leader];
+                float d = (float)System.Math.Sqrt(dx * dx + dz * dz);
+                if (System.Math.Abs(d - r) < 0.25f) onRing++;
+            }
+            Assert.GreaterOrEqual(onRing, 2, "frogs sitting in a ring round the first to wake");
+            Assert.IsTrue(w.Moments.Highlights.Exists(h => h.Kind == HighlightKind.NightCircle));
+
+            w.Night = 0f;
+            loop.Advance(0.25);
+            Assert.IsFalse(brain.InCircle(w.Awakening.FirstFrog), "no circle by day");
+        }
+
+        [Test]
+        public void InANormalTank_ThereIsNoNightCircle()
+        {
+            var w = World.CreateStarterTank(909, 8, 0);
+            var a = w.Agents;
+            for (int i = 0; i < a.Count; i++) if (a.Kind[i] == AgentKind.Frog) Spark(w, i); // even with the Spark (not possible in play)
+            w.Night = 1f;
+            var brain = new BrainSystem();
+            var loop = new SimulationLoop(w);
+            loop.AddSystem(brain);
+            loop.Advance(0.25);
+            for (int i = 0; i < a.Count; i++) Assert.IsFalse(brain.InCircle(a.Id[i]));
+        }
+
+        [Test]
+        public void AHungrySparkedFrog_HeadsForWhereTheCricketsAre()
+        {
+            var w = World.CreateStarterTank(910, 0, 0);
+            AwakeningState.Start(w);
+            float half = w.HalfSizeX;
+            int f = w.AddFrog(-half + 1f, 0f);
+            Spark(w, f);
+            var rng = new SeededRandom(3, 5);
+            for (int k = 0; k < 6; k++) w.AddInsect(-half + 1f + BrainSystem.ThinkAhead + rng.Range(-0.3f, 0.3f), rng.Range(-0.3f, 0.3f), rng);
+            var a = w.Agents;
+            a.Hunger[f] = 1f; a.Thirst[f] = 0f; a.Fatigue[f] = 0f;
+            float sense = SpeciesCatalog.FrogOf(a, f).SenseRadius;
+            Assume.That(BrainSystem.ThinkAhead - 0.6f, Is.GreaterThan(sense), "the crickets are out of sight");
+
+            var loop = new SimulationLoop(w);
+            loop.AddSystem(new BrainSystem());
+            loop.Advance(0.25);
+            Assert.AreEqual(Goal.Eat, a.Goal[f]);
+            Assert.Greater(a.TargetX[f], a.PosX[f] + BrainSystem.ThinkAhead - 1f, "it heads for the crickets, not anywhere");
+        }
+
+        [Test]
+        public void SparkedFrogs_LookBackAtYou_NowAndThen_ForAWholeWindow()
+        {
+            int looking = 0, windows = 0;
+            for (int id = 1; id <= 50; id++)
+                for (int k = 0; k < 40; k++)
+                {
+                    float start = k * FrogMoves.LookWindow - id * 1.37f;
+                    bool look = FrogMoves.LooksAtYou(start + 0.1f, id);
+                    Assert.AreEqual(look, FrogMoves.LooksAtYou(start + FrogMoves.LookWindow - 0.1f, id), "the same all through a window");
+                    windows++;
+                    if (look) looking++;
+                }
+            Assert.That(looking / (float)windows, Is.InRange(0.12f, 0.28f), "about one window in five");
+        }
     }
 }
