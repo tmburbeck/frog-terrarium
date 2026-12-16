@@ -36,6 +36,15 @@ namespace FrogTerrarium.Game
         /// <summary>Crickets drawn last frame (for tests).</summary>
         public int Drawn { get; private set; }
 
+        /// <summary>Crickets not drawn last frame because they were off screen.</summary>
+        public int Skipped { get; private set; }
+
+        /// <summary>Crickets drawn last frame as just a body, because they looked too small for legs to show.</summary>
+        public int Simpler { get; private set; }
+
+        /// <summary>A cricket looking smaller than this many pixels long is drawn without legs.</summary>
+        public const float LegsBelowPixels = 8f;
+
         public InsectRenderer(Material material)
         {
             _material = material;
@@ -67,6 +76,8 @@ namespace FrogTerrarium.Game
             _frame++;
             foreach (var list in _items) list.Clear();
             Drawn = 0;
+            Skipped = 0;
+            Simpler = 0;
             var adultAge = SpeciesCatalog.Insect.AdultAge;
             for (int i = 0; i < a.Count; i++)
             {
@@ -87,9 +98,13 @@ namespace FrogTerrarium.Game
                 float stride = Mathf.Clamp01(speed / 0.3f);
                 float phase = time * (5f + speed * 45f) + id * 1.7f;
                 float bob = 0.02f * stride * Mathf.Abs(Mathf.Sin(phase));
-                var root = Matrix4x4.TRS(RenderClock.PositionOf(a, i), Quaternion.Euler(0f, yaw, 0f), Vector3.one * size);
+                var at = RenderClock.PositionOf(a, i);
+                // Only when drawing for real: off-screen crickets are skipped, far ones lose their legs.
+                if (gpu && !ViewCulling.Visible(at, size)) { Skipped++; continue; }
+                var root = Matrix4x4.TRS(at, Quaternion.Euler(0f, yaw, 0f), Vector3.one * size);
                 int c = (id & 0x7fffffff) % Browns.Length;
                 _items[c, 0].Add(root * Matrix4x4.Translate(new Vector3(0f, bob, 0f)));
+                if (gpu && ViewCulling.PixelsAcross(at, size) < LegsBelowPixels) { Simpler++; Drawn++; continue; }
 
                 // Tripod walk: front-left, middle-right and back-left swing together, then the other three.
                 bool fleeing = speed > SpeciesCatalog.Insect.WanderSpeed * 1.4f;

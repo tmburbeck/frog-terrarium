@@ -12,9 +12,15 @@ namespace FrogTerrarium.Game
         private static readonly Plane[] Planes = new Plane[6];
         private static int _frame = -1;
         private static bool _have;
+        private static Vector3 _eye;
+        private static float _pixelsPerMetre;
+        private static bool _ortho;
 
         /// <summary>Set false to draw everything (handy when hunting a drawing bug).</summary>
         public static bool Enabled = true;
+
+        /// <summary>Set false to draw far-away frogs and crickets in full detail too.</summary>
+        public static bool SimplerFarAway = true;
 
         private static void Refresh()
         {
@@ -23,6 +29,29 @@ namespace FrogTerrarium.Game
             var cam = Camera.main;
             _have = Enabled && cam != null;
             if (_have) GeometryUtility.CalculateFrustumPlanes(cam, Planes);
+            if (cam != null)
+            {
+                _eye = cam.transform.position;
+                _ortho = cam.orthographic;
+                // How many pixels tall one metre looks one metre away (or anywhere, for a flat camera).
+                float h = Mathf.Max(1, cam.pixelHeight);
+                _pixelsPerMetre = _ortho ? h / (2f * Mathf.Max(0.001f, cam.orthographicSize))
+                    : h / (2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
+            }
+            else _pixelsPerMetre = 0f;
+        }
+
+        /// <summary>
+        /// Roughly how many pixels across something <paramref name="size"/> metres wide at
+        /// <paramref name="centre"/> looks on screen (very large with no camera, so it is drawn in full).
+        /// </summary>
+        public static float PixelsAcross(Vector3 centre, float size)
+        {
+            Refresh();
+            if (_pixelsPerMetre <= 0f || !SimplerFarAway) return float.MaxValue;
+            if (_ortho) return size * _pixelsPerMetre;
+            float d = Vector3.Distance(centre, _eye);
+            return size * _pixelsPerMetre / Mathf.Max(0.01f, d);
         }
 
         /// <summary>True if any of the box can be on screen.</summary>

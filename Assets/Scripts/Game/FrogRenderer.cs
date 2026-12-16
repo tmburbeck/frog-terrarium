@@ -21,7 +21,7 @@ namespace FrogTerrarium.Game
     /// </summary>
     public sealed class FrogRenderer
     {
-        private enum Part { Body, Ball, Limb, FootTree, FootToad, Tail, Count }
+        private enum Part { Body, Ball, Limb, FootTree, FootToad, Tail, FarBody, FarBall, Count }
 
         // What the skin shader paints on each piece (its _SkinMark.a).
         private const float SkinBody = 0f, SkinLeg = 1f, SkinFoot = 2f, SkinTadpole = 3f;
@@ -131,6 +131,9 @@ namespace FrogTerrarium.Game
             _meshes[(int)Part.FootTree] = ToMesh(FrogShapes.Foot(4, 1.25f), "Tree frog foot");
             _meshes[(int)Part.FootToad] = ToMesh(FrogShapes.Foot(4, 0.45f), "Toad foot");
             _meshes[(int)Part.Tail] = ToMesh(FrogShapes.TailPiece(), "Tadpole tail");
+            // Fewer corners for frogs far away, where the extra smoothness is smaller than a pixel.
+            _meshes[(int)Part.FarBody] = ToMesh(FrogShapes.Body(10, 14), "Frog body (far)");
+            _meshes[(int)Part.FarBall] = ToMesh(FrogShapes.Ball(5, 8), "Ball (far)");
             for (int k = 0; k < (int)Part.Count; k++) _skin[k] = new SkinBatch { Mesh = _meshes[k] };
             _eyes = new EyeBatch { Mesh = _meshes[(int)Part.Ball] };
         }
@@ -172,6 +175,7 @@ namespace FrogTerrarium.Game
             foreach (var b in _skin) { b.Items.Clear(); b.Looks.Clear(); }
             _eyes.Items.Clear(); _eyes.Iris.Clear(); _eyes.Skin.Clear();
             Skipped = 0;
+            Simpler = 0;
             var eggColour = new Color(0.86f, 0.86f, 0.74f);
             var yolk = new Color(0.12f, 0.1f, 0.08f);
             for (int i = 0; i < a.Count; i++)
@@ -322,6 +326,11 @@ namespace FrogTerrarium.Game
             float width = breath * (a.MateId[i] != 0 ? 1.15f : 1f) * (toad ? 1.08f : 1f);
             float height = 0.6f * breath * (1f - pose.Squash) * (a.MateId[i] != 0 ? 1.1f : 1f) * (toad ? 0.88f : 1f);
             var bodyCentre = new Vector3(0f, 0.2f * (1f - pose.Squash * 0.5f), 0f);
+            // Far away, a frog is a few pixels across: it is drawn with fewer, simpler pieces
+            // (500 frogs in full detail cost a laptop 11 ms a frame). Close up, nothing changes.
+            float pixels = ViewCulling.PixelsAcross(new Vector3(pos.x, y, pos.z), size * 1.3f);
+            var detail = pixels >= SimplerBelowPixels ? Detail.Full : pixels >= TinyBelowPixels ? Detail.Simple : Detail.Tiny;
+            if (detail != Detail.Full) Simpler++;
             var body = root * Matrix4x4.TRS(bodyCentre, Quaternion.identity, new Vector3(width, height, 1.3f));
             bool elder = a.Stage[i] == LifeStage.Elder;
             var look = FrogSkin.For(sp, genes, id, elder);
@@ -329,7 +338,7 @@ namespace FrogTerrarium.Game
             var skin = ToColor(look.Back);
             var legSkin = skin * 0.9f;
             var belly = ToColor(look.Belly);
-            Skin(Part.Body, SkinBody, skin, body);
+            Skin(detail == Detail.Full ? Part.Body : Part.FarBody, SkinBody, skin, body);
             Vector3 OnBody(float bx, float by, float bz) => bodyCentre + new Vector3(bx * width, by * height, bz * 1.3f);
 
             // Eyes: big round eyes on top of the head, looking out to each side.
@@ -340,6 +349,12 @@ namespace FrogTerrarium.Game
             {
                 var c = OnBody(0.25f * side, 0.27f, 0.3f);
                 var gaze = new Vector3(0.8f * side, 0.25f, 0.55f).normalized;
+                if (detail != Detail.Full)
+                {
+                    // A dot of eye colour (or skin, shut) is all that shows from far away.
+                    Add(Part.FarBall, open <= 0.5f ? skin : iris, root * Matrix4x4.TRS(c, Quaternion.identity, new Vector3(eye, eye * Mathf.Max(0.3f, open), eye)));
+                    continue;
+                }
                 if (Detailed)
                 {
                     // One ball whose +Z looks out; the shader paints the iris, the pupil and the wet glint.
@@ -360,7 +375,10 @@ namespace FrogTerrarium.Game
                 }
             }
 
+            if (detail == Detail.Tiny) return; // a dot of a frog: body and eyes only
+
             // Back legs: thigh, shin and a webbed foot, folding under the body or stretching out.
+            bool full = detail == Detail.Full;
             var footMesh = sp.LikesPerches ? Part.FootTree : Part.FootToad;
             bool claws = Mutations.Shows(muts, Mutation.Claws);
             var clawColour = new Color(0.12f, 0.1f, 0.08f);
@@ -372,6 +390,7 @@ namespace FrogTerrarium.Game
                 var d3 = LegDirection(FootFolded, FootOut, FootKick, pose, side);
                 var knee = Leg(root, hip, d1, 0.42f * legScale, 0.2f * legThick, legSkin);
                 var ankle = Leg(root, knee, d2, 0.42f * legScale, 0.14f * legThick, legSkin);
+                if (!full) continue;
                 Skin(footMesh, SkinFoot, legSkin, root * Matrix4x4.TRS(ankle, Turn(d3), new Vector3(0.32f * legThick, 0.6f, 0.38f * legScale)));
                 if (claws) Bone(root, ankle + d3 * 0.38f * legScale, d3, 0.12f, 0.05f, clawColour);
             }
@@ -380,6 +399,13 @@ namespace FrogTerrarium.Game
             for (int side = -1; side <= 1; side += 2)
             {
                 var shoulder = OnBody(0.3f * side, -0.18f, 0.3f);
+                if (!full)
+                {
+                    // One straight prop from shoulder to the ground (or reaching forward to land).
+                    var prop = Mirror(Vector3.Slerp(Vector3.Slerp(ArmProp, ForearmProp, 0.5f), ArmReach, reach), side);
+                    Leg(root, shoulder, prop, 0.22f * legScale, 0.1f * legThick, legSkin);
+                    continue;
+                }
                 var d1 = Mirror(Vector3.Slerp(ArmProp, ArmReach, reach), side);
                 var d2 = Mirror(Vector3.Slerp(ForearmProp, ForearmReach, reach), side);
                 var d3 = Mirror(Vector3.Slerp(HandProp, HandReach, reach), side);
@@ -389,8 +415,8 @@ namespace FrogTerrarium.Game
                 if (claws) Bone(root, wrist + d3 * 0.17f, d3, 0.08f, 0.04f, clawColour);
             }
 
-            // Teeth: two goofy front teeth over the bottom lip.
-            if (Mutations.Shows(muts, Mutation.Teeth))
+            // Teeth: two goofy front teeth over the bottom lip (too small to see from far away).
+            if (full && Mutations.Shows(muts, Mutation.Teeth))
             {
                 var white = new Color(0.97f, 0.96f, 0.9f);
                 for (int side = -1; side <= 1; side += 2)
@@ -573,6 +599,17 @@ namespace FrogTerrarium.Game
             }
             batch.Items.Add(m);
         }
+
+        private enum Detail { Full, Simple, Tiny }
+
+        /// <summary>A frog looking smaller than this many pixels long is drawn simpler (no feet, claws or teeth, one bone per front leg).</summary>
+        public const float SimplerBelowPixels = 28f;
+
+        /// <summary>A frog looking smaller than this is drawn as just a body and two eyes.</summary>
+        public const float TinyBelowPixels = 10f;
+
+        /// <summary>Frogs drawn simpler last frame because they looked small (far away).</summary>
+        public int Simpler { get; private set; }
 
         /// <summary>Frogs, tadpoles and eggs not drawn last frame because they were outside the camera's view.</summary>
         public int Skipped { get; private set; }
