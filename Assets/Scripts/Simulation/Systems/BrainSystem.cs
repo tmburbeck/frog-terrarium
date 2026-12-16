@@ -69,6 +69,8 @@ namespace FrogTerrarium.Simulation
         public const float RestNapScore = 0.35f;
         /// <summary>...and dozes on for up to this many seconds after it is rested.</summary>
         public const float NapSeconds = 45f;
+        /// <summary>A fully stressed frog looking for a better spot counts cover as worth this much extra comfort.</summary>
+        public const float HideWhenStressed = 0.2f;
         /// <summary>Far from where the player is looking, agents think on only one brain tick in this many.</summary>
         public const int FarThinkEvery = 3;
 
@@ -129,6 +131,7 @@ namespace FrogTerrarium.Simulation
                 .Add(Goal.Retreat, ScoreRetreat)
                 .Add(Goal.Flee, ScoreFrogFlee)
                 .Add(Goal.Play, ScorePlay)
+                .Add(Goal.Hide, ScoreHide)
                 .Add(Goal.Wander, c => 0.15f);
             InsectPicker = new UtilityGoalPicker { MinCommitSeconds = 0.5f }
                 .Add(Goal.Flee, ScoreFlee)
@@ -170,6 +173,7 @@ namespace FrogTerrarium.Simulation
 
             CountRiders(world);
             PlanNightCircle(world);
+            StartleFrogs(world);
             _tick++;
             bool lod = world.HasFocus;
             float fx = world.FocusX, fz = world.FocusZ, fr2 = world.FocusRadius * world.FocusRadius;
@@ -183,6 +187,7 @@ namespace FrogTerrarium.Simulation
                 if (a.Cooldown[i] > 0f) a.Cooldown[i] -= dt;
                 if (a.Timer[i] > 0f) a.Timer[i] -= dt;
                 if (a.Retreat[i] > 0f) a.Retreat[i] -= dt;
+                if (a.Alarm[i] > 0f) a.Alarm[i] -= dt;
                 if (a.RidePart[i] != 0)
                 {
                     // On a playground ride: nothing to decide until it lands.
@@ -294,7 +299,8 @@ namespace FrogTerrarium.Simulation
             }
             // Keep eating until properly full, not just until the urge drops.
             if (a.Goal[i] == Goal.Eat && a.Hunger[i] > 0.1f && s < 0.4f) s = 0.4f;
-            return s;
+            // A stressed frog goes off its food (stress hormones suppress feeding).
+            return s * StressAppetite(a.Stress[i]);
         }
 
         private static float ScoreDrink(AgentContext c)
@@ -326,6 +332,113 @@ namespace FrogTerrarium.Simulation
             // Its resting hours make it keen to settle down for a nap.
             if (rest > 0.5f && f > RestNapFrom) return RestNapScore * rest + 1.3f * f * f;
             return f < 0.3f ? 0f : 1.3f * f * f;
+        }
+
+        /// <summary>Share of its usual keenness to eat left to a frog this stressed: all of it up to 0.3 stress, down to 30% at full stress.</summary>
+        public static float StressAppetite(float stress) =>
+            stress <= StressOffFood ? 1f : 1f - 0.7f * Math.Min(1f, (stress - StressOffFood) / (1f - StressOffFood));
+
+        /// <summary>Above this stress a frog starts to go off its food.</summary>
+        public const float StressOffFood = 0.3f;
+
+        /// <summary>A startled frog freezes (beating every need but escaping), then keeps to its refuge a while.</summary>
+        private static float ScoreHide(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (a.Alarm[i] > 0f) return 1.6f;
+            if (a.Goal[i] == Goal.Hide && a.GoalTime[i] < Alarm.HideSeconds) return 0.5f;
+            return 0f;
+        }
+
+        /// <summary>Scares that startled a frog since the simulation started.</summary>
+        public int Startles { get; private set; }
+
+        private readonly List<Disturbance> _spread = new List<Disturbance>();
+
+        /// <summary>
+        /// Looks at the sudden movements since the last tick (the keeper's tools and hand, and frogs
+        /// bolting nearby) and startles the frogs they scare: they freeze, then hide (see <see cref="Alarm"/>).
+        /// </summary>
+        private void StartleFrogs(World world)
+        {
+            var list = world.Disturbances;
+            if (list.Count == 0 && _spread.Count == 0) return;
+            list.AddRange(_spread);
+            _spread.Clear();
+            var a = world.Agents;
+            bool noStress = world.Has(SandboxRules.NoStress);
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!a.IsLandFrog(i) || a.RidePart[i] != 0) continue;
+                float worst = 0f;
+                bool direct = false;
+                foreach (var d in list)
+                {
+                    float e;
+                    if (d.FrogId != 0) e = d.FrogId == a.Id[i] ? Alarm.Effect(a, i, d.Strength, 0f, d.Radius) : 0f;
+                    else if (d.SpreadSpecies != 0 && d.SpreadSpecies != a.Species[i] + 1) e = 0f;
+                    else
+                    {
+                        float dx = a.PosX[i] - d.X, dz = a.PosZ[i] - d.Z;
+                        e = Alarm.Effect(a, i, d.Strength, (float)Math.Sqrt(dx * dx + dz * dz), d.Radius);
+                    }
+                    if (e > worst) { worst = e; direct = d.SpreadSpecies == 0; }
+                }
+                if (worst < Alarm.StartleAbove) continue;
+                if (worst > 1f) worst = 1f;
+                float freeze = Alarm.FreezeSeconds + Alarm.FreezeExtra * worst;
+                if (a.Alarm[i] < freeze) a.Alarm[i] = freeze;
+                if (a.Goal[i] == Goal.Hide && a.GoalTime[i] < Alarm.HideSeconds) continue; // already hiding: just freezes again
+                a.Goal[i] = Goal.Hide;
+                a.GoalTime[i] = 0f;
+                a.TargetId[i] = 0;
+                a.Timer[i] = 0f;
+                Stop(a, i);
+                if (!noStress) a.Stress[i] = Math.Min(1f, a.Stress[i] + Alarm.StartleStress * worst);
+                a.Tame[i] = Math.Min(1f, a.Tame[i] + Alarm.Habituation * worst); // nothing bad came of it: a little more used to it
+                Startles++;
+                if (direct && worst > 0.5f && _spread.Count < 32)
+                    _spread.Add(new Disturbance { X = a.PosX[i], Z = a.PosZ[i], Radius = Alarm.SpreadRadius, Strength = Alarm.SpreadStrength, SpreadSpecies = a.Species[i] + 1 });
+            }
+            list.Clear();
+        }
+
+        /// <summary>
+        /// A startled frog: frozen still while the alarm lasts, then off to a refuge. Bombina toads
+        /// dive into water if there is some close by; other frogs slip under cover; with neither, it
+        /// stays crouched where it is.
+        /// </summary>
+        private static BtStatus HideAway(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (a.Alarm[i] > 0f) { Stop(a, i); return BtStatus.Running; }
+            if (a.TargetId[i] == 0)
+            {
+                bool found = Alarm.ShowsBelly(Sp(c)) && NearestWater(c, 4f);
+                if (!found) found = FindCover(c, 3f);
+                a.TargetId[i] = found ? InCover : NoRefuge;
+            }
+            if (a.TargetId[i] != InCover) { Stop(a, i); return BtStatus.Running; }
+            float dx = a.TargetX[i] - a.PosX[i], dz = a.TargetZ[i] - a.PosZ[i];
+            if (dx * dx + dz * dz < 0.01f) Stop(a, i);
+            else MoveToward(a, i, a.TargetX[i], a.TargetZ[i], Sp(c).TravelSpeed * Small(c));
+            return BtStatus.Running;
+        }
+
+        /// <summary>Sets the target to the nearest water within reach (or here, if already in it). True if found.</summary>
+        private static bool NearestWater(AgentContext c, float reach)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (InWater(c)) { a.TargetX[i] = a.PosX[i]; a.TargetZ[i] = a.PosZ[i]; return true; }
+            float best = reach * reach;
+            bool found = false;
+            for (int k = 0; k < c.WaterPointsX.Count; k++)
+            {
+                float dx = c.WaterPointsX[k] - a.PosX[i], dz = c.WaterPointsZ[k] - a.PosZ[i];
+                float d2 = dx * dx + dz * dz;
+                if (d2 < best) { best = d2; found = true; a.TargetX[i] = c.WaterPointsX[k]; a.TargetZ[i] = c.WaterPointsZ[k]; }
+            }
+            return found;
         }
 
         /// <summary>True when the spot the frog is on is so cold for it that it goes torpid.</summary>
@@ -791,6 +904,8 @@ namespace FrogTerrarium.Simulation
 
             _frogTrees[Goal.Wander] = BtNode.Action("Explore", WanderOrCircle);
 
+            _frogTrees[Goal.Hide] = BtNode.Action("Freeze, then hide", HideAway);
+
             _tadpoleTrees[Goal.Wander] = BtNode.Action("Swim", Swim);
 
             _insectTrees[Goal.Flee] = BtNode.Action("Run away", Flee);
@@ -843,8 +958,10 @@ namespace FrogTerrarium.Simulation
             return Wander(c, speed, 0.4f + 0.4f * rest, toLights: true);
         }
 
-        /// <summary>A cricket's target id while it is heading for, or sitting in, cover by day.</summary>
+        /// <summary>A cricket's (or hiding frog's) target id while it is heading for, or sitting in, cover by day.</summary>
         private const int InCover = -2;
+        /// <summary>A hiding frog's target id when there is no refuge in reach: it stays crouched.</summary>
+        private const int NoRefuge = -3;
 
         /// <summary>Looks for a covered spot within reach and sets it as the target. True if found (or already under cover).</summary>
         private static bool FindCover(AgentContext c, float reach)
@@ -852,13 +969,19 @@ namespace FrogTerrarium.Simulation
             var a = c.Agents; int i = c.Index;
             var w = c.World;
             if (w.Parts.CoverAt(a.PosX[i], a.PosZ[i], w.HalfSizeX, w.HalfSizeZ)) { a.TargetX[i] = a.PosX[i]; a.TargetZ[i] = a.PosZ[i]; return true; }
+            // Look in rings, nearest first, so it takes the closest cover it can find.
             float start = c.Random.Range(0f, 2f * (float)Math.PI);
-            for (int k = 0; k < 6; k++)
+            int rings = Math.Max(1, (int)Math.Ceiling(reach / 0.5f));
+            for (int ring = 1; ring <= rings; ring++)
             {
-                float ang = start + k * (float)Math.PI / 3f, r = reach * (0.5f + 0.5f * (k & 1));
-                float x = a.PosX[i] + (float)Math.Cos(ang) * r, z = a.PosZ[i] + (float)Math.Sin(ang) * r;
-                if (!w.Terrain.Contains(x, z) || w.Terrain.IsWater(x, z)) continue;
-                if (w.Parts.CoverAt(x, z, w.HalfSizeX, w.HalfSizeZ)) { a.TargetX[i] = x; a.TargetZ[i] = z; return true; }
+                float r = reach * ring / rings;
+                for (int k = 0; k < 8; k++)
+                {
+                    float ang = start + (k + 0.5f * ring) * (float)Math.PI / 4f;
+                    float x = a.PosX[i] + (float)Math.Cos(ang) * r, z = a.PosZ[i] + (float)Math.Sin(ang) * r;
+                    if (!w.Terrain.Contains(x, z) || w.Terrain.IsWater(x, z)) continue;
+                    if (w.Parts.CoverAt(x, z, w.HalfSizeX, w.HalfSizeZ)) { a.TargetX[i] = x; a.TargetZ[i] = z; return true; }
+                }
             }
             return false;
         }
@@ -1191,6 +1314,9 @@ namespace FrogTerrarium.Simulation
             var genes = a.Genes[i];
             // Count crowding as well as climate, or every frog heads for the same perfect spot and they all end up crammed together.
             float here = ComfortAt(world, sp, genes, a.PosX[i], a.PosZ[i]) - CrowdingAt(c, a.PosX[i], a.PosZ[i]) + PartsBonus(world, sp, a.PosX[i], a.PosZ[i]);
+            // A stressed frog wants to be under cover.
+            float coverWish = HideWhenStressed * a.Stress[i];
+            if (coverWish > 0f && world.Parts.Count > 0 && world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) here += coverWish;
             float bestScore = here + 0.05f;
             bool found = false;
             for (int ring = 1; ring <= 3; ring++)
@@ -1202,6 +1328,7 @@ namespace FrogTerrarium.Simulation
                     float x = a.PosX[i] + (float)Math.Cos(ang) * r, z = a.PosZ[i] + (float)Math.Sin(ang) * r;
                     if (!world.Terrain.Contains(x, z) || world.Terrain.IsWater(x, z)) continue;
                     float score = ComfortAt(world, sp, genes, x, z) - CrowdingAt(c, x, z) + PartsBonus(world, sp, x, z) - 0.01f * r; // prefer closer spots
+                    if (coverWish > 0f && world.Parts.Count > 0 && world.Parts.CoverAt(x, z, world.HalfSizeX, world.HalfSizeZ)) score += coverWish;
                     if (score > bestScore) { bestScore = score; found = true; a.TargetX[i] = x; a.TargetZ[i] = z; }
                 }
             }

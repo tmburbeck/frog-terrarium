@@ -296,5 +296,157 @@ namespace FrogTerrarium.Tests
             for (ulong seed = 1; seed <= 3; seed++) { dry += PairsAfter(75f, seed); wet += PairsAfter(96f, seed); }
             Assert.Greater(wet, dry, "dry " + dry + ", wet " + wet);
         }
+            // ---------------------------------------------------------------- part 3: stress and alarm
+
+        [Test]
+        public void StartledFrog_FreezesFirst_ThenSlipsIntoCover()
+        {
+            var w = Tank(26f, 60f);
+            Add(w, PartKind.Hide, 2f, 0f);
+            int frog = w.AddFrog(0f, 0f, 0, Sex.Female);
+            int id = w.Agents.Id[frog];
+            w.Agents.Genes[frog].Boldness = 0.5f;
+            var loop = SimulationFactory.CreateDefault(w);
+            Run(loop, 1f);
+            w.Disturb(0.3f, 0f, 1.5f);
+            Run(loop, 0.5f);
+            int f = w.Agents.IndexOf(id);
+            Assert.AreEqual(Goal.Hide, w.Agents.Goal[f]);
+            Assert.Greater(w.Agents.Alarm[f], 0f, "frozen with fright");
+            Assert.Greater(w.Agents.Stress[f], 0f, "a scare is a little stressful");
+            float x = w.Agents.PosX[f];
+            Run(loop, 0.5f);
+            Assert.AreEqual(x, w.Agents.PosX[w.Agents.IndexOf(id)], 1e-4f, "a frozen frog keeps still");
+            Run(loop, 8f);
+            f = w.Agents.IndexOf(id);
+            Assert.IsTrue(w.Parts.CoverAt(w.Agents.PosX[f], w.Agents.PosZ[f], w.HalfSizeX, w.HalfSizeZ), "it hid under the hide");
+        }
+
+        [Test]
+        public void FireBelliedToad_FlashesItsBelly_ThenDivesIntoWater()
+        {
+            var w = Tank(21f, 70f);
+            TerrainBrush.Apply(w.Terrain, BrushMode.Lower, 2.5f, 0f, 1.5f, 1f, 1f);
+            int frog = w.AddFrog(0f, 0f, 2, Sex.Female);
+            int id = w.Agents.Id[frog];
+            var loop = SimulationFactory.CreateDefault(w);
+            Run(loop, 0.5f);
+            w.Touch(id, 1f);
+            Run(loop, 0.3f);
+            Assert.IsTrue(Alarm.Unken(w.Agents, w.Agents.IndexOf(id)), "the unken reflex");
+            Run(loop, 10f);
+            int f = w.Agents.IndexOf(id);
+            Assert.IsTrue(w.Terrain.IsWater(w.Agents.PosX[f], w.Agents.PosZ[f]), "it took refuge in the water");
+        }
+
+        [Test]
+        public void ShyFrogs_StartleMoreEasily_ThanBoldOnes()
+        {
+            var w = Tank(26f, 60f);
+            int shy = w.AddFrog(0f, 0f, 0, Sex.Female), bold = w.AddFrog(0f, 0.2f, 0, Sex.Female);
+            w.Agents.Genes[shy].Boldness = 0f;
+            w.Agents.Genes[bold].Boldness = 1f;
+            Assert.Greater(Alarm.Effect(w.Agents, shy, 1f, 0.5f, 1.5f), 2f * Alarm.Effect(w.Agents, bold, 1f, 0.5f, 1.5f));
+            Assert.AreEqual(0f, Alarm.Effect(w.Agents, shy, 1f, 2f, 1.5f), "out of reach");
+        }
+
+        [Test]
+        public void RepeatedHarmlessTouches_MakeAFrogUsedToYou()
+        {
+            var w = Tank(26f, 60f);
+            int frog = w.AddFrog(0f, 0f, 0, Sex.Female);
+            int id = w.Agents.Id[frog];
+            w.Agents.Genes[frog].Boldness = 0.5f;
+            var loop = SimulationFactory.CreateDefault(w);
+            int startled = 0, lastHalf = 0;
+            for (int k = 0; k < 60; k++)
+            {
+                int before = 0;
+                foreach (var sys in loop.Systems) if (sys.System is BrainSystem b) before = b.Startles;
+                w.Touch(id);
+                Run(loop, 20f);
+                int f = w.Agents.IndexOf(id);
+                w.Agents.Hunger[f] = 0f; w.Agents.Thirst[f] = 0f; // kept fed and watered
+                foreach (var sys in loop.Systems)
+                    if (sys.System is BrainSystem b && b.Startles > before) { startled++; if (k >= 30) lastHalf++; }
+            }
+            Assert.Greater(w.Agents.Tame[w.Agents.IndexOf(id)], 0.5f);
+            Assert.Greater(startled, 5, "at first it startles");
+            // Now and then it forgets a little and flinches once more, but far less than at first.
+            Assert.Less(lastHalf * 2, startled - lastHalf, "in the end it mostly takes the hand calmly");
+        }
+
+        [Test]
+        public void ATameFrog_SlowlyGoesWildAgain()
+        {
+            var w = Tank(26f, 60f);
+            int frog = w.AddFrog(0f, 0f, 0, Sex.Female);
+            int id = w.Agents.Id[frog];
+            w.Agents.Tame[frog] = 0.5f;
+            var loop = SimulationFactory.CreateDefault(w);
+            for (int k = 0; k < 60; k++)
+            {
+                Run(loop, 10f);
+                int f = w.Agents.IndexOf(id);
+                w.Agents.Hunger[f] = 0f; w.Agents.Thirst[f] = 0f; // kept fed and watered
+            }
+            float tame = w.Agents.Tame[w.Agents.IndexOf(id)];
+            Assert.Less(tame, 0.47f);
+            Assert.Greater(tame, 0.3f, "it forgets slowly");
+        }
+
+        [Test]
+        public void Alarm_SpreadsToFrogsOfTheSameKindNearby()
+        {
+            var w = Tank(26f, 70f);
+            int first = w.AddFrog(0f, 0f, 2, Sex.Female), mate = w.AddFrog(1f, 0f, 2, Sex.Female), other = w.AddFrog(0f, 1f, 1, Sex.Female);
+            for (int i = 0; i < w.Agents.Count; i++) w.Agents.Genes[i].Boldness = 0.2f;
+            int firstId = w.Agents.Id[first], mateId = w.Agents.Id[mate], otherId = w.Agents.Id[other];
+            var loop = SimulationFactory.CreateDefault(w);
+            Run(loop, 0.5f);
+            w.Touch(firstId, 1f);
+            Run(loop, 0.5f);
+            Assert.AreEqual(Goal.Hide, w.Agents.Goal[w.Agents.IndexOf(firstId)]);
+            Assert.AreEqual(Goal.Hide, w.Agents.Goal[w.Agents.IndexOf(mateId)], "its neighbour of the same kind took fright too");
+            Assert.AreNotEqual(Goal.Hide, w.Agents.Goal[w.Agents.IndexOf(otherId)], "a frog of another kind did not");
+        }
+
+        [Test]
+        public void StressedFrog_GoesOffItsFood()
+        {
+            Assert.AreEqual(1f, BrainSystem.StressAppetite(0.2f));
+            Assert.AreEqual(0.3f, BrainSystem.StressAppetite(1f), 1e-5f);
+            float Eaten(float stress)
+            {
+                var w = Tank(26f, 60f);
+                int frog = w.AddFrog(0f, 0f, 0, Sex.Female);
+                int id = w.Agents.Id[frog];
+                var rng = w.Random.Get("test");
+                for (int k = 0; k < 6; k++) w.AddInsect(1.5f + k * 0.4f, 0.5f * (k % 3), rng);
+                var loop = SimulationFactory.CreateDefault(w);
+                float total = 0f;
+                for (int s = 0; s < 40; s++)
+                {
+                    int f = w.Agents.IndexOf(id);
+                    w.Agents.Hunger[f] = 0.35f;
+                    w.Agents.Stress[f] = stress;
+                    Run(loop, 0.5f);
+                }
+                return 6 - w.Agents.CountOf(AgentKind.Insect);
+            }
+            Assert.Greater(Eaten(0f), Eaten(0.95f));
+        }
+
+        [Test]
+        public void AHidingFrog_IsSavedAsWandering_AndItsTamenessIsKept()
+        {
+            var w = Tank(26f, 60f);
+            int frog = w.AddFrog(0f, 0f, 0, Sex.Female);
+            w.Agents.Goal[frog] = Goal.Hide;
+            w.Agents.Tame[frog] = 0.6f;
+            var back = SaveSystem.FromBytes(SaveSystem.ToBytes(w));
+            Assert.AreEqual(Goal.Wander, back.Agents.Goal[0]);
+            Assert.AreEqual(0.6f, back.Agents.Tame[0], 0.003f);
+        }
     }
 }

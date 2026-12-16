@@ -731,6 +731,21 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         public float Night { get; set; }
 
+        /// <summary>Sudden movements in the tank since the brains last looked (see <see cref="Alarm"/>). Not saved.</summary>
+        public readonly System.Collections.Generic.List<Disturbance> Disturbances = new System.Collections.Generic.List<Disturbance>();
+
+        /// <summary>Something big moved at a spot (the keeper's hand, a tool): frogs within the radius may be startled.</summary>
+        public void Disturb(float x, float z, float radius, float strength = 1f)
+        {
+            if (Disturbances.Count < 64) Disturbances.Add(new Disturbance { X = x, Z = z, Radius = radius, Strength = strength });
+        }
+
+        /// <summary>The keeper touched one frog (picked it out with the hand). It may be startled.</summary>
+        public void Touch(int frogId, float strength = 0.45f)
+        {
+            if (Disturbances.Count < 64) Disturbances.Add(new Disturbance { FrogId = frogId, Strength = strength, Radius = 1f });
+        }
+
         /// <summary>
         /// True when animals keep day and night hours: night frogs and crickets rest by day, day frogs
         /// rest at night (see <see cref="Physiology.RestTime(World, FrogSpecies)"/>). The game turns it on

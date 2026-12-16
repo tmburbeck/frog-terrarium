@@ -34,6 +34,9 @@ namespace FrogTerrarium.Simulation
         // Added in save version 13.
         /// <summary>A bored frog goes to a playground piece and rides it (see Playground).</summary>
         Play = 13,
+        // Realistic behaviour part 3 (saved as Wander: a scare is over in moments).
+        /// <summary>A startled frog freezes, then slips away into cover or water (see Alarm).</summary>
+        Hide = 14,
     }
 
     /// <summary>

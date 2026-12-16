@@ -114,6 +114,8 @@ namespace FrogTerrarium.Simulation
                 float tire = 1f + RestTiredness * Physiology.RestTime(world, sp) * (1f - Rain.Wakes * rain);
                 a.Fatigue[i] = Clamp01(asleep ? a.Fatigue[i] - sp.SleepRecoveryPerSecond * dt : a.Fatigue[i] + sp.FatiguePerSecond * tire * dt);
                 if (noNeeds) { a.Hunger[i] = 0f; a.Thirst[i] = 0f; a.Fatigue[i] = 0f; }
+                // Left alone, a frog slowly goes wild again (see Alarm).
+                if (a.Tame[i] > 0f) a.Tame[i] = System.Math.Max(0f, a.Tame[i] - dt / Alarm.ForgetSeconds);
 
                 float target = perfectClimate ? 1f : sp.ComfortFor(temp, damp, a.Genes[i]);
                 int crowd = _hash.CountWithin(a, a.PosX[i], a.PosZ[i], CrowdRadius, AgentKind.Frog, i, SpatialHash.LandFrogs);
