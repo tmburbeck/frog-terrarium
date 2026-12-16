@@ -27,6 +27,11 @@ namespace FrogTerrarium.Simulation
     /// rides it. Bold frogs are keener; shy ones skip pieces that are busy. While a frog rides, its
     /// brain rests and MovementSystem carries it along the piece (see Playground).
     ///
+    /// Weather and body: frogs and crickets are cold-blooded, so they move, aim and hunt more slowly
+    /// when cold; a frog far too cold for its species goes torpid and sits still, and one that is
+    /// overheating goes to soak in water. In its resting hours (daytime for a night frog, night for
+    /// fire-bellied toads) a frog naps much of the time; crickets hide in cover by day (see Physiology).
+    ///
     /// To save time in a big tank, agents far from where the player is looking only think on one
     /// tick in three (they keep doing what they were doing in between).
     /// </summary>
@@ -54,6 +59,16 @@ namespace FrogTerrarium.Simulation
         public const float DefeatStress = 0.1f;
         /// <summary>Young frogs keep away from big frogs of other species within this distance.</summary>
         public const float BigFrogFear = 1f;
+        /// <summary>A frog this cold for its species just sits still (torpor); this score beats everything but escaping.</summary>
+        public const float TorporScore = 1.2f;
+        /// <summary>An overheating frog wants to soak in water at least this much.</summary>
+        public const float CoolOffScore = 1f;
+        /// <summary>In its resting hours, a frog this tired settles down for a nap...</summary>
+        public const float RestNapFrom = 0.12f;
+        /// <summary>...with this much keenness (at full rest time)...</summary>
+        public const float RestNapScore = 0.35f;
+        /// <summary>...and dozes on for up to this many seconds after it is rested.</summary>
+        public const float NapSeconds = 45f;
         /// <summary>Far from where the player is looking, agents think on only one brain tick in this many.</summary>
         public const int FarThinkEvery = 3;
 
@@ -205,8 +220,11 @@ namespace FrogTerrarium.Simulation
                 }
                 a.GoalTime[i] += dt;
                 var trees = picker == FrogPicker ? _frogTrees : picker == TadpolePicker ? _tadpoleTrees : _insectTrees;
+                // Cold-blooded: how warm the animal is sets how fast it can go (see Physiology).
+                _pace = PaceOf(world, a, i);
                 if (trees.TryGetValue(goal, out var tree)) tree.Tick(_ctx);
                 else Stop(a, i);
+                _pace = 1f;
             }
 
             for (int i = count - 1; i >= 0; i--)
@@ -277,6 +295,8 @@ namespace FrogTerrarium.Simulation
         {
             var a = c.Agents; int i = c.Index;
             float s = Curve(a.Thirst[i], 0.2f, 1.2f);
+            // Overheating: frogs can't sweat or pant, so they go and soak in water to cool down.
+            if (s < CoolOffScore && c.WaterPointsX.Count > 0 && IsOverheated(c.World, a, i)) s = CoolOffScore;
             if (a.Goal[i] == Goal.Drink && a.Thirst[i] > 0.05f && s < 0.4f) s = 0.4f;
             return s;
         }
@@ -284,9 +304,34 @@ namespace FrogTerrarium.Simulation
         private static float ScoreSleep(AgentContext c)
         {
             var a = c.Agents; int i = c.Index;
+            var sp = Sp(c);
+            // Too cold to do anything: the frog shuts down where it is until it warms up.
+            if (IsTorpid(c.World, a, i)) return TorporScore;
             float f = a.Fatigue[i];
-            if (a.Goal[i] == Goal.Sleep && f > 0.02f) return 0.6f; // stay asleep unless something is urgent
+            float rest = Physiology.RestTime(c.World, sp);
+            if (a.Goal[i] == Goal.Sleep)
+            {
+                if (f > 0.02f) return 0.6f; // stay asleep unless something is urgent
+                // In its resting hours it dozes on for a while, unless it is getting hungry or thirsty.
+                if (rest > 0.5f && a.GoalTime[i] < NapSeconds * rest && a.Hunger[i] < 0.6f && a.Thirst[i] < 0.6f) return 0.6f;
+            }
+            // Its resting hours make it keen to settle down for a nap.
+            if (rest > 0.5f && f > RestNapFrom) return RestNapScore * rest + 1.3f * f * f;
             return f < 0.3f ? 0f : 1.3f * f * f;
+        }
+
+        /// <summary>True when the spot the frog is on is so cold for it that it goes torpid.</summary>
+        public static bool IsTorpid(World world, AgentStore a, int i)
+        {
+            if (world.Has(SandboxRules.PerfectClimate) || a.Kind[i] != AgentKind.Frog || a.Stage[i] <= LifeStage.Tadpole) return false;
+            return Physiology.Torpid(SpeciesCatalog.FrogOf(a, i), a.Genes[i], world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]));
+        }
+
+        /// <summary>True when the spot the frog is on is hot enough that it wants to cool off in water.</summary>
+        public static bool IsOverheated(World world, AgentStore a, int i)
+        {
+            if (world.Has(SandboxRules.PerfectClimate) || a.Kind[i] != AgentKind.Frog || a.Stage[i] <= LifeStage.Tadpole) return false;
+            return Physiology.Overheated(SpeciesCatalog.FrogOf(a, i), a.Genes[i], world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]));
         }
 
         private static float ScoreComfort(AgentContext c)
@@ -741,7 +786,57 @@ namespace FrogTerrarium.Simulation
             _tadpoleTrees[Goal.Wander] = BtNode.Action("Swim", Swim);
 
             _insectTrees[Goal.Flee] = BtNode.Action("Run away", Flee);
-            _insectTrees[Goal.Wander] = BtNode.Action("Wander", c => Wander(c, SpeciesCatalog.Insect.WanderSpeed, 0.4f, toLights: true));
+            _insectTrees[Goal.Wander] = BtNode.Action("Wander", CricketWander);
+        }
+
+        /// <summary>
+        /// Crickets wander about. They are night animals: by day they sit still much more and creep
+        /// into cover (under hides, logs and plants) when there is some nearby, and come out at night.
+        /// </summary>
+        private static BtStatus CricketWander(AgentContext c)
+        {
+            var sp = SpeciesCatalog.Insect;
+            float rest = Physiology.RestTime(c.World, sp.Nocturnal);
+            var a = c.Agents; int i = c.Index;
+            float speed = sp.WanderSpeed * (1f - 0.4f * rest);
+            if (rest > 0.5f)
+            {
+                if (a.TargetId[i] != InCover && a.Timer[i] <= 0f && c.World.Parts.Count > 0 && c.Random.Chance(sp.DayCoverChance) && FindCover(c, 1.5f))
+                {
+                    a.TargetId[i] = InCover;
+                    a.Timer[i] = c.Random.Range(8f, 20f);
+                }
+                if (a.TargetId[i] == InCover && a.Timer[i] > 0f)
+                {
+                    // Creep into the cover and stay put there for a while.
+                    float dx = a.TargetX[i] - a.PosX[i], dz = a.TargetZ[i] - a.PosZ[i];
+                    if (dx * dx + dz * dz < 0.01f) Stop(a, i);
+                    else MoveToward(a, i, a.TargetX[i], a.TargetZ[i], speed);
+                    return BtStatus.Running;
+                }
+            }
+            if (a.TargetId[i] == InCover) a.TargetId[i] = 0;
+            return Wander(c, speed, 0.4f + 0.4f * rest, toLights: true);
+        }
+
+        /// <summary>A cricket's target id while it is heading for, or sitting in, cover by day.</summary>
+        private const int InCover = -2;
+
+        /// <summary>Looks for a covered spot within reach and sets it as the target. True if found (or already under cover).</summary>
+        private static bool FindCover(AgentContext c, float reach)
+        {
+            var a = c.Agents; int i = c.Index;
+            var w = c.World;
+            if (w.Parts.CoverAt(a.PosX[i], a.PosZ[i], w.HalfSizeX, w.HalfSizeZ)) { a.TargetX[i] = a.PosX[i]; a.TargetZ[i] = a.PosZ[i]; return true; }
+            float start = c.Random.Range(0f, 2f * (float)Math.PI);
+            for (int k = 0; k < 6; k++)
+            {
+                float ang = start + k * (float)Math.PI / 3f, r = reach * (0.5f + 0.5f * (k & 1));
+                float x = a.PosX[i] + (float)Math.Cos(ang) * r, z = a.PosZ[i] + (float)Math.Sin(ang) * r;
+                if (!w.Terrain.Contains(x, z) || w.Terrain.IsWater(x, z)) continue;
+                if (w.Parts.CoverAt(x, z, w.HalfSizeX, w.HalfSizeZ)) { a.TargetX[i] = x; a.TargetZ[i] = z; return true; }
+            }
+            return false;
         }
 
         /// <summary>The species of the agent being thought about.</summary>
@@ -993,7 +1088,9 @@ namespace FrogTerrarium.Simulation
             a.Cooldown[i] = Sp(c).StrikeCooldown;
             if (t < 0) return BtStatus.Failure;
             Face(a, i, a.PosX[t], a.PosZ[t]);
-            if (!c.Random.Chance(StrikeSuccess)) return BtStatus.Running; // missed; try again after the cooldown
+            // A cold frog is slower and clumsier with its tongue.
+            float aim = 0.55f + 0.45f * PaceOf(c.World, a, i);
+            if (!c.Random.Chance(StrikeSuccess * aim)) return BtStatus.Running; // missed; try again after the cooldown
             c.Removed[t] = true;
             a.Hunger[i] = Math.Max(0f, a.Hunger[i] - Sp(c).MealSize / NeedsSystem.AppetiteFor(a.Stage[i]));
             a.TargetId[i] = 0;
@@ -1258,8 +1355,25 @@ namespace FrogTerrarium.Simulation
             return dx * dx + dz * dz;
         }
 
+        /// <summary>
+        /// Share of its normal speed the agent being thought about can manage, from how warm it is.
+        /// Set around each behaviour tree tick; <see cref="MoveToward"/> applies it.
+        /// </summary>
+        [ThreadStatic] private static float _pace;
+
+        /// <summary>How fast an agent can move right now, as a share of normal, from the temperature where it is.</summary>
+        public static float PaceOf(World world, AgentStore a, int i)
+        {
+            if (world.Has(SandboxRules.PerfectClimate)) return 1f;
+            float temp = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]);
+            if (a.Kind[i] == AgentKind.Insect) return Physiology.CricketPerformance(temp);
+            if (a.Stage[i] <= LifeStage.Tadpole) return 1f;
+            return Physiology.Performance(SpeciesCatalog.FrogOf(a, i), a.Genes[i], temp);
+        }
+
         private static void MoveToward(AgentStore a, int i, float x, float z, float speed)
         {
+            if (_pace > 0f) speed *= _pace;
             float dx = x - a.PosX[i], dz = z - a.PosZ[i];
             float len = (float)Math.Sqrt(dx * dx + dz * dz);
             if (len < 1e-4f || speed <= 0f) { Stop(a, i); return; }

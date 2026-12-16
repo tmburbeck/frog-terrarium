@@ -15,6 +15,10 @@ namespace FrogTerrarium.Simulation
     /// Frogs of sociable species get lonely with none of their own kind nearby. A little loneliness
     /// is fine; a lot makes them less comfortable, so they go and find company (see BrainSystem).
     ///
+    /// Frogs are cold-blooded, so warmth sets how fast they get hungry, and warm dry air dries
+    /// their skin out faster (see <see cref="Physiology"/>). In its resting hours (daytime for a night
+    /// frog) a frog tires sooner, so it naps much of that time away.
+    ///
     /// Eggs and tadpoles have no needs: they live in the water and graze.
     /// </summary>
     public sealed class NeedsSystem : ISimSystem
@@ -50,6 +54,8 @@ namespace FrogTerrarium.Simulation
         public const float PerchBonus = 0.08f;
         /// <summary>Under cover, stress fades this many times faster.</summary>
         public const float CoverCalming = 1.5f;
+        /// <summary>In its resting hours a frog tires this much faster (plus one), so it spends much of them asleep.</summary>
+        public const float RestTiredness = 1.5f;
 
         public string Name => "Needs";
         public int TicksPerSecond => Rate;
@@ -91,15 +97,22 @@ namespace FrogTerrarium.Simulation
                 if (!a.IsLandFrog(i)) continue;
                 var sp = SpeciesCatalog.FrogOf(a, i);
                 bool asleep = a.Goal[i] == Goal.Sleep;
+                float temp = env.TemperatureAt(a.PosX[i], a.PosZ[i]), damp = env.HumidityAt(a.PosX[i], a.PosZ[i]);
+                bool covered = world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ);
                 float slow = (asleep ? 0.5f : 1f) * AppetiteFor(a.Stage[i]) * appetite;
-                a.Hunger[i] = Clamp01(a.Hunger[i] + sp.HungerPerSecond * slow * dt);
-                a.Thirst[i] = Clamp01(a.Thirst[i] + sp.ThirstPerSecond * slow * dt);
+                // Cold-blooded: a warm frog burns food faster, a cold one hardly needs to eat. Its thin
+                // skin loses water faster in warm, dry air, and less under cover (see Physiology).
+                float burn = perfectClimate ? 1f : Physiology.Metabolism(sp, a.Genes[i], temp);
+                float dryOut = perfectClimate ? 1f : Physiology.WaterLoss(temp, damp) * (covered ? Physiology.CoverWaterLoss : 1f);
+                a.Hunger[i] = Clamp01(a.Hunger[i] + sp.HungerPerSecond * slow * burn * dt);
+                a.Thirst[i] = Clamp01(a.Thirst[i] + sp.ThirstPerSecond * slow * dryOut * dt);
                 if (terrain.IsWater(a.PosX[i], a.PosZ[i]) || world.Parts.DrinkAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * dt);
-                a.Fatigue[i] = Clamp01(asleep ? a.Fatigue[i] - sp.SleepRecoveryPerSecond * dt : a.Fatigue[i] + sp.FatiguePerSecond * dt);
+                // In its resting hours (daytime for a night frog) a frog tires sooner, so it naps a lot.
+                float tire = 1f + RestTiredness * Physiology.RestTime(world, sp);
+                a.Fatigue[i] = Clamp01(asleep ? a.Fatigue[i] - sp.SleepRecoveryPerSecond * dt : a.Fatigue[i] + sp.FatiguePerSecond * tire * dt);
                 if (noNeeds) { a.Hunger[i] = 0f; a.Thirst[i] = 0f; a.Fatigue[i] = 0f; }
 
-                float target = perfectClimate ? 1f
-                    : sp.ComfortFor(env.TemperatureAt(a.PosX[i], a.PosZ[i]), env.HumidityAt(a.PosX[i], a.PosZ[i]), a.Genes[i]);
+                float target = perfectClimate ? 1f : sp.ComfortFor(temp, damp, a.Genes[i]);
                 int crowd = _hash.CountWithin(a, a.PosX[i], a.PosZ[i], CrowdRadius, AgentKind.Frog, i, SpatialHash.LandFrogs);
                 if (crowd > 2) target -= CrowdPenalty * (crowd - 2);
                 if (sp.Sociability > 0f && !noLoneliness)
@@ -110,7 +123,6 @@ namespace FrogTerrarium.Simulation
                     target -= LonelinessCost(a.Social[i]);
                 }
                 else a.Social[i] = 0f;
-                bool covered = world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ);
                 if (covered) target += shelter;
                 if (sp.LikesPerches && world.Parts.PerchAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) target += PerchBonus;
                 target -= dirt;

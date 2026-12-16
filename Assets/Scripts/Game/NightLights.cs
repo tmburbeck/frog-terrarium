@@ -57,6 +57,7 @@ namespace FrogTerrarium.Game
             // Ease towards it, so switching the setting fades rather than snaps.
             _night = _night < 0f ? night : Mathf.MoveTowards(_night, night, Time.unscaledDeltaTime * 0.5f);
             world.Night = _night;
+            world.DailyRhythm = GameSettings.FrogHours;
             Shader.SetGlobalFloat(NightId, _night);
             if (visuals != null) visuals.Dim = GameSettings.NightDims ? 1f - NightDimming * _night : 1f;
             UpdateLights(world);

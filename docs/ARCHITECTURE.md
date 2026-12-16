@@ -909,3 +909,31 @@ Room furniture (`Simulation/Looks/RoomProps.cs`, drawn by `RoomView`): a rug, a 
 lamp, a cabinet of books, a stool and supplies on the room's floor round the table, in the homely rooms
 only, leaving out pieces that would not fit beside a big table. Each piece fades (dotted, like the back
 wall) when the camera comes close.
+
+## Realistic behaviour: body heat, water and the daily rhythm (behaviour part 1)
+
+`Simulation/Agents/Physiology.cs` holds the rules for how the tank's weather works on cold-blooded
+bodies. Everything is worked out on the spot from where the animal sits, so nothing new is saved.
+
+* **Thermal performance** (`Physiology.Performance`): 1 across the species' comfortable range (shifted
+  by the heat gene), falling to 0.2 at 8 °C below it and by 0.15 per °C above it. `BrainSystem` sets
+  `_pace` from it around each behaviour tree tick and `MoveToward` scales every speed by it, so cold
+  frogs creep. Tongue strikes land `0.55 + 0.45 × pace` as often. Crickets use
+  `CricketPerformance` (best 27-34 °C, barely moving near 12 °C).
+* **Torpor and overheating**: 6 °C below its range a frog is torpid; `ScoreSleep` returns
+  `TorporScore` (1.2, only escaping beats it). 2 °C above its range it is overheating and
+  `ScoreDrink` is at least `CoolOffScore` (1.0) when there is water, so it goes to soak.
+* **Metabolism** (`NeedsSystem`): hunger rises at `Physiology.Metabolism` times the species rate,
+  Q10 = 2 around the middle of its range (kept within 0.35-1.8).
+* **Skin water loss** (`NeedsSystem`): thirst rises at `Physiology.WaterLoss` times the species rate:
+  the vapour pressure deficit (Tetens formula) relative to 25 °C / 60% (kept within 0.25-3), times
+  0.6 under cover.
+* **Daily rhythm**: `FrogSpecies.Nocturnal` (true for tree frogs, false for Bombina toads) and
+  `InsectSpecies.Nocturnal`. `Physiology.RestTime` is 0-1 from `World.Night`, and always 0 unless
+  `World.DailyRhythm` is on (the game sets it from the "Animals keep day and night hours" setting; tests
+  and tools leave it off, so older tests play as before). In rest time fatigue builds 2.5 times as fast,
+  a frog naps from fatigue 0.12 and dozes on for up to `NapSeconds` unless hunger or thirst pass 0.6.
+  Crickets wander slower, pause more and by day creep into cover (`CricketWander`, target id -2) and stay.
+* **Game side**: the frog card shows `GameHud.BodyLine` (body temperature, lively/sluggish/torpid,
+  dry air); `FrogAudio.CallMood` scales male calls by rest time, liveliness and humidity; cricket
+  chirps follow `Physiology.ChirpRate` (Dolbear's law) and are rarer by day.

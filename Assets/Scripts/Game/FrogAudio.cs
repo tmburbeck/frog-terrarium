@@ -27,6 +27,22 @@ namespace FrogTerrarium.Game
         public const float ChorusBoost = 6f;
         /// <summary>Roughly how often any awake grown frog gives a single short croak, per second.</summary>
         public const float CroakChance = 1f / 70f;
+        /// <summary>
+        /// How keen a male is to call right now, as a share of normal. Real frogs call most in their
+        /// active hours (night for tree frogs), when it is warm enough to be lively, and when the air is
+        /// damp; a cold or dried-out frog stays quiet.
+        /// </summary>
+        public static float CallMood(World world, int i, FrogSpecies sp)
+        {
+            var a = world.Agents;
+            if (world.Has(SandboxRules.PerfectClimate)) return 1f - 0.8f * Physiology.RestTime(world, sp);
+            float temp = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]), damp = world.Environment.HumidityAt(a.PosX[i], a.PosZ[i]);
+            float lively = Physiology.Performance(sp, a.Genes[i], temp);
+            if (lively < 0.4f) return 0f;
+            float wet = damp >= 70f ? 1.3f : damp < 40f ? 0.5f : 1f;
+            return (1f - 0.8f * Physiology.RestTime(world, sp)) * lively * wet;
+        }
+
         /// <summary>The fewest seconds between two tongue sounds anywhere, so a feeding frenzy doesn't rattle.</summary>
         public const float GulpGap = 0.3f;
         /// <summary>How many slightly different takes of each other sound are made, so repeats don't sound identical.</summary>
@@ -228,7 +244,7 @@ namespace FrogTerrarium.Game
                 bool awake = a.Goal[i] != Goal.Sleep && a.Goal[i] != Goal.Flee && a.Goal[i] != Goal.Escape && ride == 0;
                 bool quiet = _clock - heard.CallStart > heard.CallLength + 3f;
                 bool canCall = a.Sex[i] == Sex.Male && grown && awake && quiet && a.Comfort[i] > 0.35f;
-                float chance = CallChance * (_clock < _chorusUntil[a.Species[i]] ? ChorusBoost : 1f);
+                float chance = CallChance * (_clock < _chorusUntil[a.Species[i]] ? ChorusBoost : 1f) * CallMood(world, i, sp);
                 if (canCall && calling < MaxCallers && Random.value < chance * dt)
                 {
                     // Answering a rival close in time, he sometimes breaks into a fast trill instead of his song.
@@ -249,16 +265,22 @@ namespace FrogTerrarium.Game
             if (maxId > newest) _newestSeen = maxId;
             else if (_newestSeen == int.MaxValue) _newestSeen = maxId;
 
-            // Crickets chirp from somewhere in the tank, more often the more there are.
+            // Crickets chirp from somewhere in the tank, more often the more there are. Like real
+            // crickets they sing mostly at night, and faster the warmer it is (Dolbear's law); in a
+            // cold tank they fall silent.
             if (insects > 0 && _clock > _nextCricket)
             {
                 int pick = PickInsect(a, insects);
+                float keen = 1f;
                 if (pick >= 0)
                 {
+                    float warmth = Physiology.ChirpRate(world.Environment.TemperatureAt(a.PosX[pick], a.PosZ[pick])) / Physiology.ChirpRate(26f);
+                    keen = warmth * (1f - 0.75f * Physiology.RestTime(world, SpeciesCatalog.Insect.Nocturnal));
                     var pos = new Vector3(a.PosX[pick], a.PosY[pick], a.PosZ[pick]);
-                    if ((pos - ear).sqrMagnitude < hear2) Play(SoundKind.Cricket, pos, 0.35f * GameSettings.Ambience, Random.Range(0.92f, 1.08f));
+                    if (keen > 0.05f && (pos - ear).sqrMagnitude < hear2)
+                        Play(SoundKind.Cricket, pos, 0.35f * GameSettings.Ambience, Random.Range(0.92f, 1.08f) * Mathf.Lerp(0.9f, 1.1f, Mathf.Clamp01(warmth - 0.5f)));
                 }
-                _nextCricket = _clock + Mathf.Lerp(6f, 1.2f, Mathf.Clamp01(insects / 60f)) * Random.Range(0.6f, 1.4f);
+                _nextCricket = _clock + Mathf.Lerp(6f, 1.2f, Mathf.Clamp01(insects / 60f)) * Random.Range(0.6f, 1.4f) / Mathf.Max(0.2f, keen);
             }
 
             UpdateGatherings(world, ear, hear2);

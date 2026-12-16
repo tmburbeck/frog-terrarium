@@ -502,6 +502,29 @@ namespace FrogTerrarium.Game
             }
         }
 
+        /// <summary>
+        /// How the warmth and dampness where a land frog sits are working on its body, in plain words, such as
+        /// "Body 19 °C: sluggish (60% speed). Dry air: losing water 1.8 times as fast." Null for eggs and tadpoles.
+        /// </summary>
+        public static string BodyLine(World world, int i)
+        {
+            var a = world.Agents;
+            if (a.Kind[i] != AgentKind.Frog || a.Stage[i] <= LifeStage.Tadpole || world.Has(SandboxRules.PerfectClimate)) return null;
+            var sp = SpeciesCatalog.FrogOf(a, i);
+            float temp = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]), damp = world.Environment.HumidityAt(a.PosX[i], a.PosZ[i]);
+            float pace = Physiology.Performance(sp, a.Genes[i], temp);
+            string feel = Physiology.Torpid(sp, a.Genes[i], temp) ? "torpid"
+                : Physiology.Overheated(sp, a.Genes[i], temp) ? "overheating"
+                : pace >= 0.99f ? "lively"
+                : string.Format("sluggish ({0}% speed)", Mathf.RoundToInt(pace * 100f));
+            string line = string.Format("Body {0:0} °C: {1}.", temp, feel);
+            float loss = Physiology.WaterLoss(temp, damp);
+            if (world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) loss *= Physiology.CoverWaterLoss;
+            if (loss >= 1.3f) line += string.Format(" Dry air: losing water {0:0.0} times as fast.", loss);
+            else if (loss <= 0.6f) line += " Damp air: its skin stays moist.";
+            return line;
+        }
+
         /// <summary>A plain-words description of what the frog is doing.</summary>
         public static string Activity(World world, int i)
         {
@@ -511,8 +534,15 @@ namespace FrogTerrarium.Game
             switch (a.Goal[i])
             {
                 case Goal.Eat: return a.TargetId[i] > 0 ? "Stalking a cricket" : "Looking for insects to eat";
-                case Goal.Drink: return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Soaking in the water (frogs drink through their skin)" : "Heading for water";
-                case Goal.Sleep: return "Sleeping";
+                case Goal.Drink:
+                    if (BrainSystem.IsOverheated(world, a, i) && a.Thirst[i] < 0.3f)
+                        return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Too hot: cooling off in the water" : "Too hot: heading for water to cool off";
+                    return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Soaking in the water (frogs drink through their skin)" : "Heading for water";
+                case Goal.Sleep:
+                    if (BrainSystem.IsTorpid(world, a, i)) return "Torpid: too cold to move until it warms up";
+                    if (a.Kind[i] == AgentKind.Frog && Physiology.RestTime(world, SpeciesCatalog.FrogOf(a, i)) > 0.5f)
+                        return SpeciesCatalog.FrogOf(a, i).Nocturnal ? "Dozing through the day, legs tucked in (a night frog)" : "Asleep for the night (a day frog)";
+                    return "Sleeping";
                 case Goal.SeekComfort: return "Looking for a more comfortable spot";
                 case Goal.Wander: return "Exploring";
                 case Goal.LayEggs: return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Laying eggs" : "Heading for water to lay eggs";
