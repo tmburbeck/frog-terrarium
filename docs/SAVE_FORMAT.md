@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **53**. |
+| 4 | Format version (int32, little-endian). Currently **54**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -371,6 +371,16 @@ also be 6 (Zen garden), 7 (Meadow), 8 (Red rock) or 9 (Savanna), and a request m
 some pieces of a landmark theme set in the tank; its detail byte is the set, 0 to 12, see `ThemeSets`).
 A save from version 52 or older holding either is refused as damaged. Which set the music leans toward
 is worked out from the parts in the tank and is not saved.
+
+**Version 54 body:** the same as version 40, then Alternative reality (Phase 7 part 1): on (bool), and
+only when on: stage (byte, 0 waiting for the first leap, 1 sudden leaps, up to 6), leaps so far (int32),
+leap progress and the progress the next leap needs (two floats), the simulation time the tank was
+awakened and of its first leap (two doubles, -1 = not yet), the id of the first frog to wake and of the
+latest leap's frog (two int32), the last tank health score looked at (byte), seconds until the next
+look (float), the story cards seen (uint16, one bit each, see `AwakeningCard`) and the card waiting
+(byte, its number + 1, or 0). Mutation 9 (the Spark, two bits 18 and 19 in a set of genes) is allowed
+from this version; a save from version 53 or older with a sparked frog is refused as damaged, and so
+is a version 54 save with a sparked frog in a tank that is not awake.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

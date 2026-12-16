@@ -110,6 +110,7 @@ namespace FrogTerrarium.Game
         {
             GUILayout.Label("Menu style", _smallStyle);
             GameSettings.MenuStyle = (UiTheme)GUILayout.Toolbar((int)GameSettings.MenuStyle, MenuStyleNames);
+            GameSettings.LabMenusWhenAwake = GUILayout.Toggle(GameSettings.LabMenusWhenAwake, " Lab console menus in an awakened tank (Alternative reality)");
             GUILayout.Space(4f);
             if (_uiScaleDraft < 0f) _uiScaleDraft = GameSettings.UiScale;
             _uiScaleDraft = SettingSlider("Menu and text size", _uiScaleDraft, GameSettings.MinUiScale, GameSettings.MaxUiScale, 0.05f);
@@ -175,6 +176,9 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Tutorial", _labelStyle);
             GameSettings.Tips = GUILayout.Toggle(GameSettings.Tips, " Show tips when something new unlocks");
             GUILayout.Label("Short spotlight tips point at the right button. The ? button at the top replays any of them.", _smallStyle);
+            bool unlocked = GUILayout.Toggle(GameSettings.AltRealityUnlocked, " Alternative reality unlocked");
+            if (unlocked != GameSettings.AltRealityUnlocked) GameSettings.AltRealityUnlocked = unlocked;
+            GUILayout.Label("Finishing the story unlocks it. Tick it to try it early: \"Awaken this tank\" then shows in the Money menu.", _smallStyle);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Restart tutorial", GUILayout.Width(130f)))
             {

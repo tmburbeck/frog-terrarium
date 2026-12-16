@@ -25,6 +25,9 @@ namespace FrogTerrarium.Game
         public int Saves { get; private set; }
         public string QuickSavePath => Path.Combine(Application.persistentDataPath, "saves", "quicksave.ftsv");
         public string LastMessage { get; private set; } = "";
+        /// <summary>The tank as it was just before it was awakened (Alternative reality), kept so the player can go back to it.</summary>
+        public string ShopSavePath => Path.Combine(Application.persistentDataPath, "saves", "before-awakening.ftsv");
+        public bool HasShopSave => File.Exists(ShopSavePath);
 
         private Mesh _insectMesh;
         private Material _frogMaterial, _insectMaterial;
@@ -86,6 +89,45 @@ namespace FrogTerrarium.Game
             Sim = SimulationFactory.CreateDefault(world);
             Sim.TimeScale = 1f;
             LastMessage = "Story: chapter 1, " + Story.Chapters[0].Title;
+        }
+
+        /// <summary>
+        /// "Awaken this tank" (Alternative reality): keeps a copy of the tank exactly as it is in its own
+        /// save file, then this tank carries on as the copy where the frogs start to wake up.
+        /// </summary>
+        public bool AwakenThisTank()
+        {
+            try
+            {
+                SaveSystem.WriteFile(ShopSavePath, Sim.World);
+            }
+            catch (Exception e)
+            {
+                LastMessage = "Could not keep a copy of the tank, so it was not awakened: " + e.Message;
+                Debug.LogException(e);
+                return false;
+            }
+            AwakeningState.Start(Sim.World);
+            LastMessage = "The tank as it was is kept in " + ShopSavePath + ". This one is waking up.";
+            return true;
+        }
+
+        /// <summary>Opens the tank as it was before it was awakened (replacing the one on screen).</summary>
+        public void LoadShopSave()
+        {
+            try
+            {
+                var world = SaveSystem.ReadFile(ShopSavePath);
+                float scale = Sim != null ? Sim.TimeScale : 1f;
+                Sim = SimulationFactory.CreateDefault(world);
+                Sim.TimeScale = scale == 0f ? 1f : scale;
+                LastMessage = "Opened the tank as it was before awakening";
+            }
+            catch (Exception e)
+            {
+                LastMessage = "Could not open it: " + e.Message;
+                Debug.LogWarning(LastMessage);
+            }
         }
 
         public void QuickSave()

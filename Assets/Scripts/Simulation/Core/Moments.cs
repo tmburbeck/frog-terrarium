@@ -14,6 +14,8 @@ namespace FrogTerrarium.Simulation
         Squabble,
         Escape,
         NewStar,
+        /// <summary>Alternative reality: a frog got the Spark.</summary>
+        Leap,
     }
 
     /// <summary>A rare moment worth flying the camera to. Lasts a minute; not saved.</summary>
@@ -206,7 +208,7 @@ namespace FrogTerrarium.Simulation
 
         public readonly List<Highlight> Highlights = new List<Highlight>();
         private int _nextHighlight = 1;
-        private readonly double[] _lastOfKind = { -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9 };
+        private readonly double[] _lastOfKind = { -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9 };
         private readonly HashSet<int> _riddenPieces = new HashSet<int>();
         private int _showsBefore;
 
@@ -434,7 +436,7 @@ namespace FrogTerrarium.Simulation
                         if (rng.Chance(0.3f))
                         {
                             var g = world.Agents.Genes[i];
-                            g.Alleles = Mutations.WithCopies(g.Alleles, (Mutation)rng.Range(0, Mutations.Count), 1);
+                            g.Alleles = Mutations.WithCopies(g.Alleles, (Mutation)rng.Range(0, Mutations.RandomCount), 1);
                             world.Agents.Genes[i] = g;
                             extra = " It looks like it might carry something unusual.";
                         }

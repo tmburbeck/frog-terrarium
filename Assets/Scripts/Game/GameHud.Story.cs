@@ -163,6 +163,15 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
             bool last = s.Chapter == Story.Chapters.Length && s.Beat == s.ChapterInfo.Beats.Length - 1;
+            if (last && !world.Awakening.On && GUILayout.Button("Awaken this tank", GUILayout.Width(150f)))
+            {
+                // The story ends, the shop is kept as it is in its own save, and this tank starts to wake up.
+                Story.Continue(world);
+                GameSettings.AltRealityUnlocked = true;
+                GameSettings.Save();
+                runner.AwakenThisTank();
+                tools.LastAction = runner.LastMessage;
+            }
             if (GUILayout.Button(last ? "Keep playing" : "Continue", GUILayout.Width(120f))) Story.Continue(world);
             GUILayout.EndHorizontal();
             GUILayout.EndArea();

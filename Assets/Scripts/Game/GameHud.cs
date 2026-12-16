@@ -50,6 +50,7 @@ namespace FrogTerrarium.Game
                 _panelsLastFrame.AddRange(_panels);
                 _panels.Clear();
             }
+            UpdateAwakening(runner.Sim.World); // before the skin: an awake tank uses the Lab console look
             HudSkin.Apply();
             EnsureStyles();
             UiAudio.Ensure(gameObject);
@@ -119,6 +120,7 @@ namespace FrogTerrarium.Game
             DrawTutorial(world, w, h);
             DrawStory(world, w, h);
             DrawCrashNotice(w);
+            DrawAwakening(world, w, h);
             DrawMoments(world, w, h);
             if (ShowMastery) DrawMastery(world, w, h);
             if (ShowAlbum) DrawAlbum(world, w, h);

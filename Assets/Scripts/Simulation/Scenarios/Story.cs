@@ -164,7 +164,7 @@ namespace FrogTerrarium.Simulation
 
     /// <summary>
     /// Story mode (Phase 6, part 4): "You inherit a failing frog shop." Chapters are chains of
-    /// beats built on the systems that already exist. Chapters 1 to 5 are written; the epilogue points at Alternative reality, which comes later.
+    /// beats built on the systems that already exist. Chapters 1 to 5 are written; the epilogue unlocks Alternative reality (see <see cref="AwakeningState"/>).
     /// </summary>
     public static class Story
     {
@@ -442,8 +442,8 @@ namespace FrogTerrarium.Simulation
                         Id = "epilogue", Card = true, Speaker = Narrator,
                         Text = "Weeks later. The shop is full, the bank letters have stopped, and there's a trophy on the counter where the pickle jar used to be.\n\n"
                             + "You lean in to say goodnight to {pip}. {pip} turns, slowly, and looks straight at you. Then it winks.\n\n"
-                            + "Mo: \"Did that frog just... wink?\"\n\nThe end, for now. Something is changing in the frogs: Alternative reality comes in a future update. "
-                            + "Your shop carries on as an open game, with everything you've built.",
+                            + "Mo: \"Did that frog just... wink?\"\n\nThe end, for now. Something is changing in the frogs. Alternative reality is unlocked: press \"Awaken this tank\" to follow it (your shop is kept just as it is in its own save). "
+                            + "Or keep playing, and your shop carries on as an open game with everything you've built.",
                     },
                 },
             },

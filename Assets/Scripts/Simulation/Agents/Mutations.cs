@@ -16,6 +16,8 @@ namespace FrogTerrarium.Simulation
         Blue = 6,
         Melanistic = 7,
         StubbyLegs = 8,
+        /// <summary>Alternative reality: the frog is waking up. Only comes from leaps (see <see cref="AwakeningState"/>), never as an ordinary mutation.</summary>
+        Spark = 9,
     }
 
     /// <summary>What a mutation is called, whether one copy is enough to show it, and what it does.</summary>
@@ -42,7 +44,9 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class Mutations
     {
-        public const int Count = 9;
+        public const int Count = 10;
+        /// <summary>The mutations an egg can get by chance (all but the Spark, which only comes from leaps).</summary>
+        public const int RandomCount = 9;
 
         /// <summary>Chance that an egg from a calm, pure-bred mother gets a brand-new mutation.</summary>
         public const float BaseChancePerEgg = 0.01f;
@@ -69,6 +73,8 @@ namespace FrogTerrarium.Simulation
                 Effect = "very dark skin that soaks up warmth, so it likes the tank a little cooler" },
             new MutationInfo { Kind = Mutation.StubbyLegs, Name = "Stubby legs", Dominant = false,
                 Effect = "slow and waddly, but needs less food" },
+            new MutationInfo { Kind = Mutation.Spark, Name = "Spark", Dominant = true,
+                Effect = "waking up (Alternative reality): notices more and wastes less energy, and passes the Spark to its young" },
         };
 
         public static MutationInfo Info(Mutation m) => All[(int)m];
@@ -139,7 +145,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Adds one copy of a random mutation (a new mutation always starts as a single copy).</summary>
         public static uint AddRandom(uint alleles, SeededRandom rng, out Mutation picked)
         {
-            picked = (Mutation)rng.Range(0, Count);
+            picked = (Mutation)rng.Range(0, RandomCount);
             int copies = Copies(alleles, picked);
             return WithCopies(alleles, picked, copies + 1);
         }
@@ -201,6 +207,7 @@ namespace FrogTerrarium.Simulation
                 sp.WanderSpeed *= 0.75f; sp.HuntSpeed *= 0.8f; sp.TravelSpeed *= 0.75f;
                 sp.HungerPerSecond *= 0.85f;
             }
+            if (Shows(visible, Mutation.Spark)) { sp.SenseRadius *= 1.15f; sp.HungerPerSecond *= 0.95f; }
         }
 
         private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);

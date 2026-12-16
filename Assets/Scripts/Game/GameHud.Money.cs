@@ -142,6 +142,7 @@ namespace FrogTerrarium.Game
             world.Chaos = GUILayout.Toggle(world.Chaos, " Chaos mode");
             GUI.enabled = true;
             if (world.Chaos) GUILayout.Label("Twice the events, three times the mutations, more escapes, and events pay double.", _smallStyle);
+            DrawAwakenButton(world, storyRunning);
             _moneyScroll = GUILayout.BeginScrollView(_moneyScroll);
             if (!eco.Enabled)
             {
