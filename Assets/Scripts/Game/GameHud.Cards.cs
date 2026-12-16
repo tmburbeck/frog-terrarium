@@ -98,6 +98,8 @@ namespace FrogTerrarium.Game
             GUILayout.Label(string.Format("{0} min old", Mathf.FloorToInt(a.Age[i] / 60f)), _cardSmall);
             GUILayout.Label(Activity(world, i), _cardActivity);
             string bodyLine = BodyLine(world, i);
+            if (a.Kind[i] == AgentKind.Frog && a.Stage[i] > LifeStage.Tadpole && a.Tame[i] >= 0.05f)
+                bodyLine = (bodyLine != null ? bodyLine + " " : "") + string.Format("Used to you: {0}%.", Mathf.RoundToInt(a.Tame[i] * 100f));
             if (bodyLine != null) GUILayout.Label(bodyLine, _cardSmall);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();

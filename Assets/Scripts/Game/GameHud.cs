@@ -498,6 +498,7 @@ namespace FrogTerrarium.Game
                 case Goal.Retreat: return "back off";
                 case Goal.Flee: return "keep away";
                 case Goal.Play: return "play";
+                case Goal.Hide: return "hide";
                 default: return g.ToString().ToLowerInvariant();
             }
         }
@@ -556,6 +557,9 @@ namespace FrogTerrarium.Game
                 case Goal.Retreat: return "Backing off after losing a squabble";
                 case Goal.Flee: return "Keeping clear of a big frog";
                 case Goal.Play: return PlayActivity(world, i);
+                case Goal.Hide:
+                    if (a.Alarm[i] > 0f) return Alarm.Unken(a, i) ? "Startled: flashing its bright belly as a warning" : "Startled: frozen still";
+                    return "Hiding after a scare";
                 default: return "Resting";
             }
         }

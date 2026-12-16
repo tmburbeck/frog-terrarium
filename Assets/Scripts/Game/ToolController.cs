@@ -237,15 +237,21 @@ namespace FrogTerrarium.Game
         private PlacedPart LookedAtPart(World world, float x, float z)
             => FirstPersonCamera.Looking ? world.Parts.Find(LookPartId) : world.Parts.PartAt(x, z, world.Terrain);
 
+        /// <summary>How far round your hand (a tool used in the tank) frogs may be startled, in metres.</summary>
+        public const float HandReach = 1.5f;
+
         private void Press(World world)
         {
             float x = CursorPoint.x, z = CursorPoint.z;
+            // Your hand in the tank may startle frogs close by (see Alarm); picking one out touches just that frog.
+            if (CurrentTool != Tool.Select && CurrentTool != Tool.SculptWall) world.Disturb(x, z, HandReach, 1f);
             switch (CurrentTool)
             {
                 case Tool.Select:
                 {
                     // Frogs first: they are what you usually want to click.
                     int frog = NearestFrog(world, x, z, 0.6f);
+                    if (frog >= 0) world.Touch(world.Agents.Id[frog]);
                     var d = frog < 0 ? world.Devices.Nearest(x, z, SelectDistance) : null;
                     var part = frog < 0 && d == null ? LookedAtPart(world, x, z) : null;
                     SelectedAgentId = frog >= 0 ? world.Agents.Id[frog] : 0;
@@ -351,6 +357,7 @@ namespace FrogTerrarium.Game
                 case Tool.Paint: mode = BrushMode.Paint; strength = 1f; break;
                 default: return;
             }
+            world.Disturb(CursorPoint.x, CursorPoint.z, BrushRadius + HandReach, 0.7f);
             // Cap the step so a stalled frame cannot dig a crater in one go.
             TerrainBrush.Apply(world.Terrain, mode, CursorPoint.x, CursorPoint.z, BrushRadius, strength, Mathf.Min(dt, 0.05f), PaintLayer);
         }

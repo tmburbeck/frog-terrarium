@@ -232,7 +232,7 @@ namespace FrogTerrarium.Game
                 heard.Ride = ride;
 
                 // A frog that's just been startled may squeak.
-                bool scared = a.Goal[i] == Goal.Flee || a.Goal[i] == Goal.Escape;
+                bool scared = a.Goal[i] == Goal.Flee || a.Goal[i] == Goal.Escape || (a.Goal[i] == Goal.Hide && a.Alarm[i] > 0f);
                 if (scared && !heard.Scared && !fresh && near && (stage == LifeStage.Adult || stage == LifeStage.Elder || stage == LifeStage.Juvenile)
                     && _clock > _nextSqueak && Random.value < 0.4f)
                 {

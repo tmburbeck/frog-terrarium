@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 54;
+        public const int CurrentVersion = 55;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -231,7 +231,7 @@ namespace FrogTerrarium.Simulation
                 // boredom, fun, the playground piece it is riding and how far into the ride it is.
                 for (int i = 0; i < a.Count; i++)
                 {
-                    w.Write((byte)a.Goal[i]);
+                    w.Write((byte)(a.Goal[i] > Goal.Play ? Goal.Wander : a.Goal[i])); // a scare (Hide) is over in moments
                     w.Write(a.Play[i]);
                     w.Write(a.Fun[i]);
                     w.Write(a.RidePart[i]);
@@ -421,6 +421,9 @@ namespace FrogTerrarium.Simulation
                     w.Write(aw.CardsSeen);
                     w.Write(aw.Pending);
                 }
+
+                // Version 55: how used to the keeper each agent is (0-255), in the same order as above.
+                for (int i = 0; i < a.Count; i++) w.Write(TameByte(a.Tame[i]));
             }
         }
 
@@ -516,6 +519,7 @@ namespace FrogTerrarium.Simulation
                 case 52: return ReadV40(r); // the same layout; the wild West's open range (cacti, tumbleweeds, wagon, mine, wind pump, cabin, campfire) is allowed
                 case 53: return ReadV40(r); // the same layout; the theme sets' grounds and landmark requests are allowed
                 case 54: return ReadV54(r);
+                case 55: return ReadV55(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1017,6 +1021,18 @@ namespace FrogTerrarium.Simulation
         /// and the last leap's frog id (two int32), the last health score (byte), seconds to the next
         /// health look (float), cards seen (uint16) and the card waiting (byte).
         /// </summary>
+        /// <summary>Tameness (0 to 1) as a byte.</summary>
+        private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>Version 55: everything in version 54, then each agent's tameness (see <see cref="Alarm"/>).</summary>
+        private static World ReadV55(BinaryReader r)
+        {
+            var world = ReadV54(r);
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++) a.Tame[i] = r.ReadByte() / 255f;
+            return world;
+        }
+
         private static World ReadV54(BinaryReader r)
         {
             var world = ReadV40(r);

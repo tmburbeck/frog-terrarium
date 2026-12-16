@@ -953,3 +953,24 @@ shower fades as the humidity field dries). Worked out on the spot, so nothing ne
 * **Crickets** (`CricketWander`): a cricket in a mister's spray heads straight out of it.
 * **Game side**: `FrogAudio.CallMood` × (1 + 2 × rain), and rain also lifts the resting-hours hush (a
   rain chorus); the frog card says "Out hunting in the rain" and "Rain: lively, and soaking up the wet".
+
+## Realistic behaviour: stress and alarm (behaviour part 3)
+
+`Simulation/Agents/Alarm.cs` holds the rules; `BrainSystem.StartleFrogs` applies them each brain tick.
+
+* **Disturbances** (`World.Disturbances`, not saved): `World.Disturb(x, z, radius, strength)` for the
+  keeper's tools (`ToolController`: every press in the tank except Select and the wall sculptor, reach
+  `HandReach` 1.5 m; terrain brush strokes at 0.7 within brush radius + 1.5 m) and `World.Touch(id)` when a
+  frog is clicked (0.45). The list is cleared once the brains have looked.
+* **Effect** = strength × (1 − distance/radius) × (1.5 − boldness) × (1 − 0.85 × tameness) × 0.7 if asleep.
+  From 0.25 the frog is startled: `Alarm` (per-agent seconds, not saved) = 1.5 + 2 × effect, goal 14 `Hide`,
+  stress + 0.06 × effect, tameness + 0.1 × effect. A startled frog with effect over 0.5 spreads alarm to
+  frogs of its own species within 1.5 m (strength 1, never spread again).
+* **Hide** (`ScoreHide` 1.6 while frozen, 0.5 for 10 s after): frozen still while `Alarm` lasts, then
+  `HideAway`: Bombina toads head for water within 4 m, others for cover within 3 m (`FindCover`, rings
+  nearest first), else stay crouched.
+* **Tameness** (`AgentStore.Tame`, save v55 byte): fades by 1/7200 per second in `NeedsSystem`.
+* **Stress**: `ScoreEat` × `StressAppetite` (1 up to 0.3 stress, 0.3 at full); `FindComfierSpot` adds
+  `HideWhenStressed` × stress for covered spots.
+* **Game side**: `FrogMoves.Frozen` and `FrogMoves.Unken` poses (`Alarm.Unken`: a Bombina frozen with more
+  than 1 s left), wide-open eyes while frozen, a squeak, card texts and "Used to you: N%".

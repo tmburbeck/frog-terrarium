@@ -83,6 +83,15 @@ namespace FrogTerrarium.Simulation
         /// <summary>Asleep: legs tucked, body pressed flat, nose down a little.</summary>
         public static FrogPose Sleeping => new FrogPose { Pitch = 4f, Squash = 0.3f };
 
+        /// <summary>Frozen with fright: pressed low and quite still, legs tucked in ready to jump.</summary>
+        public static FrogPose Frozen => new FrogPose { Pitch = 2f, Squash = 0.18f };
+
+        /// <summary>
+        /// The "unken reflex" of fire-bellied and yellow-bellied toads: back hollowed, head and rear
+        /// raised and legs lifted and turned out, so the bright warning colours underneath show.
+        /// </summary>
+        public static FrogPose Unken => new FrogPose { Pitch = -28f, Reach = 0.85f, Stretch = 0.45f, Splay = 0.7f, Lift = 0.05f, Squash = 0.1f };
+
         /// <summary>Breathing: the body swells by about 2% and back, a bit under once a second.</summary>
         public static float Breath(float seconds, int id) => 1f + 0.02f * (float)Math.Sin(seconds * 5.2f + id * 1.7f);
 
