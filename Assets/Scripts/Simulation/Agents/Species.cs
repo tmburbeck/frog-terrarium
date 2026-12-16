@@ -108,6 +108,11 @@ namespace FrogTerrarium.Simulation
         public float Sociability = 0.4f;
         /// <summary>Tree frogs like to sit up on perches (branches, logs, plants); ground frogs do not care.</summary>
         public bool LikesPerches = true;
+        /// <summary>
+        /// True for night frogs, which rest by day and are about at night (most tree frogs); false for
+        /// day frogs such as fire-bellied toads. See <see cref="Physiology.RestTime(World, FrogSpecies)"/>.
+        /// </summary>
+        public bool Nocturnal = true;
         /// <summary>Radius in metres of the patch an adult male defends against rival males of his species (0 = not territorial).</summary>
         public float TerritoryRadius = 1.2f;
 
@@ -229,6 +234,7 @@ namespace FrogTerrarium.Simulation
             s.MinLifespan = L(a.MinLifespan, b.MinLifespan);
             s.MaxLifespan = L(a.MaxLifespan, b.MaxLifespan);
             s.Sociability = L(a.Sociability, b.Sociability);
+            s.Nocturnal = t < 0.5f ? a.Nocturnal : b.Nocturnal;
             s.TerritoryRadius = L(a.TerritoryRadius, b.TerritoryRadius);
             s.ClutchMin = (int)(L(a.ClutchMin, b.ClutchMin) + 0.5f);
             s.ClutchMax = (int)(L(a.ClutchMax, b.ClutchMax) + 0.5f);
@@ -260,6 +266,17 @@ namespace FrogTerrarium.Simulation
         public int CrowdedNeighbours = 5;
         /// <summary>The tank supports this many crickets per square metre of dry ground.</summary>
         public float CapacityPerSquareMetre = 0.35f;
+
+        // Warmth (see Physiology.CricketPerformance and ChirpRate).
+        /// <summary>Crickets are at their liveliest from here (°C) up to <see cref="TooHotAbove"/>.</summary>
+        public float BestTemperature = 27f;
+        public float TooHotAbove = 34f;
+        /// <summary>Below this (°C) crickets barely move and stop chirping.</summary>
+        public float StillBelow = 12f;
+        /// <summary>House crickets hide in cracks by day and come out at night.</summary>
+        public bool Nocturnal = true;
+        /// <summary>By day, a cricket picking somewhere to go heads for cover this often (if there is cover nearby).</summary>
+        public float DayCoverChance = 0.6f;
     }
 
     /// <summary>All species in the game.</summary>
@@ -313,6 +330,8 @@ namespace FrogTerrarium.Simulation
                 ShortName = "Fire-bellied", Value = 30f,
                 Genus = "Bombina",
                 LikesPerches = false,
+                // Bombina toads are about by day, basking at the water's edge, and rest at night.
+                Nocturnal = false,
                 MinTemperature = 18f, MaxTemperature = 24f,
                 MinHumidity = 55f, MaxHumidity = 85f,
                 HungerPerSecond = 1f / 390f,
@@ -396,6 +415,8 @@ namespace FrogTerrarium.Simulation
                 ShortName = "Yellow-bellied", Value = 35f,
                 Genus = "Bombina",
                 LikesPerches = false,
+                // Bombina toads are about by day, basking at the water's edge, and rest at night.
+                Nocturnal = false,
                 MinTemperature = 16f, MaxTemperature = 23f,
                 MinHumidity = 60f, MaxHumidity = 90f,
                 HungerPerSecond = 1f / 400f,

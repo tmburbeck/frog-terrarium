@@ -97,6 +97,8 @@ namespace FrogTerrarium.Game
                 : string.Format("{0} ({1})", sp.Name, sp.LatinName), _cardSmall);
             GUILayout.Label(string.Format("{0} min old", Mathf.FloorToInt(a.Age[i] / 60f)), _cardSmall);
             GUILayout.Label(Activity(world, i), _cardActivity);
+            string body = BodyLine(world, i);
+            if (body != null) GUILayout.Label(body, _cardSmall);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
             if (a.Growth[i] < sp.AdultAt)

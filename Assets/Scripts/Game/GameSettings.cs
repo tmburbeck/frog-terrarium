@@ -264,7 +264,7 @@ namespace FrogTerrarium.Game
         private static bool _loaded;
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience, _music = DefaultMusic;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f, DefaultMusic = 0.5f;
-        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true, _altReality, _labMenus = true;
+        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true, _altReality, _labMenus = true, _frogHours = true;
         private static int _tankNight, _menuStyle = (int)DefaultMenuStyle;
         /// <summary>The menu look a new player gets: the cosy paper and wood one Tim picked.</summary>
         public const UiTheme DefaultMenuStyle = UiTheme.FieldJournal;
@@ -310,6 +310,8 @@ namespace FrogTerrarium.Game
         /// <summary>When it is night in the tank: 0 follow the computer's clock, 1 always day, 2 always night.</summary>
         public static int TankNight { get { Load(); return _tankNight; } set => _tankNight = Math.Max(0, Math.Min(TankNightNames.Length - 1, value)); }
         public static readonly string[] TankNightNames = { "Follow the clock", "Always day", "Always night" };
+        /// <summary>Animals keep day and night hours: night frogs and crickets rest by day, fire-bellied toads at night (World.DailyRhythm).</summary>
+        public static bool FrogHours { get { Load(); return _frogHours; } set => _frogHours = value; }
         /// <summary>The tank's lamp dims at night, so lamp posts and string lights stand out.</summary>
         public static bool NightDims { get { Load(); return _nightDims; } set => _nightDims = value; }
         /// <summary>Draws the picture a little smaller when frames get slow (see AutoSharpness).</summary>
@@ -348,6 +350,7 @@ namespace FrogTerrarium.Game
             _decorations = PlayerPrefs.GetInt(Prefix + "Decorations", 1) != 0;
             _tankNight = Math.Max(0, Math.Min(TankNightNames.Length - 1, PlayerPrefs.GetInt(Prefix + "TankNight", 0)));
             _nightDims = PlayerPrefs.GetInt(Prefix + "NightDims", 1) != 0;
+            _frogHours = PlayerPrefs.GetInt(Prefix + "FrogHours", 1) != 0;
             _autoSharpness = PlayerPrefs.GetInt(Prefix + "AutoSharpness", 1) != 0;
             _menuSounds = PlayerPrefs.GetInt(Prefix + "MenuSounds", 1) != 0;
             _menuMotion = PlayerPrefs.GetInt(Prefix + "MenuMotion", 1) != 0;
@@ -377,6 +380,7 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetInt(Prefix + "Decorations", _decorations ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "TankNight", _tankNight);
             PlayerPrefs.SetInt(Prefix + "NightDims", _nightDims ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "FrogHours", _frogHours ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "AutoSharpness", _autoSharpness ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "MenuSounds", _menuSounds ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "MenuMotion", _menuMotion ? 1 : 0);
@@ -397,7 +401,7 @@ namespace FrogTerrarium.Game
             _invertY = _colourBlind = _highContrast = false;
             _depthOfField = true;
             _tips = true;
-            _decorations = _nightDims = _menuSounds = _menuMotion = _autoSharpness = true;
+            _decorations = _nightDims = _menuSounds = _menuMotion = _autoSharpness = _frogHours = true;
             _labMenus = true;
             _tankNight = 0;
             _menuStyle = (int)DefaultMenuStyle;

@@ -730,6 +730,13 @@ namespace FrogTerrarium.Simulation
         /// draw insects.
         /// </summary>
         public float Night { get; set; }
+
+        /// <summary>
+        /// True when animals keep day and night hours: night frogs and crickets rest by day, day frogs
+        /// rest at night (see <see cref="Physiology.RestTime(World, FrogSpecies)"/>). The game turns it on
+        /// (it is a setting, not saved); tests and tools leave it off unless they want it.
+        /// </summary>
+        public bool DailyRhythm { get; set; }
         public float FocusX { get; set; }
         public float FocusZ { get; set; }
         public float FocusRadius { get; set; } = 6f;

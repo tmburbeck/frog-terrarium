@@ -139,6 +139,9 @@ namespace FrogTerrarium.Game
             GameSettings.NightDims = GUILayout.Toggle(GameSettings.NightDims, " The tank lamp dims at night");
             GUILayout.Label("After dark, lamp posts, path lights and string lights glow and insects gather round them. "
                 + "Always night is handy for trying out lights in the daytime.", _smallStyle);
+            GameSettings.FrogHours = GUILayout.Toggle(GameSettings.FrogHours, " Animals keep day and night hours");
+            GUILayout.Label("Like the real animals, most tree frogs and the crickets doze or hide by day and come out at night, "
+                + "while fire-bellied toads are about by day. Pick Always night to watch the night frogs at their busiest.", _smallStyle);
         }
 
         /// <summary>How fast the camera turns, moves and zooms.</summary>
