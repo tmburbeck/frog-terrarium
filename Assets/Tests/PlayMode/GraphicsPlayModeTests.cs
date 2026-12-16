@@ -413,14 +413,21 @@ namespace FrogTerrarium.Tests
             Assert.IsTrue(skin.enableInstancing && eye.enableInstancing, "one draw call for many frogs needs instancing");
             Assert.IsTrue(skin.shader.isSupported && eye.shader.isSupported);
 
-            var boot = Boot();
-            yield return null;
-            yield return null;
-            yield return null;
-            var frogs = boot.Runner.Frogs;
-            Assert.IsTrue(frogs.Detailed, "frogs should use the skin and eye shaders, not plain colours");
-            // 4 frogs: a body, 6 leg bones, 4 feet and 2 eyes each at the very least.
-            Assert.GreaterOrEqual(frogs.LastInstanceCount, 4 * 13);
+            // Full detail wherever the camera happens to be (far frogs are drawn simpler, tested below).
+            ViewCulling.SimplerFarAway = false;
+            try
+            {
+                var boot = Boot();
+                yield return null;
+                yield return null;
+                yield return null;
+                var frogs = boot.Runner.Frogs;
+                Assert.IsTrue(frogs.Detailed, "frogs should use the skin and eye shaders, not plain colours");
+                // 4 frogs: a body, 6 leg bones, 4 feet and 2 eyes each at the very least.
+                Assert.GreaterOrEqual(frogs.LastInstanceCount, 4 * 13);
+                Assert.AreEqual(0, frogs.Simpler);
+            }
+            finally { ViewCulling.SimplerFarAway = true; }
         }
 
         [UnityTest]
@@ -732,6 +739,47 @@ namespace FrogTerrarium.Tests
             yield return null;
             yield return null;
             Assert.AreEqual(0, boot.PartView.PartsSkipped, "back on screen, back in the picture");
+        }
+
+        [UnityTest]
+        public IEnumerator FarAwayFrogsAndCrickets_AreDrawnSimpler_CloseOnesInFull()
+        {
+            var boot = Boot();
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            boot.Runner.Sim.TimeScale = 0f; // hold still, so the frog stays in front of the camera
+            var cam = Camera.main;
+            var orbit = cam.GetComponent<OrbitCamera>();
+            if (orbit != null) orbit.enabled = false;
+            var a = world.Agents;
+            int frog = -1;
+            for (int i = 0; i < a.Count; i++) if (a.Kind[i] == AgentKind.Frog && a.Stage[i] == LifeStage.Adult) { frog = i; break; }
+            Assume.That(frog >= 0, "the starter tank has a grown frog");
+            var at = new Vector3(a.PosX[frog], a.PosY[frog], a.PosZ[frog]);
+
+            // Far away (but still looking at the tank): every frog is a few pixels, drawn simpler.
+            cam.transform.SetPositionAndRotation(at + new Vector3(0f, 40f, -200f), Quaternion.LookRotation(new Vector3(0f, -40f, 200f)));
+            yield return null;
+            yield return null;
+            var frogs = boot.Runner.Frogs;
+            int grown = 0;
+            for (int i = 0; i < a.Count; i++) if (a.Kind[i] == AgentKind.Frog && a.Stage[i] != LifeStage.Egg && a.Stage[i] != LifeStage.Tadpole) grown++;
+            Assert.AreEqual(0, frogs.Skipped, "the whole tank is in view");
+            Assert.AreEqual(grown, frogs.Simpler, "every grown frog is far away");
+            int farPieces = frogs.LastInstanceCount;
+            Assert.Less(ViewCulling.PixelsAcross(at, 0.3f), FrogRenderer.TinyBelowPixels);
+            var insects = boot.Runner.Insects;
+            if (insects != null && insects.Ready) Assert.AreEqual(insects.Drawn, insects.Simpler, "far crickets lose their legs");
+
+            // Right up close: drawn in full again.
+            cam.transform.SetPositionAndRotation(at + new Vector3(0f, 0.4f, -0.8f), Quaternion.LookRotation(new Vector3(0f, -0.4f, 0.8f)));
+            yield return null;
+            yield return null;
+            Assert.Less(frogs.Simpler, grown, "the frog in front of the camera is drawn in full");
+            Assert.Greater(ViewCulling.PixelsAcross(at, 0.3f), FrogRenderer.SimplerBelowPixels);
+            Assert.Greater(frogs.LastInstanceCount, farPieces, "close frogs have more pieces");
+            if (orbit != null) orbit.enabled = true;
+            boot.Runner.Sim.TimeScale = 1f;
         }
 
         [UnityTest]

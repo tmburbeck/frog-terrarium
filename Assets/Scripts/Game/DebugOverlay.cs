@@ -61,9 +61,11 @@ namespace FrogTerrarium.Game
                     _sb.AppendFormat("Brain  {0} animals out of view thinking less often, {1} territory disputes ({2} takeovers)\n",
                         brain.FarAgents, brain.Disputes, brain.Takeovers);
                 _sb.AppendFormat("Sim    {0,6:0.000} ms this frame   speed x{1:0.#}   seed {2}\n", sim.LastAdvanceMs, sim.TimeScale, sim.World.Seed);
-                _sb.AppendFormat("Draw   {0}  off screen: {1} pieces, {2} frogs\n",
+                _sb.AppendFormat("Draw   {0}  off screen: {1} pieces, {2} frogs, {3} crickets  simpler (far): {4} frogs, {5} crickets\n",
                     AutoSharpness.Step == 0 ? "full size" : Mathf.RoundToInt(AutoSharpness.Scale * 100f) + "% size" + (AutoSharpness.EffectsOff ? ", effects paused" : ""),
-                    parts != null ? parts.PartsSkipped : 0, runner.Frogs != null ? runner.Frogs.Skipped : 0);
+                    parts != null ? parts.PartsSkipped : 0, runner.Frogs != null ? runner.Frogs.Skipped : 0,
+                    runner.Insects != null ? runner.Insects.Skipped : 0,
+                    runner.Frogs != null ? runner.Frogs.Simpler : 0, runner.Insects != null ? runner.Insects.Simpler : 0);
                 foreach (var e in sim.Systems)
                     _sb.AppendFormat("  {0,-9} {1,2} Hz  {2,6:0.000} ms/tick  ticks {3}\n", e.System.Name, e.System.TicksPerSecond, e.LastTickMs, e.TotalTicks);
                 if (sim.DroppedSeconds > 0) _sb.AppendFormat("  dropped {0:0.00}s of slow frames\n", sim.DroppedSeconds);
