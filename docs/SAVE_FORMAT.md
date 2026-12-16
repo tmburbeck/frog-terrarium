@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **55**. |
+| 4 | Format version (int32, little-endian). Currently **56**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -386,6 +386,10 @@ is a version 54 save with a sparked frog in a tank that is not awake.
 behaviour part 3): one byte per agent (0 wild to 255 fully tame), in the same order as the agents. Goal
 14 (hide after a scare) is never written: a frog hiding is saved as wandering (goal 1), because a scare
 is over in moments. Older saves load with every frog wild (0).
+
+**Version 56 body:** the same as version 55, then each agent's favourite resting spot (realistic
+behaviour part 4), in the same order as the agents: whether it has one (bool), then its X and Z (two
+floats) only if it has. Older saves load with no favourite spots.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

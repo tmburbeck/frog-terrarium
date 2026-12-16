@@ -974,3 +974,22 @@ shower fades as the humidity field dries). Worked out on the spot, so nothing ne
   `HideWhenStressed` × stress for covered spots.
 * **Game side**: `FrogMoves.Frozen` and `FrogMoves.Unken` poses (`Alarm.Unken`: a Bombina frozen with more
   than 1 s left), wide-open eyes while frozen, a squeak, card texts and "Used to you: N%".
+
+## Realistic behaviour: habitat changes (behaviour part 4)
+
+`Simulation/Agents/Haunts.cs`.
+
+* **Favourite resting spot** (`AgentStore.HasHaunt/HauntX/HauntZ`, save v56): the Sleep tree is now
+  `WantsHaunt → GoToHaunt`, else `Doze`. A juvenile or adult that has dozed 20 s on a good retreat
+  (`Haunts.GoodRetreat`: cover, or a perch for tree frogs, not water) adopts it if it has no spot or its
+  spot is over 6 m away. A tired frog within 6 m walks back first (not when torpid, nearly exhausted, or
+  after 30 s of trying). Within 1 m of a spot that is no longer good, it forgets it (`SpotsLost`).
+  `NeedsSystem` only counts a frog as asleep once it has stopped moving.
+* **New pieces** (`BrainSystem.News`, a `NewPieces`, not saved): watches `PartStore.Version` and lists
+  parts added since it first saw the tank, for 150 s. Each time a wandering frog picks a new target,
+  `MaybeInvestigate` may send it to within 0.3-0.55 m of the nearest new piece within 5 m, with chance
+  0.6 × (0.2 + 1.6 × boldness) × 0.5 (target id `Exploring`, -4; `Investigations` counts them). Only asks
+  the dice when something new is near, so older tests play as before.
+* Building near frogs also startles them (part 3's `World.Disturb` from every tool press in the tank).
+* **Game side**: a sleeping-goal frog that is still moving hops instead of gliding in the sleep pose;
+  card texts "Heading back to its favourite resting spot" and "Checking out something new in the tank".

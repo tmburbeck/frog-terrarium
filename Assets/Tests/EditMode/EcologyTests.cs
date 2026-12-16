@@ -448,5 +448,120 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(Goal.Wander, back.Agents.Goal[0]);
             Assert.AreEqual(0.6f, back.Agents.Tame[0], 0.003f);
         }
+            // ---------------------------------------------------------------- part 4: habitat changes
+
+        private static BrainSystem BrainOf(SimulationLoop loop)
+        {
+            foreach (var e in loop.Systems) if (e.System is BrainSystem b) return b;
+            return null;
+        }
+
+        /// <summary>Runs, keeping one frog fed and watered and its tiredness at a level, so only resting counts.</summary>
+        private static void RunTired(World w, SimulationLoop loop, int id, float fatigue, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += 0.5f)
+            {
+                int f = w.Agents.IndexOf(id);
+                w.Agents.Hunger[f] = 0f; w.Agents.Thirst[f] = 0f;
+                if (w.Agents.Fatigue[f] < fatigue && w.Agents.Goal[f] != Goal.Sleep) w.Agents.Fatigue[f] = fatigue;
+                Run(loop, 0.5f);
+            }
+        }
+
+        [Test]
+        public void AFrog_AdoptsAFavouriteSpot_AndGoesBackToIt()
+        {
+            var w = Tank(26f, 60f);
+            Add(w, PartKind.Hide, 0f, 0f);
+            int frog = w.AddFrog(0f, 0f, 0, Sex.Female);
+            int id = w.Agents.Id[frog];
+            var loop = SimulationFactory.CreateDefault(w);
+            RunTired(w, loop, id, 0.9f, 40f);
+            int f = w.Agents.IndexOf(id);
+            Assert.IsTrue(w.Agents.HasHaunt[f], "a good nap under the hide makes it home");
+            float hx = w.Agents.HauntX[f], hz = w.Agents.HauntZ[f];
+
+            // Wake it and put it down a few metres away; next time it is tired it hops back.
+            w.Agents.PosX[f] = hx + 3f; w.Agents.PosZ[f] = hz;
+            w.Agents.Fatigue[f] = 0f;
+            w.Agents.Goal[f] = Goal.Wander;
+            float closest = float.MaxValue;
+            for (int s = 0; s < 25; s++)
+            {
+                RunTired(w, loop, id, 0.5f, 1f);
+                f = w.Agents.IndexOf(id);
+                float dx = w.Agents.PosX[f] - hx, dz = w.Agents.PosZ[f] - hz;
+                closest = System.Math.Min(closest, dx * dx + dz * dz);
+            }
+            Assert.Less(closest, 0.35f * 0.35f, "back at its favourite spot");
+        }
+
+        [Test]
+        public void WhenYouRebuildItsSpot_AFrogGivesItUp()
+        {
+            var w = Tank(26f, 60f);
+            var hide = Add(w, PartKind.Hide, 0f, 0f);
+            int frog = w.AddFrog(0f, 0f, 0, Sex.Female);
+            int id = w.Agents.Id[frog];
+            var loop = SimulationFactory.CreateDefault(w);
+            RunTired(w, loop, id, 0.9f, 40f);
+            int f = w.Agents.IndexOf(id);
+            Assert.IsTrue(w.Agents.HasHaunt[f]);
+            w.Parts.Remove(hide.Id);
+            w.Agents.PosX[f] = 3f;
+            w.Agents.Fatigue[f] = 0f;
+            w.Agents.Goal[f] = Goal.Wander;
+            RunTired(w, loop, id, 0.5f, 25f);
+            Assert.IsFalse(w.Agents.HasHaunt[w.Agents.IndexOf(id)]);
+            Assert.AreEqual(1, BrainOf(loop).SpotsLost);
+        }
+
+        /// <summary>How many times 8 frogs of a boldness went to look at a rock put in among them, in a minute.</summary>
+        private static int LooksAtANewRock(float boldness)
+        {
+            var w = Tank(26f, 60f, 7);
+            var ids = new int[8];
+            for (int k = 0; k < 8; k++)
+            {
+                float ang = k * (float)System.Math.PI / 4f;
+                int f = w.AddFrog(3f * (float)System.Math.Cos(ang), 3f * (float)System.Math.Sin(ang), 0, Sex.Female);
+                w.Agents.Genes[f].Boldness = boldness;
+                ids[k] = w.Agents.Id[f];
+            }
+            var loop = SimulationFactory.CreateDefault(w);
+            Run(loop, 2f);
+            Assert.AreEqual(0, BrainOf(loop).Investigations, "nothing new yet");
+            Add(w, PartKind.Rock, 0f, 0f);
+            for (int s = 0; s < 120; s++)
+            {
+                Run(loop, 0.5f);
+                foreach (int id in ids)
+                {
+                    int f = w.Agents.IndexOf(id);
+                    w.Agents.Hunger[f] = 0f; w.Agents.Thirst[f] = 0f; w.Agents.Fatigue[f] = 0f; w.Agents.Stress[f] = 0f; w.Agents.Alarm[f] = 0f;
+                }
+            }
+            return BrainOf(loop).Investigations;
+        }
+
+        [Test]
+        public void BoldFrogs_CheckOutANewPiece_MoreThanShyOnes()
+        {
+            int bold = LooksAtANewRock(1f), shy = LooksAtANewRock(0f);
+            Assert.Greater(bold, 3);
+            Assert.Greater(bold, shy * 2, "bold " + bold + ", shy " + shy);
+        }
+
+        [Test]
+        public void AFavouriteSpot_IsSaved()
+        {
+            var w = Tank(26f, 60f);
+            int frog = w.AddFrog(0f, 0f, 0, Sex.Female);
+            w.Agents.HasHaunt[frog] = true; w.Agents.HauntX[frog] = 1.25f; w.Agents.HauntZ[frog] = -0.5f;
+            var back = SaveSystem.FromBytes(SaveSystem.ToBytes(w)).Agents;
+            Assert.IsTrue(back.HasHaunt[0]);
+            Assert.AreEqual(1.25f, back.HauntX[0]);
+            Assert.AreEqual(-0.5f, back.HauntZ[0]);
+        }
     }
 }

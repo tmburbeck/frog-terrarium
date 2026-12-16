@@ -543,12 +543,13 @@ namespace FrogTerrarium.Game
                         return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Too hot: cooling off in the water" : "Too hot: heading for water to cool off";
                     return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Soaking in the water (frogs drink through their skin)" : "Heading for water";
                 case Goal.Sleep:
+                    if (a.HasHaunt[i] && a.VelX[i] * a.VelX[i] + a.VelZ[i] * a.VelZ[i] > 0.001f) return "Heading back to its favourite resting spot";
                     if (BrainSystem.IsTorpid(world, a, i)) return "Torpid: too cold to move until it warms up";
                     if (a.Kind[i] == AgentKind.Frog && Physiology.RestTime(world, SpeciesCatalog.FrogOf(a, i)) > 0.5f)
                         return SpeciesCatalog.FrogOf(a, i).Nocturnal ? "Dozing through the day, legs tucked in (a night frog)" : "Asleep for the night (a day frog)";
                     return "Sleeping";
                 case Goal.SeekComfort: return "Looking for a more comfortable spot";
-                case Goal.Wander: return "Exploring";
+                case Goal.Wander: return a.TargetId[i] == BrainSystem.Exploring ? "Checking out something new in the tank" : "Exploring";
                 case Goal.LayEggs: return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Laying eggs" : "Heading for water to lay eggs";
                 case Goal.Disperse: return "Moving away from the crowd to find space of its own";
                 case Goal.Escape: return "Trying to climb out of the tank!";

@@ -96,7 +96,8 @@ namespace FrogTerrarium.Simulation
             {
                 if (!a.IsLandFrog(i)) continue;
                 var sp = SpeciesCatalog.FrogOf(a, i);
-                bool asleep = a.Goal[i] == Goal.Sleep;
+                // A frog still hopping over to its favourite spot is not asleep yet.
+                bool asleep = a.Goal[i] == Goal.Sleep && a.VelX[i] * a.VelX[i] + a.VelZ[i] * a.VelZ[i] < 1e-4f;
                 float temp = env.TemperatureAt(a.PosX[i], a.PosZ[i]), damp = env.HumidityAt(a.PosX[i], a.PosZ[i]);
                 bool covered = world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ);
                 float slow = (asleep ? 0.5f : 1f) * AppetiteFor(a.Stage[i]) * appetite;
