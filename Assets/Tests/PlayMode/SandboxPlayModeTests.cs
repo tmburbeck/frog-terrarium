@@ -601,7 +601,7 @@ namespace FrogTerrarium.Tests
                 boot.Hud.OpenMoneyMenu(false);
                 world.Awakening.Dismiss();
                 world.Awakening.Charge = world.Awakening.NextLeap;
-                boot.Runner.Sim.Advance(2.0); // the awakening runs once a second
+                for (int k = 0; k < 12; k++) boot.Runner.Sim.Advance(0.25); // the awakening runs once a second (the loop catches up at most 0.25 s a call)
                 yield return null;
                 Assert.GreaterOrEqual(world.Awakening.Leaps, 1, "a leap once its time comes");
 
