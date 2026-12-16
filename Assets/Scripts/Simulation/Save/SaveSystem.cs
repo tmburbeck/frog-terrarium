@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 55;
+        public const int CurrentVersion = 56;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -424,6 +424,15 @@ namespace FrogTerrarium.Simulation
 
                 // Version 55: how used to the keeper each agent is (0-255), in the same order as above.
                 for (int i = 0; i < a.Count; i++) w.Write(TameByte(a.Tame[i]));
+
+                // Version 56: each agent's favourite resting spot (has one, then X and Z if it has), same order.
+                for (int i = 0; i < a.Count; i++)
+                {
+                    w.Write(a.HasHaunt[i]);
+                    if (!a.HasHaunt[i]) continue;
+                    w.Write(a.HauntX[i]);
+                    w.Write(a.HauntZ[i]);
+                }
             }
         }
 
@@ -520,6 +529,7 @@ namespace FrogTerrarium.Simulation
                 case 53: return ReadV40(r); // the same layout; the theme sets' grounds and landmark requests are allowed
                 case 54: return ReadV54(r);
                 case 55: return ReadV55(r);
+                case 56: return ReadV56(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1023,6 +1033,23 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>Version 56: everything in version 55, then each agent's favourite resting spot (see <see cref="Haunts"/>).</summary>
+        private static World ReadV56(BinaryReader r)
+        {
+            var world = ReadV55(r);
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!r.ReadBoolean()) continue;
+                float x = r.ReadSingle(), z = r.ReadSingle();
+                if (float.IsNaN(x) || float.IsNaN(z)) throw new SaveFormatException("Damaged save: bad favourite spot.");
+                a.HasHaunt[i] = true;
+                a.HauntX[i] = TerrainGrid.Clamp(x, -world.HalfSizeX, world.HalfSizeX);
+                a.HauntZ[i] = TerrainGrid.Clamp(z, -world.HalfSizeZ, world.HalfSizeZ);
+            }
+            return world;
+        }
 
         /// <summary>Version 55: everything in version 54, then each agent's tameness (see <see cref="Alarm"/>).</summary>
         private static World ReadV55(BinaryReader r)

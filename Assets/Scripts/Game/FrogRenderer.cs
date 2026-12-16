@@ -272,14 +272,16 @@ namespace FrogTerrarium.Game
             else if (anim.Phase > 0f) anim.Phase += dt * 2.5f;
             if (anim.Phase >= 1f) anim.Phase = speed > 0.03f ? anim.Phase - Mathf.Floor(anim.Phase) : 0f;
 
+            // A frog on its way to its favourite resting spot is still awake: it hops there, then dozes.
+            bool dozing = goal == Goal.Sleep && speed < 0.03f;
             FrogPose pose;
             if (riding) pose = speed > 2.2f ? FrogMoves.Hop(0.3f) : FrogMoves.Sitting;
             else if (anim.Swimming) pose = FrogMoves.Swim(speed > 0.03f ? anim.Phase : 0f);
-            else if (goal == Goal.Sleep) pose = FrogMoves.Sleeping;
+            else if (dozing) pose = FrogMoves.Sleeping;
             else if (goal == Goal.Hide && a.Alarm[i] > 0f) pose = Alarm.Unken(a, i) ? FrogMoves.Unken : FrogMoves.Frozen;
             else if (goal == Goal.Escape && speed < 0.01f) pose = new FrogPose { Pitch = -70f, Reach = 1f, Stretch = 0.3f, Lift = 0.25f + 0.1f * Mathf.Abs(Mathf.Sin(t * 5f + id)) };
             else pose = FrogMoves.Hop(anim.Phase);
-            bool hopping = !riding && !anim.Swimming && goal != Goal.Sleep && !(goal == Goal.Escape && speed < 0.01f);
+            bool hopping = !riding && !anim.Swimming && !dozing && !(goal == Goal.Escape && speed < 0.01f);
             anim.Hopping = hopping && speed > 0.03f;
             if (hopping) pose.Lift *= legScale; // long legs fly further, so they fly higher too
 
@@ -317,7 +319,7 @@ namespace FrogTerrarium.Game
             float y = pos.y + pose.Lift * size * 1.3f;
             if (anim.Swimming) y = world.Terrain.WaterLevel - size * 0.12f;
             // Alternative reality: a sparked frog sitting still now and then turns to look straight back at you.
-            var cam = !riding && !anim.Swimming && speed < 0.01f && goal != Goal.Sleep && anim.HasHeading
+            var cam = !riding && !anim.Swimming && speed < 0.01f && !dozing && anim.HasHeading
                 && Mutations.Shows(muts, Mutation.Spark) && FrogMoves.LooksAtYou(t, id) ? Camera.main : null;
             Quaternion facing;
             if (cam != null)
@@ -357,7 +359,7 @@ namespace FrogTerrarium.Game
             var iris = ToColor(look.Iris);
             float eye = Mutations.Shows(muts, Mutation.GiantEyes) ? 0.36f : 0.24f;
             // A startled frog stares wide-eyed (red-eyed tree frogs flash their eyes open in a fright).
-            float open = goal == Goal.Hide && a.Alarm[i] > 0f ? 1f : goal == Goal.Sleep ? 0.12f : Mathf.Max(0.12f, FrogMoves.EyesOpen(t, id));
+            float open = goal == Goal.Hide && a.Alarm[i] > 0f ? 1f : dozing ? 0.12f : Mathf.Max(0.12f, FrogMoves.EyesOpen(t, id));
             for (int side = -1; side <= 1; side += 2)
             {
                 var c = OnBody(0.25f * side, 0.27f, 0.3f);

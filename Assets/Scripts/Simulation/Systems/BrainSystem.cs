@@ -174,6 +174,7 @@ namespace FrogTerrarium.Simulation
             CountRiders(world);
             PlanNightCircle(world);
             StartleFrogs(world);
+            News.Update(world);
             _tick++;
             bool lod = world.HasFocus;
             float fx = world.FocusX, fz = world.FocusZ, fr2 = world.FocusRadius * world.FocusRadius;
@@ -348,6 +349,84 @@ namespace FrogTerrarium.Simulation
             if (a.Alarm[i] > 0f) return 1.6f;
             if (a.Goal[i] == Goal.Hide && a.GoalTime[i] < Alarm.HideSeconds) return 0.5f;
             return 0f;
+        }
+
+        // ---------------------------------------------------------------- habitat (part 4)
+
+        /// <summary>The pieces put in lately, which curious frogs come to look at.</summary>
+        public NewPieces News { get; } = new NewPieces();
+        /// <summary>Times a frog went to look at a new piece since the simulation started.</summary>
+        public int Investigations { get; private set; }
+        /// <summary>Favourite spots given up because the keeper rebuilt them since the simulation started.</summary>
+        public int SpotsLost { get; private set; }
+        /// <summary>A wandering frog's target id while it goes to look at a new piece.</summary>
+        public const int Exploring = -4;
+        /// <summary>How keen a frog of middling boldness is to go and look at a new piece nearby, each time it picks somewhere to wander.</summary>
+        public const float CuriousChance = 0.6f;
+
+        /// <summary>True if the frog should walk to its favourite spot before it dozes. Forgets a spot that is no longer any good.</summary>
+        private bool WantsHaunt(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (!a.HasHaunt[i] || a.GoalTime[i] > Haunts.WalkSeconds || a.Fatigue[i] > 0.95f || IsTorpid(c.World, a, i)) return false;
+            float d2 = Haunts.DistanceSq(a, i);
+            if (d2 <= Haunts.AtSpot * Haunts.AtSpot || d2 > Haunts.ReturnRange * Haunts.ReturnRange) return false;
+            if (d2 < 1f && !Haunts.GoodRetreat(c.World, Sp(c), a.HauntX[i], a.HauntZ[i]))
+            {
+                // Its old retreat has gone (rebuilt, dug out or flooded): it gives up on it and settles here.
+                a.HasHaunt[i] = false;
+                SpotsLost++;
+                return false;
+            }
+            return true;
+        }
+
+        private static BtStatus GoToHaunt(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            MoveToward(a, i, a.HauntX[i], a.HauntZ[i], Sp(c).TravelSpeed * Small(c));
+            return BtStatus.Running;
+        }
+
+        /// <summary>Sleeps where it is. After a good nap on a good retreat, the frog makes this its favourite spot.</summary>
+        private static BtStatus Doze(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            Stop(a, i);
+            if (a.GoalTime[i] >= Haunts.AdoptAfter && a.Stage[i] >= LifeStage.Juvenile
+                && (!a.HasHaunt[i] || Haunts.DistanceSq(a, i) > Haunts.ReturnRange * Haunts.ReturnRange)
+                && Haunts.GoodRetreat(c.World, Sp(c), a.PosX[i], a.PosZ[i]))
+            {
+                a.HasHaunt[i] = true;
+                a.HauntX[i] = a.PosX[i];
+                a.HauntZ[i] = a.PosZ[i];
+            }
+            return BtStatus.Running;
+        }
+
+        /// <summary>
+        /// Each time a wandering frog picks somewhere to go, it may go and look at a new piece nearby
+        /// instead: bold frogs often, shy ones seldom. Only asks the dice when there is something new.
+        /// </summary>
+        private void MaybeInvestigate(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (a.Timer[i] > 0f) return;
+            if (a.TargetId[i] == Exploring) a.TargetId[i] = 0;
+            if (News.Recent.Count == 0) return;
+            int k = News.Nearest(a.PosX[i], a.PosZ[i], Haunts.NoticeRange);
+            if (k < 0) return;
+            var piece = News.Recent[k];
+            float dx = piece.X - a.PosX[i], dz = piece.Z - a.PosZ[i];
+            if (dx * dx + dz * dz < 0.7f * 0.7f) return; // already right by it
+            if (!c.Random.Chance(CuriousChance * (0.2f + 1.6f * a.Genes[i].Boldness) * 0.5f)) return;
+            var t = c.World.Terrain;
+            float ang = c.Random.Range(0f, 2f * (float)Math.PI), r = c.Random.Range(0.3f, 0.55f);
+            a.TargetX[i] = TerrainGrid.Clamp(piece.X + (float)Math.Cos(ang) * r, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
+            a.TargetZ[i] = TerrainGrid.Clamp(piece.Z + (float)Math.Sin(ang) * r, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+            a.Timer[i] = c.Random.Range(5f, 9f);
+            a.TargetId[i] = Exploring;
+            Investigations++;
         }
 
         /// <summary>Scares that startled a frog since the simulation started.</summary>
@@ -766,7 +845,10 @@ namespace FrogTerrarium.Simulation
         {
             var a = c.Agents; int i = c.Index;
             if (!_circle || !_circleSlot.TryGetValue(a.Id[i], out int slot))
+            {
+                MaybeInvestigate(c);
                 return Wander(c, Sp(c).WanderSpeed * Small(c), 0.45f, stayHome: true);
+            }
             float tx = _circleX, tz = _circleZ;
             bool leader = a.Id[i] == _circleLeader;
             if (!leader)
@@ -858,7 +940,11 @@ namespace FrogTerrarium.Simulation
                     BtNode.Action("Hop to water", c => GoToTarget(c, Sp(c).TravelSpeed, 0.02f))),
                 BtNode.Action("Search for water", c => Wander(c, Sp(c).TravelSpeed, 0.1f)));
 
-            _frogTrees[Goal.Sleep] = BtNode.Action("Sleep", SitStill);
+            _frogTrees[Goal.Sleep] = BtNode.Selector("Rest",
+                BtNode.Sequence("Go back to favourite spot",
+                    BtNode.Condition("Favourite spot nearby", WantsHaunt),
+                    BtNode.Action("Hop over", GoToHaunt)),
+                BtNode.Action("Doze", Doze));
 
             _frogTrees[Goal.SeekComfort] = BtNode.Selector("Seek comfort",
                 BtNode.Sequence("Move somewhere better",

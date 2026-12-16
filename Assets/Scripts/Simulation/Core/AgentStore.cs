@@ -91,6 +91,11 @@ namespace FrogTerrarium.Simulation
         /// <summary>How used to the keeper this frog has got, 0 (wild) to 1 (tame): scares bother it less (save version 55).</summary>
         public float[] Tame;
 
+        // Favourite resting spot (realistic behaviour part 4, save version 56).
+        /// <summary>True when the frog has a favourite spot it goes back to for its naps (see Haunts).</summary>
+        public bool[] HasHaunt;
+        public float[] HauntX, HauntZ;
+
         // Drawing only (never saved): where each agent stood before the latest movement step, so the
         // game can draw it part way between the two steps instead of jumping 30 times a second.
         /// <summary>The position before the latest movement step (see <see cref="RememberPositions"/>). Not saved.</summary>
@@ -133,6 +138,7 @@ namespace FrogTerrarium.Simulation
             MateSpecies[i] = 0;
             Play[i] = 0f; Fun[i] = 0f; RidePart[i] = 0; RideTime[i] = 0f;
             Alarm[i] = 0f; Tame[i] = 0f;
+            HasHaunt[i] = false; HauntX[i] = 0f; HauntZ[i] = 0f;
             return i;
         }
 
@@ -167,6 +173,7 @@ namespace FrogTerrarium.Simulation
                 MateSpecies[index] = MateSpecies[last];
                 Play[index] = Play[last]; Fun[index] = Fun[last]; RidePart[index] = RidePart[last]; RideTime[index] = RideTime[last];
                 Alarm[index] = Alarm[last]; Tame[index] = Tame[last];
+                HasHaunt[index] = HasHaunt[last]; HauntX[index] = HauntX[last]; HauntZ[index] = HauntZ[last];
             }
         }
 
@@ -212,6 +219,7 @@ namespace FrogTerrarium.Simulation
             MateSpecies = new byte[capacity];
             Play = new float[capacity]; Fun = new float[capacity]; RidePart = new int[capacity]; RideTime = new float[capacity];
             Alarm = new float[capacity]; Tame = new float[capacity];
+            HasHaunt = new bool[capacity]; HauntX = new float[capacity]; HauntZ = new float[capacity];
         }
 
         private void Grow(int capacity)
@@ -241,6 +249,7 @@ namespace FrogTerrarium.Simulation
             Array.Resize(ref MateSpecies, capacity);
             Array.Resize(ref Play, capacity); Array.Resize(ref Fun, capacity); Array.Resize(ref RidePart, capacity); Array.Resize(ref RideTime, capacity);
             Array.Resize(ref Alarm, capacity); Array.Resize(ref Tame, capacity);
+            Array.Resize(ref HasHaunt, capacity); Array.Resize(ref HauntX, capacity); Array.Resize(ref HauntZ, capacity);
         }
 
         /// <summary>
