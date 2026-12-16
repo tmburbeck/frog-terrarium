@@ -286,6 +286,12 @@ namespace FrogTerrarium.Simulation
         {
             var a = c.Agents; int i = c.Index;
             float s = Curve(a.Hunger[i], 0.2f, 1.1f);
+            // In the rain frogs go on a feeding spree, even when only a little hungry.
+            if (a.Hunger[i] > 0.15f && s < Rain.HuntScore)
+            {
+                float rain = Rain.At(c.World, a.PosX[i], a.PosZ[i]);
+                if (rain > 0.5f && Rain.HuntScore * rain > s) s = Rain.HuntScore * rain;
+            }
             // Keep eating until properly full, not just until the urge drops.
             if (a.Goal[i] == Goal.Eat && a.Hunger[i] > 0.1f && s < 0.4f) s = 0.4f;
             return s;
@@ -309,6 +315,8 @@ namespace FrogTerrarium.Simulation
             if (IsTorpid(c.World, a, i)) return TorporScore;
             float f = a.Fatigue[i];
             float rest = Physiology.RestTime(c.World, sp);
+            // Rain brings frogs out, even in their resting hours.
+            if (rest > 0f) rest *= 1f - Rain.Wakes * Rain.At(c.World, a.PosX[i], a.PosZ[i]);
             if (a.Goal[i] == Goal.Sleep)
             {
                 if (f > 0.02f) return 0.6f; // stay asleep unless something is urgent
@@ -799,6 +807,22 @@ namespace FrogTerrarium.Simulation
             float rest = Physiology.RestTime(c.World, sp.Nocturnal);
             var a = c.Agents; int i = c.Index;
             float speed = sp.WanderSpeed * (1f - 0.4f * rest);
+            // Crickets scuttle out of the mister's spray.
+            var spray = c.World.Devices.All.Count > 0 ? Rain.SprayOver(c.World, a.PosX[i], a.PosZ[i]) : null;
+            if (spray != null)
+            {
+                float dx = a.PosX[i] - spray.X, dz = a.PosZ[i] - spray.Z;
+                float len = (float)Math.Sqrt(dx * dx + dz * dz);
+                if (len < 1e-3f) { dx = 1f; dz = 0f; len = 1f; }
+                float d = DeviceStore.MisterRadius * Rain.SprayReach + 0.5f;
+                var t = c.World.Terrain;
+                a.TargetX[i] = TerrainGrid.Clamp(spray.X + dx / len * d, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
+                a.TargetZ[i] = TerrainGrid.Clamp(spray.Z + dz / len * d, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                if (a.TargetId[i] == InCover) a.TargetId[i] = 0;
+                a.Timer[i] = 1f;
+                MoveToward(a, i, a.TargetX[i], a.TargetZ[i], sp.WanderSpeed);
+                return BtStatus.Running;
+            }
             if (rest > 0.5f)
             {
                 if (a.TargetId[i] != InCover && a.Timer[i] <= 0f && c.World.Parts.Count > 0 && c.Random.Chance(sp.DayCoverChance) && FindCover(c, 1.5f))

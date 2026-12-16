@@ -254,7 +254,9 @@ namespace FrogTerrarium.Simulation
 
                 if (!world.BreedingEnabled || room < Reserve || !foodForMore || a.Count >= World.MaxAgents) continue;
                 if (!ReadyToBreed(a, i, 0.5f, 0.6f, 0.65f, 0.3f)) continue;
-                if (!rng.Chance(PairChancePerSecond * a.Genes[i].Fertility * HybridFertility(world, a.Genes[i]) * dt)) continue;
+                // Rain sets frogs breeding: pairs form much more readily in the rain or very damp air.
+                float rainy = 1f + Rain.Breeding * Rain.At(world, a.PosX[i], a.PosZ[i]);
+                if (!rng.Chance(PairChancePerSecond * a.Genes[i].Fertility * HybridFertility(world, a.Genes[i]) * rainy * dt)) continue;
                 _wantSpecies = a.Species[i];
                 _acceptRelated = false;
                 // Males call; a male with the Loud call mutation is heard further away.
