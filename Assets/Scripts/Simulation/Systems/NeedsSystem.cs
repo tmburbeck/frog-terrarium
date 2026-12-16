@@ -106,9 +106,12 @@ namespace FrogTerrarium.Simulation
                 float dryOut = perfectClimate ? 1f : Physiology.WaterLoss(temp, damp) * (covered ? Physiology.CoverWaterLoss : 1f);
                 a.Hunger[i] = Clamp01(a.Hunger[i] + sp.HungerPerSecond * slow * burn * dt);
                 a.Thirst[i] = Clamp01(a.Thirst[i] + sp.ThirstPerSecond * slow * dryOut * dt);
+                float rain = Rain.At(world, a.PosX[i], a.PosZ[i]);
                 if (terrain.IsWater(a.PosX[i], a.PosZ[i]) || world.Parts.DrinkAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * dt);
-                // In its resting hours (daytime for a night frog) a frog tires sooner, so it naps a lot.
-                float tire = 1f + RestTiredness * Physiology.RestTime(world, sp);
+                // In the rain or very damp air, frogs soak up water from wet leaves and droplets on their skin.
+                else if (rain > 0f) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * Rain.DewDrinking * rain * dt);
+                // In its resting hours (daytime for a night frog) a frog tires sooner, so it naps a lot; rain brings it out.
+                float tire = 1f + RestTiredness * Physiology.RestTime(world, sp) * (1f - Rain.Wakes * rain);
                 a.Fatigue[i] = Clamp01(asleep ? a.Fatigue[i] - sp.SleepRecoveryPerSecond * dt : a.Fatigue[i] + sp.FatiguePerSecond * tire * dt);
                 if (noNeeds) { a.Hunger[i] = 0f; a.Thirst[i] = 0f; a.Fatigue[i] = 0f; }
 

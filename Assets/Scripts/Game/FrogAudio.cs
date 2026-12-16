@@ -35,12 +35,15 @@ namespace FrogTerrarium.Game
         public static float CallMood(World world, int i, FrogSpecies sp)
         {
             var a = world.Agents;
-            if (world.Has(SandboxRules.PerfectClimate)) return 1f - 0.8f * Physiology.RestTime(world, sp);
+            float rain = Rain.At(world, a.PosX[i], a.PosZ[i]);
+            // Rain brings on a chorus, whatever the time of day.
+            float chorus = (1f + Rain.Chorus * rain) * (1f - 0.8f * Physiology.RestTime(world, sp) * (1f - Rain.Wakes * rain));
+            if (world.Has(SandboxRules.PerfectClimate)) return chorus;
             float temp = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]), damp = world.Environment.HumidityAt(a.PosX[i], a.PosZ[i]);
             float lively = Physiology.Performance(sp, a.Genes[i], temp);
             if (lively < 0.4f) return 0f;
             float wet = damp >= 70f ? 1.3f : damp < 40f ? 0.5f : 1f;
-            return (1f - 0.8f * Physiology.RestTime(world, sp)) * lively * wet;
+            return chorus * lively * wet;
         }
 
         /// <summary>The fewest seconds between two tongue sounds anywhere, so a feeding frenzy doesn't rattle.</summary>

@@ -937,3 +937,19 @@ bodies. Everything is worked out on the spot from where the animal sits, so noth
 * **Game side**: the frog card shows `GameHud.BodyLine` (body temperature, lively/sluggish/torpid,
   dry air); `FrogAudio.CallMood` scales male calls by rest time, liveliness and humidity; cricket
   chirps follow `Physiology.ChirpRate` (Dolbear's law) and are rarer by day.
+
+## Realistic behaviour: rain and misting (behaviour part 2)
+
+`Simulation/Environment/Rain.cs`: the mister plays the part of rain. `Rain.At` is 1 within 60% of a
+spraying mister's reach, otherwise 0 below 80% humidity rising to 1 at 95% (the damp spell after a
+shower fades as the humidity field dries). Worked out on the spot, so nothing new is saved.
+
+* **Frogs come out**: rest time is cut by `Rain.Wakes` (0.8) × rain, in `ScoreSleep` and in the
+  resting-hours tiredness in `NeedsSystem`.
+* **Feeding spree**: `ScoreEat` is at least `Rain.HuntScore` × rain (0.35) for a frog over 0.15 hunger
+  when rain is above 0.5.
+* **Dew drinking** (`NeedsSystem`): out of the water, thirst falls by `DrinkPerSecond × 0.12 × rain`.
+* **Rain breeding** (`LifecycleSystem`): pairing chance × (1 + 2 × rain) at the female's spot.
+* **Crickets** (`CricketWander`): a cricket in a mister's spray heads straight out of it.
+* **Game side**: `FrogAudio.CallMood` × (1 + 2 × rain), and rain also lifts the resting-hours hush (a
+  rain chorus); the frog card says "Out hunting in the rain" and "Rain: lively, and soaking up the wet".

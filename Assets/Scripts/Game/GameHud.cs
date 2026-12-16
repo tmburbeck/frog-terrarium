@@ -520,7 +520,8 @@ namespace FrogTerrarium.Game
             string line = string.Format("Body {0:0} °C: {1}.", temp, feel);
             float loss = Physiology.WaterLoss(temp, damp);
             if (world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) loss *= Physiology.CoverWaterLoss;
-            if (loss >= 1.3f) line += string.Format(" Dry air: losing water {0:0.0} times as fast.", loss);
+            if (Rain.At(world, a.PosX[i], a.PosZ[i]) > 0.5f) line += " Rain: lively, and soaking up the wet.";
+            else if (loss >= 1.3f) line += string.Format(" Dry air: losing water {0:0.0} times as fast.", loss);
             else if (loss <= 0.6f) line += " Damp air: its skin stays moist.";
             return line;
         }
@@ -533,7 +534,9 @@ namespace FrogTerrarium.Game
             if (a.Kind[i] == AgentKind.Frog && a.Stage[i] == LifeStage.Tadpole) return "Swimming about and grazing";
             switch (a.Goal[i])
             {
-                case Goal.Eat: return a.TargetId[i] > 0 ? "Stalking a cricket" : "Looking for insects to eat";
+                case Goal.Eat:
+                    if (a.Hunger[i] < 0.35f && Rain.At(world, a.PosX[i], a.PosZ[i]) > 0.5f) return "Out hunting in the rain";
+                    return a.TargetId[i] > 0 ? "Stalking a cricket" : "Looking for insects to eat";
                 case Goal.Drink:
                     if (BrainSystem.IsOverheated(world, a, i) && a.Thirst[i] < 0.3f)
                         return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Too hot: cooling off in the water" : "Too hot: heading for water to cool off";

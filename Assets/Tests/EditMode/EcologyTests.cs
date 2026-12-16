@@ -136,10 +136,10 @@ namespace FrogTerrarium.Tests
         }
 
         /// <summary>Share of 6 minutes a lone, well-fed frog of a species spends asleep, by day or by night.</summary>
-        private static float SleepShare(byte species, float night, bool rhythm = true)
+        private static float SleepShare(byte species, float night, bool rhythm = true, float humidity = -1f)
         {
             var sp = SpeciesCatalog.FrogOf(species);
-            var w = Tank(0.5f * (sp.MinTemperature + sp.MaxTemperature), 0.5f * (sp.MinHumidity + sp.MaxHumidity));
+            var w = Tank(0.5f * (sp.MinTemperature + sp.MaxTemperature), humidity >= 0f ? humidity : 0.5f * (sp.MinHumidity + sp.MaxHumidity));
             w.DailyRhythm = rhythm;
             w.Night = night;
             int frog = w.AddFrog(0f, 0f, species, Sex.Female);
@@ -202,6 +202,99 @@ namespace FrogTerrarium.Tests
             int day = CricketsInCover(0f), night = CricketsInCover(1f);
             Assert.GreaterOrEqual(day, 6);
             Assert.Greater(day, night + 2);
+        }
+            // ---------------------------------------------------------------- part 2: rain and misting
+
+        private static Device SprayingMister(World w, float x, float z)
+        {
+            var d = w.Devices.Add(DeviceKind.Mister, x, z);
+            d.Setting = 10000f; d.Setting2 = 9999f; // on almost all the time
+            return d;
+        }
+
+        [Test]
+        public void Rain_IsFullUnderASprayingMister_AndFollowsTheDamp()
+        {
+            var w = Tank(25f, 60f);
+            Assert.AreEqual(0f, Rain.At(w, 0f, 0f));
+            var d = SprayingMister(w, 0f, 0f);
+            d.Active = true;
+            Assert.AreEqual(1f, Rain.At(w, 1f, 0f));
+            d.Active = false;
+            var damp = Tank(25f, 90f);
+            float r = Rain.At(damp, 0f, 0f);
+            Assert.Greater(r, 0.5f);
+            Assert.Less(r, 1f);
+        }
+
+        [Test]
+        public void Rain_BringsNightFrogsOutByDay()
+        {
+            // Red-eyed tree frogs are comfortable up to 90% humidity, so only the rain differs.
+            float dry = SleepShare(1, 0f, humidity: 75f), wet = SleepShare(1, 0f, humidity: 96f);
+            Assert.Less(wet, dry - 0.2f, "dry " + dry + ", wet " + wet);
+        }
+
+        [Test]
+        public void InDampAir_AFrogSoaksUpWaterWithoutAPool()
+        {
+            var w = Tank(25f, 97f);
+            int frog = w.AddFrog(0f, 0f, 1, Sex.Female);
+            int id = w.Agents.Id[frog];
+            w.Agents.Thirst[frog] = 0.6f;
+            var loop = SimulationFactory.CreateDefault(w);
+            Run(loop, 60f);
+            Assert.Less(w.Agents.Thirst[w.Agents.IndexOf(id)], 0.45f);
+        }
+
+        [Test]
+        public void Crickets_KeepOutOfTheSpray()
+        {
+            var w = Tank(27f, 60f);
+            SprayingMister(w, 0f, 0f);
+            var rng = w.Random.Get("test");
+            for (int k = 0; k < 12; k++) w.AddInsect(rng.Range(-2f, 2f), rng.Range(-2f, 2f), rng);
+            var loop = SimulationFactory.CreateDefault(w);
+            Run(loop, 30f);
+            int wet = 0;
+            for (int i = 0; i < w.Agents.Count; i++)
+                if (w.Agents.Kind[i] == AgentKind.Insect && Rain.SprayOver(w, w.Agents.PosX[i], w.Agents.PosZ[i]) != null) wet++;
+            Assert.LessOrEqual(wet, 1);
+        }
+
+        /// <summary>How many of 8 red-eyed females have paired up after 30 seconds, at a humidity.</summary>
+        private static int PairsAfter(float humidity, ulong seed)
+        {
+            var w = new World(seed, 20f, 12f); // big enough for 64 frogs, so there is room for every clutch
+            w.Environment.AmbientTemperature = 26f;
+            w.Environment.AmbientHumidity = humidity;
+            w.Environment.ResetToAmbient();
+            for (int k = 0; k < 8; k++)
+            {
+                w.AddFrog(-3f + k, -1f, 1, Sex.Female);
+                w.AddFrog(-3f + k, 1f, 1, Sex.Male);
+            }
+            var rng = w.Random.Get("test");
+            for (int k = 0; k < 80; k++) w.AddInsect(rng.Range(-8f, 8f), rng.Range(-5f, 5f), rng); // plenty of food, so they breed
+            for (int i = 0; i < w.Agents.Count; i++) if (w.Agents.Kind[i] == AgentKind.Frog) { w.Agents.Age[i] = 1200f; w.Agents.Growth[i] = 100000f; w.Agents.Stage[i] = LifeStage.Adult; w.Agents.Comfort[i] = 1f; w.Agents.BreedCooldown[i] = 0f; }
+            var loop = SimulationFactory.CreateDefault(w);
+            int pairs = 0;
+            for (int step = 0; step < 30; step++)
+            {
+                Run(loop, 1f);
+                for (int i = 0; i < w.Agents.Count; i++) { w.Agents.Hunger[i] = 0f; w.Agents.Thirst[i] = 0f; }
+            }
+            for (int i = 0; i < w.Agents.Count; i++)
+                if (w.Agents.Kind[i] == AgentKind.Frog && w.Agents.Sex[i] == Sex.Female && w.Agents.Stage[i] == LifeStage.Adult && (w.Agents.MateId[i] != 0 || w.Agents.Gravid[i] > 0f)) pairs++;
+            return pairs;
+        }
+
+        [Test]
+        public void Rain_SetsFrogsBreeding()
+        {
+            int dry = 0, wet = 0;
+            for (ulong seed = 1; seed <= 3; seed++) { dry += PairsAfter(75f, seed); wet += PairsAfter(96f, seed); }
+            Assert.Greater(wet, dry, "dry " + dry + ", wet " + wet);
         }
     }
 }
