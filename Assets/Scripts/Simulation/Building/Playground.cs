@@ -145,6 +145,9 @@ namespace FrogTerrarium.Simulation
         /// <summary>Part of the usual boredom relief a frog gets when it gives up waiting.</summary>
         public const float GaveUpShare = 0.3f;
 
+        /// <summary>Seconds of one skee-ball game: about nine balls, like a real lane.</summary>
+        public const float SkeeBallGame = 25f;
+
         /// <summary>The elevator's timetable, in seconds: doors open at the bottom, going up, at the top, coming down.</summary>
         public const float LiftBottom = 3f, LiftUp = 3.5f, LiftTop = 4f, LiftDown = 3.5f;
         public const float LiftCycle = LiftBottom + LiftUp + LiftTop + LiftDown;
@@ -820,7 +823,7 @@ namespace FrogTerrarium.Simulation
                 new Socket(0f, 0.06f, -0.82f, 0f, 1f), new Socket(0f, 0.06f, 0.82f, 0f, -1f)),
             Gather(PartKind.CupPong, 0.4f, 30f, false, false, "Playing cup pong", "Waiting at the cup pong table for someone to play",
                 new Socket(0f, 0.06f, -0.72f, 0f, 1f), new Socket(0f, 0.06f, 0.72f, 0f, -1f)),
-            Gather(PartKind.SkeeBall, 0.3f, 15f, false, true, "Playing skee-ball", "Playing skee-ball",
+            Gather(PartKind.SkeeBall, 0.3f, SkeeBallGame, false, true, "Playing skee-ball", "Playing skee-ball",
                 new Socket(0f, 0.04f, -0.72f, 0f, 1f)),
             Gather(PartKind.BallCourt, 0.4f, 30f, false, false, "Playing the ball game", "Waiting at the ball court for someone to play",
                 new Socket(0f, MadeShapes.CourtFloor, -0.74f, 0f, 1f), new Socket(0f, MadeShapes.CourtFloor, 0.74f, 0f, -1f)),
