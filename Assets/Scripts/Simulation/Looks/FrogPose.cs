@@ -86,6 +86,21 @@ namespace FrogTerrarium.Simulation
         /// <summary>Breathing: the body swells by about 2% and back, a bit under once a second.</summary>
         public static float Breath(float seconds, int id) => 1f + 0.02f * (float)Math.Sin(seconds * 5.2f + id * 1.7f);
 
+        /// <summary>How long one "look at you" window lasts, in seconds.</summary>
+        public const float LookWindow = 6f;
+
+        /// <summary>
+        /// Alternative reality: a sparked frog sitting still now and then turns to look straight back at
+        /// the player. True in about one window in five, at each frog's own times.
+        /// </summary>
+        public static bool LooksAtYou(float seconds, int id)
+        {
+            long window = (long)Math.Floor((seconds + id * 1.37f) / LookWindow);
+            uint h = (uint)id * 2654435761u ^ (uint)window * 40503u;
+            h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+            return h % 5u == 0u;
+        }
+
         /// <summary>How open the eyes are (1 open, 0 shut). Each frog blinks every few seconds, at its own times.</summary>
         public static float EyesOpen(float seconds, int id)
         {

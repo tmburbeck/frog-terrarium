@@ -315,7 +315,18 @@ namespace FrogTerrarium.Game
             // The frog's own space: uniform size, turned to face where it is going and tipped about the hips.
             float y = pos.y + pose.Lift * size * 1.3f;
             if (anim.Swimming) y = world.Terrain.WaterLevel - size * 0.12f;
-            var facing = Facing(anim, a, i, dt, riding ? RideTurnRate : anim.Swimming ? SwimTurnRate : TurnRate);
+            // Alternative reality: a sparked frog sitting still now and then turns to look straight back at you.
+            var cam = !riding && !anim.Swimming && speed < 0.01f && goal != Goal.Sleep && anim.HasHeading
+                && Mutations.Shows(muts, Mutation.Spark) && FrogMoves.LooksAtYou(t, id) ? Camera.main : null;
+            Quaternion facing;
+            if (cam != null)
+            {
+                var cp = cam.transform.position;
+                float want = SmoothMotion.Heading(cp.x - pos.x, cp.z - pos.z);
+                anim.Heading = SmoothMotion.TurnToward(anim.Heading, want, dt, TurnRate);
+                facing = Quaternion.Euler(0f, anim.Heading, 0f);
+            }
+            else facing = Facing(anim, a, i, dt, riding ? RideTurnRate : anim.Swimming ? SwimTurnRate : TurnRate);
             if (riding && speed > 2.2f) facing *= Quaternion.Euler(t * 720f + id * 37f, 0f, 0f);
             var root = Matrix4x4.TRS(new Vector3(pos.x, y, pos.z), facing, Vector3.one * size)
                 * Matrix4x4.Translate(new Vector3(0f, 0f, -0.35f)) * Matrix4x4.Rotate(Quaternion.Euler(pose.Pitch, 0f, 0f)) * Matrix4x4.Translate(new Vector3(0f, 0f, 0.35f));

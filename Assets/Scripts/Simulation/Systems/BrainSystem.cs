@@ -154,6 +154,7 @@ namespace FrogTerrarium.Simulation
             _ctx.Removed = _removed;
 
             CountRiders(world);
+            PlanNightCircle(world);
             _tick++;
             bool lod = world.HasFocus;
             float fx = world.FocusX, fz = world.FocusZ, fr2 = world.FocusRadius * world.FocusRadius;
@@ -545,6 +546,120 @@ namespace FrogTerrarium.Simulation
             return BtStatus.Running;
         }
 
+        // ---------------------------------------------------------------- Alternative reality: clever sparked frogs
+
+        /// <summary>A night circle needs at least this many sparked grown frogs.</summary>
+        public const int CircleMin = 3;
+        /// <summary>How far ahead a sparked frog looks for crickets when none are in sight, in metres.</summary>
+        public const float ThinkAhead = 5f;
+        private bool _circle, _circleWas;
+        private float _circleX, _circleZ, _circleR;
+        private int _circleLeader, _circleCount;
+        private readonly Dictionary<int, int> _circleSlot = new Dictionary<int, int>();
+
+        /// <summary>
+        /// At night in an awakened tank, the sparked grown frogs that are free gather in a ring, facing
+        /// the first frog to wake (or the middle of the group). Worked out once per tick, so each frog
+        /// only looks up its place. Uses no random numbers.
+        /// </summary>
+        private void PlanNightCircle(World world)
+        {
+            _circle = false;
+            _circleSlot.Clear();
+            var aw = world.Awakening;
+            if (!aw.On || world.Night < NightFrom) { _circleWas = false; return; }
+            var a = world.Agents;
+            float sx = 0f, sz = 0f;
+            int n = 0;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog || a.Stage[i] < LifeStage.Juvenile || a.RidePart[i] != 0 || !AwakeningState.HasSpark(a, i)) continue;
+                _circleSlot[a.Id[i]] = n++;
+                sx += a.PosX[i]; sz += a.PosZ[i];
+            }
+            if (n < CircleMin) { _circleSlot.Clear(); _circleWas = false; return; }
+            _circleLeader = 0;
+            if (aw.FirstFrog != 0 && _circleSlot.ContainsKey(aw.FirstFrog) && _indexOfId.TryGetValue(aw.FirstFrog, out int lead))
+            {
+                _circleLeader = aw.FirstFrog;
+                _circleX = a.PosX[lead]; _circleZ = a.PosZ[lead];
+            }
+            else { _circleX = sx / n; _circleZ = sz / n; }
+            _circleCount = _circleLeader != 0 ? n - 1 : n;
+            _circleR = Math.Min(1.2f, 0.25f + 0.05f * n);
+            var t = world.Terrain;
+            _circleX = TerrainGrid.Clamp(_circleX, -t.HalfSizeX + _circleR + 0.2f, t.HalfSizeX - _circleR - 0.2f);
+            _circleZ = TerrainGrid.Clamp(_circleZ, -t.HalfSizeZ + _circleR + 0.2f, t.HalfSizeZ - _circleR - 0.2f);
+            _circle = true;
+            if (!_circleWas) world.Moments.Ping(world, HighlightKind.NightCircle, "The sparked frogs are gathering in a circle", _circleX, _circleZ, _circleLeader);
+            _circleWas = true;
+        }
+
+        /// <summary>Exploring, or at night, taking a place in the circle (sparked frogs in an awakened tank).</summary>
+        private BtStatus WanderOrCircle(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (!_circle || !_circleSlot.TryGetValue(a.Id[i], out int slot))
+                return Wander(c, Sp(c).WanderSpeed * Small(c), 0.45f, stayHome: true);
+            float tx = _circleX, tz = _circleZ;
+            bool leader = a.Id[i] == _circleLeader;
+            if (!leader)
+            {
+                int k = slot, m = Math.Max(1, _circleCount);
+                if (_circleLeader != 0 && slot > _circleSlot[_circleLeader]) k--;
+                float ang = 2f * (float)Math.PI * k / m;
+                tx += (float)Math.Cos(ang) * _circleR;
+                tz += (float)Math.Sin(ang) * _circleR;
+            }
+            a.TargetX[i] = tx; a.TargetZ[i] = tz;
+            float dx = tx - a.PosX[i], dz = tz - a.PosZ[i];
+            if (dx * dx + dz * dz < 0.0025f)
+            {
+                Stop(a, i);
+                if (!leader) Face(a, i, _circleX, _circleZ);
+                return BtStatus.Running;
+            }
+            MoveToward(a, i, tx, tz, Sp(c).WanderSpeed * Small(c));
+            return BtStatus.Running;
+        }
+
+        /// <summary>True for the frogs in tonight's circle (for tests and the renderer's debug view).</summary>
+        public bool InCircle(int frogId) => _circle && _circleSlot.ContainsKey(frogId);
+
+        /// <summary>
+        /// No insect in sight. An ordinary frog wanders about hoping to find some; a sparked frog in an
+        /// awakened tank thinks first: it checks eight directions a few metres away and heads for the one
+        /// with the most crickets. Uses no random numbers.
+        /// </summary>
+        private BtStatus SearchForInsects(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (c.World.Awakening.On && AwakeningState.HasSpark(a, i))
+            {
+                float dx = a.TargetX[i] - a.PosX[i], dz = a.TargetZ[i] - a.PosZ[i];
+                if (a.Timer[i] <= 0f || dx * dx + dz * dz < 0.04f)
+                {
+                    var t = c.World.Terrain;
+                    int best = 0;
+                    float bx = 0f, bz = 0f;
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float ang = (float)Math.PI * 0.25f * k;
+                        float x = TerrainGrid.Clamp(a.PosX[i] + (float)Math.Cos(ang) * ThinkAhead, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
+                        float z = TerrainGrid.Clamp(a.PosZ[i] + (float)Math.Sin(ang) * ThinkAhead, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                        int n = c.Hash.CountWithin(a, x, z, 1.5f, AgentKind.Insect);
+                        if (n > best) { best = n; bx = x; bz = z; }
+                    }
+                    if (best > 0)
+                    {
+                        a.TargetX[i] = bx; a.TargetZ[i] = bz;
+                        a.Timer[i] = 4f;
+                    }
+                }
+            }
+            return Wander(c, Sp(c).TravelSpeed * Small(c), 0.1f);
+        }
+
         // ---------------------------------------------------------------- trees
 
         private void BuildTrees()
@@ -557,7 +672,7 @@ namespace FrogTerrarium.Simulation
                             BtNode.Condition("In tongue reach", InTongueReach),
                             BtNode.Action("Flick tongue", Strike)),
                         BtNode.Action("Stalk", Stalk))),
-                BtNode.Action("Search for insects", c => Wander(c, Sp(c).TravelSpeed * Small(c), 0.1f)));
+                BtNode.Action("Search for insects", SearchForInsects));
 
             _frogTrees[Goal.Drink] = BtNode.Selector("Drink",
                 BtNode.Sequence("Soak",
@@ -621,7 +736,7 @@ namespace FrogTerrarium.Simulation
                 BtNode.Action("Go and ride a piece", GoPlay),
                 BtNode.Action("Look around", c => Wander(c, Sp(c).WanderSpeed * Small(c), 0.3f)));
 
-            _frogTrees[Goal.Wander] = BtNode.Action("Explore", c => Wander(c, Sp(c).WanderSpeed * Small(c), 0.45f, stayHome: true));
+            _frogTrees[Goal.Wander] = BtNode.Action("Explore", WanderOrCircle);
 
             _tadpoleTrees[Goal.Wander] = BtNode.Action("Swim", Swim);
 
