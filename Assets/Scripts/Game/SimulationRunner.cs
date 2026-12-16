@@ -109,7 +109,6 @@ namespace FrogTerrarium.Game
             }
             AwakeningState.Start(Sim.World);
             LastMessage = "The tank as it was is kept in " + ShopSavePath + ". This one is waking up.";
-            Debug.Log(LastMessage);
             return true;
         }
 
