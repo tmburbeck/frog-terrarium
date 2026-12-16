@@ -46,6 +46,14 @@ namespace FrogTerrarium.Game
         /// <summary>Building pieces the test tops the tank up to, and how many of them at least are lamps.</summary>
         public const int TargetParts = 150, TargetLamps = 12;
         public const float Duration = 20f;
+
+        /// <summary>
+        /// Seconds after the start that are not measured: the first frames build every new frog,
+        /// piece and lamp at once (one 393 ms frame on a laptop), which is the test's own doing, not
+        /// what playing feels like.
+        /// </summary>
+        public const float WarmUp = 1f;
+        private float _warming;
         public const float TargetFps = 60f;
         public const double TickBudgetMs = 4.0;
 
@@ -81,6 +89,13 @@ namespace FrogTerrarium.Game
             if (!Running) return;
             float dt = Time.unscaledDeltaTime;
             if (_mainDone) { StepBreakdown(dt); return; }
+            if (_warming < WarmUp)
+            {
+                _warming += dt;
+                Status = "Benchmark running... getting ready";
+                if (_warming >= WarmUp) _brainTicksAtStart = BrainTicks();
+                return;
+            }
             _elapsed += dt;
             _frames++;
             float ms = dt * 1000f;
@@ -125,7 +140,7 @@ namespace FrogTerrarium.Game
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             _elapsed = 0f; _worstMs = 0f; _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0; _partsMs = 0; _shapes = 0;
-            _mainDone = false; Phase = -1;
+            _mainDone = false; Phase = -1; _warming = 0f;
             for (int k = 0; k < PhaseMs.Length; k++) PhaseMs[k] = 0;
             _brainTicksAtStart = BrainTicks();
             Running = true;
