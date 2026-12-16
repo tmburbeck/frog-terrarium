@@ -131,9 +131,10 @@ namespace FrogTerrarium.Tests
             var data = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam);
             bool shadowsBefore = data.renderShadows, effectsBefore = data.renderPostProcessing;
             boot.Benchmark.Begin();
-            // Long enough for the frog brains to think a few times, so there is a simulation time to report.
+            // Past the unmeasured first second, and long enough for the frog brains to think a few
+            // times, so there is a simulation time to report.
             float waited = 0f;
-            while (waited < 0.6f) { yield return null; waited += Time.unscaledDeltaTime; }
+            while (waited < PerformanceBenchmark.WarmUp + 0.6f) { yield return null; waited += Time.unscaledDeltaTime; }
             boot.Benchmark.SkipToBreakdown();
             Assert.AreEqual(0, boot.Benchmark.Phase, "the breakdown starts with the shadows");
             Assert.IsFalse(data.renderShadows, "shadows are off while they are measured");
