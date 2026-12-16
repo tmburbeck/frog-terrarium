@@ -22,6 +22,29 @@ namespace FrogTerrarium.Simulation
         Button = 13,
     }
 
+    /// <summary>The kinds of call a frog makes (real frogs have several, each for its own moment).</summary>
+    public enum CallKind : byte
+    {
+        /// <summary>The species' song, to say "I'm here" (only grown males).</summary>
+        Song = 0,
+        /// <summary>A fast rattling trill when another male of his kind answers close by.</summary>
+        Trill = 1,
+        /// <summary>A soft, low "chuck-chuck" now and then (any grown or half-grown frog).</summary>
+        Chuckle = 2,
+        /// <summary>A high, rising squeak when scared.</summary>
+        Squeak = 3,
+        /// <summary>A single short croak (any grown or half-grown frog).</summary>
+        Croak = 4,
+    }
+
+    /// <summary>One take of a call: its samples and the notes per second it was made with.</summary>
+    public struct CallTake
+    {
+        public float[] Samples;
+        public float Rate;
+        public float Length => Samples == null ? 0f : Samples.Length / (float)SoundSynth.SampleRate;
+    }
+
     /// <summary>
     /// Makes every sound in the game from maths instead of recordings, so there are no licences to
     /// track and each species (and each hybrid) gets its own call. A sound is a list of samples from
@@ -34,6 +57,22 @@ namespace FrogTerrarium.Simulation
     {
         public const int SampleRate = 22050;
         public static readonly int KindCount = Enum.GetValues(typeof(SoundKind)).Length;
+
+        /// <summary>How many kinds of call there are.</summary>
+        public static readonly int CallKindCount = Enum.GetValues(typeof(CallKind)).Length;
+
+        /// <summary>
+        /// A frog's own voice, from its id: about 7% higher or lower than others of its kind, as
+        /// real frogs differ. Multiply a call's playback pitch by it.
+        /// </summary>
+        public static float VoiceOf(int id)
+        {
+            uint h = (uint)id * 2654435761u;
+            h ^= h >> 15;
+            h *= 2246822519u;
+            h ^= h >> 13;
+            return 1f + 0.07f * ((h & 0xFFFF) / 32767.5f - 1f);
+        }
 
         /// <summary>How many slightly different takes of each call (and each grunt) the game makes, so calls don't repeat exactly.</summary>
         public const int CallTakes = 4;
@@ -62,21 +101,78 @@ namespace FrogTerrarium.Simulation
         /// Different <paramref name="seed"/>s give slightly different takes of the same call (pitch,
         /// timing, the shape of each note). <paramref name="notes"/> = 1 gives a single short croak.
         /// </summary>
-        public static float[] Call(FrogSpecies sp, uint seed, int notes)
+        public static float[] Call(FrogSpecies sp, uint seed, int notes) =>
+            Voice(sp.CallPitch, sp.CallRate, sp.CallPurity, notes, seed, 1f, false);
+
+        /// <summary>
+        /// One take of one kind of call (see <see cref="CallKind"/>): the song, a rival trill, a soft
+        /// chuckle or a scared squeak. Takes differ more than the plain <see cref="Call(FrogSpecies, uint)"/>:
+        /// a song can have a note more or less and be a little quicker or slower, like a real frog's.
+        /// <see cref="CallTake.Rate"/> is the notes per second it was made with (the throat keeps time with it).
+        /// </summary>
+        public static CallTake Call(FrogSpecies sp, CallKind kind, uint take)
+        {
+            var rng = new Noise(take * 40503u + (uint)kind * 977u + (uint)(sp.CallPitch * 3f));
+            int pulses = Math.Max(1, sp.CallPulses);
+            float rate = Math.Max(0.5f, sp.CallRate);
+            int notes;
+            float pitch = sp.CallPitch, purity = sp.CallPurity, noteScale = 1f;
+            bool rising = false;
+            switch (kind)
+            {
+                case CallKind.Trill:
+                    // Two males close together speed up into a rattling trill, a little rougher and higher.
+                    notes = 6 + (int)((rng.Next() + 1f) * 2.5f);
+                    rate = Math.Max(7f, rate * 2.6f) * (1f + 0.08f * rng.Next());
+                    pitch *= 1.05f;
+                    purity *= 0.6f;
+                    noteScale = 0.75f;
+                    break;
+                case CallKind.Chuckle:
+                    // A soft, low "chuck-chuck" to himself.
+                    notes = 2 + (rng.Next() > 0.3f ? 1 : 0);
+                    rate = Math.Max(4f, rate * 1.8f);
+                    pitch *= 0.85f * (1f + 0.03f * rng.Next());
+                    purity *= 0.8f;
+                    noteScale = 0.8f;
+                    break;
+                case CallKind.Squeak:
+                    // Grabbed or chased: one high, rising scream.
+                    notes = 1;
+                    rate = 2.2f;
+                    pitch *= 2f * (1f + 0.05f * rng.Next());
+                    purity = 0.7f + 0.2f * purity;
+                    rising = true;
+                    break;
+                case CallKind.Croak:
+                    notes = 1;
+                    pitch *= 1f + 0.04f * rng.Next();
+                    break;
+                default:
+                    // The song: sometimes a note more or less, a touch quicker or slower each time.
+                    float roll = rng.Next();
+                    notes = pulses + (pulses >= 2 && roll < -0.5f ? -1 : roll > 0.55f ? 1 : 0);
+                    rate *= 1f + 0.08f * rng.Next();
+                    break;
+            }
+            return new CallTake { Samples = Voice(pitch, rate, purity, notes, take + (uint)kind * 31u, noteScale, rising), Rate = rate };
+        }
+
+        private static float[] Voice(float callPitch, float callRate, float callPurity, int notes, uint seed, float noteScale, bool rising)
         {
             notes = Math.Max(1, notes);
-            float length = CallLength(sp, notes);
+            float gap = 1f / Math.Max(0.5f, callRate);
+            float length = notes / Math.Max(0.5f, callRate) + 0.05f;
             var s = new float[(int)(length * SampleRate)];
-            var rng = new Noise(seed * 2654435761u + (uint)(sp.CallPitch * 7f));
-            float purity = Clamp01(sp.CallPurity);
+            var rng = new Noise(seed * 2654435761u + (uint)(callPitch * 7f));
+            float purity = Clamp01(callPurity);
             float buzz = 1f - purity;
-            float gap = 1f / Math.Max(0.5f, sp.CallRate);
-            float baseNote = Math.Min(gap * 0.72f, 0.3f);
+            float baseNote = Math.Min(gap * 0.72f, 0.3f) * noteScale;
             // This take's own small differences: a little higher or lower, a little quicker or slower.
             float takePitch = 1f + 0.04f * rng.Next();
             float takeTilt = 0.06f * rng.Next();
             // Rough voices rattle at 50-200 clicks a second (higher voices rattle faster).
-            float rasp = Math.Max(50f, Math.Min(200f, 45f + sp.CallPitch * 0.09f)) * (1f + 0.08f * rng.Next());
+            float rasp = Math.Max(50f, Math.Min(200f, 45f + callPitch * 0.09f)) * (1f + 0.08f * rng.Next());
             bool twoPart = buzz > 0.45f && baseNote >= 0.1f;
 
             var r1 = new Resonator();
@@ -84,7 +180,7 @@ namespace FrogTerrarium.Simulation
             var r0 = new Resonator();
             float breathLp = 0f;
             // Soft voices lose their top end (a hoot is round); rough voices keep more of it.
-            float cut = Math.Min(6000f, sp.CallPitch * (2f + 5f * buzz));
+            float cut = Math.Min(6000f, callPitch * (2f + 5f * buzz));
             float smooth = 1f - (float)Math.Exp(-2 * Math.PI * cut / SampleRate);
             float lp1 = 0f, lp2 = 0f, hpIn = 0f, hpOut = 0f;
             for (int k = 0; k < notes; k++)
@@ -92,7 +188,7 @@ namespace FrogTerrarium.Simulation
                 float noteStart = k * gap + 0.012f * rng.Next();
                 float note = baseNote * (1f + 0.08f * rng.Next());
                 // The last note of a series often sags a little, like a real chorus caller running out of air.
-                float notePitch = sp.CallPitch * takePitch * (1f + 0.025f * rng.Next()) * (k == notes - 1 && notes > 2 ? 0.96f : 1f);
+                float notePitch = callPitch * takePitch * (1f + 0.025f * rng.Next()) * (k == notes - 1 && notes > 2 ? 0.96f : 1f);
                 float noteLoud = 0.85f + 0.15f * rng.Next();
                 int first = Math.Max(0, (int)(noteStart * SampleRate));
                 int last = Math.Min(s.Length, (int)((noteStart + note) * SampleRate) + (int)(0.06f * SampleRate));
@@ -104,6 +200,11 @@ namespace FrogTerrarium.Simulation
                     // Where in the note: a "rib" and a "bit" with a tiny gap between, or one smooth hoot.
                     float env, contour;
                     if (u > 1f) { env = 0f; contour = 0.9f; }
+                    else if (rising)
+                    {
+                        env = Swell(u, 0.1f, 0.3f);
+                        contour = 0.8f + 0.35f * u;
+                    }
                     else if (twoPart)
                     {
                         const float split = 0.55f, hole = 0.08f;

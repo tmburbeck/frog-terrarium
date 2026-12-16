@@ -211,6 +211,44 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void EverySpecies_HasEveryKindOfCall()
+        {
+            foreach (var sp in SpeciesCatalog.Frogs)
+            {
+                var lengths = new System.Collections.Generic.HashSet<int>();
+                foreach (CallKind kind in Enum.GetValues(typeof(CallKind)))
+                    for (uint take = 1; take <= SoundSynth.CallTakes; take++)
+                    {
+                        var c = SoundSynth.Call(sp, kind, take);
+                        Assert.Greater(c.Length, 0.1f, sp.Name + " " + kind);
+                        Assert.Greater(c.Rate, 0f);
+                        float peak = 0f;
+                        foreach (float v in c.Samples) { Assert.IsFalse(float.IsNaN(v)); peak = Math.Max(peak, Math.Abs(v)); }
+                        Assert.That(peak, Is.InRange(0.5f, 1f), sp.Name + " " + kind + " is heard and never clips");
+                        CollectionAssert.AreEqual(c.Samples, SoundSynth.Call(sp, kind, take).Samples, "the same take every time");
+                        if (kind == CallKind.Song) lengths.Add(c.Samples.Length);
+                    }
+                Assert.Greater(SoundSynth.Call(sp, CallKind.Trill, 1).Rate, SoundSynth.Call(sp, CallKind.Song, 1).Rate * 1.5f, sp.Name + " trills fast");
+                Assert.Greater(LoudestPitch(SoundSynth.Call(sp, CallKind.Squeak, 1).Samples), sp.CallPitch * 1.3f, sp.Name + " squeaks high");
+                if (sp.CallPulses >= 2) Assert.Greater(lengths.Count, 1, sp.Name + " songs vary in length (a note more or less)");
+            }
+        }
+
+        [Test]
+        public void EachFrog_HasItsOwnVoice()
+        {
+            var voices = new System.Collections.Generic.HashSet<float>();
+            for (int id = 1; id <= 200; id++)
+            {
+                float v = SoundSynth.VoiceOf(id);
+                Assert.That(v, Is.InRange(0.92f, 1.08f));
+                Assert.AreEqual(v, SoundSynth.VoiceOf(id), "a frog keeps its voice");
+                voices.Add((float)Math.Round(v, 3));
+            }
+            Assert.Greater(voices.Count, 50, "frogs sound different from each other");
+        }
+
+        [Test]
         public void TongueAndPlop_HaveDifferentTakes()
         {
             foreach (var kind in new[] { SoundKind.Gulp, SoundKind.Plop })

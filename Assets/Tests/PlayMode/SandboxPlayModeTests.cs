@@ -822,7 +822,8 @@ namespace FrogTerrarium.Tests
                 foreach (var take in takes) Assert.Greater(take.length, 0.3f, sp.Name + " has a call");
                 Assert.AreSame(takes, boot.Audio.CallTakesOf(sp), "made once, then reused");
                 CollectionAssert.Contains(takes, boot.Audio.CallOf(sp), "a call is one of the takes");
-                Assert.Greater(boot.Audio.CallOf(sp, croak: true).length, 0.1f, sp.Name + " has a single croak");
+                foreach (CallKind kind in System.Enum.GetValues(typeof(CallKind)))
+                    Assert.Greater(boot.Audio.CallOf(sp, kind).length, 0.1f, sp.Name + " has a " + kind);
             }
             var a = boot.Runner.Sim.World.Agents;
             int male = -1;
