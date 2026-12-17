@@ -28,7 +28,7 @@ Shader "FrogTerrarium/FrogSkin"
         UNITY_DEFINE_INSTANCED_PROP(float4, _SkinBelly)    // rgb belly colour, a = warts
         UNITY_DEFINE_INSTANCED_PROP(float4, _SkinPattern)  // spots, blotches, bars, lip
         UNITY_DEFINE_INSTANCED_PROP(float4, _SkinToe)      // rgb toe colour, a = how much of it shows
-        UNITY_DEFINE_INSTANCED_PROP(float4, _SkinExtra)    // x gloss, y contrast
+        UNITY_DEFINE_INSTANCED_PROP(float4, _SkinExtra)    // x gloss, y contrast, z spot size gene, w band width gene
     UNITY_INSTANCING_BUFFER_END(SkinProps)
 
     float SkinHash(float3 p)
@@ -176,7 +176,8 @@ Shader "FrogTerrarium/FrogSkin"
 
                     // Coloured flanks with pale upright bars (red-eyed tree frogs).
                     float flank = smoothstep(0.3, 0.4, abs(p.x)) * smoothstep(0.22, 0.02, p.y) * smoothstep(0.32, 0.12, p.z);
-                    float bar = smoothstep(0.55, 0.8, sin(p.z * 32.0 + SkinNoise(q * 4.0) * 3.0));
+                    // The band gene widens (+1) or thins (-1) the bars (Phase 8 part 5).
+                    float bar = smoothstep(0.55 - 0.3 * extra.w, 0.8 - 0.2 * extra.w, sin(p.z * 32.0 + SkinNoise(q * 4.0) * 3.0));
                     colour = lerp(colour, lerp(markIn.rgb, bellyIn.rgb, bar), flank * pattern.z);
 
                     // The belly, fading in along the lower sides.
@@ -231,7 +232,7 @@ Shader "FrogTerrarium/FrogSkin"
                 float blotch = smoothstep(0.5, 0.57, SkinFbm(q * 2.6 + 3.1)) * pattern.y;
                 // Spots: only some cells get one, and more of them for spottier species.
                 float2 cells = SkinCells(q * (part == 0 ? 7.0 : 9.0));
-                float radius = lerp(0.14, 0.32, frac(cells.y * 7.13));
+                float radius = lerp(0.14, 0.32, frac(cells.y * 7.13)) * (1.0 + 0.4 * extra.z); // the spot size gene (Phase 8 part 5)
                 float spot = (1.0 - smoothstep(radius * 0.7, radius, cells.x)) * step(cells.y, pattern.x * 1.2);
                 colour = lerp(colour, markIn.rgb, saturate(blotch * contrast));
                 colour = lerp(colour, markIn.rgb, saturate(spot * contrast * (1.0 - belly * 0.6)));

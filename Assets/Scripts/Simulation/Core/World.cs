@@ -265,7 +265,10 @@ namespace FrogTerrarium.Simulation
             var a = Agents;
             a.Species[i] = sp.Id;
             a.Sex[i] = sex;
-            a.Genes[i] = Genome.Wild(rng);
+            var genes = Genome.Wild(rng);
+            // Morph and pattern genes come from their own stream, so the older genetics stay exactly as they were.
+            Morphs.WildInto(ref genes, Random.Get(MorphStream));
+            a.Genes[i] = genes;
             a.Growth[i] = sp.AdultAt;
             a.Age[i] = sp.AdultAt;
             a.Stage[i] = LifeStage.Adult;
@@ -292,6 +295,7 @@ namespace FrogTerrarium.Simulation
             var rng = Random.Get(GeneticsStream);
             var genes = Genome.Inherit(mother, father, rng);
             genes.Alleles = Mutations.Inherit(mother.Alleles, father.Alleles, rng);
+            Morphs.InheritInto(ref genes, mother, father, Random.Get(MorphStream));
             bool frail = false;
             if (newMutationChance > 0f && rng.Chance(newMutationChance))
             {
@@ -499,6 +503,8 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Name of the random stream used for genes, sexes and lifespans.</summary>
         public const string GeneticsStream = "Genetics";
+        /// <summary>The random stream for colour-morph and pattern genes (Phase 8 part 5).</summary>
+        public const string MorphStream = "Morphs";
 
         /// <summary>
         /// How many frogs the tank can support, from its size: one per 15 square metres of floor.
