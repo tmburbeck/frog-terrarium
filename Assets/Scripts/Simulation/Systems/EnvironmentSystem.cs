@@ -24,7 +24,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>How fast heat and moisture spread, in square metres per second.</summary>
         public float Diffusion = 0.2f;
 
-        private float[] _scratch;
+        private float[] _scratch, _wetScratch;
 
         public void Tick(World world, float dt)
         {
@@ -47,6 +47,8 @@ namespace FrogTerrarium.Simulation
 
             ApplyDeviceEffects(world, dt);
             ApplyPartEffects(world, dt);
+            // Water lying on the ground: spray, run-off, soaking in, evaporation, and fog on the glass.
+            SurfaceWater.Step(world, dt, ref _wetScratch);
             Diffuse(env, T, dt);
             Diffuse(env, H, dt);
 

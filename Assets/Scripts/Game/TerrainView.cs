@@ -43,6 +43,10 @@ namespace FrogTerrarium.Game
         private Material _terrainMaterial, _waterMaterial;
         private MeshFilter[] _chunkFilters;
         private int[] _drawnVersion;
+        // Phase 8 part 2: how wet each chunk's ground was when drawn (a rough sum), so chunks are
+        // redrawn only when misting wets them or they dry out.
+        private int[] _drawnWet, _wetNow;
+        private float _wetTimer;
         private TerrainViewMode _drawnMode;
         private float _fieldTimer;
         private MeshFilter _sides;
@@ -88,18 +92,46 @@ namespace FrogTerrarium.Game
                 _fieldTimer -= Time.unscaledDeltaTime;
                 if (_fieldTimer <= 0f) { _fieldTimer = fieldRefreshInterval; refreshFields = true; }
             }
+            bool checkWet = false;
+            if (mode == TerrainViewMode.Normal)
+            {
+                _wetTimer -= Time.unscaledDeltaTime;
+                if (_wetTimer <= 0f) { _wetTimer = fieldRefreshInterval; checkWet = true; WetSignatures(_wetNow); }
+            }
             for (int c = 0; c < _chunkFilters.Length; c++)
             {
-                if (modeChanged || refreshFields || _drawnVersion[c] != t.ChunkVersion[c])
+                bool wetChanged = checkWet && _wetNow[c] != _drawnWet[c];
+                if (modeChanged || refreshFields || wetChanged || _drawnVersion[c] != t.ChunkVersion[c])
                 {
                     BuildChunk(c);
                     _drawnVersion[c] = t.ChunkVersion[c];
+                    if (checkWet) _drawnWet[c] = _wetNow[c];
                 }
             }
             _drawnMode = mode;
             if (_sidesVersion != t.Version) { BuildSides(); _sidesVersion = t.Version; _bowVersion = -1; }
             if (_bowVersion != t.Version || _drawnBow != _world.Bowfront || (_drawnMode != _bowMode && _world.Bowfront != 0)) BuildBowSand();
             _water.position = new Vector3(0f, t.WaterLevel, 0f);
+        }
+
+        /// <summary>A rough measure of the surface water on each chunk (in eighths of a puddle per cell).</summary>
+        private void WetSignatures(int[] into)
+        {
+            System.Array.Clear(into, 0, into.Length);
+            var t = _world.Terrain;
+            var env = _world.Environment;
+            float chunk = TerrainGrid.ChunkCells * t.CellSize;
+            for (int cz = 0; cz < env.CellsZ; cz++)
+            {
+                int kz = Mathf.Clamp((int)((env.CellCentreZ(cz) + t.HalfSizeZ) / chunk), 0, t.ChunksZ - 1);
+                for (int cx = 0; cx < env.CellsX; cx++)
+                {
+                    float w = env.Wet[cz * env.CellsX + cx];
+                    if (w <= 0f) continue;
+                    int kx = Mathf.Clamp((int)((env.CellCentreX(cx) + t.HalfSizeX) / chunk), 0, t.ChunksX - 1);
+                    into[kz * t.ChunksX + kx] += Mathf.RoundToInt(w * 8f);
+                }
+            }
         }
 
         /// <summary>Throws away all meshes and makes new ones (new tank or a loaded save).</summary>
@@ -114,6 +146,8 @@ namespace FrogTerrarium.Game
             var t = _world.Terrain;
             _chunkFilters = new MeshFilter[t.ChunksX * t.ChunksZ];
             _drawnVersion = new int[_chunkFilters.Length];
+            _drawnWet = new int[_chunkFilters.Length];
+            _wetNow = new int[_chunkFilters.Length];
             int maxVerts = (TerrainGrid.ChunkCells + 1) * (TerrainGrid.ChunkCells + 1);
             _verts = new Vector3[maxVerts];
             _normals = new Vector3[maxVerts];
@@ -250,6 +284,9 @@ namespace FrogTerrarium.Game
             }
             // Ground near or under the water line looks wet: darker and shinier.
             float wet = Mathf.Clamp01(1f - (height - t.WaterLevel) / 0.25f);
+            // Ground left wet by misting, and puddles, look wet too (Phase 8 part 2, see SurfaceWater).
+            float surface = SurfaceWater.WetAt(_world, x, z);
+            if (surface > 0.01f) wet = Mathf.Max(wet, Mathf.Clamp01(surface * 1.6f) * 0.9f);
             c = Color.Lerp(c, c * 0.55f, wet);
             c.a = wet;
             return c;

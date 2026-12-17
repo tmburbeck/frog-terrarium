@@ -110,6 +110,8 @@ namespace FrogTerrarium.Simulation
                 a.Thirst[i] = Clamp01(a.Thirst[i] + sp.ThirstPerSecond * slow * dryOut * dt);
                 float rain = Rain.At(world, a.PosX[i], a.PosZ[i]);
                 if (terrain.IsWater(a.PosX[i], a.PosZ[i]) || world.Parts.DrinkAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * dt);
+                // A puddle left after misting is good for a drink (Phase 8 part 2, see SurfaceWater).
+                else if (SurfaceWater.PuddleAt(world, a.PosX[i], a.PosZ[i])) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * SurfaceWater.PuddleDrinking * dt);
                 // In the rain or very damp air, frogs soak up water from wet leaves and droplets on their skin.
                 else if (rain > 0f) a.Thirst[i] = Clamp01(a.Thirst[i] - sp.DrinkPerSecond * Rain.DewDrinking * rain * dt);
                 // In its resting hours (daytime for a night frog) a frog tires sooner, so it naps a lot; rain brings it out.
