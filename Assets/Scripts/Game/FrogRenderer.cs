@@ -53,6 +53,18 @@ namespace FrogTerrarium.Game
             public float LeadX, LeadZ;
             /// <summary>Hopping on land (not swimming, riding or asleep) when last drawn.</summary>
             public bool Hopping;
+
+            // Phase 8 part 6 (see FrogBody).
+            /// <summary>How wet the skin looks, 0 dry to 1 dripping (-1 until first worked out).</summary>
+            public float Wet = -1f, WetTarget, WetTimer;
+            /// <summary>The squish spring (0 round), its speed, and the direction it squashes along (world, unit).</summary>
+            public float Squish, SquishSpeed, SquishCooldown;
+            public Vector3 SquishAlong = Vector3.up;
+            /// <summary>Where the tongue is aimed during a strike (world), caught when the strike starts.</summary>
+            public Vector3 TongueTarget;
+            public bool HasTongueTarget;
+            /// <summary>Sitting tilt to lie along the slope, eased (degrees).</summary>
+            public float TiltPitch, TiltRoll;
         }
 
         /// <summary>
@@ -331,6 +343,45 @@ namespace FrogTerrarium.Game
             }
             else facing = Facing(anim, a, i, dt, riding ? RideTurnRate : anim.Swimming ? SwimTurnRate : TurnRate);
             if (riding && speed > 2.2f) facing *= Quaternion.Euler(t * 720f + id * 37f, 0f, 0f);
+
+            // Phase 8 part 6: a frog sitting on a slope (or a sloping part) leans to lie along it.
+            float planted = hopping ? Mathf.Clamp01(1f - pose.Lift * 8f) : (riding || anim.Swimming ? 0f : 1f);
+            bool near = ViewCulling.PixelsAcross(new Vector3(pos.x, pos.y, pos.z), size * 1.3f) >= SimplerBelowPixels;
+            float wantPitch = 0f, wantRoll = 0f;
+            if (near && planted > 0f)
+            {
+                var fwd = facing * Vector3.forward;
+                var right = facing * Vector3.right;
+                float span = size * 0.45f;
+                FrogBody.GroundTilt(MovementSystem.SurfaceHeight(world, pos.x + fwd.x * span, pos.z + fwd.z * span),
+                    MovementSystem.SurfaceHeight(world, pos.x - fwd.x * span, pos.z - fwd.z * span),
+                    MovementSystem.SurfaceHeight(world, pos.x - right.x * span, pos.z - right.z * span),
+                    MovementSystem.SurfaceHeight(world, pos.x + right.x * span, pos.z + right.z * span),
+                    2f * span, out wantPitch, out wantRoll);
+                wantPitch *= planted;
+                wantRoll *= planted;
+            }
+            anim.TiltPitch = SmoothMotion.Ease(anim.TiltPitch, wantPitch, dt, 8f);
+            anim.TiltRoll = SmoothMotion.Ease(anim.TiltRoll, wantRoll, dt, 8f);
+            if (anim.TiltPitch != 0f || anim.TiltRoll != 0f) facing *= Quaternion.Euler(anim.TiltPitch, 0f, anim.TiltRoll);
+
+            // Squish: bumping into the glass, or landing from a hop, squashes the body and it springs back.
+            anim.SquishCooldown -= dt;
+            if (!riding && !anim.Swimming && anim.SquishCooldown <= 0f
+                && FrogBody.AgainstGlass(world.HalfSizeX, world.HalfSizeZ, a.PosX[i], a.PosZ[i], a.VelX[i], a.VelZ[i], size, out float gnx, out float gnz, out float push))
+            {
+                anim.SquishAlong = new Vector3(gnx, 0f, gnz);
+                anim.SquishSpeed = Mathf.Min(9f, 3f + 25f * push);
+                anim.SquishCooldown = 1.2f;
+            }
+            else if (hopping && anim.Squish == 0f && anim.Phase > FrogMoves.AirShare && anim.Phase < FrogMoves.AirShare + 0.08f && anim.SquishCooldown <= 0f)
+            {
+                anim.SquishAlong = Vector3.up;
+                anim.SquishSpeed = 2.5f;
+                anim.SquishCooldown = 0.3f;
+            }
+            FrogBody.SquishStep(ref anim.Squish, ref anim.SquishSpeed, dt);
+
             var root = Matrix4x4.TRS(new Vector3(pos.x, y, pos.z), facing, Vector3.one * size)
                 * Matrix4x4.Translate(new Vector3(0f, 0f, -0.35f)) * Matrix4x4.Rotate(Quaternion.Euler(pose.Pitch, 0f, 0f)) * Matrix4x4.Translate(new Vector3(0f, 0f, 0.35f));
 
@@ -346,8 +397,25 @@ namespace FrogTerrarium.Game
             var detail = pixels >= SimplerBelowPixels ? Detail.Full : pixels >= TinyBelowPixels ? Detail.Simple : Detail.Tiny;
             if (detail != Detail.Full) Simpler++;
             var body = root * Matrix4x4.TRS(bodyCentre, Quaternion.identity, new Vector3(width, height, 1.3f));
+            if (anim.Squish != 0f)
+            {
+                // Squashed along the bump, bulging the other ways (the volume stays about the same).
+                var along = Quaternion.Inverse(facing) * anim.SquishAlong;
+                body = root * Matrix4x4.Translate(bodyCentre) * Squash(along, anim.Squish) * Matrix4x4.Scale(new Vector3(width, height, 1.3f));
+            }
             bool elder = a.Stage[i] == LifeStage.Elder;
             var look = FrogSkin.For(sp, genes, id, elder);
+            // Wet skin is glossy, dry skin dull (worked out twice a second, eased every frame).
+            anim.WetTimer -= dt;
+            if (anim.WetTimer <= 0f || anim.Wet < 0f)
+            {
+                anim.WetTimer = 0.5f;
+                MicroClimate.OfAgent(world, a, i, out _, out float damp);
+                anim.WetTarget = FrogBody.WetTarget(damp, Rain.At(world, a.PosX[i], a.PosZ[i]), SurfaceWater.WetAt(world, a.PosX[i], a.PosZ[i]), a.Thirst[i], anim.Swimming);
+                if (anim.Wet < 0f) anim.Wet = anim.WetTarget;
+            }
+            anim.Wet = FrogBody.EaseWet(anim.Wet, anim.WetTarget, dt);
+            FrogBody.ApplyWet(ref look, anim.Wet);
             _current = Vectors(look);
             var skin = ToColor(look.Back);
             var legSkin = skin * 0.9f;
@@ -424,8 +492,15 @@ namespace FrogTerrarium.Game
                 var d1 = Mirror(Vector3.Slerp(ArmProp, ArmReach, reach), side);
                 var d2 = Mirror(Vector3.Slerp(ForearmProp, ForearmReach, reach), side);
                 var d3 = Mirror(Vector3.Slerp(HandProp, HandReach, reach), side);
-                var elbow = Leg(root, shoulder, d1, 0.12f * legScale, 0.11f * legThick, legSkin);
-                var wrist = Leg(root, elbow, d2, 0.1f * legScale, 0.09f * legThick, legSkin);
+                float upperArm = 0.12f * legScale, forearm = 0.1f * legScale;
+                if (planted > 0.5f && reach < 0.3f && PlantHand(world, root, shoulder, shoulder + d1 * upperArm + d2 * forearm, upperArm, forearm, side, out var ikElbow, out var ikWrist))
+                {
+                    // Phase 8 part 6: the hand reaches down (or folds up) to rest on what is under it.
+                    d1 = (ikElbow - shoulder).normalized;
+                    d2 = (ikWrist - ikElbow).normalized;
+                }
+                var elbow = Leg(root, shoulder, d1, upperArm, 0.11f * legThick, legSkin);
+                var wrist = Leg(root, elbow, d2, forearm, 0.09f * legThick, legSkin);
                 Skin(footMesh, SkinFoot, legSkin, root * Matrix4x4.TRS(wrist, Turn(d3), new Vector3(0.18f * legThick, 0.5f, 0.17f)));
                 if (claws) Bone(root, wrist + d3 * 0.17f, d3, 0.08f, 0.04f, clawColour);
             }
@@ -448,14 +523,74 @@ namespace FrogTerrarium.Game
                 Add(Part.Ball, sac, root * Matrix4x4.TRS(OnBody(0f, -0.28f, 0.33f), Quaternion.identity, new Vector3(s * 1.1f, s, s)));
             }
 
-            // The tongue flicks out for an instant when the frog strikes at an insect.
+            // The tongue shoots out at an insect, overshoots, sticks and reels back in (Phase 8 part 6).
             float sinceStrike = sp.StrikeCooldown - a.Cooldown[i];
-            if (goal == Goal.Eat && a.Cooldown[i] > 0f && sinceStrike < 0.2f)
+            if (goal == Goal.Eat && a.Cooldown[i] > 0f && sinceStrike < FrogBody.TongueSeconds)
             {
-                float k = Mathf.Sin(Mathf.PI * Mathf.Clamp01(sinceStrike / 0.2f));
-                float length = sp.TongueReach / Mathf.Max(0.01f, size) * k;
-                if (length > 0.05f) Bone(root, OnBody(0f, -0.08f, 0.48f), new Vector3(0f, -0.05f, 1f), length, 0.08f, new Color(0.9f, 0.45f, 0.5f));
+                if (!anim.HasTongueTarget)
+                {
+                    int prey = a.TargetId[i] != 0 ? a.IndexOf(a.TargetId[i]) : -1;
+                    var ahead = root.MultiplyPoint3x4(OnBody(0f, -0.08f, 0.48f) + new Vector3(0f, -0.05f, 1f) * (sp.TongueReach / Mathf.Max(0.01f, size)));
+                    anim.TongueTarget = prey >= 0 && a.Kind[prey] == AgentKind.Insect ? new Vector3(a.PosX[prey], a.PosY[prey] + 0.02f, a.PosZ[prey]) : ahead;
+                    anim.HasTongueTarget = true;
+                }
+                float share = FrogBody.TongueOut(sinceStrike);
+                if (share > 0.02f && full) DrawTongue(root, OnBody(0f, -0.08f, 0.48f), root.inverse.MultiplyPoint3x4(anim.TongueTarget), share, Mathf.Sin(t * 40f + id));
             }
+            else anim.HasTongueTarget = false;
+        }
+
+        private readonly V3[] _tongue = new V3[FrogBody.TonguePoints];
+        private static readonly Color TonguePink = new Color(0.9f, 0.45f, 0.5f);
+
+        /// <summary>The tongue as a short chain of bones from the mouth, with a sticky pad on the tip.</summary>
+        private void DrawTongue(Matrix4x4 root, Vector3 mouth, Vector3 target, float share, float wobble)
+        {
+            FrogBody.Tongue(new V3(mouth.x, mouth.y, mouth.z), new V3(target.x, target.y, target.z), share, wobble, _tongue);
+            for (int k = 0; k + 1 < _tongue.Length; k++)
+            {
+                var from = new Vector3(_tongue[k].X, _tongue[k].Y, _tongue[k].Z);
+                var to = new Vector3(_tongue[k + 1].X, _tongue[k + 1].Y, _tongue[k + 1].Z);
+                float len = (to - from).magnitude;
+                if (len < 1e-4f) continue;
+                Bone(root, from, (to - from) / len, len, 0.08f - 0.02f * k / _tongue.Length, TonguePink);
+            }
+            var tip = _tongue[_tongue.Length - 1];
+            Add(Part.Ball, TonguePink, root * Matrix4x4.TRS(new Vector3(tip.X, tip.Y, tip.Z), Quaternion.identity, Vector3.one * 0.13f));
+        }
+
+        /// <summary>
+        /// Two-bone reach for a front leg (Phase 8 part 6): finds the ground (or part) under where the
+        /// hand would be and bends the arm so the hand rests on it. False if it is too far to reach.
+        /// </summary>
+        private static bool PlantHand(World world, Matrix4x4 root, Vector3 shoulder, Vector3 hand, float upper, float lower, int side,
+                                      out Vector3 elbow, out Vector3 wrist)
+        {
+            elbow = wrist = Vector3.zero;
+            var handWorld = root.MultiplyPoint3x4(hand);
+            float ground = MovementSystem.SurfaceHeight(world, handWorld.x, handWorld.z);
+            var target = root.inverse.MultiplyPoint3x4(new Vector3(handWorld.x, ground, handWorld.z));
+            if ((target - hand).sqrMagnitude > (upper + lower) * (upper + lower)) return false;
+            // Elbows bend backwards and out, as a frog's do.
+            var hint = new V3(0.6f * side, 0f, -1f);
+            FrogBody.TwoBone(new V3(shoulder.x, shoulder.y, shoulder.z), new V3(target.x, target.y, target.z), upper, lower, hint, out var j, out var e);
+            elbow = new Vector3(j.X, j.Y, j.Z);
+            wrist = new Vector3(e.X, e.Y, e.Z);
+            return true;
+        }
+
+        /// <summary>A squash along one direction (unit, in the frog's space) with a bulge across it.</summary>
+        private static Matrix4x4 Squash(Vector3 along, float amount)
+        {
+            float k = -0.45f * amount, bulge = 0.22f * amount;
+            var m = Matrix4x4.identity;
+            for (int r = 0; r < 3; r++)
+                for (int c = 0; c < 3; c++)
+                {
+                    float nn = along[r] * along[c];
+                    m[r, c] = (r == c ? 1f + bulge : 0f) + (k - bulge) * nn;
+                }
+            return m;
         }
 
         private static Vector3 Mirror(Vector3 v, int side) => new Vector3(v.x * side, v.y, v.z).normalized;

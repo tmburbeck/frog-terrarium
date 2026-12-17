@@ -280,8 +280,15 @@ Shader "FrogTerrarium/FrogSkin"
                 c.rgb += sun.color * film * sun.shadowAttenuation;
 
                 // Light shining through thin skin (toes, the edges of the body) when lit from behind.
-                float through = pow(saturate(dot(input.viewDirectionWS, -sun.direction)), 4.0) * (part == 2 ? 0.5 : 0.18);
+                // Wet skin lets more through (gloss carries how wet the frog is, Phase 8 part 6).
+                float through = pow(saturate(dot(input.viewDirectionWS, -sun.direction)), 4.0) * (part == 2 ? 0.5 : 0.18) * (0.7 + 0.6 * gloss);
                 c.rgb += s.albedo * sun.color * through * (0.5 + 0.5 * sun.shadowAttenuation);
+
+                // Light soaking into the skin past the edge of the lit side (cheap wrap lighting instead
+                // of real subsurface scattering), warm like flesh, stronger in thin toes and webs.
+                float ndl = dot(nGeo, sun.direction);
+                float soak = saturate((ndl + 0.45) / 1.45) - saturate(ndl);
+                c.rgb += s.albedo * float3(1.0, 0.55, 0.45) * sun.color * soak * (part == 2 ? 0.45 : 0.22) * sun.shadowAttenuation;
 
                 c.rgb = MixFog(c.rgb, i.fogFactor);
                 return c;

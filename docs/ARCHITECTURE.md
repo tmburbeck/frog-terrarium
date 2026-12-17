@@ -123,6 +123,16 @@ the same seed. `FrogSkin` turns them into colours and pattern numbers (spot size
 reach the skin shader in `_SkinExtra.zw`). `BreedingOdds` works out exact chances for the frog
 card's "Breeding odds" (pick one frog, open another of the other sex). Saved from version 60.
 
+**Frog bodies (Phase 8 part 6).** Drawing only, no save change. `FrogBody` (engine-free, tested)
+holds the maths and `FrogRenderer` uses it for close-up frogs: a sitting frog leans to lie along the
+slope under it (`GroundTilt`, four surface-height samples) and each front hand reaches down to what
+it sits on (`TwoBone` IK); the tongue is a 7-point chain that overshoots, wobbles and reels back
+(`TongueOut`, `Tongue`) toward the cricket it struck at; bumping into the glass or landing from a hop
+sets off a squash spring (`AgainstGlass`, `SquishStep`) applied to the body matrix; skin wetness
+eases toward a target from the frog's micro-climate, rain, puddles, thirst and swimming
+(`WetTarget`, `EaseWet`) and changes gloss and colour (`ApplyWet`). The skin shader adds cheap wrap
+lighting for light soaking into the skin, and lets more light through wet skin.
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:
