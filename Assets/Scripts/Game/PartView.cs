@@ -140,7 +140,7 @@ namespace FrogTerrarium.Game
 
             // Weathering changes slowly; a sum of every part's wear step tells when any of them moved on.
             int wear = 0;
-            foreach (var p in world.Parts.All) wear = wear * 31 + WearLevelOf(p);
+            foreach (var p in world.Parts.All) wear = wear * 31 + WearLevelOf(p) + 16 * PlantLookOf(p);
             bool nature = NatureReady;
             if (world != _stillWorld || world.Parts.Version != _stillPartsVersion || world.Terrain.Version != _stillTerrainVersion
                 || moving != _stillMoving || wear != _stillWear || nature != _stillNature)
@@ -225,12 +225,33 @@ namespace FrogTerrarium.Game
         {
             // Weathering is drawn in a few steps, so pieces that look alike still share a batch.
             _wearLevel = WearLevelOf(p);
-            var colour = new Color32(p.R, p.G, p.B, 255);
+            var colour = PlantColour(p, new Color32(p.R, p.G, p.B, 255));
             if (p.Id == moving) colour = Color32.Lerp(colour, new Color32(255, 255, 255, 255), 0.5f); // lifted
             AddPart(p, world.Parts.BaseHeight(p, world.Terrain), colour);
         }
 
         private static int WearLevelOf(PlacedPart p) => Ageing.Ages(p.Kind) ? Mathf.RoundToInt(Mathf.Clamp01(p.Wear) * WearLevels) : 0;
+
+        // Phase 8 part 3 (see PlantLife): plants are drawn in a few steps of growth and health, so
+        // plants that look alike still share a batch and the still parts are rebuilt only now and then.
+        private const int PlantHealthSteps = 4;
+        private static int GrowthStepOf(PlacedPart p) => Mathf.RoundToInt(Mathf.Clamp01(p.Growth) * NatureShapes.VineSteps);
+        private static int HealthStepOf(PlacedPart p) => Mathf.RoundToInt(Mathf.Clamp01(p.Vigor) * PlantHealthSteps);
+        private static int PlantLookOf(PlacedPart p) =>
+            PlantLife.IsPlant(p.Kind) ? 1 + GrowthStepOf(p) + 16 * (HealthStepOf(p) + 8 * (int)p.Trouble) : 0;
+
+        private static readonly Color32 WiltBrown = new Color32(150, 118, 64, 255), SoggyYellow = new Color32(206, 194, 86, 255),
+            ScorchBrown = new Color32(104, 66, 36, 255);
+
+        /// <summary>A plant's leaves, browned, yellowed or scorched by how unwell it is.</summary>
+        private static Color32 PlantColour(PlacedPart p, Color32 c)
+        {
+            if (!PlantLife.IsPlant(p.Kind)) return c;
+            float sick = 1f - HealthStepOf(p) / (float)PlantHealthSteps;
+            if (sick <= 0f) return c;
+            var to = p.Trouble == PlantTrouble.Soggy ? SoggyYellow : p.Trouble == PlantTrouble.Scorched ? ScorchBrown : WiltBrown;
+            return Color32.Lerp(c, to, 0.8f * sick);
+        }
 
         /// <summary>
         /// True for parts that change from frame to frame (spinning fans, lifts, glowing pads, band and
@@ -269,14 +290,27 @@ namespace FrogTerrarium.Game
                     return;
                 }
             }
+            if (NatureReady && p.Kind == PartKind.Vine)
+            {
+                // A climbing vine, drawn at its growth step (see PlantLife).
+                int step = GrowthStepOf(p);
+                var vine = VineMesh(step);
+                if (vine != null)
+                {
+                    AddWith(vine, _leaves, VineBatchBase + step, c, root * Matrix4x4.Scale(Vector3.one * p.Scale));
+                    NaturalDrawn++;
+                    return;
+                }
+            }
             if (NatureReady && NatureShapes.IsNatural(p.Kind))
             {
                 int variant = p.Id == 0 ? 0 : NatureShapes.VariantFor(p.Id);
                 var mesh = NatureMesh(p.Kind, variant);
                 if (mesh != null)
                 {
+                    // Healthy plants fill out over time (see PlantLife).
                     AddWith(mesh, NatureShapes.HasLeaves(p.Kind) ? _leaves : _nature, 3 + (int)p.Kind * NatureShapes.Variants + variant, c,
-                        root * Matrix4x4.Scale(Vector3.one * p.Scale));
+                        root * Matrix4x4.Scale(Vector3.one * (p.Scale * PlantLife.DrawScale(p))));
                     NaturalDrawn++;
                     return;
                 }
@@ -311,6 +345,13 @@ namespace FrogTerrarium.Game
                     Add(_sphere, c, root, new Vector3(0f, sy * 0.62f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.72f, sz));
                     Add(_sphere, Color32.Lerp(c, new Color32(255, 255, 255, 255), 0.15f), root, new Vector3(sx * 0.15f, sy * 0.85f, sz * 0.1f), Quaternion.identity, new Vector3(sx * 0.6f, sy * 0.35f, sz * 0.6f));
                     break;
+                case PartKind.Vine:
+                {
+                    // Simple look (no nature shaders): a leaning green stalk as long as it has grown.
+                    float len = sy * (0.15f + 0.85f * Mathf.Clamp01(p.Growth));
+                    Add(_cylinder, c, root, new Vector3(0f, len * 0.45f, len * 0.2f), Quaternion.Euler(25f, 0f, 0f), new Vector3(sx * 0.15f, len * 0.5f, sx * 0.15f));
+                    break;
+                }
                 case PartKind.Fern:
                     for (int k = 0; k < 5; k++)
                     {
@@ -793,6 +834,19 @@ namespace FrogTerrarium.Game
             }
             mesh = data != null ? ToNatureMesh(data, "Made " + id) : null;
             _madeMeshes[id] = mesh;
+            return mesh;
+        }
+
+        // Batch keys for the vine's growth steps, clear of the other keys.
+        private const int VineBatchBase = 300000;
+
+        private Mesh VineMesh(int step)
+        {
+            int key = -1000 - step;
+            if (_natureMeshes.TryGetValue(key, out var mesh)) return mesh;
+            var data = NatureShapes.Vine(step, 7);
+            mesh = data != null ? ToNatureMesh(data, "Vine " + step) : null;
+            _natureMeshes[key] = mesh;
             return mesh;
         }
 

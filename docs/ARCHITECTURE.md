@@ -95,6 +95,15 @@ Frogs drink from puddles (`PuddleFrom`). `TerrainView` darkens wet ground (redra
 wetness changed) and `TankVisuals` passes each wall's fog to the Glass shader (`_Fog`: film, beads,
 drips). Saved from version 57.
 
+**Living plants (Phase 8 part 3).** `PlantSystem` (1 Hz) runs `PlantLife.Step` on every plant part
+(plant, fern, moss pad, climbing vine). Each has `Growth` (0 to 1, fills out over an hour; vines in
+25 minutes, faster near a lamp and slower at night, and a young vine turns to face the nearest
+lamp) and `Vigor`, which falls while the plant is too dry, sits in a puddle (soggy) or is near a
+heater or above 34 C (scorched), and comes back once things are right. `PartView` tints sick
+plants brown or yellow, scales grown plants up to 20% and draws vines from 8 growth steps
+(`NatureShapes.Vine`). Every 30 sim seconds `CreepMoss` turns up to 3 soil points beside moss into
+moss where the air is damp. The inspector shows health and a Trim button. Saved from version 58.
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:
