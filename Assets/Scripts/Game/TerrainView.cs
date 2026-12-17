@@ -231,9 +231,13 @@ namespace FrogTerrarium.Game
             switch (mode)
             {
                 case TerrainViewMode.Temperature:
-                    return TemperatureColour(_world.Environment.TemperatureAt(x, z));
                 case TerrainViewMode.Humidity:
-                    return HumidityColour(_world.Environment.HumidityAt(x, z));
+                {
+                    // The climate down on the ground, with the cool damp pockets under plants and the
+                    // warmth round a heater (see MicroClimate).
+                    MicroClimate.At(_world, MicroClimate.ZoneAt(_world, false, x, z), x, z, out float temp, out float damp);
+                    return mode == TerrainViewMode.Temperature ? TemperatureColour(temp) : HumidityColour(damp);
+                }
             }
 
             Color c;

@@ -98,7 +98,8 @@ namespace FrogTerrarium.Simulation
                 var sp = SpeciesCatalog.FrogOf(a, i);
                 // A frog still hopping over to its favourite spot is not asleep yet.
                 bool asleep = a.Goal[i] == Goal.Sleep && a.VelX[i] * a.VelX[i] + a.VelZ[i] * a.VelZ[i] < 1e-4f;
-                float temp = env.TemperatureAt(a.PosX[i], a.PosZ[i]), damp = env.HumidityAt(a.PosX[i], a.PosZ[i]);
+                // The small-scale climate of its exact spot: up on a perch, in the shade or in the open (see MicroClimate).
+                MicroClimate.OfAgent(world, a, i, out float temp, out float damp);
                 bool covered = world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ);
                 float slow = (asleep ? 0.5f : 1f) * AppetiteFor(a.Stage[i]) * appetite;
                 // Cold-blooded: a warm frog burns food faster, a cold one hardly needs to eat. Its thin

@@ -39,7 +39,7 @@ namespace FrogTerrarium.Game
             // Rain brings on a chorus, whatever the time of day.
             float chorus = (1f + Rain.Chorus * rain) * (1f - 0.8f * Physiology.RestTime(world, sp) * (1f - Rain.Wakes * rain));
             if (world.Has(SandboxRules.PerfectClimate)) return chorus;
-            float temp = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]), damp = world.Environment.HumidityAt(a.PosX[i], a.PosZ[i]);
+            MicroClimate.OfAgent(world, a, i, out float temp, out float damp);
             float lively = Physiology.Performance(sp, a.Genes[i], temp);
             if (lively < 0.4f) return 0f;
             float wet = damp >= 70f ? 1.3f : damp < 40f ? 0.5f : 1f;
@@ -277,7 +277,7 @@ namespace FrogTerrarium.Game
                 float keen = 1f;
                 if (pick >= 0)
                 {
-                    float warmth = Physiology.ChirpRate(world.Environment.TemperatureAt(a.PosX[pick], a.PosZ[pick])) / Physiology.ChirpRate(26f);
+                    float warmth = Physiology.ChirpRate(MicroClimate.TemperatureOf(world, a, pick)) / Physiology.ChirpRate(26f);
                     keen = warmth * (1f - 0.75f * Physiology.RestTime(world, SpeciesCatalog.Insect.Nocturnal));
                     var pos = new Vector3(a.PosX[pick], a.PosY[pick], a.PosZ[pick]);
                     if (keen > 0.05f && (pos - ear).sqrMagnitude < hear2)

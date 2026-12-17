@@ -76,6 +76,15 @@ water raises humidity, moss holds it, sand and rock lose it, the heater warms (w
 thermostat, never above 35 °C) and dries the air, and the mister sprays on a timer. Heat and
 moisture then spread to neighbouring cells. Frogs will read these values for comfort.
 
+**Micro-climate (Phase 8 part 1).** `MicroClimate` turns the grid into what an animal feels at its
+exact spot, in one of three zones: `Open` ground (exactly the grid), `Shaded` ground under a part
+(up to 3 °C cooler and up to 8 points damper, by `PartStore.ShadeAt`, a 0.25 m shade map) and
+`PerchTop` for climbing frogs on a perch (+1 °C rising warm air, +1.5 °C under the lamps by day,
+up to +2.5 °C near a working heater). Humidity follows warmth with the Tetens formula (same water,
+warmer air, lower relative humidity). A climbing frog on a plant takes whichever of top or underneath
+is comfier (`BestZone`). Needs, torpor, overheating, pace, comfort search, alerts, the frog card and
+the Heat and Humidity views all read it. Worked out on the spot, never saved, no randomness.
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:

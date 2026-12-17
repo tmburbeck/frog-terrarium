@@ -257,11 +257,9 @@ namespace FrogTerrarium.Simulation
         public static string ComfortProblem(World world, int i)
         {
             var a = world.Agents;
-            var env = world.Environment;
             var sp = SpeciesCatalog.FrogOf(a, i);
             var g = a.Genes[i];
-            float x = a.PosX[i], z = a.PosZ[i];
-            float t = env.TemperatureAt(x, z), h = env.HumidityAt(x, z);
+            MicroClimate.OfAgent(world, a, i, out float t, out float h);
             float tooCold = sp.MinTemperature + g.HeatShift - t, tooHot = t - sp.MaxTemperature - g.HeatShift;
             float tooDry = (sp.MinHumidity + g.DampShift - h) * 0.25f, tooWet = (h - sp.MaxHumidity - g.DampShift) * 0.25f; // 4 % humidity ~ 1 °C
             float worst = Max(Max(tooCold, tooHot), Max(tooDry, tooWet));

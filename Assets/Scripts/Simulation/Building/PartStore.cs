@@ -582,6 +582,53 @@ namespace FrogTerrarium.Simulation
         /// <summary>True if a spot is on or right next to a perch (a log, branch, plant or ramp).</summary>
         public bool PerchAt(float x, float z, float halfSizeX, float halfSizeZ) => (MapAt(x, z, halfSizeX, halfSizeZ) & PerchBit) != 0;
 
+        /// <summary>Size (metres) of the cells of the shade map (finer than the cover map, so a single fern casts its own cool spot).</summary>
+        public const float ShadeCell = 0.25f;
+
+        private byte[] _shade;
+        private int _shadeVersion = -1, _shadeW, _shadeH;
+        private float _shadeHalfX, _shadeHalfZ;
+
+        /// <summary>
+        /// 0 to 1: how much shade parts cast on the ground at a spot (the strongest part over it). Used by
+        /// <see cref="MicroClimate"/>: the ground under a fern is cooler and damper than open ground.
+        /// </summary>
+        public float ShadeAt(float x, float z, float halfX, float halfZ)
+        {
+            if (_parts.Count == 0) return 0f;
+            if (_shade == null || _shadeVersion != Version || _shadeHalfX != halfX || _shadeHalfZ != halfZ) BuildShade(halfX, halfZ);
+            int cx = (int)((x + halfX) / ShadeCell), cz = (int)((z + halfZ) / ShadeCell);
+            if (cx < 0 || cz < 0 || cx >= _shadeW || cz >= _shadeH) return 0f;
+            return _shade[cz * _shadeW + cx] * (1f / 255f);
+        }
+
+        private void BuildShade(float halfX, float halfZ)
+        {
+            _shadeHalfX = halfX; _shadeHalfZ = halfZ;
+            _shadeW = Math.Max(1, (int)Math.Ceiling(2f * halfX / ShadeCell));
+            _shadeH = Math.Max(1, (int)Math.Ceiling(2f * halfZ / ShadeCell));
+            if (_shade == null || _shade.Length != _shadeW * _shadeH) _shade = new byte[_shadeW * _shadeH];
+            else Array.Clear(_shade, 0, _shade.Length);
+            foreach (var p in _parts)
+            {
+                float s = p.Info.Shade;
+                if (s <= 0f) continue;
+                byte b = (byte)(Math.Min(1f, s) * 255f + 0.5f);
+                float reach = 0.5f * (float)Math.Sqrt(p.SizeX * p.SizeX + p.SizeZ * p.SizeZ);
+                int x0 = Math.Max(0, (int)((p.X - reach + halfX) / ShadeCell)), x1 = Math.Min(_shadeW - 1, (int)((p.X + reach + halfX) / ShadeCell));
+                int z0 = Math.Max(0, (int)((p.Z - reach + halfZ) / ShadeCell)), z1 = Math.Min(_shadeH - 1, (int)((p.Z + reach + halfZ) / ShadeCell));
+                for (int cz = z0; cz <= z1; cz++)
+                    for (int cx = x0; cx <= x1; cx++)
+                    {
+                        int k = cz * _shadeW + cx;
+                        if (_shade[k] >= b) continue;
+                        float mx = -halfX + (cx + 0.5f) * ShadeCell, mz = -halfZ + (cz + 0.5f) * ShadeCell;
+                        if (Parts.Contains(p, mx, mz, 0.05f)) _shade[k] = b;
+                    }
+            }
+            _shadeVersion = Version;
+        }
+
         private byte MapAt(float x, float z, float halfX, float halfZ)
         {
             if (_parts.Count == 0) return 0;

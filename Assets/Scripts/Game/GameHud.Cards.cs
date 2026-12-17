@@ -208,8 +208,7 @@ namespace FrogTerrarium.Game
                 GUILayout.Label("Stressed: " + AlertSystem.ProblemWords(world, i) + ". If this goes on it will try to escape.", _smallStyle);
                 EndTint(old);
             }
-            float t = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]);
-            float h = world.Environment.HumidityAt(a.PosX[i], a.PosZ[i]);
+            MicroClimate.OfAgent(world, a, i, out float t, out float h);
             GUILayout.Label(string.Format("Here: {0:0.0} °C, {1:0}% humidity. Likes {2:0}–{3:0} °C, {4:0}–{5:0}%.", t, h,
                 sp.MinTemperature + genes.HeatShift, sp.MaxTemperature + genes.HeatShift,
                 sp.MinHumidity + genes.DampShift, sp.MaxHumidity + genes.DampShift), _cardSmall);

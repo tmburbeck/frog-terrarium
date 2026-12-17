@@ -206,8 +206,8 @@ namespace FrogTerrarium.Game
             GUI.enabled = true;
             GUILayout.Space(8f);
             ViewButton(UiIcon.Ground, "Ground", Tip("Ground view", "Shows the tank as it looks."), TerrainViewMode.Normal);
-            ViewButton(UiIcon.Heat, "Heat", Tip("Heat view", "Colours the ground by how warm the air is."), TerrainViewMode.Temperature);
-            ViewButton(UiIcon.Humidity, "Humidity", Tip("Humidity view", "Colours the ground by how damp the air is."), TerrainViewMode.Humidity);
+            ViewButton(UiIcon.Heat, "Heat", Tip("Heat view", "Colours the ground by how warm the air is, including cool pockets under plants and warmth round heaters."), TerrainViewMode.Temperature);
+            ViewButton(UiIcon.Humidity, "Humidity", Tip("Humidity view", "Colours the ground by how damp the air is, including damp pockets under plants."), TerrainViewMode.Humidity);
             if (_buildBarFolded) { GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
             else GUILayout.Space(8f);
             // Buttons for the F-key shortcuts, because many laptops use F keys for volume,
