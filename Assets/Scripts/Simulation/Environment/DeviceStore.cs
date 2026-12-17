@@ -96,7 +96,8 @@ namespace FrogTerrarium.Simulation
         private readonly List<Device> _devices = new List<Device>();
         private int _nextId = 1;
 
-        public IReadOnlyList<Device> All => _devices;
+        /// <summary>Every device. A struct list, so <c>foreach</c> over it makes no garbage (it runs per frog per tick).</summary>
+        public DeviceList All => new DeviceList(_devices);
         public int Count => _devices.Count;
         public int NextId => _nextId;
 
@@ -211,5 +212,19 @@ namespace FrogTerrarium.Simulation
         }
 
         internal void SetNextId(int nextId) => _nextId = Math.Max(_nextId, nextId);
+    }
+
+    /// <summary>The devices as a read-only list whose <c>foreach</c> makes no garbage (see <see cref="PartList"/>).</summary>
+    public readonly struct DeviceList : IReadOnlyList<Device>
+    {
+        private readonly List<Device> _list;
+
+        internal DeviceList(List<Device> list) { _list = list; }
+
+        public int Count => _list.Count;
+        public Device this[int index] => _list[index];
+        public List<Device>.Enumerator GetEnumerator() => _list.GetEnumerator();
+        IEnumerator<Device> IEnumerable<Device>.GetEnumerator() => _list.GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => _list.GetEnumerator();
     }
 }
