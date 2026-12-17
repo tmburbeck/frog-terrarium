@@ -96,6 +96,14 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Insects eaten since the simulation started (handy for tests and the overlay).</summary>
         public int InsectsEaten { get; private set; }
+        /// <summary>Snaps at fruit flies that caught some, since the simulation started (Phase 8 part 7).</summary>
+        public int FlySnaps { get; private set; }
+        /// <summary>A frog's target id while it hunts a swarm of fruit flies (see <see cref="FruitFlies"/>).</summary>
+        public const int FlyPatch = -5;
+        /// <summary>A cricket tucked into cover by day is only noticed this close (metres).</summary>
+        public const float HiddenSense = 0.5f;
+        private float _hunterX, _hunterZ;
+        private Func<AgentStore, int, bool> _seenPrey;
         /// <summary>Frogs that climbed out since the simulation started.</summary>
         public int Escapes { get; private set; }
         /// <summary>Territorial disputes since the simulation started.</summary>
@@ -118,6 +126,8 @@ namespace FrogTerrarium.Simulation
             _rival = (s, j) => s.Stage[j] == LifeStage.Adult && s.Sex[j] == Sex.Male && s.Species[j] == _wantSpecies && s.Retreat[j] <= 0f
                 && s.RidePart[j] == 0; // a frog busy playing (in the band, at a table, on a slide) is left alone
             _company = (s, j) => s.Stage[j] >= LifeStage.Froglet && s.Species[j] == _wantSpecies;
+            _seenPrey = (s, j) => !HiddenInCover(s, j)
+                || (s.PosX[j] - _hunterX) * (s.PosX[j] - _hunterX) + (s.PosZ[j] - _hunterZ) * (s.PosZ[j] - _hunterZ) <= HiddenSense * HiddenSense;
             _bigOtherFrog = (s, j) => s.Stage[j] >= LifeStage.Adult && s.Species[j] != _wantSpecies && BodySize(s, j) > _wantBiggerThan;
 
             FrogPicker = new UtilityGoalPicker()
@@ -922,6 +932,13 @@ namespace FrogTerrarium.Simulation
                             BtNode.Condition("In tongue reach", InTongueReach),
                             BtNode.Action("Flick tongue", Strike)),
                         BtNode.Action("Stalk", Stalk))),
+                BtNode.Sequence("Snap at flies",
+                    BtNode.Condition("Sees a fly swarm", FindFlies),
+                    BtNode.Selector("Catch flies",
+                        BtNode.Sequence("Snap",
+                            BtNode.Condition("In the swarm", InSwarm),
+                            BtNode.Action("Snap at flies", SnapFlies)),
+                        BtNode.Action("Go to the swarm", c => { MoveToward(c.Agents, c.Index, c.Agents.TargetX[c.Index], c.Agents.TargetZ[c.Index], Sp(c).HuntSpeed * Small(c)); return BtStatus.Running; }))),
                 BtNode.Action("Search for insects", SearchForInsects));
 
             _frogTrees[Goal.Drink] = BtNode.Selector("Drink",
@@ -1291,20 +1308,72 @@ namespace FrogTerrarium.Simulation
             return BtStatus.Running;
         }
 
-        private static bool AcquirePrey(AgentContext c)
+        private bool AcquirePrey(AgentContext c)
         {
             var a = c.Agents; int i = c.Index;
             var sp = Sp(c);
+            // Froglets are too small for most crickets: where there are flies about they go for those.
+            if (a.Stage[i] == LifeStage.Froglet && c.World.Environment.AnyFlies && FindFlies(c)) return false;
             if (a.TargetId[i] != 0)
             {
                 int t = c.IndexOfId(a.TargetId[i]);
                 if (t >= 0 && !c.Removed[t] && DistanceSq(a, i, t) < sp.SenseRadius * sp.SenseRadius * 1.7f) return true;
                 a.TargetId[i] = 0;
             }
-            int prey = c.Hash.FindNearest(a, a.PosX[i], a.PosZ[i], sp.SenseRadius, AgentKind.Insect, i, c.Removed);
+            // A cricket tucked into leaf litter or under bark by day is only seen up close.
+            _hunterX = a.PosX[i]; _hunterZ = a.PosZ[i];
+            int prey = c.Hash.FindNearest(a, a.PosX[i], a.PosZ[i], sp.SenseRadius, AgentKind.Insect, i, c.Removed, _seenPrey);
             if (prey < 0) return false;
             a.TargetId[i] = a.Id[prey];
             return true;
+        }
+
+        /// <summary>True for a cricket sitting still in its daytime cover (see CricketWander).</summary>
+        public static bool HiddenInCover(AgentStore a, int j)
+        {
+            if (a.Kind[j] != AgentKind.Insect || a.TargetId[j] != InCover || a.Timer[j] <= 0f) return false;
+            float dx = a.TargetX[j] - a.PosX[j], dz = a.TargetZ[j] - a.PosZ[j];
+            return dx * dx + dz * dz < 0.01f;
+        }
+
+        /// <summary>Picks (or keeps) a swarm of fruit flies within sight to hunt. False if there is none.</summary>
+        private static bool FindFlies(AgentContext c)
+        {
+            var w = c.World;
+            if (!w.Environment.AnyFlies) return false;
+            var a = c.Agents; int i = c.Index;
+            if (a.TargetId[i] == FlyPatch && FruitFlies.At(w, a.TargetX[i], a.TargetZ[i]) >= FruitFlies.Swarm) return true;
+            if (!FruitFlies.FindSwarm(w, a.PosX[i], a.PosZ[i], Sp(c).SenseRadius, out float sx, out float sz)) return false;
+            a.TargetId[i] = FlyPatch;
+            a.TargetX[i] = sx;
+            a.TargetZ[i] = sz;
+            return true;
+        }
+
+        private static bool InSwarm(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            float dx = a.TargetX[i] - a.PosX[i], dz = a.TargetZ[i] - a.PosZ[i];
+            return dx * dx + dz * dz <= 0.2f * 0.2f;
+        }
+
+        /// <summary>Sits in the swarm snapping flies out of the air, one tongue flick at a time.</summary>
+        private BtStatus SnapFlies(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            Stop(a, i);
+            if (a.Cooldown[i] > 0f) return BtStatus.Running;
+            var sp = Sp(c);
+            a.Cooldown[i] = sp.StrikeCooldown;
+            // Turn to a fly somewhere round the dish.
+            float ang = c.Random.Range(0f, 2f * (float)Math.PI);
+            Face(a, i, a.PosX[i] + (float)Math.Cos(ang), a.PosZ[i] + (float)Math.Sin(ang));
+            float aim = 0.55f + 0.45f * PaceOf(c.World, a, i);
+            if (!c.Random.Chance(StrikeSuccess * aim)) return BtStatus.Running;
+            if (!FruitFlies.Snap(c.World, a.TargetX[i], a.TargetZ[i])) { a.TargetId[i] = 0; return BtStatus.Failure; }
+            a.Hunger[i] = Math.Max(0f, a.Hunger[i] - sp.MealSize * FruitFlies.Meal / NeedsSystem.AppetiteFor(a.Stage[i]));
+            FlySnaps++;
+            return BtStatus.Running;
         }
 
         private static bool InTongueReach(AgentContext c)

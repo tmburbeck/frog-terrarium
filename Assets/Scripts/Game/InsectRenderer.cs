@@ -217,6 +217,63 @@ namespace FrogTerrarium.Game
             DrawList(_isopods, _isopodColour);
         }
 
+        // ------------------------------------------------------------------ Phase 8 part 7: fruit flies
+
+        /// <summary>At most this many fruit flies are drawn, all near the camera.</summary>
+        public const int MaxFlies = 150;
+        /// <summary>How many flies a full cell is drawn with.</summary>
+        public const float FliesPerCell = 14f;
+
+        private static readonly Color FlyColour = new Color(0.22f, 0.16f, 0.1f);
+        private MaterialPropertyBlock _flyColour;
+        private readonly List<Matrix4x4> _flies = new List<Matrix4x4>();
+
+        /// <summary>Fruit flies drawn last frame (for tests).</summary>
+        public int FliesDrawn { get; private set; }
+
+        /// <summary>
+        /// Draws fruit flies (see FruitFlies) as specks dancing in the air near the camera, more where
+        /// the swarm is thicker. Like the crew they are only numbers per cell in the simulation.
+        /// </summary>
+        public void DrawFlies(World world, Vector3 camera, float time)
+        {
+            _flies.Clear();
+            FliesDrawn = 0;
+            var env = world.Environment;
+            if (!env.AnyFlies) return;
+            int lo = env.CellIndex(camera.x - CrewRange, camera.z - CrewRange), hi = env.CellIndex(camera.x + CrewRange, camera.z + CrewRange);
+            int x0 = lo % env.CellsX, z0 = lo / env.CellsX, x1 = hi % env.CellsX, z1 = hi / env.CellsX;
+            for (int cz = z0; cz <= z1 && FliesDrawn < MaxFlies; cz++)
+                for (int cx = x0; cx <= x1 && FliesDrawn < MaxFlies; cx++)
+                {
+                    int cell = cz * env.CellsX + cx;
+                    int count = Mathf.RoundToInt(env.Flies[cell] * FliesPerCell);
+                    for (int k = 0; k < count && FliesDrawn < MaxFlies; k++)
+                    {
+                        uint h = (uint)(cell * 7919 + k * 104729 + 17) * 2654435761u;
+                        float u = (h & 0xffff) / 65535f, v = (h >> 16) / 65535f;
+                        // Each one zips round its own little loop and bobs up and down.
+                        float phase = time * (2.2f + 1.5f * u) + k * 1.7f;
+                        float x = env.CellCentreX(cx) + (u - 0.5f) * env.CellSize * 0.8f + 0.05f * Mathf.Sin(phase * 1.3f);
+                        float z = env.CellCentreZ(cz) + (v - 0.5f) * env.CellSize * 0.8f + 0.05f * Mathf.Cos(phase);
+                        float y = world.Terrain.HeightAt(x, z) + 0.04f + 0.1f * v + 0.025f * Mathf.Sin(phase * 2.1f);
+                        var at = new Vector3(x, y, z);
+                        if ((at - camera).sqrMagnitude > CrewRange * CrewRange) continue;
+                        const float size = 0.006f;
+                        if (!ViewCulling.Visible(at, size)) continue;
+                        _flies.Add(Matrix4x4.TRS(at, Quaternion.Euler(0f, phase * 57f, 0f), new Vector3(size, size * 0.7f, size * 1.4f)));
+                        FliesDrawn++;
+                    }
+                }
+            if (!Ready || FliesDrawn == 0) return;
+            if (_flyColour == null)
+            {
+                _flyColour = new MaterialPropertyBlock();
+                _flyColour.SetColor(GameMaterials.ColourProperty, FlyColour);
+            }
+            DrawList(_flies, _flyColour);
+        }
+
         private void DrawList(List<Matrix4x4> list, MaterialPropertyBlock colour)
         {
             if (list.Count == 0) return;

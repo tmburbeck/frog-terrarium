@@ -238,7 +238,8 @@ namespace FrogTerrarium.Game
         private static int GrowthStepOf(PlacedPart p) => Mathf.RoundToInt(Mathf.Clamp01(p.Growth) * NatureShapes.VineSteps);
         private static int HealthStepOf(PlacedPart p) => Mathf.RoundToInt(Mathf.Clamp01(p.Vigor) * PlantHealthSteps);
         private static int PlantLookOf(PlacedPart p) =>
-            PlantLife.IsPlant(p.Kind) ? 1 + GrowthStepOf(p) + 16 * (HealthStepOf(p) + 8 * (int)p.Trouble) : 0;
+            PlantLife.IsPlant(p.Kind) ? 1 + GrowthStepOf(p) + 16 * (HealthStepOf(p) + 8 * (int)p.Trouble)
+            : FruitFlies.IsFruit(p.Kind) ? 1 + FruitFlies.LookStep(p) : 0;
 
         private static readonly Color32 WiltBrown = new Color32(150, 118, 64, 255), SoggyYellow = new Color32(206, 194, 86, 255),
             ScorchBrown = new Color32(104, 66, 36, 255);
@@ -298,6 +299,18 @@ namespace FrogTerrarium.Game
                 if (vine != null)
                 {
                     AddWith(vine, _leaves, VineBatchBase + step, c, root * Matrix4x4.Scale(Vector3.one * p.Scale));
+                    NaturalDrawn++;
+                    return;
+                }
+            }
+            if (NatureReady && p.Kind == PartKind.FruitDish)
+            {
+                // A fruit dish, its fruit drawn at its rot step (see FruitFlies).
+                int step = FruitFlies.LookStep(p);
+                var dish = FruitMesh(step);
+                if (dish != null)
+                {
+                    AddWith(dish, _nature, FruitBatchBase + step, c, root * Matrix4x4.Scale(Vector3.one * p.Scale));
                     NaturalDrawn++;
                     return;
                 }
@@ -363,6 +376,17 @@ namespace FrogTerrarium.Game
                     break;
                 case PartKind.MossPad:
                     Add(_cylinder, c, root, new Vector3(0f, sy * 0.5f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.5f, sz));
+                    break;
+                case PartKind.LeafLitter:
+                    Add(_cylinder, c, root, new Vector3(0f, sy * 0.25f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.25f, sz));
+                    break;
+                case PartKind.CorkBark:
+                    Add(_sphere, c, root, new Vector3(0f, 0f, 0f), Quaternion.identity, new Vector3(sx, sy * 2f, sz));
+                    break;
+                case PartKind.FruitDish:
+                    Add(_cylinder, c, root, new Vector3(0f, sy * 0.2f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.2f, sz));
+                    Add(_sphere, Color32.Lerp(new Color32(240, 170, 50, 255), new Color32(90, 60, 30, 255), 0.6f * Mathf.Clamp01(p.Growth)), root,
+                        new Vector3(0f, sy * 0.5f, 0f), Quaternion.identity, new Vector3(sx * 0.6f, sy * 0.5f, sz * 0.6f));
                     break;
                 case PartKind.Pillar:
                     Add(_cylinder, c, root, new Vector3(0f, sy * 0.5f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.5f, sz));
@@ -839,6 +863,17 @@ namespace FrogTerrarium.Game
 
         // Batch keys for the vine's growth steps, clear of the other keys.
         private const int VineBatchBase = 300000;
+        private const int FruitBatchBase = 310000;
+
+        private Mesh FruitMesh(int step)
+        {
+            int key = -2000 - step;
+            if (_natureMeshes.TryGetValue(key, out var mesh)) return mesh;
+            var data = NatureShapes.FruitDish(step, 11);
+            mesh = data != null ? ToNatureMesh(data, "Fruit dish " + step) : null;
+            _natureMeshes[key] = mesh;
+            return mesh;
+        }
 
         private Mesh VineMesh(int step)
         {

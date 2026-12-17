@@ -137,6 +137,13 @@ namespace FrogTerrarium.Game
             GUILayout.EndHorizontal();
             GUILayout.Label("Springtails and isopods live in damp soil and moss, best under plants. They eat droppings, dead crickets and mold, so a healthy crew keeps the tank clean by itself. Sand, dry air and heat kill them off.", _smallStyle);
 
+            // Phase 8 part 7: fruit flies (see FruitFlies).
+            GUILayout.Space(6f);
+            GUILayout.Label("Fruit flies", _labelStyle);
+            GUILayout.Label(FruitFlies.Describe(world), _smallStyle);
+            if (GUILayout.Button(eco.Enabled ? "Add fruit flies (" + Economy.Format(FruitFlies.CultureCost) + ")" : "Add fruit flies", GUILayout.Width(170f))) tools.AddFruitFlies();
+            GUILayout.Label("Fruit flies breed on a fruit dish as it ripens and swarm round it. Frogs snap them up, and froglets prefer them to crickets. Give a dish fresh fruit when it is spent.", _smallStyle);
+
             GUILayout.Space(6f);
             GUILayout.Label("Automation", _labelStyle);
             GUILayout.Label(string.Format("{0} devices ({1} on), {2} on Sensor or Smart. Smart controller: {3}.", r0.Devices, r0.DevicesOn, r0.DevicesAutomated,
