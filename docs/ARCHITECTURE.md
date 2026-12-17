@@ -114,6 +114,15 @@ auto-cleaning read it as before; setting it (Clean, old saves) scales the waste.
 sells cultures and describes the crew; `TerrainView` darkens waste and paints mold, and
 `InsectRenderer.DrawCrew` draws up to 200 stand-in bugs near the camera. Saved from version 59.
 
+**Morph genetics (Phase 8 part 5).** Besides the blended traits and mutations, `Genome` carries
+colour-morph genes (`Morphs`: Golden dominant, Powder and Red and Patternless recessive, Banded
+blended, two bits each) and three pattern genes (spots, spot size, bands, -1 to 1). Wild frogs
+sometimes carry a single hidden copy; eggs get one copy of each from each parent. They draw from
+their own random stream (`World.MorphStream`), so the older genetics give the same results for
+the same seed. `FrogSkin` turns them into colours and pattern numbers (spot size and band width
+reach the skin shader in `_SkinExtra.zw`). `BreedingOdds` works out exact chances for the frog
+card's "Breeding odds" (pick one frog, open another of the other sex). Saved from version 60.
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:

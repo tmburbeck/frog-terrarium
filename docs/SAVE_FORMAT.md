@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **59**. |
+| 4 | Format version (int32, little-endian). Currently **60**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -406,6 +406,12 @@ for every environment cell (row by row, as the humidity grid) four float32s: was
 springtails (0 to 1) and isopods (0 to 1). The tank's dirt is worked out from the waste and mold
 (see `SoilLife`); the version 10 dirt number is still written, and older saves spread it evenly over
 the ground with no cleanup crew.
+
+**Version 60 body:** the same as version 59, then a bool: does any frog carry colour-morph or pattern
+genes? If so, for every agent (in order) its genes and then its mate's genes, and then for every
+escaped frog its genes, each as: morph genes (uint16, two bits per morph: 0, 1 or 2 copies; morphs
+are Golden, Powder, Banded, Red, Patternless), then three float32 pattern genes (spots, spot size,
+bands, each -1 to 1). See `Morphs`. Older saves load with no morph genes and the species' own pattern.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

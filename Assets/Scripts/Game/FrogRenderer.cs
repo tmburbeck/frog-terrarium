@@ -546,7 +546,7 @@ namespace FrogTerrarium.Game
             Belly = Linear(ToColor(look.Belly), look.Warts),
             Pattern = new Vector4(look.Spots, look.Blotches, look.Bars, look.Lip),
             Toe = Linear(ToColor(look.Toe), look.ToeTint),
-            Extra = new Vector4(look.Gloss, look.Contrast, 0f, 0f),
+            Extra = new Vector4(look.Gloss, look.Contrast, look.SpotSize, look.BandWidth),
         };
 
         private static Color ToColor(Rgb c) => new Color(c.R, c.G, c.B);

@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 59;
+        public const int CurrentVersion = 60;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -465,7 +465,43 @@ namespace FrogTerrarium.Simulation
                         w.Write(soil.Springtails[i]);
                         w.Write(soil.Isopods[i]);
                     }
+
+                // Version 60: colour-morph and pattern genes (a flag, then for every agent its genes and
+                // its mate's genes, then every escaped frog's, if any frog has any).
+                bool anyMorph = false;
+                for (int i = 0; i < a.Count && !anyMorph; i++) anyMorph = HasMorphGenes(a.Genes[i]) || HasMorphGenes(a.MateGenes[i]);
+                foreach (var e in world.Escaped) anyMorph |= HasMorphGenes(e.Genes);
+                w.Write(anyMorph);
+                if (anyMorph)
+                {
+                    for (int i = 0; i < a.Count; i++) { WriteMorphGenes(w, a.Genes[i]); WriteMorphGenes(w, a.MateGenes[i]); }
+                    foreach (var e in world.Escaped) WriteMorphGenes(w, e.Genes);
+                }
             }
+        }
+
+        private static bool HasMorphGenes(in Genome g) => g.Morphs != 0 || g.SpotGene != 0f || g.SpotSizeGene != 0f || g.BandGene != 0f;
+
+        private static void WriteMorphGenes(BinaryWriter w, in Genome g)
+        {
+            w.Write(g.Morphs);
+            w.Write(g.SpotGene);
+            w.Write(g.SpotSizeGene);
+            w.Write(g.BandGene);
+        }
+
+        private static void ReadMorphGenes(BinaryReader r, ref Genome g)
+        {
+            ushort morphs = r.ReadUInt16();
+            for (int m = 0; m < 8; m++)
+            {
+                int copies = (morphs >> (2 * m)) & 3;
+                if (copies == 3 || (m >= Morphs.Count && copies != 0)) throw new SaveFormatException("Damaged save: bad morph genes.");
+            }
+            g.Morphs = morphs;
+            g.SpotGene = TerrainGrid.Clamp(ReadFinite(r), -1f, 1f);
+            g.SpotSizeGene = TerrainGrid.Clamp(ReadFinite(r), -1f, 1f);
+            g.BandGene = TerrainGrid.Clamp(ReadFinite(r), -1f, 1f);
         }
 
         public static World Read(Stream stream)
@@ -565,6 +601,7 @@ namespace FrogTerrarium.Simulation
                 case 57: return ReadV57(r);
                 case 58: return ReadV58(r);
                 case 59: return ReadV59(r);
+                case 60: return ReadV60(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1068,6 +1105,32 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>Version 60: everything in version 59, then the colour-morph and pattern genes (see <see cref="Morphs"/>).</summary>
+        private static World ReadV60(BinaryReader r)
+        {
+            var world = ReadV59(r);
+            if (!r.ReadBoolean()) return world;
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                var g = a.Genes[i];
+                ReadMorphGenes(r, ref g);
+                a.Genes[i] = g;
+                var mate = a.MateGenes[i];
+                ReadMorphGenes(r, ref mate);
+                a.MateGenes[i] = mate;
+            }
+            for (int k = 0; k < world.Escaped.Count; k++)
+            {
+                var e = world.Escaped[k];
+                var g = e.Genes;
+                ReadMorphGenes(r, ref g);
+                e.Genes = g;
+                world.Escaped[k] = e;
+            }
+            return world;
+        }
 
         /// <summary>Version 59: everything in version 58, then the living soil, cell by cell (see <see cref="SoilLife"/>).</summary>
         private static World ReadV59(BinaryReader r)

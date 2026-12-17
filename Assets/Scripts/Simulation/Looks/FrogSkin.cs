@@ -26,6 +26,10 @@ namespace FrogTerrarium.Simulation
         public float Seed;
         /// <summary>How strongly the markings stand out (the colour gene makes some frogs bolder).</summary>
         public float Contrast;
+        /// <summary>Spot size from the pattern genes: -1 fine, 0 the species' own, +1 big (Phase 8 part 5).</summary>
+        public float SpotSize;
+        /// <summary>Band width from the pattern genes: -1 thin, 0 the species' own, +1 wide.</summary>
+        public float BandWidth;
     }
 
     public static class FrogSkin
@@ -49,6 +53,28 @@ namespace FrogTerrarium.Simulation
                 Warts = sp.Warts, Gloss = sp.Gloss, ToeTint = sp.ToeTint, PupilShape = sp.PupilShape,
                 Seed = Seed(id),
             };
+
+            // Phase 8 part 5: colour morphs and pattern genes (see Morphs), before the colour mutations,
+            // which win (an albino is pale whatever morph it carries).
+            ushort morphs = genes.Morphs;
+            if (morphs != 0)
+            {
+                float golden = Morphs.Strength(morphs, Morph.Golden);
+                if (golden > 0f) look.Mark = Rgb.Lerp(look.Mark, new Rgb(0.98f, 0.78f, 0.12f), 0.85f * golden);
+                float red = Morphs.Strength(morphs, Morph.Red);
+                if (red > 0f) look.Back = Rgb.Lerp(look.Back, new Rgb(0.82f, 0.16f, 0.1f), 0.9f * red);
+                float powder = Morphs.Strength(morphs, Morph.Powder);
+                if (powder > 0f) look.Back = Rgb.Lerp(look.Back, new Rgb(0.6f, 0.77f, 0.93f), 0.9f * powder);
+                float banded = Morphs.Strength(morphs, Morph.Banded);
+                if (banded > 0f) look.Bars = Math.Max(look.Bars, banded);
+                if (Morphs.Strength(morphs, Morph.Patternless) > 0f) { look.Spots = 0f; look.Blotches = 0f; }
+            }
+            float spotGene = Math.Max(-1f, Math.Min(1f, genes.SpotGene));
+            look.Spots = Math.Max(0f, Math.Min(1f, look.Spots * (1f + 0.6f * spotGene) + (look.Spots > 0f ? 0.1f * spotGene : 0f)));
+            look.SpotSize = Math.Max(-1f, Math.Min(1f, genes.SpotSizeGene));
+            look.BandWidth = Math.Max(-1f, Math.Min(1f, genes.BandGene));
+            look.Bars = Math.Max(0f, Math.Min(1f, look.Bars * (1f + 0.3f * look.BandWidth)));
+            look.Lip = Math.Max(0f, Math.Min(1f, look.Lip * (1f + 0.3f * look.BandWidth)));
 
             if (albino)
             {

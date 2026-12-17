@@ -51,6 +51,16 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         public byte Generation;
 
+        // Phase 8 part 5 (save version 60, see Morphs).
+        /// <summary>Two bits per <see cref="Morph"/>: how many copies (0, 1 or 2) of each colour-morph gene this frog carries.</summary>
+        public ushort Morphs;
+        /// <summary>Pattern gene: fewer spots at -1, many more at +1 (0 is the species' own pattern).</summary>
+        public float SpotGene;
+        /// <summary>Pattern gene: finer spots at -1, bigger spots at +1.</summary>
+        public float SpotSizeGene;
+        /// <summary>Pattern gene: thinner, fainter bands and lip stripe at -1, wider bolder ones at +1.</summary>
+        public float BandGene;
+
         /// <summary>True for a hybrid (a frog with some of another species in it).</summary>
         public bool IsHybrid => HybridShare > 0.001f;
 
@@ -115,6 +125,9 @@ namespace FrogTerrarium.Simulation
             g.Boldness = Clamp(g.Boldness, 0f, 1f);
             g.Longevity = Clamp(g.Longevity, 0.8f, 1.2f);
             g.Fertility = Clamp(g.Fertility, 0.6f, 1.4f);
+            g.SpotGene = Clamp(g.SpotGene, -1f, 1f);
+            g.SpotSizeGene = Clamp(g.SpotSizeGene, -1f, 1f);
+            g.BandGene = Clamp(g.BandGene, -1f, 1f);
             return g;
         }
 
@@ -133,6 +146,12 @@ namespace FrogTerrarium.Simulation
             else if (Boldness <= 0.3f) Note("shy");
             if (Fertility >= 1.15f) Note("very fertile");
             if (Longevity >= 1.08f) Note("long-lived");
+            if (SpotGene >= 0.4f) Note("extra spotty");
+            else if (SpotGene <= -0.4f) Note("few spots");
+            if (SpotSizeGene >= 0.4f) Note("big spots");
+            else if (SpotSizeGene <= -0.4f) Note("fine spots");
+            if (BandGene >= 0.4f) Note("bold bands");
+            else if (BandGene <= -0.4f) Note("faint bands");
             return sb.Length == 0 ? "average" : sb.ToString();
         }
 

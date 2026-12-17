@@ -73,7 +73,7 @@ namespace FrogTerrarium.Tests
         {
             var w = new World(66);
             byte[] data = SaveSystem.ToBytes(w);
-            data[data.Length - 23] = 4; // version 40's two front glass bytes, version 54's Alternative reality flag and version 57's water (17 bytes, dry) and version 59's empty-soil flag come after it
+            data[data.Length - 24] = 4; // version 40's two front glass bytes, version 54's Alternative reality flag and version 57's water (17 bytes, dry) and version 59's empty-soil flag and version 60's no-morph-genes flag come after it
             Assert.Throws<SaveFormatException>(() => SaveSystem.FromBytes(data));
         }
     }

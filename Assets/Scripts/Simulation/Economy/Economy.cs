@@ -196,6 +196,8 @@ namespace FrogTerrarium.Simulation
             }
             ushort muts = g.Visible;
             for (int m = 0; m < Mutations.Count; m++) if ((muts & (1 << m)) != 0) value *= 1.6f;
+            // Collectors pay a little more for each colour morph that shows (Phase 8 part 5).
+            value *= 1f + 0.2f * Morphs.ShowingCount(g.Morphs);
             int type = Lineage.TypeOf(a, i);
             if (Lineage.IsNewType(type))
             {

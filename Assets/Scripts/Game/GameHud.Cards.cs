@@ -63,7 +63,7 @@ namespace FrogTerrarium.Game
             bool star = record != null && record.IsStar;
             string[] tabs = young ? YoungTabs : FrogTabs;
             int tab = Mathf.Clamp(_frogTab, 0, tabs.Length - 1);
-            float body = young ? (tab == 0 ? 120f : 200f) : tab == 0 ? 250f : tab == 1 ? 250f : 230f;
+            float body = young ? (tab == 0 ? 120f : 200f) : tab == 0 ? 250f : tab == 1 ? 250f + OddsHeight(world, i) : 230f;
             float ph = 210f + body + (young ? 0f : 18f) + (a.Growth[i] < sp.AdultAt ? 24f : 0f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f) + (star ? 70f : 0f);
             float top = TopRightY(w - pw - 12f);
             ph = Mathf.Min(ph, Mathf.Max(360f, _buildBarTop - 8f - top));
@@ -239,6 +239,8 @@ namespace FrogTerrarium.Game
             for (int m = 0; m < Mutations.Count; m++)
                 if ((muts & (1 << m)) != 0)
                     GUILayout.Label(Mutations.All[m].Name + ": " + Mutations.All[m].Effect, _cardSmall);
+            string morphs = Morphs.Describe(genes.Morphs);
+            if (morphs.Length > 0) GUILayout.Label("Colour morph: " + morphs, _cardSmall);
             GUILayout.Label(FamilyLine(world, i), _cardSmall);
             if (a.MateId[i] != 0)
                 GUILayout.Label("Carrying eggs (father: " + SpeciesCatalog.FrogName(a.MateId[i])
@@ -252,6 +254,55 @@ namespace FrogTerrarium.Game
             if (GUILayout.Button("Father", GUILayout.Width(72f))) tools.SelectedAgentId = a.FatherId[i];
             GUI.enabled = true;
             GUILayout.EndHorizontal();
+            DrawBreedingOdds(world, i);
+        }
+
+        // The frog picked for breeding odds (Phase 8 part 5); 0 for none.
+        private int _oddsFrogId;
+
+        /// <summary>Extra room the family tab needs for the morph line and breeding odds.</summary>
+        private float OddsHeight(World world, int i)
+        {
+            var a = world.Agents;
+            float h = 30f + (a.Genes[i].Morphs != 0 ? 18f : 0f);
+            int other = _oddsFrogId != 0 && _oddsFrogId != a.Id[i] ? a.IndexOf(_oddsFrogId) : -1;
+            if (other < 0 || a.Sex[other] == a.Sex[i]) return h + 18f;
+            int mother = a.Sex[i] == Sex.Female ? i : other, father = mother == i ? other : i;
+            return h + 18f * (4 + System.Math.Max(1, BreedingOdds.Lines(a.Genes[mother], a.Genes[father]).Count));
+        }
+
+        /// <summary>
+        /// Breeding odds: pick one frog, then open another of the other sex to see what their young
+        /// could look like (see BreedingOdds).
+        /// </summary>
+        private void DrawBreedingOdds(World world, int i)
+        {
+            var a = world.Agents;
+            if (a.Stage[i] <= LifeStage.Tadpole) return;
+            int id = a.Id[i];
+            int other = _oddsFrogId != 0 && _oddsFrogId != id ? a.IndexOf(_oddsFrogId) : -1;
+            if (other < 0 && _oddsFrogId != id) _oddsFrogId = 0;
+            GUILayout.BeginHorizontal();
+            if (_oddsFrogId == id)
+            {
+                GUILayout.Label("Picked for breeding odds: now open a frog of the other sex.", _cardSmall);
+                if (GUILayout.Button("Cancel", GUILayout.Width(60f))) _oddsFrogId = 0;
+            }
+            else if (GUILayout.Button(other >= 0 ? "Pick this one instead" : "Breeding odds…", GUILayout.Width(150f))) _oddsFrogId = id;
+            GUILayout.EndHorizontal();
+            if (other < 0) return;
+            if (a.Sex[other] == a.Sex[i])
+            {
+                GUILayout.Label("Both are " + (a.Sex[i] == Sex.Male ? "males" : "females") + ": pick a male and a female.", _cardSmall);
+                return;
+            }
+            int mother = a.Sex[i] == Sex.Female ? i : other, father = mother == i ? other : i;
+            var lines = BreedingOdds.Lines(a.Genes[mother], a.Genes[father]);
+            GUILayout.Label("Young with " + SpeciesCatalog.FrogName(a.Id[other]) + ":", _cardSmall);
+            if (a.Species[mother] != a.Species[father]) GUILayout.Label("They are different species, so any young would be hybrids.", _cardSmall);
+            if (lines.Count == 0) GUILayout.Label("No morphs or mutations to pass on: the young look like their species.", _cardSmall);
+            foreach (var line in lines) GUILayout.Label(line, _cardSmall);
+            GUILayout.Label("Spots, spot size and bands land somewhere between the two parents.", _cardSmall);
         }
 
         private readonly List<KeyValuePair<Goal, float>> _goalScores = new List<KeyValuePair<Goal, float>>();
