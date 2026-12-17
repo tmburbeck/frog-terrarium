@@ -57,7 +57,7 @@ namespace FrogTerrarium.Simulation
             switch (kind)
             {
                 case PartKind.Rock: case PartKind.Slab: case PartKind.Log: case PartKind.Branch:
-                case PartKind.Hide: case PartKind.Plant: case PartKind.Fern: case PartKind.MossPad:
+                case PartKind.Hide: case PartKind.Plant: case PartKind.Fern: case PartKind.MossPad: case PartKind.Vine:
                     return true;
                 default:
                     return false;
@@ -95,6 +95,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Plant: return Plant(seed, info.SizeX, info.SizeY);
                 case PartKind.Fern: return Fern(seed, info.SizeX, info.SizeY);
                 case PartKind.MossPad: return MossPad(seed, info.SizeX, info.SizeY);
+                case PartKind.Vine: return Vine(VineSteps, seed);
                 default: return null;
             }
         }
@@ -353,6 +354,57 @@ namespace FrogTerrarium.Simulation
                         Blade(b, at, dir, across, up, pl, pl * 0.4f, 0.06f, 0.05f, new V3(shade, shade, shade), Surface.Fern, 0.1f + 0.9f * t, 0f, false);
                     }
                 }
+            }
+            return b.Build();
+        }
+
+        /// <summary>Growth steps a climbing vine is drawn in (see <see cref="Vine"/>).</summary>
+        public const int VineSteps = 8;
+
+        /// <summary>
+        /// A climbing vine (Phase 8 part 3) at a growth step from 0 (a sprout) to <see cref="VineSteps"/>
+        /// (full length): a thin stem rising from the soil and arching forward (+Z, toward the lamp it
+        /// faces), with heart-shaped leaves in turn along it, the newest at the tip still small.
+        /// </summary>
+        public static MeshData Vine(int step, int seed)
+        {
+            var b = new ShapeBuilder();
+            float grown = 0.1f + 0.9f * Math.Max(0, Math.Min(VineSteps, step)) / VineSteps;
+            float length = 1.4f * grown;
+            float wobble = 0.04f + 0.03f * Hash(seed, 1, 1);
+            V3 At(float t)
+            {
+                float y = length * 0.8f * (1f - (1f - t) * (1f - t) * 0.35f) * t;
+                float z = length * 0.55f * t * t;
+                float x = wobble * (float)Math.Sin(t * 9f + seed % 7);
+                return new V3(x, y, z);
+            }
+            var c = new List<V3>();
+            var r = new List<float>();
+            int segments = 6 + step * 2;
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = i / (float)segments;
+                c.Add(At(t));
+                r.Add(0.008f - 0.005f * t);
+            }
+            Tube(b, c, r, 5, seed, 0f, 0f, false, false, Surface.Stem, new V3(0.7f, 0.85f, 0.5f), 0.6f);
+            int leaves = Math.Max(2, (int)(length / 0.075f));
+            for (int k = 0; k < leaves; k++)
+            {
+                float t = (k + 0.6f) / leaves;
+                var at = At(t);
+                var tangent = (At(Math.Min(1f, t + 0.01f)) - At(Math.Max(0f, t - 0.01f))).Normalised;
+                float side = k % 2 == 0 ? 1f : -1f;
+                var across = V3.Cross(new V3(0f, 1f, 0f), tangent).Normalised;
+                var outDir = (across * side + new V3(0f, 0.25f, 0f) + tangent * 0.2f).Normalised;
+                var leafAcross = V3.Cross(new V3(0f, 1f, 0f), outDir).Normalised;
+                var up = V3.Cross(outDir, leafAcross).Normalised;
+                if (up.Y < 0f) up = up * -1f;
+                float young = t > 0.85f ? 0.5f + 0.5f * (1f - t) / 0.15f : 1f;
+                float size = (0.055f + 0.02f * Hash(seed, k, 3)) * young;
+                float shade = 0.85f + 0.25f * Hash(seed, k, 4);
+                Blade(b, at, outDir, leafAcross, up, size, size * 0.8f, 0.3f, 0.12f, new V3(shade, shade, shade * 0.95f), Surface.Leaf, 0.3f + 0.5f * t, 0.5f + 0.5f * t, true);
             }
             return b.Build();
         }

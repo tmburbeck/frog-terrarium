@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 57;
+        public const int CurrentVersion = 58;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -441,6 +441,15 @@ namespace FrogTerrarium.Simulation
                 w.Write(anyWet);
                 if (anyWet) for (int i = 0; i < waterEnv.Wet.Length; i++) w.Write(waterEnv.Wet[i]);
                 for (int k = 0; k < 4; k++) w.Write(waterEnv.GlassFog[k]);
+
+                // Version 58: each plant's growth, health (0-255 each) and trouble, in the same order as the parts (plants only).
+                foreach (var part in world.Parts.All)
+                {
+                    if (!PlantLife.IsPlant(part.Kind)) continue;
+                    w.Write(WearByte(part.Growth));
+                    w.Write(WearByte(part.Vigor));
+                    w.Write((byte)part.Trouble);
+                }
             }
         }
 
@@ -539,6 +548,7 @@ namespace FrogTerrarium.Simulation
                 case 55: return ReadV55(r);
                 case 56: return ReadV56(r);
                 case 57: return ReadV57(r);
+                case 58: return ReadV58(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1042,6 +1052,22 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>Version 58: everything in version 57, then each plant's growth, health and trouble (see <see cref="PlantLife"/>).</summary>
+        private static World ReadV58(BinaryReader r)
+        {
+            var world = ReadV57(r);
+            foreach (var part in world.Parts.All)
+            {
+                if (!PlantLife.IsPlant(part.Kind)) continue;
+                part.Growth = r.ReadByte() / 255f;
+                part.Vigor = r.ReadByte() / 255f;
+                byte trouble = r.ReadByte();
+                if (trouble > (byte)PlantTrouble.Scorched) throw new SaveFormatException("Damaged save: unknown plant trouble.");
+                part.Trouble = (PlantTrouble)trouble;
+            }
+            return world;
+        }
 
         /// <summary>Version 57: everything in version 56, then the water on the ground and the fog on the glass (see <see cref="SurfaceWater"/>).</summary>
         private static World ReadV57(BinaryReader r)

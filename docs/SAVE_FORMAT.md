@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **57**. |
+| 4 | Format version (int32, little-endian). Currently **58**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -395,6 +395,11 @@ floats) only if it has. Older saves load with no favourite spots.
 `SurfaceWater`): whether any cell is wet (bool), then, only if so, every environment cell's water
 (float, 0 to 1, in the same order as the temperatures); then the fog on the four glass walls (four
 floats, 0 to 1: front, back, left, right). Older saves load with dry ground and clear glass.
+
+**Version 58 body:** the same as version 57, then, for each plant part (leafy plant, fern, moss pad and
+the new climbing vine, part kind 124) in the same order as the parts: how far it has grown and how
+healthy it is (one byte each, 0 to 255 for 0 to 1) and its trouble (one byte: 0 none, 1 dry, 2 soggy,
+3 scorched). See `PlantLife`. Older saves load with every plant healthy and as planted.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

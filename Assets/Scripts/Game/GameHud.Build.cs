@@ -682,10 +682,27 @@ namespace FrogTerrarium.Game
                 GUILayout.Label("The air here is too dry for it to weather.", _smallStyle);
         }
 
+        /// <summary>A plant's health and growth, with a Trim button (see PlantLife).</summary>
+        private void DrawPlantHealth(World world, PlacedPart p)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(PlantLife.Describe(p), _labelStyle, GUILayout.Width(250f));
+            GUI.enabled = p.Growth > (p.Kind == PartKind.Vine ? PlantLife.TrimTo : 0.01f);
+            if (GUILayout.Button("Trim", GUILayout.Width(50f))) { PlantLife.Trim(p); _partMessage = "Trimmed back."; }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            var now = PlantLife.TroubleAt(world, p);
+            string tip = now == PlantTrouble.Dry ? "Mist more, or move it somewhere damper."
+                : now == PlantTrouble.Soggy ? "It is standing in a puddle: move it to higher ground, or mist less."
+                : now == PlantTrouble.Scorched ? "Move it away from the heater, or cool the tank."
+                : p.Vigor < PlantLife.HealthyFrom ? "Conditions are good now: it is recovering." : "";
+            if (tip.Length > 0) GUILayout.Label(tip, _smallStyle);
+        }
+
         private void DrawPartInspector(World world, PlacedPart p, float w)
         {
             const float pw = PartInspectorWidth;
-            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f);
+            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f) + (PlantLife.IsPlant(p.Kind) ? 52f : 0f);
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
@@ -720,6 +737,7 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Colour", _labelStyle);
             tools.RecolourSelectedPart(ColourPicker(new Color32(p.R, p.G, p.B, 255), info, p.Material));
             if (Ageing.Ages(p.Kind)) DrawWeathering(world, p);
+            if (PlantLife.IsPlant(p.Kind)) DrawPlantHealth(world, p);
             if (!string.IsNullOrEmpty(_partMessage)) GUILayout.Label(_partMessage, _smallStyle);
 
             GUILayout.FlexibleSpace();

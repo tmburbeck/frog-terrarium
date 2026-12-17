@@ -160,6 +160,8 @@ namespace FrogTerrarium.Simulation
         WindPump = 121,
         LogCabin = 122,
         Campfire = 123,
+        // Phase 8 part 3: living plants.
+        Vine = 124,
     }
 
     /// <summary>
@@ -262,6 +264,15 @@ namespace FrogTerrarium.Simulation
         public float Wear;
         /// <summary>The player froze its look: it no longer weathers. From save version 27.</summary>
         public bool KeepLook;
+        /// <summary>
+        /// Plants only (see <see cref="PlantLife"/>): how far it has grown, 0 to 1 (a vine's length, or how
+        /// filled out a plant is). From save version 58.
+        /// </summary>
+        public float Growth;
+        /// <summary>Plants only: how healthy it is, 0 (sickly) to 1 (thriving). From save version 58.</summary>
+        public float Vigor = 1f;
+        /// <summary>Plants only: what is (or last was) wrong with it. From save version 58.</summary>
+        public PlantTrouble Trouble;
 
         public PartInfo Info => Parts.Info(Kind);
         public float SizeX => Info.SizeX * Scale;
@@ -545,6 +556,8 @@ namespace FrogTerrarium.Simulation
                 SizeX = 1.1f, SizeY = 0.85f, SizeZ = 0.9f, R = 176, G = 130, B = 92, Shade = 0.9f, Cover = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.Campfire, Cost = 40f, Name = "Campfire", Description = "Landmark. A campfire in a ring of stones with a pot on a tripod and logs to sit on. It lights the ground at night, warms the ground round it, and frogs sit by the fire.",
                 SizeX = 0.7f, SizeY = 0.35f, SizeZ = 0.7f, R = 150, G = 110, B = 80, LightRange = 1.2f, LightY = 0.12f, Warmth = 3f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Vine, Cost = 10f, Name = "Climbing vine", Description = "A young vine. It grows longer over time, faster in good light, and reaches toward the nearest lamp. Trim it to keep it tidy. A perch once grown.",
+                SizeX = 0.35f, SizeY = 1.2f, SizeZ = 0.35f, R = 70, G = 140, B = 60, Shade = 0.25f, Damp = 1f, Perch = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };
