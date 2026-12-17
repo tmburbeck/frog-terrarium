@@ -23,10 +23,10 @@ namespace FrogTerrarium.Simulation
         public void Tick(World world, float dt)
         {
             var a = world.Agents;
-            int frogs = 0;
-            for (int i = 0; i < a.Count; i++) if (a.IsLandFrog(i)) frogs++;
             float dirtRate = DirtPerFrog * world.Build.Times(BuildStat.DirtRate);
-            world.Dirt = world.Has(SandboxRules.NoDirt) ? 0f : System.Math.Min(100f, world.Dirt + dirtRate * frogs * dt);
+            // Each frog leaves its droppings where it is (Phase 8 part 4, see SoilLife).
+            if (world.Has(SandboxRules.NoDirt)) { if (world.Dirt > 0f) world.Dirt = 0f; }
+            else for (int i = 0; i < a.Count; i++) if (a.IsLandFrog(i)) SoilLife.Deposit(world, a.PosX[i], a.PosZ[i], dirtRate * dt);
 
             // Lights out keystone: everything runs on Smart, cleaning included.
             bool lightsOut = world.Build.Has(TankBuild.LightsOut);

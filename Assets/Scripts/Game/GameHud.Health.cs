@@ -127,6 +127,16 @@ namespace FrogTerrarium.Game
                 : world.SmartControl ? "The smart controller cleans at 30% dirty, so the tank always looks good."
                 : "Smart cleaning needs a smart controller. Until then the service cleans at 60%.", _smallStyle);
 
+            // Phase 8 part 4: the living soil (see SoilLife).
+            GUILayout.Space(6f);
+            GUILayout.Label("Cleanup crew", _labelStyle);
+            GUILayout.Label(SoilLife.Describe(world), _smallStyle);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(eco.Enabled ? "Add springtails (" + Economy.Format(SoilLife.SpringtailCost) + ")" : "Add springtails", GUILayout.Width(170f))) tools.AddCleanupCrew(false);
+            if (GUILayout.Button(eco.Enabled ? "Add isopods (" + Economy.Format(SoilLife.IsopodCost) + ")" : "Add isopods", GUILayout.Width(150f))) tools.AddCleanupCrew(true);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Springtails and isopods live in damp soil and moss, best under plants. They eat droppings, dead crickets and mold, so a healthy crew keeps the tank clean by itself. Sand, dry air and heat kill them off.", _smallStyle);
+
             GUILayout.Space(6f);
             GUILayout.Label("Automation", _labelStyle);
             GUILayout.Label(string.Format("{0} devices ({1} on), {2} on Sensor or Smart. Smart controller: {3}.", r0.Devices, r0.DevicesOn, r0.DevicesAutomated,
