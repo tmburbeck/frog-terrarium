@@ -26,6 +26,8 @@ namespace FrogTerrarium.Game
 
         /// <summary>How often the temperature and humidity colours refresh, in seconds.</summary>
         public float fieldRefreshInterval = 0.5f;
+        /// <summary>At most this many chunks are redrawn per check because they got wetter, dirtier or moldier.</summary>
+        public const int MaxLookRedraws = 2;
 
         public static readonly Color SoilColour = new Color(0.33f, 0.24f, 0.16f);
         public static readonly Color MossColour = new Color(0.25f, 0.40f, 0.14f);
@@ -99,9 +101,14 @@ namespace FrogTerrarium.Game
                 _wetTimer -= Time.unscaledDeltaTime;
                 if (_wetTimer <= 0f) { _wetTimer = fieldRefreshInterval; checkWet = true; WetSignatures(_wetNow); }
             }
+            // Wetness, waste and mold change slowly, so only a couple of chunks are redrawn for them at
+            // each check (the rest wait for the next one): rebuilding many ground meshes in one frame
+            // shows as a stutter on slower laptops.
+            int lookRedraws = 0;
             for (int c = 0; c < _chunkFilters.Length; c++)
             {
-                bool wetChanged = checkWet && _wetNow[c] != _drawnWet[c];
+                bool wetChanged = checkWet && _wetNow[c] != _drawnWet[c] && lookRedraws < MaxLookRedraws;
+                if (wetChanged && !(modeChanged || refreshFields || _drawnVersion[c] != t.ChunkVersion[c])) lookRedraws++;
                 if (modeChanged || refreshFields || wetChanged || _drawnVersion[c] != t.ChunkVersion[c])
                 {
                     BuildChunk(c);
@@ -130,7 +137,7 @@ namespace FrogTerrarium.Game
                     int i = cz * env.CellsX + cx;
                     float w = env.Wet[i];
                     // Phase 8 part 4: waste and mold change how the ground looks too (see SoilLife).
-                    int soil = Mathf.RoundToInt(Mathf.Clamp01(env.Waste[i] * 2f) * 4f) + 5 * Mathf.RoundToInt(env.Mold[i] * 4f);
+                    int soil = Mathf.RoundToInt(Mathf.Clamp01(env.Waste[i] * 2f) * 2f) + 3 * Mathf.RoundToInt(env.Mold[i] * 2f);
                     if (w <= 0f && soil == 0) continue;
                     int kx = Mathf.Clamp((int)((env.CellCentreX(cx) + t.HalfSizeX) / chunk), 0, t.ChunksX - 1);
                     into[kz * t.ChunksX + kx] += Mathf.RoundToInt(w * 8f) + 1000 * soil;
