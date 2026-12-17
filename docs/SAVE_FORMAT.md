@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **56**. |
+| 4 | Format version (int32, little-endian). Currently **57**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -390,6 +390,11 @@ is over in moments. Older saves load with every frog wild (0).
 **Version 56 body:** the same as version 55, then each agent's favourite resting spot (realistic
 behaviour part 4), in the same order as the agents: whether it has one (bool), then its X and Z (two
 floats) only if it has. Older saves load with no favourite spots.
+
+**Version 57 body:** the same as version 56, then the water lying on the ground (Phase 8 part 2, see
+`SurfaceWater`): whether any cell is wet (bool), then, only if so, every environment cell's water
+(float, 0 to 1, in the same order as the temperatures); then the fog on the four glass walls (four
+floats, 0 to 1: front, back, left, right). Older saves load with dry ground and clear glass.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

@@ -10,7 +10,7 @@ namespace FrogTerrarium.Tests
         /// How many bytes come at the end of a save of this tank from version 36 on: the wall shaping
         /// (columns, every point, the bought flag), version 37's side walls (2 bytes) and version 40's front glass (2 bytes).
         /// </summary>
-        internal static int SculptBytes(World w) => 2 + w.WallSculpt.Values.Length + 1 + 2 + 2 + 1; // shaping, its bought flag, side walls, front glass, then version 54's Alternative reality flag
+        internal static int SculptBytes(World w) => 2 + w.WallSculpt.Values.Length + 1 + 2 + 2 + 1 + 1 + 16; // shaping, its bought flag, side walls, front glass, version 54's Alternative reality flag, then version 57's dry-ground flag and four glass fogs (tanks with no animals)
 
         [Test]
         public void ANewTank_HasTheStylesOwnFullHeightBackWall_AndPicksItsRoom()

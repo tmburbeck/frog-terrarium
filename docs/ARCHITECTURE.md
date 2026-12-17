@@ -85,6 +85,16 @@ warmer air, lower relative humidity). A climbing frog on a plant takes whichever
 is comfier (`BestZone`). Needs, torpor, overheating, pace, comfort search, alerts, the frog card and
 the Heat and Humidity views all read it. Worked out on the spot, never saved, no randomness.
 
+**Surface water (Phase 8 part 2).** `SurfaceWater.Step` runs inside `EnvironmentSystem` on the same
+cells: `EnvironmentField.Wet` (0 dry to 1 a full puddle) is raised under a spraying mister, water
+above `Hold` runs to lower neighbours by ground height (`EnvironmentField.Ground`), joins ponds,
+soaks in (sand fast, moss slowly) and evaporates by vapour pressure deficit (raising the cell's
+humidity, so heated cells dry first). `GlassFog[4]` rises toward a target from the dew point of the
+air along each wall against a glass temperature half way to the room, or from spray hitting it.
+Frogs drink from puddles (`PuddleFrom`). `TerrainView` darkens wet ground (redrawing only chunks whose
+wetness changed) and `TankVisuals` passes each wall's fog to the Glass shader (`_Fog`: film, beads,
+drips). Saved from version 57.
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:

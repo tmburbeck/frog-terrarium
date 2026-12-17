@@ -96,6 +96,7 @@ namespace FrogTerrarium.Game
             }
             if (world.Style != _builtStyle) ApplyStyle(world.Style);
             UpdateFocus();
+            UpdateGlassFog(world);
             GraphicsSafety.Watch();
         }
 
@@ -409,6 +410,43 @@ namespace FrogTerrarium.Game
                     Box("Stand", _stand, new Vector3(k * (topX - 1.2f), -0.36f - legHeight * 0.5f, j * (topZ - 1.2f)), new Vector3(1.1f, legHeight, 1.1f), _tableRoot);
         }
 
+        // Phase 8 part 2: the glass panes of each wall (see SurfaceWater), for the condensation look.
+        private readonly System.Collections.Generic.List<Renderer>[] _glassWalls =
+        {
+            new System.Collections.Generic.List<Renderer>(), new System.Collections.Generic.List<Renderer>(),
+            new System.Collections.Generic.List<Renderer>(), new System.Collections.Generic.List<Renderer>(),
+        };
+        private MaterialPropertyBlock _fogBlock;
+        private readonly float[] _shownFog = { -1f, -1f, -1f, -1f };
+        private static readonly int FogId = Shader.PropertyToID("_Fog");
+
+        private void RegisterGlass(string name, Renderer r)
+        {
+            int wall = name.EndsWith("front") ? SurfaceWater.Front : name.EndsWith("back") ? SurfaceWater.Back
+                     : name.EndsWith("left") ? SurfaceWater.Left : SurfaceWater.Right;
+            _glassWalls[wall].Add(r);
+            _shownFog[wall] = -1f;
+        }
+
+        /// <summary>Passes each wall's condensation to its glass (only when it changes visibly).</summary>
+        private void UpdateGlassFog(World world)
+        {
+            if (_fogBlock == null) _fogBlock = new MaterialPropertyBlock();
+            for (int wall = 0; wall < 4; wall++)
+            {
+                float fog = Mathf.Round(world.Environment.GlassFog[wall] * 100f) / 100f;
+                if (Mathf.Approximately(fog, _shownFog[wall])) continue;
+                _shownFog[wall] = fog;
+                _fogBlock.SetFloat(FogId, fog);
+                var list = _glassWalls[wall];
+                for (int k = list.Count - 1; k >= 0; k--)
+                {
+                    if (list[k] == null) { list.RemoveAt(k); continue; }
+                    list[k].SetPropertyBlock(_fogBlock);
+                }
+            }
+        }
+
         private void Glass(string name, Vector3 at, Vector3 outward, float halfWidth)
         {
             var go = new GameObject(name);
@@ -430,6 +468,7 @@ namespace FrogTerrarium.Game
             r.sharedMaterial = _glass;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+            RegisterGlass(name, r);
         }
 
         /// <summary>Where the curved front glass is at point <paramref name="i"/> along the front (see <see cref="BowShapes"/>).</summary>
@@ -476,6 +515,7 @@ namespace FrogTerrarium.Game
             r.sharedMaterial = _glass;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+            RegisterGlass(name, r);
         }
 
         /// <summary>A frame rail from height y0 to y1 that follows the bowfront's curve, <paramref name="thick"/> across.</summary>

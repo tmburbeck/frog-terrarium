@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 56;
+        public const int CurrentVersion = 57;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -433,6 +433,14 @@ namespace FrogTerrarium.Simulation
                     w.Write(a.HauntX[i]);
                     w.Write(a.HauntZ[i]);
                 }
+
+                // Version 57: water lying on the ground (a flag, then every cell if any is wet) and fog on the four glass walls.
+                var waterEnv = world.Environment;
+                bool anyWet = false;
+                for (int i = 0; i < waterEnv.Wet.Length && !anyWet; i++) anyWet = waterEnv.Wet[i] > 0f;
+                w.Write(anyWet);
+                if (anyWet) for (int i = 0; i < waterEnv.Wet.Length; i++) w.Write(waterEnv.Wet[i]);
+                for (int k = 0; k < 4; k++) w.Write(waterEnv.GlassFog[k]);
             }
         }
 
@@ -530,6 +538,7 @@ namespace FrogTerrarium.Simulation
                 case 54: return ReadV54(r);
                 case 55: return ReadV55(r);
                 case 56: return ReadV56(r);
+                case 57: return ReadV57(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1033,6 +1042,17 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>Version 57: everything in version 56, then the water on the ground and the fog on the glass (see <see cref="SurfaceWater"/>).</summary>
+        private static World ReadV57(BinaryReader r)
+        {
+            var world = ReadV56(r);
+            var env = world.Environment;
+            if (r.ReadBoolean())
+                for (int i = 0; i < env.Wet.Length; i++) env.Wet[i] = TerrainGrid.Clamp(ReadFinite(r), 0f, SurfaceWater.Full);
+            for (int k = 0; k < 4; k++) env.GlassFog[k] = TerrainGrid.Clamp(ReadFinite(r), 0f, 1f);
+            return world;
+        }
 
         /// <summary>Version 56: everything in version 55, then each agent's favourite resting spot (see <see cref="Haunts"/>).</summary>
         private static World ReadV56(BinaryReader r)

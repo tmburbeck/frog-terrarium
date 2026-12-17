@@ -25,6 +25,8 @@ namespace FrogTerrarium.Simulation
             Water = new float[n];
             Moss = new float[n];
             Dry = new float[n];
+            Ground = new float[n];
+            Wet = new float[n];
             ResetToAmbient();
         }
 
@@ -48,6 +50,22 @@ namespace FrogTerrarium.Simulation
         public readonly float[] Moss;
         /// <summary>Share of each cell that is sand or rock (dries out fast), 0..1.</summary>
         public readonly float[] Dry;
+        /// <summary>Average ground height of each cell (metres), for water running downhill.</summary>
+        public readonly float[] Ground;
+
+        /// <summary>
+        /// Surface water lying on each cell (Phase 8 part 2, see <see cref="SurfaceWater"/>): 0 dry, 1 a
+        /// full puddle. Misting wets it; it runs downhill, soaks in and evaporates. Not saved: a loaded
+        /// tank starts with dry ground (the humidity, which is saved, carries the dampness).
+        /// </summary>
+        public readonly float[] Wet;
+
+        /// <summary>
+        /// Condensation on each glass wall, 0 clear to 1 running with drips (see <see cref="SurfaceWater"/>).
+        /// Index with <see cref="SurfaceWater.Front"/>, Back, Left and Right. Not saved.
+        /// </summary>
+        public readonly float[] GlassFog = new float[4];
+
         /// <summary>The terrain Version these were worked out from; -1 means never.</summary>
         public int TerrainVersionSeen { get; private set; } = -1;
 
@@ -102,12 +120,14 @@ namespace FrogTerrarium.Simulation
                 for (int cx = 0; cx < CellsX; cx++)
                 {
                     int water = 0, moss = 0, dry = 0;
+                    float ground = 0f;
                     for (int sz = 0; sz < samples; sz++)
                     {
                         for (int sx = 0; sx < samples; sx++)
                         {
                             float x = -HalfSizeX + (cx + (sx + 0.5f) / samples) * CellSize;
                             float z = -HalfSizeZ + (cz + (sz + 0.5f) / samples) * CellSize;
+                            ground += terrain.HeightAt(x, z);
                             if (terrain.IsWater(x, z)) { water++; continue; }
                             var layer = terrain.LayerAt(x, z);
                             if (layer == GroundLayer.Moss) moss++;
@@ -119,6 +139,7 @@ namespace FrogTerrarium.Simulation
                     Water[i] = water / total;
                     Moss[i] = moss / total;
                     Dry[i] = dry / total;
+                    Ground[i] = ground / total;
                 }
             }
         }
