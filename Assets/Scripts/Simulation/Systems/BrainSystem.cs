@@ -63,6 +63,8 @@ namespace FrogTerrarium.Simulation
         public const float TorporScore = 1.2f;
         /// <summary>An overheating frog wants to soak in water at least this much.</summary>
         public const float CoolOffScore = 1f;
+        /// <summary>A wandering frog stays where it is rather than walk to a spot this much less comfortable (see MicroClimate).</summary>
+        public const float StayInGoodPocket = 0.12f;
         /// <summary>In its resting hours, a frog this tired settles down for a nap...</summary>
         public const float RestNapFrom = 0.12f;
         /// <summary>...with this much keenness (at full rest time)...</summary>
@@ -524,14 +526,14 @@ namespace FrogTerrarium.Simulation
         public static bool IsTorpid(World world, AgentStore a, int i)
         {
             if (world.Has(SandboxRules.PerfectClimate) || a.Kind[i] != AgentKind.Frog || a.Stage[i] <= LifeStage.Tadpole) return false;
-            return Physiology.Torpid(SpeciesCatalog.FrogOf(a, i), a.Genes[i], world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]));
+            return Physiology.Torpid(SpeciesCatalog.FrogOf(a, i), a.Genes[i], MicroClimate.TemperatureOf(world, a, i));
         }
 
         /// <summary>True when the spot the frog is on is hot enough that it wants to cool off in water.</summary>
         public static bool IsOverheated(World world, AgentStore a, int i)
         {
             if (world.Has(SandboxRules.PerfectClimate) || a.Kind[i] != AgentKind.Frog || a.Stage[i] <= LifeStage.Tadpole) return false;
-            return Physiology.Overheated(SpeciesCatalog.FrogOf(a, i), a.Genes[i], world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]));
+            return Physiology.Overheated(SpeciesCatalog.FrogOf(a, i), a.Genes[i], MicroClimate.TemperatureOf(world, a, i));
         }
 
         private static float ScoreComfort(AgentContext c)
@@ -1418,6 +1420,26 @@ namespace FrogTerrarium.Simulation
                     if (score > bestScore) { bestScore = score; found = true; a.TargetX[i] = x; a.TargetZ[i] = z; }
                 }
             }
+            // The rings can step right over a small cool pocket or warm perch, so also try the
+            // shady and perching parts nearby: a frog that is too warm finds the fern, a cold tree
+            // frog climbs the branch under the lamp (see MicroClimate).
+            if (world.Parts.Count > 0)
+            {
+                const float near = 4.5f;
+                foreach (var p in world.Parts.All)
+                {
+                    var info = p.Info;
+                    if (info.Shade < MicroClimate.ShadedFrom && !(info.Perch && sp.LikesPerches)) continue;
+                    float dx = p.X - a.PosX[i], dz = p.Z - a.PosZ[i];
+                    float d2 = dx * dx + dz * dz;
+                    if (d2 > near * near || d2 < 0.04f) continue;
+                    if (!world.Terrain.Contains(p.X, p.Z) || world.Terrain.IsWater(p.X, p.Z)) continue;
+                    float r = (float)Math.Sqrt(d2);
+                    float score = ComfortAt(world, sp, genes, p.X, p.Z) - CrowdingAt(c, p.X, p.Z) + PartsBonus(world, sp, p.X, p.Z) - 0.01f * r;
+                    if (coverWish > 0f && world.Parts.CoverAt(p.X, p.Z, world.HalfSizeX, world.HalfSizeZ)) score += coverWish;
+                    if (score > bestScore) { bestScore = score; found = true; a.TargetX[i] = p.X; a.TargetZ[i] = p.Z; }
+                }
+            }
             a.TargetId[i] = found ? -1 : 0;
             a.Timer[i] = found ? 8f : 3f;
             return found;
@@ -1440,11 +1462,18 @@ namespace FrogTerrarium.Simulation
             return n > 2 ? NeedsSystem.CrowdPenalty * (n - 2) : 0f;
         }
 
-        public static float ComfortAt(World world, FrogSpecies sp, float x, float z) =>
-            sp.ComfortFor(world.Environment.TemperatureAt(x, z), world.Environment.HumidityAt(x, z));
+        /// <summary>How comfortable this species would be at a spot, from the small-scale climate there (see MicroClimate).</summary>
+        public static float ComfortAt(World world, FrogSpecies sp, float x, float z)
+        {
+            MicroClimate.At(world, MicroClimate.BestZone(world, sp, Genome.Default, x, z), x, z, out float t, out float h);
+            return sp.ComfortFor(t, h);
+        }
 
-        public static float ComfortAt(World world, FrogSpecies sp, in Genome genes, float x, float z) =>
-            sp.ComfortFor(world.Environment.TemperatureAt(x, z), world.Environment.HumidityAt(x, z), genes);
+        public static float ComfortAt(World world, FrogSpecies sp, in Genome genes, float x, float z)
+        {
+            MicroClimate.At(world, MicroClimate.BestZone(world, sp, genes, x, z), x, z, out float t, out float h);
+            return sp.ComfortFor(t, h, genes);
+        }
 
         private static BtStatus GoToTarget(AgentContext c, float speed, float arriveDistance)
         {
@@ -1554,6 +1583,18 @@ namespace FrogTerrarium.Simulation
                         a.TargetZ[i] = z;
                         if (!t.IsWater(x, z)) break;
                     }
+                    // Thermoregulating: a frog that has found a good pocket (the cool under a fern on a hot
+                    // day, a warm perch on a cool one) does not stroll off into much worse air. It stays put.
+                    if (a.Kind[i] == AgentKind.Frog && a.Stage[i] > LifeStage.Tadpole && !c.World.Has(SandboxRules.PerfectClimate))
+                    {
+                        var sp = Sp(c);
+                        float here = ComfortAt(c.World, sp, a.Genes[i], a.PosX[i], a.PosZ[i]);
+                        if (ComfortAt(c.World, sp, a.Genes[i], a.TargetX[i], a.TargetZ[i]) < here - StayInGoodPocket)
+                        {
+                            a.TargetX[i] = a.PosX[i];
+                            a.TargetZ[i] = a.PosZ[i];
+                        }
+                    }
                 }
                 a.Timer[i] = rng.Range(2f, 6f);
             }
@@ -1602,7 +1643,7 @@ namespace FrogTerrarium.Simulation
         public static float PaceOf(World world, AgentStore a, int i)
         {
             if (world.Has(SandboxRules.PerfectClimate)) return 1f;
-            float temp = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]);
+            float temp = MicroClimate.TemperatureOf(world, a, i);
             if (a.Kind[i] == AgentKind.Insect) return Physiology.CricketPerformance(temp);
             if (a.Stage[i] <= LifeStage.Tadpole) return 1f;
             return Physiology.Performance(SpeciesCatalog.FrogOf(a, i), a.Genes[i], temp);

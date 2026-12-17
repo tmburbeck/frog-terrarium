@@ -203,11 +203,18 @@ namespace FrogTerrarium.Game
         {
             if (!tools.HasCursor) return;
             var p = tools.CursorPoint;
-            var env = world.Environment;
-            string text = string.Format("{0:0.0} °C   {1:0}% humidity   {2}", env.TemperatureAt(p.x, p.z), env.HumidityAt(p.x, p.z),
+            var zone = MicroClimate.ZoneAt(world, false, p.x, p.z);
+            MicroClimate.At(world, zone, p.x, p.z, out float temp, out float damp);
+            string where = zone == MicroZone.Shaded ? "  (shade)" : "";
+            if (world.Parts.PerchAt(p.x, p.z, world.HalfSizeX, world.HalfSizeZ))
+            {
+                MicroClimate.At(world, MicroZone.PerchTop, p.x, p.z, out float top, out float topDamp);
+                where += string.Format("  perch top {0:0.0} °C {1:0}%", top, topDamp);
+            }
+            string text = string.Format("{0:0.0} °C   {1:0}% humidity{2}   {3}", temp, damp, where,
                 world.Terrain.IsWater(p.x, p.z) ? string.Format("water {0:0.00} m deep", world.Terrain.WaterDepthAt(p.x, p.z))
                                                 : world.Terrain.LayerAt(p.x, p.z).ToString());
-            var r = new Rect(12f, _readoutY, 380f, 28f);
+            var r = new Rect(12f, _readoutY, 560f, 28f);
             GUI.Box(r, GUIContent.none, _panelStyle);
             GUI.Label(new Rect(r.x + 8f, r.y + 4f, r.width - 16f, r.height - 8f), text, _labelStyle);
         }
@@ -512,13 +519,13 @@ namespace FrogTerrarium.Game
             var a = world.Agents;
             if (a.Kind[i] != AgentKind.Frog || a.Stage[i] <= LifeStage.Tadpole || world.Has(SandboxRules.PerfectClimate)) return null;
             var sp = SpeciesCatalog.FrogOf(a, i);
-            float temp = world.Environment.TemperatureAt(a.PosX[i], a.PosZ[i]), damp = world.Environment.HumidityAt(a.PosX[i], a.PosZ[i]);
+            MicroClimate.OfAgent(world, a, i, out float temp, out float damp);
             float pace = Physiology.Performance(sp, a.Genes[i], temp);
             string feel = Physiology.Torpid(sp, a.Genes[i], temp) ? "torpid"
                 : Physiology.Overheated(sp, a.Genes[i], temp) ? "overheating"
                 : pace >= 0.99f ? "lively"
                 : string.Format("sluggish ({0}% speed)", Mathf.RoundToInt(pace * 100f));
-            string line = string.Format("Body {0:0} °C: {1}.", temp, feel);
+            string line = string.Format("Body {0:0} °C ({1}): {2}.", temp, MicroClimate.Describe(MicroClimate.ZoneOf(world, a, i)), feel);
             float loss = Physiology.WaterLoss(temp, damp);
             if (world.Parts.CoverAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) loss *= Physiology.CoverWaterLoss;
             if (Rain.At(world, a.PosX[i], a.PosZ[i]) > 0.5f) line += " Rain: lively, and soaking up the wet.";

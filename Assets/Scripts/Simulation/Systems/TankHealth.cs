@@ -68,7 +68,7 @@ namespace FrogTerrarium.Simulation
 
                 var sp = SpeciesCatalog.FrogOf(a, i);
                 var g = a.Genes[i];
-                float t = env.TemperatureAt(a.PosX[i], a.PosZ[i]), h = env.HumidityAt(a.PosX[i], a.PosZ[i]);
+                MicroClimate.OfAgent(world, a, i, out float t, out float h);
                 if (!bySpecies.TryGetValue(sp.Id, out var s))
                 {
                     s = new SpeciesHealth
