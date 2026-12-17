@@ -153,5 +153,75 @@ namespace FrogTerrarium.Game
                     if (n > 0) Graphics.RenderMeshInstanced(rp, mesh, 0, _batch, n);
                 }
         }
+    
+        // ------------------------------------------------------------------ Phase 8 part 4: the cleanup crew
+
+        /// <summary>At most this many springtails and isopods are drawn, all near the camera.</summary>
+        public const int MaxCrew = 200;
+        /// <summary>Crew further than this from the camera are not drawn (they are tiny).</summary>
+        public const float CrewRange = 3f;
+
+        private static readonly Color SpringtailGrey = new Color(0.78f, 0.78f, 0.74f), IsopodGrey = new Color(0.32f, 0.31f, 0.3f);
+        private MaterialPropertyBlock _springtailColour, _isopodColour;
+        private readonly List<Matrix4x4> _springtails = new List<Matrix4x4>(), _isopods = new List<Matrix4x4>();
+
+        /// <summary>Springtails and isopods drawn last frame (for tests).</summary>
+        public int CrewDrawn { get; private set; }
+
+        /// <summary>
+        /// Draws a few of the soil's springtails and isopods (see SoilLife) on the ground near the
+        /// camera, more where more live. They are only numbers per cell in the simulation, so these
+        /// are stand-ins that potter about; far away they would be too small to see anyway.
+        /// </summary>
+        public void DrawCrew(World world, Vector3 camera, float time)
+        {
+            _springtails.Clear();
+            _isopods.Clear();
+            CrewDrawn = 0;
+            var env = world.Environment;
+            int lo = env.CellIndex(camera.x - CrewRange, camera.z - CrewRange), hi = env.CellIndex(camera.x + CrewRange, camera.z + CrewRange);
+            int x0 = lo % env.CellsX, z0 = lo / env.CellsX, x1 = hi % env.CellsX, z1 = hi / env.CellsX;
+            for (int cz = z0; cz <= z1 && CrewDrawn < MaxCrew; cz++)
+                for (int cx = x0; cx <= x1 && CrewDrawn < MaxCrew; cx++)
+                {
+                    int cell = cz * env.CellsX + cx;
+                    int springtails = Mathf.RoundToInt(env.Springtails[cell] * 8f), isopods = Mathf.RoundToInt(env.Isopods[cell] * 5f);
+                    for (int k = 0; k < springtails + isopods && CrewDrawn < MaxCrew; k++)
+                    {
+                        bool isopod = k >= springtails;
+                        uint h = (uint)(cell * 7919 + k * 104729) * 2654435761u;
+                        float u = (h & 0xffff) / 65535f, v = (h >> 16) / 65535f;
+                        // Each one potters round its own spot.
+                        float wander = time * (isopod ? 0.15f : 0.4f) + k;
+                        float x = env.CellCentreX(cx) + (u - 0.5f) * env.CellSize + 0.04f * Mathf.Sin(wander * 1.3f);
+                        float z = env.CellCentreZ(cz) + (v - 0.5f) * env.CellSize + 0.04f * Mathf.Cos(wander);
+                        if (world.Terrain.IsWater(x, z)) continue;
+                        var at = new Vector3(x, world.Terrain.HeightAt(x, z) + 0.002f, z);
+                        if ((at - camera).sqrMagnitude > CrewRange * CrewRange) continue;
+                        float size = isopod ? 0.018f : 0.01f;
+                        if (!ViewCulling.Visible(at, size)) continue;
+                        var m = Matrix4x4.TRS(at, Quaternion.Euler(0f, u * 360f + 40f * Mathf.Sin(wander), 0f), new Vector3(size * (isopod ? 1.6f : 1f), size * 0.5f, size));
+                        (isopod ? _isopods : _springtails).Add(m);
+                        CrewDrawn++;
+                    }
+                }
+            if (!Ready || CrewDrawn == 0) return;
+            if (_springtailColour == null)
+            {
+                _springtailColour = new MaterialPropertyBlock();
+                _springtailColour.SetColor(GameMaterials.ColourProperty, SpringtailGrey);
+                _isopodColour = new MaterialPropertyBlock();
+                _isopodColour.SetColor(GameMaterials.ColourProperty, IsopodGrey);
+            }
+            DrawList(_springtails, _springtailColour);
+            DrawList(_isopods, _isopodColour);
+        }
+
+        private void DrawList(List<Matrix4x4> list, MaterialPropertyBlock colour)
+        {
+            if (list.Count == 0) return;
+            for (int n = 0; n < list.Count; n++) _batch[n] = list[n];
+            Graphics.RenderMeshInstanced(new RenderParams(_material) { matProps = colour }, _body, 0, _batch, list.Count);
+        }
     }
 }

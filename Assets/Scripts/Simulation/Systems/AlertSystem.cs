@@ -200,8 +200,14 @@ namespace FrogTerrarium.Simulation
                     Add(world, DirtyCause, world.Dirt >= 80f ? AlertLevel.Critical : AlertLevel.Warning,
                         "The tank is dirty (" + (100f - world.Dirt).ToString("0") + "% clean), so the frogs are less comfortable",
                         broke ? "Not enough money to clean it (" + Economy.Format(world.CleaningCost) + "). Earn some money first."
-                              : "Press Clean tank on the Health screen, or research Automation for a cleaning service.", 0f, 0f, countsFrogs: false);
+                              : "Press Clean tank on the Health screen, research Automation for a cleaning service, or add a cleanup crew (springtails and isopods) to keep it clean.", 0f, 0f, countsFrogs: false);
             }
+
+            // Phase 8 part 4: mold in damp corners with too few springtails to eat it (see SoilLife).
+            SoilLife.Census(world, out float springtails, out _, out float moldy);
+            if (moldy >= MoldyShare && springtails < 0.1f)
+                Add(world, MoldCause, AlertLevel.Info, "Mold is growing on the waste in damp corners",
+                    "Add springtails on the Health screen to eat it, press Clean tank, or let those spots dry out.", 0f, 0f, countsFrogs: false);
 
             int pads = Playground.UnpairedTeleporters(world.Parts);
             if (pads > 0)
@@ -223,6 +229,10 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The cause key of the alert that says the tank needs cleaning.</summary>
         public const string DirtyCause = "dirty";
+        /// <summary>The cause key of the alert that says mold is spreading (see SoilLife).</summary>
+        public const string MoldCause = "mold";
+        /// <summary>The share of the ground that must be moldy before the mold alert shows.</summary>
+        public const float MoldyShare = 0.1f;
         /// <summary>The cause key of the alert that says Smart settings have no controller.</summary>
         public const string NoControllerCause = "smart-no-controller";
         /// <summary>The cause key of the alert that says a teleporter pad has no partner.</summary>
@@ -233,7 +243,7 @@ namespace FrogTerrarium.Simulation
         {
             if (cause.StartsWith("cold") || cause.StartsWith("hot") || cause.StartsWith("dry") || cause.StartsWith("wet")) return AlertCategory.Climate;
             if (cause == "hungry" || cause == "thirsty" || cause == "no-insects" || cause.StartsWith("feeder-")) return AlertCategory.FoodAndWater;
-            if (cause == DirtyCause || cause == NoControllerCause || cause == UnpairedPadCause) return AlertCategory.Tank;
+            if (cause == DirtyCause || cause == MoldCause || cause == NoControllerCause || cause == UnpairedPadCause) return AlertCategory.Tank;
             if (cause == NewsCause || cause == ReadyToRegisterCause) return AlertCategory.News;
             return AlertCategory.Frogs;
         }

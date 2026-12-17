@@ -18,6 +18,7 @@ namespace FrogTerrarium.Simulation
             sim.AddSystem(new BuildSystem());
             sim.AddSystem(new AgeingSystem());
             sim.AddSystem(new PlantSystem());
+            sim.AddSystem(new SoilSystem());
             sim.AddSystem(new RequestSystem());
             sim.AddSystem(new MomentSystem());
             sim.AddSystem(new AlertSystem());

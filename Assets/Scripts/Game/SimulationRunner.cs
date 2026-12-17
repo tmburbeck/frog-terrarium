@@ -197,6 +197,9 @@ namespace FrogTerrarium.Game
             Frogs?.Draw(Sim.World, Time.time, Time.deltaTime * Sim.TimeScale);
             if (Insects != null && Insects.Ready) Insects.Draw(Sim.World.Agents, Time.time, true, Time.deltaTime * Sim.TimeScale);
             else DrawInsects();
+            // The cleanup crew in the soil, near the camera (Phase 8 part 4).
+            var cam = Camera.main;
+            if (Insects != null && cam != null) Insects.DrawCrew(Sim.World, cam.transform.position, Time.time);
         }
 
         /// <summary>The crickets, with moving legs (see InsectRenderer); null or not Ready means plain specks.</summary>

@@ -27,6 +27,10 @@ namespace FrogTerrarium.Simulation
             Dry = new float[n];
             Ground = new float[n];
             Wet = new float[n];
+            Waste = new float[n];
+            Mold = new float[n];
+            Springtails = new float[n];
+            Isopods = new float[n];
             ResetToAmbient();
         }
 
@@ -65,6 +69,23 @@ namespace FrogTerrarium.Simulation
         /// Index with <see cref="SurfaceWater.Front"/>, Back, Left and Right. Not saved.
         /// </summary>
         public readonly float[] GlassFog = new float[4];
+
+        // Phase 8 part 4, bioactive soil (see SoilLife). Saved from version 59.
+        /// <summary>Droppings and uneaten food on each cell, in cell units (the tank's Dirt is 100 x their average).</summary>
+        public readonly float[] Waste;
+        /// <summary>Mold on each cell, 0 none to 1 a white fuzz all over (counts toward Dirt like waste).</summary>
+        public readonly float[] Mold;
+        /// <summary>Springtails living in each cell, 0 none to 1 as many as it can hold.</summary>
+        public readonly float[] Springtails;
+        /// <summary>Isopods living in each cell, 0 none to 1 as many as it can hold.</summary>
+        public readonly float[] Isopods;
+
+        // The sum of Waste + Mold, kept so the tank's Dirt is cheap to read (see SoilLife.DirtOf).
+        internal double SoilSum;
+        internal bool SoilSumKnown;
+
+        /// <summary>Call after writing Waste or Mold directly (SoilLife does it itself).</summary>
+        public void SoilChanged() => SoilSumKnown = false;
 
         /// <summary>The terrain Version these were worked out from; -1 means never.</summary>
         public int TerrainVersionSeen { get; private set; } = -1;

@@ -38,6 +38,7 @@ namespace FrogTerrarium.Game
         // How dirty the ground looked when last drawn, in steps of 10 (see World.Dirt).
         private int _drawnDirt = -1;
         private static readonly Color Grime = new Color(0.27f, 0.24f, 0.13f);
+        private static readonly Color WasteBrown = new Color(0.22f, 0.17f, 0.09f), MoldWhite = new Color(0.86f, 0.87f, 0.82f);
         // The ground colours of the tank's style set (see TankLooks.Styles).
         private Color _soil = SoilColour, _moss = MossColour, _sand = SandColour, _rock = RockColour;
         private Material _terrainMaterial, _waterMaterial;
@@ -126,10 +127,13 @@ namespace FrogTerrarium.Game
                 int kz = Mathf.Clamp((int)((env.CellCentreZ(cz) + t.HalfSizeZ) / chunk), 0, t.ChunksZ - 1);
                 for (int cx = 0; cx < env.CellsX; cx++)
                 {
-                    float w = env.Wet[cz * env.CellsX + cx];
-                    if (w <= 0f) continue;
+                    int i = cz * env.CellsX + cx;
+                    float w = env.Wet[i];
+                    // Phase 8 part 4: waste and mold change how the ground looks too (see SoilLife).
+                    int soil = Mathf.RoundToInt(Mathf.Clamp01(env.Waste[i] * 2f) * 4f) + 5 * Mathf.RoundToInt(env.Mold[i] * 4f);
+                    if (w <= 0f && soil == 0) continue;
                     int kx = Mathf.Clamp((int)((env.CellCentreX(cx) + t.HalfSizeX) / chunk), 0, t.ChunksX - 1);
-                    into[kz * t.ChunksX + kx] += Mathf.RoundToInt(w * 8f);
+                    into[kz * t.ChunksX + kx] += Mathf.RoundToInt(w * 8f) + 1000 * soil;
                 }
             }
         }
@@ -186,7 +190,8 @@ namespace FrogTerrarium.Game
             _soil = C(0); _moss = C(3); _sand = C(6); _rock = C(9);
             // A dirty tank looks grubby: the ground fades toward a muddy brown, up to 40% when filthy.
             _drawnDirt = DirtStep(_world);
-            float grime = 0.04f * _drawnDirt;
+            // Most of the mess is drawn where it lies now (waste and mold per cell); a light overall grime stays.
+            float grime = 0.02f * _drawnDirt;
             _soil = Color.Lerp(_soil, Grime, grime); _moss = Color.Lerp(_moss, Grime, grime);
             _sand = Color.Lerp(_sand, Grime, grime); _rock = Color.Lerp(_rock, Grime, grime);
             var cam = Camera.main;
@@ -287,6 +292,13 @@ namespace FrogTerrarium.Game
             // Ground left wet by misting, and puddles, look wet too (Phase 8 part 2, see SurfaceWater).
             float surface = SurfaceWater.WetAt(_world, x, z);
             if (surface > 0.01f) wet = Mathf.Max(wet, Mathf.Clamp01(surface * 1.6f) * 0.9f);
+            // Droppings darken the ground and mold lays a pale fuzz over it (Phase 8 part 4, see SoilLife).
+            var env = _world.Environment;
+            int cell = env.CellIndex(x, z);
+            float waste = Mathf.Clamp01(env.Waste[cell] * 2f);
+            if (waste > 0.01f) c = Color.Lerp(c, WasteBrown, 0.45f * waste);
+            float mold = env.Mold[cell];
+            if (mold > 0.01f) c = Color.Lerp(c, MoldWhite, 0.6f * mold);
             c = Color.Lerp(c, c * 0.55f, wet);
             c.a = wet;
             return c;

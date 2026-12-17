@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 58;
+        public const int CurrentVersion = 59;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -450,6 +450,21 @@ namespace FrogTerrarium.Simulation
                     w.Write(WearByte(part.Vigor));
                     w.Write((byte)part.Trouble);
                 }
+
+                // Version 59: the living soil (a flag, then every cell's waste, mold, springtails and isopods if any).
+                var soil = world.Environment;
+                bool anySoil = false;
+                for (int i = 0; i < soil.Waste.Length && !anySoil; i++)
+                    anySoil = soil.Waste[i] > 0f || soil.Mold[i] > 0f || soil.Springtails[i] > 0f || soil.Isopods[i] > 0f;
+                w.Write(anySoil);
+                if (anySoil)
+                    for (int i = 0; i < soil.Waste.Length; i++)
+                    {
+                        w.Write(soil.Waste[i]);
+                        w.Write(soil.Mold[i]);
+                        w.Write(soil.Springtails[i]);
+                        w.Write(soil.Isopods[i]);
+                    }
             }
         }
 
@@ -549,6 +564,7 @@ namespace FrogTerrarium.Simulation
                 case 56: return ReadV56(r);
                 case 57: return ReadV57(r);
                 case 58: return ReadV58(r);
+                case 59: return ReadV59(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1052,6 +1068,30 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>Version 59: everything in version 58, then the living soil, cell by cell (see <see cref="SoilLife"/>).</summary>
+        private static World ReadV59(BinaryReader r)
+        {
+            var world = ReadV58(r);
+            var env = world.Environment;
+            if (r.ReadBoolean())
+            {
+                for (int i = 0; i < env.Waste.Length; i++)
+                {
+                    env.Waste[i] = TerrainGrid.Clamp(ReadFinite(r), 0f, 1000f);
+                    env.Mold[i] = TerrainGrid.Clamp(ReadFinite(r), 0f, 1f);
+                    env.Springtails[i] = TerrainGrid.Clamp(ReadFinite(r), 0f, 1f);
+                    env.Isopods[i] = TerrainGrid.Clamp(ReadFinite(r), 0f, 1f);
+                }
+            }
+            else
+            {
+                System.Array.Clear(env.Waste, 0, env.Waste.Length);
+                System.Array.Clear(env.Mold, 0, env.Mold.Length);
+            }
+            env.SoilChanged();
+            return world;
+        }
 
         /// <summary>Version 58: everything in version 57, then each plant's growth, health and trouble (see <see cref="PlantLife"/>).</summary>
         private static World ReadV58(BinaryReader r)

@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **58**. |
+| 4 | Format version (int32, little-endian). Currently **59**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -400,6 +400,12 @@ floats, 0 to 1: front, back, left, right). Older saves load with dry ground and 
 the new climbing vine, part kind 124) in the same order as the parts: how far it has grown and how
 healthy it is (one byte each, 0 to 255 for 0 to 1) and its trouble (one byte: 0 none, 1 dry, 2 soggy,
 3 scorched). See `PlantLife`. Older saves load with every plant healthy and as planted.
+
+**Version 59 body:** the same as version 58, then a bool: is there anything in the living soil? If so,
+for every environment cell (row by row, as the humidity grid) four float32s: waste, mold (0 to 1),
+springtails (0 to 1) and isopods (0 to 1). The tank's dirt is worked out from the waste and mold
+(see `SoilLife`); the version 10 dirt number is still written, and older saves spread it evenly over
+the ground with no cleanup crew.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

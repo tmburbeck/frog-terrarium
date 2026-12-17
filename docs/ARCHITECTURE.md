@@ -104,6 +104,16 @@ plants brown or yellow, scales grown plants up to 20% and draws vines from 8 gro
 (`NatureShapes.Vine`). Every 30 sim seconds `CreepMoss` turns up to 3 soil points beside moss into
 moss where the air is damp. The inspector shows health and a Trim button. Saved from version 58.
 
+**Bioactive soil (Phase 8 part 4).** `SoilSystem` (1 Hz) runs `SoilLife.Step` over the environment
+cells: `Waste` (droppings left where frogs sit, dead crickets), `Mold` (grows on waste in wet or
+very humid cells and creeps to damp neighbours), and `Springtails` and `Isopods` (populations per
+cell, not agents) that breed where the soil is damp, best under plants or on moss, die off on sand,
+in dry air or heat, wander into neighbouring cells and eat the waste and mold. `World.Dirt` is now
+worked out from the waste and mold (100 x their average per cell), so comfort, visitors, alerts and
+auto-cleaning read it as before; setting it (Clean, old saves) scales the waste. The Health screen
+sells cultures and describes the crew; `TerrainView` darkens waste and paints mold, and
+`InsectRenderer.DrawCrew` draws up to 200 stand-in bugs near the camera. Saved from version 59.
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:

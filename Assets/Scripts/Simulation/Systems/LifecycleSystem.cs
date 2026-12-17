@@ -100,7 +100,12 @@ namespace FrogTerrarium.Simulation
                 if (!dies && a.Kind[i] == AgentKind.Frog) dies = GrowFrog(world, i, dt, rng);
                 if (dies)
                 {
-                    if (a.Kind[i] == AgentKind.Insect) InsectDeaths++;
+                    if (a.Kind[i] == AgentKind.Insect)
+                    {
+                        InsectDeaths++;
+                        // An uneaten cricket is left lying for the cleanup crew (see SoilLife).
+                        SoilLife.Deposit(world, a.PosX[i], a.PosZ[i], SoilLife.CricketBody);
+                    }
                     else if (a.IsLandFrog(i)) FrogDeaths++;
                     else YoungDeaths++;
                     a.RemoveAt(i);

@@ -468,6 +468,15 @@ namespace FrogTerrarium.Game
             LastAction = _world.CleanTank(out string why) ? "Cleaned the tank" : why;
         }
 
+        /// <summary>Adds a culture of springtails or isopods to the soil (Phase 8 part 4, see SoilLife).</summary>
+        public void AddCleanupCrew(bool isopods)
+        {
+            if (_world == null) return;
+            LastAction = SoilLife.AddCulture(_world, isopods, out string why)
+                ? (isopods ? "Added isopods: they spread through the damp soil and eat the waste" : "Added springtails: they spread through the damp soil and eat waste and mold")
+                : why;
+        }
+
         /// <summary>Takes all frog eggs out of the water.</summary>
         public void CollectEggs()
         {

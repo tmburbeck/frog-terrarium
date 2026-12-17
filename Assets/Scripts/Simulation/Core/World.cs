@@ -395,8 +395,10 @@ namespace FrogTerrarium.Simulation
             };
             e.ResetToAmbient();
             e.RefreshFromTerrain(ground);
+            float dirt = Dirt;
             Terrain = ground;
             Environment = e;
+            Dirt = dirt;
             Parts.Changed();
         }
 
@@ -610,8 +612,10 @@ namespace FrogTerrarium.Simulation
         /// How dirty the tank is, 0 (spotless) to 100 (filthy). Frogs make it dirtier over time.
         /// Above <see cref="DirtyAbove"/> the frogs get less comfortable, and visitors always like a
         /// cleaner tank better. Saved from version 10.
+        /// Since version 59 (Phase 8 part 4) it is worked out from the waste and mold lying on the
+        /// ground, cell by cell (see <see cref="SoilLife"/>); setting it scales that waste.
         /// </summary>
-        public float Dirt { get; set; }
+        public float Dirt { get => SoilLife.DirtOf(Environment); set => SoilLife.SetDirt(Environment, value); }
         /// <summary>How the tank gets cleaned: by hand (Basic), by the cleaning service (Sensor) or by the smart controller (Smart). Saved from version 10.</summary>
         public DeviceMode Cleaning { get; set; }
 
@@ -801,9 +805,22 @@ namespace FrogTerrarium.Simulation
                     e.Humidity[i] = oldEnv.HumidityAt(x, z);
                 }
             e.RefreshFromTerrain(t);
+            // The cleanup crew keeps living where it was; the waste keeps the same total dirt.
+            for (int cz = 0; cz < e.CellsZ; cz++)
+                for (int cx = 0; cx < e.CellsX; cx++)
+                {
+                    float x = e.CellCentreX(cx), z = e.CellCentreZ(cz);
+                    if (System.Math.Abs(x) > oldEnv.HalfSizeX || System.Math.Abs(z) > oldEnv.HalfSizeZ) continue;
+                    int i = cz * e.CellsX + cx, o = oldEnv.CellIndex(x, z);
+                    e.Springtails[i] = oldEnv.Springtails[o];
+                    e.Isopods[i] = oldEnv.Isopods[o];
+                    e.Mold[i] = oldEnv.Mold[o];
+                }
+            float dirt = Dirt;
 
             Terrain = t;
             Environment = e;
+            Dirt = dirt;
             HalfSizeX = halfX;
             HalfSizeZ = halfZ;
             // The wall's shaping stays where it was, in the middle of the longer wall.
