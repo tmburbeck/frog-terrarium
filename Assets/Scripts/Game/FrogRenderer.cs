@@ -531,7 +531,8 @@ namespace FrogTerrarium.Game
                 {
                     int prey = a.TargetId[i] != 0 ? a.IndexOf(a.TargetId[i]) : -1;
                     var ahead = root.MultiplyPoint3x4(OnBody(0f, -0.08f, 0.48f) + new Vector3(0f, -0.05f, 1f) * (sp.TongueReach / Mathf.Max(0.01f, size)));
-                    anim.TongueTarget = prey >= 0 && a.Kind[prey] == AgentKind.Insect ? new Vector3(a.PosX[prey], a.PosY[prey] + 0.02f, a.PosZ[prey]) : ahead;
+                    anim.TongueTarget = prey >= 0 && a.Kind[prey] == AgentKind.Insect ? new Vector3(a.PosX[prey], a.PosY[prey] + 0.02f, a.PosZ[prey])
+                        : a.TargetId[i] == BrainSystem.FlyPatch ? ahead + Vector3.up * 0.06f : ahead; // fruit flies hang in the air
                     anim.HasTongueTarget = true;
                 }
                 float share = FrogBody.TongueOut(sinceStrike);

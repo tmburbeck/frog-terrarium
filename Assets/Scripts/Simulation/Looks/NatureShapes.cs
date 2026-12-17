@@ -58,6 +58,7 @@ namespace FrogTerrarium.Simulation
             {
                 case PartKind.Rock: case PartKind.Slab: case PartKind.Log: case PartKind.Branch:
                 case PartKind.Hide: case PartKind.Plant: case PartKind.Fern: case PartKind.MossPad: case PartKind.Vine:
+                case PartKind.LeafLitter: case PartKind.CorkBark: case PartKind.FruitDish:
                     return true;
                 default:
                     return false;
@@ -65,7 +66,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>True for the parts with thin leaves that must be drawn from both sides.</summary>
-        public static bool HasLeaves(PartKind kind) => kind == PartKind.Plant || kind == PartKind.Fern;
+        public static bool HasLeaves(PartKind kind) => kind == PartKind.Plant || kind == PartKind.Fern || kind == PartKind.LeafLitter;
 
         /// <summary>Which shape a placed part uses: the same part always gets the same one.</summary>
         public static int VariantFor(int partId)
@@ -96,6 +97,9 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Fern: return Fern(seed, info.SizeX, info.SizeY);
                 case PartKind.MossPad: return MossPad(seed, info.SizeX, info.SizeY);
                 case PartKind.Vine: return Vine(VineSteps, seed);
+                case PartKind.LeafLitter: return LeafLitter(seed, info.SizeX, info.SizeZ);
+                case PartKind.CorkBark: return Hide(seed, info.SizeX, info.SizeY, info.SizeZ);
+                case PartKind.FruitDish: return FruitDish(0, seed);
                 default: return null;
             }
         }
@@ -432,6 +436,99 @@ namespace FrogTerrarium.Simulation
                     b.Add(p, new V3(0f, 1f, 0f), new V3(patch, patch * 1.03f, patch * 0.9f), Surface.Moss, p.X, p.Z, 0f);
                 }
             b.Grid(first, rings + 1, around + 1);
+            return b.Build();
+        }
+
+        /// <summary>
+        /// Leaf litter (Phase 8 part 7): a loose scatter of dry, curled leaves lying on the ground,
+        /// a few overlapping, in shades of tan and brown.
+        /// </summary>
+        public static MeshData LeafLitter(int seed, float sx, float sz)
+        {
+            var b = new ShapeBuilder();
+            int leaves = 22 + (int)(Hash(seed, 1, 0) * 10f);
+            for (int k = 0; k < leaves; k++)
+            {
+                // Scattered inside an oval, more in the middle than at the edge.
+                float r = (float)Math.Sqrt(Hash(seed, k, 1)) * 0.46f, az = Hash(seed, k, 2) * 6.283f;
+                var at = new V3((float)Math.Cos(az) * r * sx, 0.004f + 0.006f * (k % 4), (float)Math.Sin(az) * r * sz);
+                float turn = Hash(seed, k, 3) * 6.283f;
+                var along = new V3((float)Math.Cos(turn), 0.12f * (Hash(seed, k, 4) - 0.3f), (float)Math.Sin(turn)).Normalised;
+                var across = V3.Cross(new V3(0f, 1f, 0f), along).Normalised;
+                var up = V3.Cross(along, across).Normalised;
+                if (up.Y < 0f) up = up * -1f;
+                float len = 0.07f + 0.06f * Hash(seed, k, 5);
+                float shade = 0.7f + 0.45f * Hash(seed, k, 6);
+                var tint = new V3(shade, shade * (0.9f + 0.1f * Hash(seed, k, 7)), shade * 0.85f);
+                // Curled up a little at the edges (negative fold), lying flat otherwise.
+                Blade(b, at - along * (len * 0.5f), along, across, up, len, len * 0.55f, -0.08f, -0.25f, tint, Surface.Leaf, 0f, 0f, false);
+            }
+            return b.Build();
+        }
+
+        /// <summary>Steps a fruit dish's fruit is drawn in, from fresh (0) to spent (see <see cref="FruitFlies"/>).</summary>
+        public const int FruitSteps = 4;
+
+        /// <summary>
+        /// A fruit dish (Phase 8 part 7): a shallow dish in the part's colour holding slices of banana
+        /// and cubes of mango. The fruit darkens and shrinks as it rots, from step 0 (fresh) to
+        /// <see cref="FruitSteps"/> (spent).
+        /// </summary>
+        public static MeshData FruitDish(int step, int seed)
+        {
+            var b = new ShapeBuilder();
+            var info = Parts.Info(PartKind.FruitDish);
+            float rad = info.SizeX * 0.5f, rim = info.SizeY * 0.45f;
+            // The dish: a lathe of a shallow bowl, outside then inside.
+            const int around = 24;
+            var profile = new[] { (0f, 0f), (0.8f, 0f), (1f, 1f), (0.92f, 1f), (0.75f, 0.25f), (0f, 0.25f) };
+            b.BeginPiece();
+            int first = b.Count;
+            for (int i = 0; i < profile.Length; i++)
+                for (int j = 0; j <= around; j++)
+                {
+                    float az = (float)(2 * Math.PI) * j / around;
+                    var dir = new V3((float)Math.Cos(az), 0f, (float)Math.Sin(az));
+                    var p = dir * (profile[i].Item1 * rad) + new V3(0f, profile[i].Item2 * rim, 0f);
+                    var outward = i < 3 ? dir + new V3(0f, i == 0 ? -1f : 0.2f, 0f) : new V3(0f, 1f, 0f) - dir * 0.3f;
+                    b.Add(p, outward, new V3(1f, 1f, 1f), Surface.Plastic, az, profile[i].Item2, 0f);
+                }
+            b.Grid(first, profile.Length, around + 1);
+
+            // The fruit: rot darkens it towards brown and sinks it a little.
+            float rot = Math.Max(0, Math.Min(FruitSteps, step)) / (float)FruitSteps;
+            V3 Rotten(V3 fresh) => fresh * (1f - 0.6f * rot) + new V3(0.32f, 0.2f, 0.1f) * (0.6f * rot);
+            var banana = Rotten(new V3(0.96f, 0.9f, 0.62f));
+            var mango = Rotten(new V3(1f, 0.62f, 0.16f));
+            float squash = 1f - 0.35f * rot, floor = rim * 0.25f;
+            int pieces = 5;
+            for (int k = 0; k < pieces; k++)
+            {
+                bool slice = k % 2 == 0;
+                float az = k * 2.4f + Hash(seed, k, 1);
+                float r = k == 0 ? 0f : rad * (0.35f + 0.15f * Hash(seed, k, 2));
+                var centre = new V3((float)Math.Cos(az) * r, floor, (float)Math.Sin(az) * r);
+                float size = slice ? rad * 0.36f : rad * 0.26f;
+                float height = (slice ? size * 0.35f : size * 0.9f) * squash;
+                var tint = slice ? banana : mango;
+                float power = slice ? 2f : 4f; // round slices, cubes with soft corners
+                b.BeginPiece();
+                int f0 = b.Count;
+                const int rows = 6, cols = 10;
+                for (int i = 0; i <= rows; i++)
+                {
+                    double th = Math.PI * i / rows;
+                    for (int j = 0; j <= cols; j++)
+                    {
+                        double ph = 2 * Math.PI * (j % cols) / cols;
+                        var u = new V3((float)(Math.Sin(th) * Math.Cos(ph)), (float)Math.Cos(th), (float)(Math.Sin(th) * Math.Sin(ph)));
+                        var e = SuperEllipse(u, power);
+                        var p = centre + new V3(e.X * size * 0.5f, (e.Y * 0.5f + 0.5f) * height, e.Z * size * 0.5f);
+                        b.Add(p, u, tint, Surface.Plastic, 0f, 0f, 0f, 0f);
+                    }
+                }
+                b.Grid(f0, rows + 1, cols + 1);
+            }
             return b.Build();
         }
 

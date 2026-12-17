@@ -162,6 +162,10 @@ namespace FrogTerrarium.Simulation
         Campfire = 123,
         // Phase 8 part 3: living plants.
         Vine = 124,
+        // Phase 8 part 7: prey and where it hides.
+        LeafLitter = 125,
+        CorkBark = 126,
+        FruitDish = 127,
     }
 
     /// <summary>
@@ -266,7 +270,8 @@ namespace FrogTerrarium.Simulation
         public bool KeepLook;
         /// <summary>
         /// Plants only (see <see cref="PlantLife"/>): how far it has grown, 0 to 1 (a vine's length, or how
-        /// filled out a plant is). From save version 58.
+        /// filled out a plant is). From save version 58. For a fruit dish: how far its fruit has rotted,
+        /// 0 fresh to 1 spent (see <see cref="FruitFlies"/>), saved from version 61.
         /// </summary>
         public float Growth;
         /// <summary>Plants only: how healthy it is, 0 (sickly) to 1 (thriving). From save version 58.</summary>
@@ -558,6 +563,12 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.7f, SizeY = 0.35f, SizeZ = 0.7f, R = 150, G = 110, B = 80, LightRange = 1.2f, LightY = 0.12f, Warmth = 3f, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.Vine, Cost = 10f, Name = "Climbing vine", Description = "A young vine. It grows longer over time, faster in good light, and reaches toward the nearest lamp. Trim it to keep it tidy. A perch once grown.",
                 SizeX = 0.35f, SizeY = 1.2f, SizeZ = 0.35f, R = 70, G = 140, B = 60, Shade = 0.25f, Damp = 1f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.LeafLitter, Cost = 4f, Name = "Leaf litter", Description = "A scatter of dry leaves. Crickets creep under it by day, springtails and isopods love it, and frogs walk right over it.",
+                SizeX = 0.8f, SizeY = 0.05f, SizeZ = 0.8f, R = 150, G = 108, B = 66, Shade = 0.35f, Damp = 0.5f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.CorkBark, Cost = 9f, Name = "Cork bark", Description = "A curved slab of cork bark lying on the ground. Crickets and shy frogs hide under it; tree frogs sit on top.",
+                SizeX = 0.5f, SizeY = 0.16f, SizeZ = 0.8f, R = 120, G = 88, B = 62, Shade = 0.8f, Cover = true, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FruitDish, Cost = 6f, Name = "Fruit dish", Description = "A little dish of banana and mango. As it ripens, fruit flies breed on it and swarm round it: small prey froglets love. Give it fresh fruit when it is spent.",
+                SizeX = 0.3f, SizeY = 0.1f, SizeZ = 0.3f, R = 232, G = 226, B = 214, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

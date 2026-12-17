@@ -31,6 +31,7 @@ namespace FrogTerrarium.Simulation
             Mold = new float[n];
             Springtails = new float[n];
             Isopods = new float[n];
+            Flies = new float[n];
             ResetToAmbient();
         }
 
@@ -79,6 +80,14 @@ namespace FrogTerrarium.Simulation
         public readonly float[] Springtails;
         /// <summary>Isopods living in each cell, 0 none to 1 as many as it can hold.</summary>
         public readonly float[] Isopods;
+
+        /// <summary>
+        /// Phase 8 part 7 (see <see cref="FruitFlies"/>): fruit flies in each cell, 0 none to 1 a thick
+        /// swarm. They breed on rotting fruit and die off away from it. Saved from version 61.
+        /// </summary>
+        public readonly float[] Flies;
+        /// <summary>True when any cell has flies (kept by <see cref="FruitFlies"/>, so frogs skip looking when there are none).</summary>
+        public bool AnyFlies;
 
         // The sum of Waste + Mold, kept so the tank's Dirt is cheap to read (see SoilLife.DirtOf).
         internal double SoilSum;

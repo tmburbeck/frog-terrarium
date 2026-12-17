@@ -133,6 +133,18 @@ eases toward a target from the frog's micro-climate, rain, puddles, thirst and s
 (`WetTarget`, `EaseWet`) and changes gloss and colour (`ApplyWet`). The skin shader adds cheap wrap
 lighting for light soaking into the skin, and lets more light through wet skin.
 
+**Prey (Phase 8 part 7).** Three new parts: Leaf litter and Cork bark are cover, so crickets creep
+into them by day (`BrainSystem.CricketWander`); a frog only notices a cricket sitting in its daytime
+cover (`BrainSystem.HiddenInCover`) from within `HiddenSense` (0.5 m). The Fruit dish's fruit rots
+over about half an hour (`PlacedPart.Growth`, faster when warm). `FruitFlies` keeps a swarm per
+0.5 m cell (`EnvironmentField.Flies`): ripe fruit feeds its own and nearby cells, flies breed there
+and die off elsewhere, so the swarm stays round the dish; wild flies arrive once fruit is ripe and a
+culture can be bought on the Health screen. Rotting fruit drops waste on the soil. Hungry frogs with
+no cricket in sight snap flies out of the swarm (`BrainSystem.FlyPatch`; a snap is a quarter of a
+cricket meal) and froglets go for flies first. `InsectRenderer.DrawFlies` draws at most 150 specks
+near the camera; `PartView` draws the dish in four rot steps. No randomness in the flies. Saved from
+version 61.
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:

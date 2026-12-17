@@ -821,7 +821,9 @@ namespace FrogTerrarium.Simulation
                     e.Springtails[i] = oldEnv.Springtails[o];
                     e.Isopods[i] = oldEnv.Isopods[o];
                     e.Mold[i] = oldEnv.Mold[o];
+                    e.Flies[i] = oldEnv.Flies[o];
                 }
+            FruitFlies.Recount(e);
             float dirt = Dirt;
 
             Terrain = t;
