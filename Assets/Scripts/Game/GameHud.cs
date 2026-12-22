@@ -162,6 +162,8 @@ namespace FrogTerrarium.Game
                 case Tool.Raise: return "Hold left mouse to raise ground.  " + GameSettings.KeyFor(GameAction.BrushSmaller) + " " + GameSettings.KeyFor(GameAction.BrushBigger) + " brush size,  Ctrl+Z undo.";
                 case Tool.Lower: return "Hold left mouse to dig. Dig below the water line to make a pool.";
                 case Tool.Smooth: return "Hold left mouse to smooth bumps.";
+                case Tool.Dig: return "Hold left mouse to dig a hole with a heaped rim. Dig below the water line for a pond.";
+                case Tool.Pack: return "Hold left mouse to pack the ground hard and flat. Frogs leave no prints on packed ground.";
                 case Tool.Paint: return "Hold left mouse to paint " + tools.PaintLayer + ". Moss keeps air moist; sand and rock dry it out.";
                 case Tool.PlaceHeater: return "Click to place a heater. It warms the air around it, but dries it a little.";
                 case Tool.PlaceMister: return "Click to place a mister. It sprays on a timer and raises humidity.";

@@ -145,6 +145,19 @@ cricket meal) and froglets go for flies first. `InsectRenderer.DrawFlies` draws 
 near the camera; `PartView` draws the dish in four rot steps. No randomness in the flies. Saved from
 version 61.
 
+**Ground that gives (Phase 8 part 8).** `Substrate` runs once a second, before movement. A frog on
+soft ground presses the nearest terrain point down a millimetre a second, up to about 12 mm sitting
+still or 4 mm while moving (sand deeper, moss shallower, rock never, scaled by frog size). Frogs
+with the Claws mutation that stay put for 15 s dig in to 45 mm. Dents are whole millimetres in
+`TerrainGrid.Dent` and are taken straight off `Height`; each springs back 1 mm every 20 s once nobody
+sits in it. Walking packs `TerrainGrid.Firm` (0-255), and packed ground takes fewer prints, so busy
+routes turn into firm paths. That packing wears off slowly. These changes bump only
+`TerrainGrid.LookVersion`, not `Version`, so the climate fields are not refreshed and `TerrainView`
+redraws at most two ground chunks per check for them (dents show as darker turned earth, packed
+paths a little darker). New brushes: `BrushMode.Dig` lowers the middle, heaps half the earth in a
+ring just outside and turns dug moss to soil; `BrushMode.Pack` flattens gently and packs the ground
+hard. No randomness. Saved from version 62.
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:

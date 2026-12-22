@@ -59,6 +59,7 @@ namespace FrogTerrarium.Game
         private TerrainViewMode _bowMode;
         private Transform _water;
 
+        private int[] _drawnLook;
         private Vector3[] _verts;
         private Vector3[] _normals;
         private Color[] _colours;
@@ -107,13 +108,15 @@ namespace FrogTerrarium.Game
             int lookRedraws = 0;
             for (int c = 0; c < _chunkFilters.Length; c++)
             {
-                bool wetChanged = checkWet && _wetNow[c] != _drawnWet[c] && lookRedraws < MaxLookRedraws;
+                // Phase 8 part 8: frog dents and packed paths (see Substrate) are a look change too.
+                bool wetChanged = checkWet && (_wetNow[c] != _drawnWet[c] || _drawnLook[c] != t.LookVersion[c]) && lookRedraws < MaxLookRedraws;
                 if (wetChanged && !(modeChanged || refreshFields || _drawnVersion[c] != t.ChunkVersion[c])) lookRedraws++;
                 if (modeChanged || refreshFields || wetChanged || _drawnVersion[c] != t.ChunkVersion[c])
                 {
                     BuildChunk(c);
                     _drawnVersion[c] = t.ChunkVersion[c];
                     if (checkWet) _drawnWet[c] = _wetNow[c];
+                    _drawnLook[c] = t.LookVersion[c];
                 }
             }
             _drawnMode = mode;
@@ -158,6 +161,7 @@ namespace FrogTerrarium.Game
             _chunkFilters = new MeshFilter[t.ChunksX * t.ChunksZ];
             _drawnVersion = new int[_chunkFilters.Length];
             _drawnWet = new int[_chunkFilters.Length];
+            _drawnLook = new int[_chunkFilters.Length];
             _wetNow = new int[_chunkFilters.Length];
             int maxVerts = (TerrainGrid.ChunkCells + 1) * (TerrainGrid.ChunkCells + 1);
             _verts = new Vector3[maxVerts];
@@ -306,6 +310,10 @@ namespace FrogTerrarium.Game
             if (waste > 0.01f) c = Color.Lerp(c, WasteBrown, 0.45f * waste);
             float mold = env.Mold[cell];
             if (mold > 0.01f) c = Color.Lerp(c, MoldWhite, 0.6f * mold);
+            // Fresh prints and burrows show darker, turned earth; hard-packed paths a little darker and flatter.
+            int p = t.Index(px, pz);
+            if (t.Dent[p] > 0) c = Color.Lerp(c, c * 0.72f, Mathf.Clamp01(t.Dent[p] / 14f));
+            if (t.Firm[p] > 32) c = Color.Lerp(c, c * 0.88f, t.Firm[p] / 255f);
             c = Color.Lerp(c, c * 0.55f, wet);
             c.a = wet;
             return c;

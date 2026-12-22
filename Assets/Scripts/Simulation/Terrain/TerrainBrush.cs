@@ -9,6 +9,10 @@ namespace FrogTerrarium.Simulation
         Lower,
         Smooth,
         Paint,
+        /// <summary>Phase 8 part 8: digs a hole and heaps the loose earth round its rim; dug moss turns to soil.</summary>
+        Dig,
+        /// <summary>Phase 8 part 8: tamps the ground flat and hard, so frogs leave no prints on it.</summary>
+        Pack,
     }
 
     /// <summary>
@@ -32,7 +36,8 @@ namespace FrogTerrarium.Simulation
             int maxPz = Math.Min(t.CellsZ, (int)Math.Ceiling((z + radius - t.MinZ) / t.CellSize));
             if (minPx > maxPx || minPz > maxPz) return false;
 
-            float[] smoothed = mode == BrushMode.Smooth ? Neighbourhood(t, minPx, minPz, maxPx, maxPz) : null;
+            if (mode == BrushMode.Dig) return Dig(t, x, z, radius, strength, dt);
+            float[] smoothed = mode == BrushMode.Smooth || mode == BrushMode.Pack ? Neighbourhood(t, minPx, minPz, maxPx, maxPz) : null;
             int w = maxPx - minPx + 1;
             bool changed = false;
             for (int pz = minPz; pz <= maxPz; pz++)
@@ -60,6 +65,16 @@ namespace FrogTerrarium.Simulation
                             if (Math.Abs(h - t.Height[i]) > 1e-6f) { t.Height[i] = h; changed = true; }
                             break;
                         }
+                        case BrushMode.Pack:
+                        {
+                            // Flattens a little, like Smooth but gentler, and leaves the ground hard.
+                            float target = smoothed[(pz - minPz) * w + (px - minPx)];
+                            float k = TerrainGrid.Clamp(0.5f * strength * f * dt, 0f, 1f);
+                            float h = t.Height[i] + (target - t.Height[i]) * k;
+                            if (Math.Abs(h - t.Height[i]) > 1e-6f) { t.Height[i] = h; changed = true; }
+                            if (f > 0.25f && (t.Firm[i] != 255 || t.Dent[i] != 0)) { t.Firm[i] = 255; t.Dent[i] = 0; changed = true; }
+                            break;
+                        }
                         case BrushMode.Paint:
                             // Paint has a firm edge so painted patches look deliberate.
                             if (f > 0.25f && t.Layer[i] != paintLayer) { t.Layer[i] = paintLayer; changed = true; }
@@ -69,6 +84,70 @@ namespace FrogTerrarium.Simulation
             }
             if (changed) t.MarkChanged(minPx, minPz, maxPx, maxPz);
             return changed;
+        }
+
+        /// <summary>How far past the brush's edge the dug earth is heaped, as a share of the radius.</summary>
+        public const float RimOut = 0.5f;
+        /// <summary>How much of the dug earth ends up on the rim (the rest is packed down or spread thin).</summary>
+        public const float RimShare = 0.5f;
+
+        /// <summary>
+        /// The Dig brush: lowers the middle like Lower and heaps part of the earth in a ring just outside
+        /// the brush, so a hole has a lip like a real one. Dug moss turns to soil; dug ground is loose.
+        /// </summary>
+        private static bool Dig(TerrainGrid t, float x, float z, float radius, float strength, float dt)
+        {
+            float outer = radius * (1f + RimOut);
+            int minPx = Math.Max(0, (int)Math.Floor((x - outer - t.MinX) / t.CellSize));
+            int maxPx = Math.Min(t.CellsX, (int)Math.Ceiling((x + outer - t.MinX) / t.CellSize));
+            int minPz = Math.Max(0, (int)Math.Floor((z - outer - t.MinZ) / t.CellSize));
+            int maxPz = Math.Min(t.CellsZ, (int)Math.Ceiling((z + outer - t.MinZ) / t.CellSize));
+            if (minPx > maxPx || minPz > maxPz) return false;
+            // First how much comes out of the hole, then the same share of it spread over the ring.
+            float dug = 0f, ringWeight = 0f;
+            for (int pz = minPz; pz <= maxPz; pz++)
+                for (int px = minPx; px <= maxPx; px++)
+                {
+                    float dx = t.PointX(px) - x, dz = t.PointZ(pz) - z;
+                    float f = Falloff(dx, dz, radius);
+                    if (f > 0f) dug += Math.Min(strength * f * dt, t.Height[t.Index(px, pz)] - TerrainGrid.MinHeight);
+                    else ringWeight += Ring(dx, dz, radius, outer);
+                }
+            if (dug <= 0f) return false;
+            float perRing = ringWeight > 0f ? RimShare * dug / ringWeight : 0f;
+            for (int pz = minPz; pz <= maxPz; pz++)
+                for (int px = minPx; px <= maxPx; px++)
+                {
+                    int i = t.Index(px, pz);
+                    float dx = t.PointX(px) - x, dz = t.PointZ(pz) - z;
+                    float f = Falloff(dx, dz, radius);
+                    if (f > 0f)
+                    {
+                        t.Height[i] = TerrainGrid.Clamp(t.Height[i] - strength * f * dt, TerrainGrid.MinHeight, TerrainGrid.MaxHeight);
+                        if (f > 0.25f)
+                        {
+                            if (t.Layer[i] == GroundLayer.Moss) t.Layer[i] = GroundLayer.Soil;
+                            t.Firm[i] = 0;
+                            t.Dent[i] = 0;
+                        }
+                    }
+                    else
+                    {
+                        float r = Ring(dx, dz, radius, outer);
+                        if (r > 0f) t.Height[i] = TerrainGrid.Clamp(t.Height[i] + perRing * r, TerrainGrid.MinHeight, TerrainGrid.MaxHeight);
+                    }
+                }
+            t.MarkChanged(minPx, minPz, maxPx, maxPz);
+            return true;
+        }
+
+        // A soft ring between the brush's edge and the rim's outside edge: 1 half way, 0 at both edges.
+        private static float Ring(float dx, float dz, float inner, float outer)
+        {
+            float d = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (d <= inner || d >= outer) return 0f;
+            float u = (d - inner) / (outer - inner);
+            return (float)Math.Sin(Math.PI * u);
         }
 
         /// <summary>Smooth bump: 1 at the centre, 0 at the radius and beyond.</summary>

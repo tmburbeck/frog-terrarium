@@ -9,6 +9,8 @@ namespace FrogTerrarium.Simulation
             sim.AddSystem(new EnvironmentSystem());
             sim.AddSystem(new NeedsSystem());
             sim.AddSystem(new BrainSystem());
+            // The ground gives under the frogs before they are stood on it (see Substrate).
+            sim.AddSystem(new SubstrateSystem());
             sim.AddSystem(new MovementSystem());
             sim.AddSystem(new LifecycleSystem());
             sim.AddSystem(new FeederSystem());

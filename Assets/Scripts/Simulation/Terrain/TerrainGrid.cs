@@ -42,6 +42,33 @@ namespace FrogTerrarium.Simulation
             ChunksX = (CellsX + ChunkCells - 1) / ChunkCells;
             ChunksZ = (CellsZ + ChunkCells - 1) / ChunkCells;
             ChunkVersion = new int[ChunksX * ChunksZ];
+            Dent = new byte[PointsX * PointsZ];
+            Firm = new byte[PointsX * PointsZ];
+            LookVersion = new int[ChunksX * ChunksZ];
+        }
+
+        /// <summary>
+        /// Phase 8 part 8 (see <see cref="Substrate"/>): how far each point is pressed down by frogs, in
+        /// millimetres. It is already taken off <see cref="Height"/>; it is kept so the ground can spring
+        /// back as the dent fades. Saved from version 62.
+        /// </summary>
+        public readonly byte[] Dent;
+        /// <summary>How packed each point is, 0 loose to 255 hard (the Pack brush, and paths frogs wear). Saved from version 62.</summary>
+        public readonly byte[] Firm;
+        /// <summary>
+        /// Bumped for a chunk when its dents or packing change, so the ground is redrawn now and then for
+        /// them, without the full redraw (and the climate refresh) a sculpting stroke sets off.
+        /// </summary>
+        public readonly int[] LookVersion;
+
+        /// <summary>Records a dent or packing change at a point (see <see cref="LookVersion"/>).</summary>
+        public void MarkLook(int px, int pz)
+        {
+            int cx = Math.Min(ChunksX - 1, px / ChunkCells), cz = Math.Min(ChunksZ - 1, pz / ChunkCells);
+            LookVersion[cz * ChunksX + cx]++;
+            // A point on a chunk border belongs to both chunks.
+            if (px % ChunkCells == 0 && cx > 0) LookVersion[cz * ChunksX + cx - 1]++;
+            if (pz % ChunkCells == 0 && cz > 0) LookVersion[(cz - 1) * ChunksX + cx]++;
         }
 
         public float HalfSizeX { get; }
@@ -167,6 +194,8 @@ namespace FrogTerrarium.Simulation
                 throw new ArgumentException("Terrain size does not match.");
             Array.Copy(heights, Height, Height.Length);
             Array.Copy(layers, Layer, Layer.Length);
+            // The copied heights already hold whatever dents they had: those stay as shaped ground.
+            Array.Clear(Dent, 0, Dent.Length);
             MarkAllChanged();
         }
 

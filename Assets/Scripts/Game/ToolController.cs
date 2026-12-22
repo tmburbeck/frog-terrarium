@@ -26,6 +26,10 @@ namespace FrogTerrarium.Game
         PlaceController,
         /// <summary>Shape the back wall with the wall brush (buildable backdrop part 2).</summary>
         SculptWall,
+        /// <summary>Dig a hole with a heaped rim (Phase 8 part 8).</summary>
+        Dig,
+        /// <summary>Pack the ground hard and flat, so frogs leave no prints (Phase 8 part 8).</summary>
+        Pack,
     }
 
     /// <summary>
@@ -82,7 +86,7 @@ namespace FrogTerrarium.Game
         private World _world;
         private bool _stroking;
 
-        public bool IsBrush(Tool t) => t == Tool.Raise || t == Tool.Lower || t == Tool.Smooth || t == Tool.Paint;
+        public bool IsBrush(Tool t) => t == Tool.Raise || t == Tool.Lower || t == Tool.Smooth || t == Tool.Paint || t == Tool.Dig || t == Tool.Pack;
 
         public void SetTool(Tool tool)
         {
@@ -355,6 +359,8 @@ namespace FrogTerrarium.Game
                 case Tool.Lower: mode = BrushMode.Lower; strength = 1.5f * BrushStrength; break;
                 case Tool.Smooth: mode = BrushMode.Smooth; strength = 8f * BrushStrength; break;
                 case Tool.Paint: mode = BrushMode.Paint; strength = 1f; break;
+                case Tool.Dig: mode = BrushMode.Dig; strength = 1.5f * BrushStrength; break;
+                case Tool.Pack: mode = BrushMode.Pack; strength = 6f * BrushStrength; break;
                 default: return;
             }
             world.Disturb(CursorPoint.x, CursorPoint.z, BrushRadius + HandReach, 0.7f);
