@@ -32,11 +32,18 @@ namespace FrogTerrarium.Tests
             return placed;
         }
 
+        /// <summary>Lets time go by with nothing else happening.</summary>
+        private static void Pass(World w, double seconds)
+        {
+            var clock = new SimulationLoop(w);
+            for (int k = 0; k < seconds * 4; k++) clock.Advance(0.25);
+        }
+
         private static void RunOpening(World w)
         {
             for (int k = 0; k <= CommissionBoard.OpeningSeconds; k++)
             {
-                w.SimTime += 1.0;
+                Pass(w, 1.0);
                 w.Commissions.Update(w, 1f);
             }
         }
@@ -133,7 +140,7 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(c.LastScore, c.BestScore);
             Assert.IsNotNull(w.Commissions.LastNight);
             Assert.IsFalse(w.Commissions.Open(w, OpeningAct.Show, out _), "the judge needs a moment");
-            w.SimTime += CommissionBoard.OpeningCooldown;
+            Pass(w, CommissionBoard.OpeningCooldown + 1f);
             Assert.IsTrue(w.Commissions.Open(w, OpeningAct.QuietEvening, out why), why);
         }
 
@@ -225,7 +232,7 @@ namespace FrogTerrarium.Tests
             var c = Give(w, Line(BriefNeed.Colour, 1), Line(BriefNeed.Water, 1));
             Place(w, PartKind.Slab, 0f, 0f);
             Assert.IsTrue(w.Commissions.Open(w, OpeningAct.Show, out string why), why);
-            w.SimTime += 1.0;
+            Pass(w, 1.0);
             w.Commissions.Update(w, 1f);
             c.BestScore = 61;
             w.Commissions.Points = 9;
