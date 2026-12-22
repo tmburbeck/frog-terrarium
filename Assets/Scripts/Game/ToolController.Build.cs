@@ -127,6 +127,7 @@ namespace FrogTerrarium.Game
         {
             var p = _world?.Parts.Find(SelectedPartId);
             if (p == null) return;
+            if (CultureState.IsFrogMade(p.Kind)) { LastAction = "Only frogs can make that. Order one in Goals, Culture."; return; }
             ChooseBuildPart(p.Kind);
             BuildRotation = p.Rotation;
             BuildScale = p.Scale;
@@ -159,7 +160,7 @@ namespace FrogTerrarium.Game
             var p = _world?.Parts.Find(id);
             if (p == null) return;
             LastAction = "Removed the " + p.Info.Name.ToLowerInvariant();
-            _world.Economy.RefundHalf(Economy.PartCost(p));
+            if (_world.Culture.WorkOf(id) == null) _world.Economy.RefundHalf(Economy.PartCost(p)); // what the frogs made cost nothing
             _world.Parts.Remove(id);
             if (SelectedPartId == id) SelectedPartId = 0;
             _ghostKey = float.NaN;

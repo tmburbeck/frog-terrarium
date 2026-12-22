@@ -166,6 +166,12 @@ namespace FrogTerrarium.Simulation
         LeafLitter = 125,
         CorkBark = 126,
         FruitDish = 127,
+        // Alternative reality, culture: made by sparked frogs only, not in the Build menu (see CultureState).
+        PebbleStack = 128,
+        PebbleSpiral = 129,
+        ShellRing = 130,
+        LeafFan = 131,
+        InsectDish = 132,
     }
 
     /// <summary>
@@ -569,6 +575,16 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.5f, SizeY = 0.16f, SizeZ = 0.8f, R = 120, G = 88, B = 62, Shade = 0.8f, Cover = true, Perch = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.FruitDish, Cost = 6f, Name = "Fruit dish", Description = "A little dish of banana and mango. As it ripens, fruit flies breed on it and swarm round it: small prey froglets love. Give it fresh fruit when it is spent.",
                 SizeX = 0.3f, SizeY = 0.1f, SizeZ = 0.3f, R = 232, G = 226, B = 214, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.PebbleStack, Cost = 12f, Name = "Pebble stack", Description = "Frog-made. River pebbles balanced one on another, biggest at the bottom. Nobody saw how they did it.",
+                SizeX = 0.22f, SizeY = 0.3f, SizeZ = 0.22f, R = 158, G = 153, B = 145, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.PebbleSpiral, Cost = 12f, Name = "Pebble spiral", Description = "Frog-made. Stained pebbles laid in a spiral, from tiny ones in the middle to big ones outside.",
+                SizeX = 0.5f, SizeY = 0.05f, SizeZ = 0.5f, R = 168, G = 160, B = 148, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.ShellRing, Cost = 12f, Name = "Shell ring", Description = "Frog-made. Snail shells set in a circle round one big one. Frogs seem to find it very moving.",
+                SizeX = 0.45f, SizeY = 0.09f, SizeZ = 0.45f, R = 230, G = 217, B = 194, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.LeafFan, Cost = 12f, Name = "Leaf fan", Description = "Frog-made. Leaves laid out like the rays of the sun, with a mossy pebble in the middle.",
+                SizeX = 0.5f, SizeY = 0.05f, SizeZ = 0.5f, R = 128, G = 148, B = 76, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.InsectDish, Cost = 12f, Name = "Insect dish", Description = "Frog-made. A bark plate with beetles arranged just so. Frogs nearby share the first helping.",
+                SizeX = 0.32f, SizeY = 0.08f, SizeZ = 0.32f, R = 140, G = 112, B = 76, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

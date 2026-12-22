@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **64**. |
+| 4 | Format version (int32, little-endian). Currently **65**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -440,6 +440,21 @@ last and best scores (int32, -1 for none), when the opening ends and when the ne
 the act (byte), and the guests and seconds counted so far (float32 each). A brief is its client and size
 (a byte each), then its lines (a byte count, then need and A as bytes and the target as an int32). See
 `CommissionBoard`. Older saves load with no commissions, and three clients come within a second.
+
+**Version 65 body:** the same as version 64, then a bool: is there any frog culture (Alternative reality
+stage 2)? If so: the firsts already announced (uint16, one bit each) and seconds to the next piece
+(float); the styles (a byte count, one per species: known (bool), encouraged form and colour (two bytes,
+0 = none), and when known the hue and richness (floats), things made (int32), then the liking for each of
+the 5 art forms and 4 wearables (floats, 0 to 1)); the frog-made pieces (a byte count, at most 48: part
+id and maker's id (int32), species (byte), hue (float), kept (bool)); the outfits (int32 count: frog id
+(int32), wearable (byte), hue (float), red, green, blue); the order (a bool, then frog id (int32, 0 for
+art), wearable, form, size, colour (bytes), x, z); the piece being made (a bool, then frog id (int32),
+wearable, form (bytes), scale, turn, x, z, where the frog stands (x, z), seconds done and left (floats),
+ordered (bool), colour (byte)); the three show themes on offer (bytes); shows held, their stars and rank
+points (int32), the rest left (float); and the models of a show that is on (a byte count, 0 or 4: their
+ids (int32), then theme (byte), x, z, seconds left and seconds in place (floats)). See `CultureState`. The
+frog-made parts (kinds 128 pebble stack, 129 pebble spiral, 130 shell ring, 131 leaf fan and 132 insect
+dish) are allowed from this version; an older save with one is refused.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

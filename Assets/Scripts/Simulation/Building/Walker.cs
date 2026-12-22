@@ -54,7 +54,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Parts that are walked through rather than into: leaves, moss, and gates (they swing open).</summary>
         public static bool Solid(PartKind kind)
             => kind != PartKind.Plant && kind != PartKind.Fern && kind != PartKind.MossPad && kind != PartKind.Gate
-               && kind != PartKind.LeafLitter;
+               && kind != PartKind.LeafLitter && kind != PartKind.PebbleSpiral && kind != PartKind.ShellRing && kind != PartKind.LeafFan;
 
         /// <summary>
         /// Puts the walker down at (x, z): on the ground (or a low part on it), or on top of whatever is

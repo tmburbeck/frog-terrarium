@@ -46,7 +46,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>The stage names, by stage number (0 = waiting for the first leap).</summary>
         public static readonly string[] StageNames = { "Stirring", "Sudden leaps", "Culture", "Identity and factions", "Language", "Technology ages", "Far future" };
         /// <summary>The stages that can be played so far. Later ones come in updates.</summary>
-        public const int BuiltStages = 1;
+        public const int BuiltStages = 2;
 
         /// <summary>Leap progress needed for the first leap: a few minutes of a decent tank.</summary>
         public const float FirstLeapMin = 240f, FirstLeapMax = 420f;
@@ -109,7 +109,8 @@ namespace FrogTerrarium.Simulation
             {
                 Id = AwakeningCard.CultureReady, Title = "Something new", Speaker = "Mo",
                 Text = "They've started lining up pebbles. In patterns. And one of them is wearing a leaf. On purpose, I think.\n\n"
-                    + "A quarter of your grown frogs have the Spark now. Culture is on its way: frog-made art, fashion and food come in a coming update.",
+                    + "A quarter of your grown frogs have the Spark now. From here on they make their own art, clothes and even dinner parties, and every family has its own taste.\n\n"
+                    + "They keep looking up at you, though. I think you're their patron. The Culture button is at the top.",
             },
         };
 
@@ -229,7 +230,14 @@ namespace FrogTerrarium.Simulation
                 NextLeap = world.Random.Get("awakening").Range(LeapMin, LeapMax);
             }
 
-            if (Stage == 1 && Leaps >= 1 && CultureProgress(world) >= 1f) Queue(AwakeningCard.CultureReady);
+            if (Stage == 1 && Leaps >= 1 && CultureProgress(world) >= 1f)
+            {
+                Stage = 2;
+                // A tank from before this stage could be played has seen an older version of the card.
+                CardsSeen &= unchecked((ushort)~(1 << (int)AwakeningCard.CultureReady));
+                Queue(AwakeningCard.CultureReady);
+                world.Announce("A new stage: culture. The frogs are making things.");
+            }
         }
 
         /// <summary>

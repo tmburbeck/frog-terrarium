@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 64;
+        public const int CurrentVersion = 65;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -502,6 +502,9 @@ namespace FrogTerrarium.Simulation
 
                 // Version 64: commissions (a flag, then the board if there is anything on it).
                 WriteCommissions(w, world.Commissions);
+
+                // Version 65: culture (a flag, then what the frogs made, wear and like if there is any).
+                WriteCulture(w, world.Culture);
             }
         }
 
@@ -643,7 +646,8 @@ namespace FrogTerrarium.Simulation
                 case 61: return ReadV61(r);
                 case 62: return ReadV62(r);
                 case 63: return ReadV63(r);
-                case 64: return ReadV64(r);
+                case 64: return OnlyPartsBefore(ReadV64(r), PartKind.PebbleStack);
+                case 65: return ReadV65(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1166,6 +1170,137 @@ namespace FrogTerrarium.Simulation
             w.Write(a.OpenUntil); w.Write(a.NextOpening);
             w.Write((byte)a.Act);
             w.Write(a.Guests); w.Write(a.Seconds);
+        }
+
+        private static void WriteCulture(BinaryWriter w, CultureState c)
+        {
+            w.Write(!c.Blank);
+            if (c.Blank) return;
+            w.Write(c.Firsts);
+            w.Write(c.NextMake);
+            w.Write((byte)c.Styles.Length);
+            foreach (var s in c.Styles)
+            {
+                w.Write(s.Known);
+                w.Write(s.WantForm); w.Write(s.WantColour);
+                if (!s.Known) continue;
+                w.Write(s.Hue); w.Write(s.Richness); w.Write(s.Made);
+                foreach (float v in s.Taste) w.Write(v);
+                foreach (float v in s.Dress) w.Write(v);
+            }
+            w.Write((byte)c.Works.Count);
+            foreach (var a in c.Works) { w.Write(a.PartId); w.Write(a.Maker); w.Write(a.Species); w.Write(a.Hue); w.Write(a.Kept); }
+            w.Write(c.Dressed.Count);
+            foreach (var kv in c.Dressed)
+            {
+                w.Write(kv.Key); w.Write((byte)kv.Value.Wear); w.Write(kv.Value.Hue);
+                w.Write(kv.Value.R); w.Write(kv.Value.G); w.Write(kv.Value.B);
+            }
+            w.Write(c.Order != null);
+            if (c.Order != null)
+            {
+                var o = c.Order;
+                w.Write(o.Frog); w.Write((byte)o.Wear); w.Write((byte)o.Form); w.Write(o.Size); w.Write(o.Colour); w.Write(o.X); w.Write(o.Z);
+            }
+            w.Write(c.Job != null);
+            if (c.Job != null)
+            {
+                var j = c.Job;
+                w.Write(j.Frog); w.Write((byte)j.Wear); w.Write((byte)j.Form); w.Write(j.Scale); w.Write(j.Rotation);
+                w.Write(j.X); w.Write(j.Z); w.Write(j.StandX); w.Write(j.StandZ); w.Write(j.Done); w.Write(j.Left);
+                w.Write(j.Ordered); w.Write(j.Colour);
+            }
+            foreach (byte t in c.Offers) w.Write(t);
+            w.Write(c.Shows); w.Write(c.ShowStars); w.Write(c.Points); w.Write(c.Cooldown);
+            w.Write((byte)c.Lineup.Count);
+            if (!c.ShowOn) return;
+            foreach (int id in c.Lineup) w.Write(id);
+            w.Write((byte)c.Theme); w.Write(c.ShowX); w.Write(c.ShowZ); w.Write(c.ShowLeft); w.Write(c.InPlace);
+        }
+
+        private static SaveFormatException BadCulture() => new SaveFormatException("Damaged save: bad frog culture.");
+
+        private static float ReadShare(BinaryReader r)
+        {
+            float v = ReadFinite(r);
+            if (v < 0f || v > 1f) throw BadCulture();
+            return v;
+        }
+
+        /// <summary>Version 65: everything in version 64, then culture (see <see cref="CultureState"/>).</summary>
+        private static World ReadV65(BinaryReader r)
+        {
+            var world = ReadV64(r);
+            if (!r.ReadBoolean()) return world;
+            var c = world.Culture;
+            c.Firsts = r.ReadUInt16();
+            c.NextMake = ReadFinite(r);
+            int styles = r.ReadByte();
+            if (styles > c.Styles.Length) throw BadCulture();
+            for (int k = 0; k < styles; k++)
+            {
+                var s = c.Styles[k];
+                s.Known = r.ReadBoolean();
+                s.WantForm = r.ReadByte(); s.WantColour = r.ReadByte();
+                if (s.WantForm > CultureState.Forms || s.WantColour > CultureState.ColourNames.Length) throw BadCulture();
+                if (!s.Known) continue;
+                s.Hue = ReadShare(r); s.Richness = ReadShare(r); s.Made = r.ReadInt32();
+                if (s.Made < 0) throw BadCulture();
+                for (int f = 0; f < CultureState.Forms; f++) s.Taste[f] = ReadShare(r);
+                for (int f = 0; f < CultureState.Wearables; f++) s.Dress[f] = ReadShare(r);
+            }
+            int works = r.ReadByte();
+            if (works > CultureState.MaxWorks) throw BadCulture();
+            for (int k = 0; k < works; k++)
+            {
+                var a = new ArtWork { PartId = r.ReadInt32(), Maker = r.ReadInt32(), Species = r.ReadByte(), Hue = ReadShare(r), Kept = r.ReadBoolean() };
+                if (a.Species >= c.Styles.Length) throw BadCulture();
+                c.Works.Add(a);
+            }
+            int dressed = r.ReadInt32();
+            if (dressed < 0 || dressed > 100000) throw BadCulture();
+            for (int k = 0; k < dressed; k++)
+            {
+                int id = r.ReadInt32();
+                byte wear = r.ReadByte();
+                if (wear == 0 || wear > CultureState.Wearables || c.Dressed.ContainsKey(id)) throw BadCulture();
+                c.Dressed[id] = new Outfit { Wear = (Wearable)wear, Hue = ReadShare(r), R = r.ReadByte(), G = r.ReadByte(), B = r.ReadByte() };
+            }
+            if (r.ReadBoolean())
+            {
+                int frog = r.ReadInt32();
+                byte wear = r.ReadByte(), form = r.ReadByte(), size = r.ReadByte(), colour = r.ReadByte();
+                if (wear > CultureState.Wearables || (frog != 0) != (wear != 0) || form >= CultureState.Forms || size >= CultureState.SizeScale.Length
+                    || colour > CultureState.ColourNames.Length) throw BadCulture();
+                c.Order = new ArtOrder { Frog = frog, Wear = (Wearable)wear, Form = (ArtForm)form, Size = size, Colour = colour, X = ReadFinite(r), Z = ReadFinite(r) };
+            }
+            if (r.ReadBoolean())
+            {
+                int frog = r.ReadInt32();
+                byte wear = r.ReadByte(), form = r.ReadByte();
+                var j = new ArtJob
+                {
+                    Frog = frog, Wear = (Wearable)wear, Form = (ArtForm)form, Scale = ReadFinite(r), Rotation = ReadFinite(r),
+                    X = ReadFinite(r), Z = ReadFinite(r), StandX = ReadFinite(r), StandZ = ReadFinite(r), Done = ReadFinite(r), Left = ReadFinite(r),
+                    Ordered = r.ReadBoolean(), Colour = r.ReadByte(),
+                };
+                if (wear > CultureState.Wearables || form >= CultureState.Forms || j.Colour > CultureState.ColourNames.Length || (j.Ordered && c.Order == null)) throw BadCulture();
+                c.Job = j;
+            }
+            for (int k = 0; k < c.Offers.Length; k++)
+                if ((c.Offers[k] = r.ReadByte()) >= CultureState.Themes) throw BadCulture();
+            c.Shows = r.ReadInt32(); c.ShowStars = r.ReadInt32(); c.Points = r.ReadInt32(); c.Cooldown = ReadFinite(r);
+            if (c.Shows < 0 || c.ShowStars < 0 || c.Points < 0) throw BadCulture();
+            world.Goals.BonusPoints += c.Points;
+            int models = r.ReadByte();
+            if (models != 0 && models != CultureState.Models) throw BadCulture();
+            if (models == 0) return world;
+            for (int k = 0; k < models; k++) c.Lineup.Add(r.ReadInt32());
+            byte theme = r.ReadByte();
+            if (theme >= CultureState.Themes) throw BadCulture();
+            c.Theme = (ShowTheme)theme;
+            c.ShowX = ReadFinite(r); c.ShowZ = ReadFinite(r); c.ShowLeft = ReadFinite(r); c.InPlace = ReadFinite(r);
+            return world;
         }
 
         private static void WriteBrief(BinaryWriter w, Commission c)

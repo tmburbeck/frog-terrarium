@@ -1094,3 +1094,25 @@ shower fades as the humidity field dries). Worked out on the spot, so nothing ne
 * Building near frogs also startles them (part 3's `World.Disturb` from every tool press in the tank).
 * **Game side**: a sleeping-goal frog that is still moving hops instead of gliding in the sleep pose;
   card texts "Heading back to its favourite resting spot" and "Checking out something new in the tank".
+
+## Frog culture (Alternative reality, stage 2)
+
+`CultureState` (in `World.Culture`, saved from version 65) runs once a second while an awakened tank is in
+stage 2, which `AwakeningState.Step` opens when a quarter of the grown frogs (and at least 4) carry the
+Spark. All its dice come from the "culture" stream.
+
+* **Making things.** Every 100 to 180 s one free, content sparked frog gets an `ArtJob`: a piece of art at a
+  dry free spot, or something to wear. `PlaceFor` tells `BrainSystem` where that frog is wanted; its Wander
+  score rises to `CalledScore`, which beats play and naps but not real hunger or fright, so a neglected tank
+  simply makes less. Pieces are ordinary parts (kinds 128 to 132) the player cannot build: the Build menu,
+  goals and commissions leave them out (a kept piece does count in an exhibit).
+* **Tidy by itself.** At most 8 loose pieces stand at once: the frogs take the oldest apart. Kept and ordered
+  pieces stay until the player removes them.
+* **Styles.** One `ColonyStyle` per species: a liking for each form and outfit, a hue and a richness, made up
+  on first use. Each new piece copies it with small mistakes. Encouraging, keeping, sending back, ordering and
+  winning a show pull it one way.
+* **Fashion shows.** Four dressed frogs, one of three themes, 75 s: 60 points for the theme, 20 for looks and
+  20 for being in place. Rank points add to `GoalBoard.BonusPoints` along with the commissions'.
+* **Game side**: `GameHud.Culture.cs` (a tab in the Goals panel, opened from the Era meter),
+  `FrogArtShapes` for the pieces and `FrogOutfits` for the clothes, which `FrogRenderer` draws as a few balls
+  on the body in its usual colour batches.

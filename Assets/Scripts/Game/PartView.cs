@@ -383,6 +383,20 @@ namespace FrogTerrarium.Game
                 case PartKind.CorkBark:
                     Add(_sphere, c, root, new Vector3(0f, 0f, 0f), Quaternion.identity, new Vector3(sx, sy * 2f, sz));
                     break;
+                case PartKind.PebbleStack:
+                    for (int k = 0; k < 3; k++)
+                        Add(_sphere, c, root, new Vector3(0f, sy * (0.18f + 0.32f * k), 0f), Quaternion.identity, new Vector3(sx, sy * 0.36f, sz) * (1f - 0.25f * k));
+                    break;
+                case PartKind.PebbleSpiral:
+                case PartKind.ShellRing:
+                case PartKind.LeafFan:
+                    for (int k = 0; k < 8; k++)
+                        Add(_sphere, c, root, Quaternion.Euler(0f, k * 45f, 0f) * new Vector3(0f, sy * 0.4f, sz * 0.4f), Quaternion.identity, new Vector3(sx * 0.18f, sy * 0.8f, sz * 0.18f));
+                    break;
+                case PartKind.InsectDish:
+                    Add(_cylinder, c, root, new Vector3(0f, sy * 0.2f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.2f, sz));
+                    Add(_sphere, dark, root, new Vector3(0f, sy * 0.6f, 0f), Quaternion.identity, new Vector3(sx * 0.3f, sy * 0.6f, sz * 0.4f));
+                    break;
                 case PartKind.FruitDish:
                     Add(_cylinder, c, root, new Vector3(0f, sy * 0.2f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.2f, sz));
                     Add(_sphere, Color32.Lerp(new Color32(240, 170, 50, 255), new Color32(90, 60, 30, 255), 0.6f * Mathf.Clamp01(p.Growth)), root,

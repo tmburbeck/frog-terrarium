@@ -421,7 +421,8 @@ namespace FrogTerrarium.Simulation
         public static ExhibitReport Examine(World w, Commission c)
         {
             var fresh = new List<PlacedPart>();
-            foreach (var p in w.Parts.All) if (p.Id >= c.SincePart) fresh.Add(p);
+            foreach (var p in w.Parts.All)
+                if (p.Id >= c.SincePart && !w.Culture.IsLoose(p.Id)) fresh.Add(p); // frog-made pieces count once the player keeps them
             var near = new List<PlacedPart>();
             var report = new ExhibitReport { Have = new int[c.Brief.Count] };
 
@@ -631,7 +632,7 @@ namespace FrogTerrarium.Simulation
             Finished++;
             Stars += stars;
             Points += RankPoints[stars] + c.Size;
-            w.Goals.BonusPoints = Points;
+            w.Goals.BonusPoints = Points + w.Culture.Points;
             Past.Add(new PastCommission { Client = c.Client, Size = c.Size, Stars = (byte)stars });
             if (Past.Count > MaxPast) Past.RemoveAt(0);
             string text = c.Info.Name + " loves it: " + c.Info.Title + " is finished!";

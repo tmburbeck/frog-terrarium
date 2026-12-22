@@ -184,6 +184,8 @@ namespace FrogTerrarium.Simulation
         public CommissionBoard Commissions { get; } = new CommissionBoard();
         /// <summary>Alternative reality (Phase 7): frogs waking up. Off in a normal tank. Saved from version 54.</summary>
         public AwakeningState Awakening { get; } = new AwakeningState();
+        /// <summary>What the sparked frogs make and wear (stage 2 of Alternative reality; see <see cref="CultureState"/>).</summary>
+        public CultureState Culture { get; } = new CultureState();
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>
         public System.Collections.Generic.List<EscapedFrog> Escaped { get; } = new System.Collections.Generic.List<EscapedFrog>();
 

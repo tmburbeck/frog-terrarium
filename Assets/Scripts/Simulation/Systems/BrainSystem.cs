@@ -144,7 +144,7 @@ namespace FrogTerrarium.Simulation
                 .Add(Goal.Flee, ScoreFrogFlee)
                 .Add(Goal.Play, ScorePlay)
                 .Add(Goal.Hide, ScoreHide)
-                .Add(Goal.Wander, c => 0.15f);
+                .Add(Goal.Wander, ScoreWander);
             InsectPicker = new UtilityGoalPicker { MinCommitSeconds = 0.5f }
                 .Add(Goal.Flee, ScoreFlee)
                 .Add(Goal.Wander, c => 0.2f);
@@ -325,6 +325,13 @@ namespace FrogTerrarium.Simulation
             if (a.Goal[i] == Goal.Drink && a.Thirst[i] > 0.05f && s < 0.4f) s = 0.4f;
             return s;
         }
+
+        /// <summary>Nothing better to do; a frog that is making something or in a fashion show wants to get on with it.</summary>
+        private static float ScoreWander(AgentContext c) =>
+            c.World.Culture.PlaceFor(c.Agents.Id[c.Index], out _, out _, out _, out _) ? CalledScore : 0.15f;
+
+        /// <summary>Beats play, company and a nap, but not real hunger, thirst or fright.</summary>
+        public const float CalledScore = 0.62f;
 
         private static float ScoreSleep(AgentContext c)
         {
@@ -856,6 +863,15 @@ namespace FrogTerrarium.Simulation
         private BtStatus WanderOrCircle(AgentContext c)
         {
             var a = c.Agents; int i = c.Index;
+            if (c.World.Culture.PlaceFor(a.Id[i], out float px, out float pz, out float lookX, out float lookZ))
+            {
+                // Making something, or in a fashion show: go there and stand facing it.
+                a.TargetX[i] = px; a.TargetZ[i] = pz;
+                float ex = px - a.PosX[i], ez = pz - a.PosZ[i];
+                if (ex * ex + ez * ez < 0.0025f) { Stop(a, i); Face(a, i, lookX, lookZ); }
+                else MoveToward(a, i, px, pz, Sp(c).WanderSpeed * Small(c));
+                return BtStatus.Running;
+            }
             if (!_circle || !_circleSlot.TryGetValue(a.Id[i], out int slot))
             {
                 MaybeInvestigate(c);

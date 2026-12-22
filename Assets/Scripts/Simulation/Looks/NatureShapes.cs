@@ -59,6 +59,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Rock: case PartKind.Slab: case PartKind.Log: case PartKind.Branch:
                 case PartKind.Hide: case PartKind.Plant: case PartKind.Fern: case PartKind.MossPad: case PartKind.Vine:
                 case PartKind.LeafLitter: case PartKind.CorkBark: case PartKind.FruitDish:
+                case PartKind.PebbleStack: case PartKind.PebbleSpiral: case PartKind.ShellRing: case PartKind.LeafFan: case PartKind.InsectDish:
                     return true;
                 default:
                     return false;
@@ -66,7 +67,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>True for the parts with thin leaves that must be drawn from both sides.</summary>
-        public static bool HasLeaves(PartKind kind) => kind == PartKind.Plant || kind == PartKind.Fern || kind == PartKind.LeafLitter;
+        public static bool HasLeaves(PartKind kind) => kind == PartKind.Plant || kind == PartKind.Fern || kind == PartKind.LeafLitter || kind == PartKind.LeafFan;
 
         /// <summary>Which shape a placed part uses: the same part always gets the same one.</summary>
         public static int VariantFor(int partId)
@@ -100,6 +101,11 @@ namespace FrogTerrarium.Simulation
                 case PartKind.LeafLitter: return LeafLitter(seed, info.SizeX, info.SizeZ);
                 case PartKind.CorkBark: return Hide(seed, info.SizeX, info.SizeY, info.SizeZ);
                 case PartKind.FruitDish: return FruitDish(0, seed);
+                case PartKind.PebbleStack: return FrogArtShapes.PebbleStack(seed, info.SizeX, info.SizeY);
+                case PartKind.PebbleSpiral: return FrogArtShapes.PebbleSpiral(seed, info.SizeX);
+                case PartKind.ShellRing: return FrogArtShapes.ShellRing(seed, info.SizeX);
+                case PartKind.LeafFan: return FrogArtShapes.LeafFan(seed, info.SizeX);
+                case PartKind.InsectDish: return FrogArtShapes.InsectDish(seed, info.SizeX, info.SizeY);
                 default: return null;
             }
         }

@@ -204,7 +204,7 @@ namespace FrogTerrarium.Simulation
 
         public int FinishedTotal => Finished[0] + Finished[1] + Finished[2];
         public int Points => Finished[0] * RankPoints[0] + Finished[1] * RankPoints[1] + Finished[2] * RankPoints[2] + BonusPoints;
-        /// <summary>Rank points won elsewhere (commissions, which save them).</summary>
+        /// <summary>Rank points won elsewhere (commissions and fashion shows, which save them).</summary>
         public int BonusPoints;
 
         /// <summary>True when there is nothing on it to save.</summary>
@@ -366,7 +366,7 @@ namespace FrogTerrarium.Simulation
                     int kinds = PartKindsUsed(w), canUse = 0, playKinds = 0;
                     foreach (var info in Parts.All)
                     {
-                        if (!w.Economy.PartUnlocked(info.Kind)) continue;
+                        if (CultureState.IsFrogMade(info.Kind) || !w.Economy.PartUnlocked(info.Kind)) continue;
                         canUse++;
                         if (Playground.IsPiece(info.Kind)) playKinds++;
                     }
@@ -591,7 +591,7 @@ namespace FrogTerrarium.Simulation
         private static int PartKindsUsed(World w)
         {
             var kinds = new HashSet<PartKind>();
-            foreach (var p in w.Parts.All) kinds.Add(p.Kind);
+            foreach (var p in w.Parts.All) if (!CultureState.IsFrogMade(p.Kind)) kinds.Add(p.Kind);
             return kinds.Count;
         }
 
