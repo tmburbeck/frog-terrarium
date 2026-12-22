@@ -34,7 +34,7 @@ namespace FrogTerrarium.Simulation
             var story = world.Story;
             int chapter = story != null ? story.Chapter : 0, beat = story != null ? story.Beat : 0;
             bool ended = story != null && story.Ended;
-            int requests = world.Requests.Completed + world.Goals.FinishedTotal;
+            int requests = world.Requests.Completed + world.Goals.FinishedTotal + world.Commissions.Finished;
             ushort mutations = world.DiscoveredMutations;
             ulong hybrids = world.DiscoveredHybrids;
             Sting? found = null;

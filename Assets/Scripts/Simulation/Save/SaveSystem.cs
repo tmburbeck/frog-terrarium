@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 63;
+        public const int CurrentVersion = 64;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -499,6 +499,9 @@ namespace FrogTerrarium.Simulation
 
                 // Version 63: the goal board (a flag, then the goals if there are any).
                 WriteGoals(w, world.Goals);
+
+                // Version 64: commissions (a flag, then the board if there is anything on it).
+                WriteCommissions(w, world.Commissions);
             }
         }
 
@@ -640,6 +643,7 @@ namespace FrogTerrarium.Simulation
                 case 61: return ReadV61(r);
                 case 62: return ReadV62(r);
                 case 63: return ReadV63(r);
+                case 64: return ReadV64(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1143,6 +1147,82 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        private static void WriteCommissions(BinaryWriter w, CommissionBoard b)
+        {
+            w.Write(!b.Blank);
+            if (b.Blank) return;
+            w.Write(b.Finished); w.Write(b.Stars); w.Write(b.Points);
+            w.Write((byte)b.Past.Count);
+            foreach (var p in b.Past) { w.Write(p.Client); w.Write(p.Size); w.Write(p.Stars); }
+            w.Write((byte)b.Offers.Count);
+            foreach (var c in b.Offers) WriteBrief(w, c);
+            w.Write(b.Active != null);
+            if (b.Active == null) return;
+            var a = b.Active;
+            WriteBrief(w, a);
+            w.Write(a.SincePart);
+            w.Write(a.LastScore); w.Write(a.BestScore);
+            w.Write(a.OpenUntil); w.Write(a.NextOpening);
+            w.Write((byte)a.Act);
+            w.Write(a.Guests); w.Write(a.Seconds);
+        }
+
+        private static void WriteBrief(BinaryWriter w, Commission c)
+        {
+            w.Write(c.Client); w.Write(c.Size);
+            w.Write((byte)c.Brief.Count);
+            foreach (var line in c.Brief) { w.Write((byte)line.Need); w.Write(line.A); w.Write(line.Target); }
+        }
+
+        /// <summary>Version 64: everything in version 63, then the commissions (see <see cref="CommissionBoard"/>).</summary>
+        private static World ReadV64(BinaryReader r)
+        {
+            var world = ReadV63(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Commissions;
+            b.Finished = r.ReadInt32(); b.Stars = r.ReadInt32(); b.Points = r.ReadInt32();
+            int past = r.ReadByte();
+            if (b.Finished < 0 || b.Stars < 0 || b.Points < 0 || past > CommissionBoard.MaxPast) throw BadCommission();
+            world.Goals.BonusPoints = b.Points;
+            for (int k = 0; k < past; k++)
+            {
+                var p = new PastCommission { Client = r.ReadByte(), Size = r.ReadByte(), Stars = r.ReadByte() };
+                if (p.Client >= CommissionBoard.Clients.Length || p.Size > 2 || p.Stars > 3) throw BadCommission();
+                b.Past.Add(p);
+            }
+            int offers = r.ReadByte();
+            if (offers > CommissionBoard.OffersAtOnce) throw BadCommission();
+            for (int k = 0; k < offers; k++) b.Offers.Add(ReadBrief(r));
+            if (!r.ReadBoolean()) return world;
+            var a = ReadBrief(r);
+            a.SincePart = r.ReadInt32();
+            a.LastScore = r.ReadInt32(); a.BestScore = r.ReadInt32();
+            a.OpenUntil = r.ReadDouble(); a.NextOpening = r.ReadDouble();
+            byte act = r.ReadByte();
+            a.Act = (OpeningAct)act;
+            a.Guests = ReadFinite(r); a.Seconds = ReadFinite(r);
+            if (act > (byte)OpeningAct.QuietEvening || a.LastScore > 100 || a.BestScore > 100 || double.IsNaN(a.OpenUntil) || double.IsNaN(a.NextOpening))
+                throw BadCommission();
+            b.Active = a;
+            return world;
+        }
+
+        private static Commission ReadBrief(BinaryReader r)
+        {
+            var c = new Commission { Client = r.ReadByte(), Size = r.ReadByte() };
+            int lines = r.ReadByte();
+            if (c.Client >= CommissionBoard.Clients.Length || c.Size > 2 || lines > 8) throw BadCommission();
+            for (int k = 0; k < lines; k++)
+            {
+                var line = new BriefLine { Need = (BriefNeed)r.ReadByte(), A = r.ReadByte(), Target = r.ReadInt32() };
+                if (!line.Fits) throw BadCommission();
+                c.Brief.Add(line);
+            }
+            return c;
+        }
+
+        private static SaveFormatException BadCommission() => new SaveFormatException("Damaged save: bad commissions.");
 
         /// <summary>The goal board: a flag, and the rest only if there is something on it.</summary>
         private static void WriteGoals(BinaryWriter w, GoalBoard b)

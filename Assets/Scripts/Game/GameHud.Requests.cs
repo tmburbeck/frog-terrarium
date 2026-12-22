@@ -5,8 +5,8 @@ using UnityEngine;
 namespace FrogTerrarium.Game
 {
     /// <summary>
-    /// The Goals panel: the goal board (see GameHud.Goals.cs), and under it, in money mode, the
-    /// requests (Phase 6, part 2): today's requests from regulars and buyers, the
+    /// The Goals panel: the goal board (see GameHud.Goals.cs), commissions (GameHud.Commissions.cs)
+    /// and, in money mode, the requests (Phase 6, part 2): today's requests from regulars and buyers, the
     /// week's big request and any live visitor wish, each with its progress and reward, and the
     /// once-a-day free swap.
     /// </summary>
@@ -33,9 +33,45 @@ namespace FrogTerrarium.Game
         {
             var board = world.Requests;
             int open = world.Economy.Enabled ? board.CountOpen : 0;
-            if (GoalBoard.Available(world)) foreach (var goal in world.Goals.Active) if (goal != null) open++;
+            if (GoalBoard.Available(world))
+            {
+                foreach (var goal in world.Goals.Active) if (goal != null) open++;
+                if (world.Commissions.Active != null) open++;
+            }
             if (open == 0) return "Goals";
             return (board.LiveWish != null ? "Goals! (" : "Goals (") + open + ")";
+        }
+
+        /// <summary>The Goals panel's tabs.</summary>
+        public enum GoalTab { Goals, Commissions, Requests }
+
+        private GoalTab _goalTab;
+
+        /// <summary>Opens the Goals panel at one of its tabs.</summary>
+        public void OpenGoals(GoalTab tab)
+        {
+            _goalTab = tab;
+            _requestsScroll = Vector2.zero;
+            OpenRequests(true);
+        }
+
+        private void DrawGoalTabs(World world)
+        {
+            GUILayout.BeginHorizontal();
+            TabButton(GoalTab.Goals, "Goals");
+            TabButton(GoalTab.Commissions, "Commissions");
+            int open = world.Economy.Enabled ? world.Requests.CountOpen : 0;
+            TabButton(GoalTab.Requests, open > 0 ? "Requests (" + open + ")" : "Requests");
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4f);
+        }
+
+        private void TabButton(GoalTab tab, string label)
+        {
+            if (!GUILayout.Toggle(_goalTab == tab, label, GUI.skin.button) || _goalTab == tab) return;
+            _goalTab = tab;
+            _requestsScroll = Vector2.zero;
+            _requestsMessage = "";
         }
 
         private void DrawRequests(World world, float h)
@@ -47,12 +83,14 @@ namespace FrogTerrarium.Game
             AnchorRect("panel:requests", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             if (TitleRow("Goals")) ShowRequests = false;
+            DrawGoalTabs(world);
             _requestsScroll = GUILayout.BeginScrollView(_requestsScroll);
-            DrawGoalBoard(world);
-            if (world.Economy.Enabled)
+            if (_goalTab == GoalTab.Goals) DrawGoalBoard(world);
+            else if (_goalTab == GoalTab.Commissions) DrawCommissions(world);
+            else if (!world.Economy.Enabled)
+                GUILayout.Label("Requests come in money mode: small jobs from regulars, visitors and buyers that pay a bonus.", _smallStyle);
+            else
             {
-                GUILayout.Space(8f);
-                GUILayout.Label("Requests", _headerStyle);
                 GUILayout.Label("Three new requests arrive each day and stay for " + RequestBoard.StackDays + " days, so missing a day costs nothing. "
                     + "They finish by themselves as you play and pay a bonus. Finished so far: " + board.Completed + ".", _smallStyle);
                 DrawShowButton(world);

@@ -60,7 +60,7 @@ namespace FrogTerrarium.Simulation
                 Steps = new[]
                 {
                     S("requests", "Three small requests come every day, from visitors, buyers and friends. They pay a bonus."),
-                    S("panel:requests", "They are under your goals. Unfinished requests wait for up to three days, and you can swap one for free each day. No pressure."),
+                    S("panel:requests", "Open the Requests tab to see them. Unfinished requests wait for up to three days, and you can swap one for free each day. No pressure."),
                 },
             },
             new Guide
@@ -75,13 +75,23 @@ namespace FrogTerrarium.Simulation
             },
             new Guide
             {
+                Id = "commissions", Title = "Commissions",
+                When = w => w.Commissions.Active == null && w.Commissions.Offers.Count > 0 && w.SimTime > 900.0,
+                Steps = new[]
+                {
+                    S("requests", "Word is getting round: clients want exhibits built. Open Goals to meet them."),
+                    S("panel:requests", "In the Commissions tab, take a brief you like. Build something new for it, raise the frogs, then hold an opening night for the judge."),
+                },
+            },
+            new Guide
+            {
                 Id = "playground", Title = "The playground",
                 When = w => w.Economy.Enabled ? w.Economy.Has(Research.Playground) : w.Parts.PlayPieces.Count > 0,
                 Steps = new[]
                 {
                     S("build", "Slides, stairs and air tunnels are in Build. Bored frogs ride them all by themselves."),
                     S("panel:build", "Snap pieces end to end and frogs ride the whole chain."),
-                    S("requests", "Once you have a few, put on a show from Goals: visitors pay extra to watch."),
+                    S("requests", "Once you have a few, put on a show from the Requests tab in Goals: visitors pay extra to watch."),
                 },
             },
             new Guide
