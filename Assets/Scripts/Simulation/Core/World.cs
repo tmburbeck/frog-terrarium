@@ -180,6 +180,8 @@ namespace FrogTerrarium.Simulation
         public MomentBoard Moments { get; } = new MomentBoard();
         /// <summary>The goal board (Phase 9): something to aim for, always. Saved from version 63.</summary>
         public GoalBoard Goals { get; } = new GoalBoard();
+        /// <summary>Clients' commissions (Phase 9, part 2). Saved from version 64.</summary>
+        public CommissionBoard Commissions { get; } = new CommissionBoard();
         /// <summary>Alternative reality (Phase 7): frogs waking up. Off in a normal tank. Saved from version 54.</summary>
         public AwakeningState Awakening { get; } = new AwakeningState();
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>

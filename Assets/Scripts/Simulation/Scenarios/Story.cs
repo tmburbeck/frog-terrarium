@@ -263,7 +263,7 @@ namespace FrogTerrarium.Simulation
                     {
                         Id = "rival", Text = "Right. Sheen Pets is counting its visitors, and so are we. Get more people through our door than through his, and get the town talking about us.",
                         Goals = new[] { G(StoryGoalKind.BeatRival), G(StoryGoalKind.Reputation, 15f) },
-                        Hint = "Visitors love variety and decorations. Requests and shows (both in Goals) bring extra.",
+                        Hint = "Visitors love variety and decorations. Requests and shows (both in Goals, under Requests) bring extra.",
                     },
                     new StoryBeat
                     {
@@ -363,7 +363,7 @@ namespace FrogTerrarium.Simulation
                     {
                         Id = "fun", Text = "Now fun. A fair tank has things going on. Give the frogs a few rides and put on a show for the town.",
                         Goals = new[] { G(StoryGoalKind.PlayPieces, 2f), G(StoryGoalKind.Show) },
-                        Hint = "Playground pieces need the Frog playground research. The Show button is in Goals.", Praise = "The crowd went wild. Well, three people clapped.",
+                        Hint = "Playground pieces need the Frog playground research. The Show button is in Goals, under Requests.", Praise = "The crowd went wild. Well, three people clapped.",
                     },
                     new StoryBeat
                     {

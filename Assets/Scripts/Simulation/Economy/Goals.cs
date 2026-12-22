@@ -203,7 +203,9 @@ namespace FrogTerrarium.Simulation
         public readonly List<string> Own = new List<string>();
 
         public int FinishedTotal => Finished[0] + Finished[1] + Finished[2];
-        public int Points => Finished[0] * RankPoints[0] + Finished[1] * RankPoints[1] + Finished[2] * RankPoints[2];
+        public int Points => Finished[0] * RankPoints[0] + Finished[1] * RankPoints[1] + Finished[2] * RankPoints[2] + BonusPoints;
+        /// <summary>Rank points won elsewhere (commissions, which save them).</summary>
+        public int BonusPoints;
 
         /// <summary>True when there is nothing on it to save.</summary>
         public bool Blank

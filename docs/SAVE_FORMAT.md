@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **63**. |
+| 4 | Format version (int32, little-endian). Currently **64**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -431,6 +431,15 @@ frog id when it was picked (int32 each), then its progress (float32). See `GoalB
 choice events and orders did not change, but choice kinds 6-17 and order kinds 4-5 are only allowed from
 this version, and the choice marks (which have always had their own length) are now 36 long. Older saves
 load with an empty board, which fills with offers within a few seconds.
+
+**Version 64 body:** the same as version 63, then a bool: is there anything on the commission board? If
+so: commissions finished, stars and rank points won (int32 each); the past work (a byte count, at most 30,
+then client, size and stars, a byte each); the offers (a byte count, at most 3, then each brief); and a
+bool for whether one is being worked on. If so, its brief, then the first part id that counts (int32), the
+last and best scores (int32, -1 for none), when the opening ends and when the next may start (float64),
+the act (byte), and the guests and seconds counted so far (float32 each). A brief is its client and size
+(a byte each), then its lines (a byte count, then need and A as bytes and the target as an int32). See
+`CommissionBoard`. Older saves load with no commissions, and three clients come within a second.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

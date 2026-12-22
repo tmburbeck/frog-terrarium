@@ -442,6 +442,20 @@ namespace FrogTerrarium.Tests
             boot.Hud.OpenRequests(false);
             for (int k = 0; k < 5; k++) yield return null;
             Assert.IsNotNull(world.Goals.Active[2]);
+
+            // Part 2: the commissions tab, with offers, a brief being worked on, an opening and a score.
+            world.Commissions.Refresh(world);
+            Assert.AreEqual(CommissionBoard.OffersAtOnce, world.Commissions.Offers.Count);
+            boot.Hud.OpenGoals(GameHud.GoalTab.Commissions);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Commissions.Take(world, 0));
+            for (int k = 0; k < 3; k++) yield return null;
+            world.Commissions.Active.LastScore = world.Commissions.Active.BestScore = 72;
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Commissions.Finish(world));
+            boot.Hud.OpenGoals(GameHud.GoalTab.Requests);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
         }
 
         [UnityTest]
