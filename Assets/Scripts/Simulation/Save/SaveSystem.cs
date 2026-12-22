@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 61;
+        public const int CurrentVersion = 62;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -486,6 +486,16 @@ namespace FrogTerrarium.Simulation
                 if (flyEnv.AnyFlies) for (int i = 0; i < flyEnv.Flies.Length; i++) w.Write(flyEnv.Flies[i]);
                 foreach (var part in world.Parts.All)
                     if (FruitFlies.IsFruit(part.Kind)) w.Write(WearByte(part.Growth));
+
+                // Version 62: frog dents (a flag, then every terrain point's dent in mm) and packed ground
+                // (a flag, then every point's packing 0-255). The heights above already have the dents in them.
+                var ground = world.Terrain;
+                bool anyDent = false, anyFirm = false;
+                for (int i = 0; i < ground.Dent.Length; i++) { anyDent |= ground.Dent[i] != 0; anyFirm |= ground.Firm[i] != 0; }
+                w.Write(anyDent);
+                if (anyDent) w.Write(ground.Dent);
+                w.Write(anyFirm);
+                if (anyFirm) w.Write(ground.Firm);
             }
         }
 
@@ -612,6 +622,7 @@ namespace FrogTerrarium.Simulation
                 case 59: return ReadV59(r);
                 case 60: return ReadV60(r);
                 case 61: return ReadV61(r);
+                case 62: return ReadV62(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1115,6 +1126,23 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>Version 62: everything in version 61, then the frogs' dents and packed ground (see <see cref="Substrate"/>).</summary>
+        private static World ReadV62(BinaryReader r)
+        {
+            var world = ReadV61(r);
+            var t = world.Terrain;
+            if (r.ReadBoolean()) ReadExactly(r, t.Dent);
+            if (r.ReadBoolean()) ReadExactly(r, t.Firm);
+            return world;
+        }
+
+        private static void ReadExactly(BinaryReader r, byte[] into)
+        {
+            byte[] got = r.ReadBytes(into.Length);
+            if (got.Length != into.Length) throw new SaveFormatException("Damaged save: the ground's dents are cut short.");
+            System.Array.Copy(got, into, into.Length);
+        }
 
         /// <summary>Version 61: everything in version 60, then fruit flies and each fruit dish's rot (see <see cref="FruitFlies"/>).</summary>
         private static World ReadV61(BinaryReader r)

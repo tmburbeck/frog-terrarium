@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **61**. |
+| 4 | Format version (int32, little-endian). Currently **62**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -417,6 +417,11 @@ bands, each -1 to 1). See `Morphs`. Older saves load with no morph genes and the
 cell's flies (float32, 0 to 1, in `EnvironmentField` order). Then for every fruit dish, in the same
 order as the parts, how rotten its fruit is (one byte, 0 fresh to 255 spent). See `FruitFlies`. Older
 saves load with no flies.
+
+**Version 62 body:** the same as version 61, then a bool: is any terrain point dented? If so, one byte
+per terrain point (in `TerrainGrid` order): its dent in millimetres. The heights saved earlier already
+include the dents. Then a bool: is any point packed? If so, one byte per point: how packed it is
+(0-255). See `Substrate`. Older saves load with no dents and loose ground.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

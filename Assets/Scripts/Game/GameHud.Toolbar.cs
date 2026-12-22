@@ -12,7 +12,7 @@ namespace FrogTerrarium.Game
     public sealed partial class GameHud
     {
         /// <summary>The tool bar's width on a wide screen; narrower screens get the compact, folded bar.</summary>
-        private const float BuildBarWidth = 1250f;
+        private const float BuildBarWidth = 1370f; // Phase 8 part 8 added Dig and Pack
         private const float BigButtonW = 54f, BigButtonH = 52f, CompactButtonW = 40f, CompactButtonH = 38f;
         // Where the tool bar is this frame. On a narrow screen (or with a big menu size) its picture buttons
         // drop their words and the rows fold, so none of them fall off the edges.
@@ -153,6 +153,8 @@ namespace FrogTerrarium.Game
             ToolButton(UiIcon.Raise, "Raise", Tip("Raise", "Hold the left mouse button to pile up the ground."), Tool.Raise);
             ToolButton(UiIcon.Lower, "Lower", Tip("Lower", "Dig the ground down. Below the water line it makes a pool."), Tool.Lower);
             ToolButton(UiIcon.Smooth, "Smooth", Tip("Smooth", "Smooth out bumps and sharp edges."), Tool.Smooth);
+            ToolButton(UiIcon.Lower, "Dig", Tip("Dig", "Dig a hole and heap the earth round its rim, like a real hole."), Tool.Dig);
+            ToolButton(UiIcon.Smooth, "Pack", Tip("Pack", "Tamp the ground hard and flat. Frogs leave no prints on it."), Tool.Pack);
             EndGroup();
             BeginGroup("Paint");
             PaintButton(UiIcon.Soil, "Soil", Tip("Soil", "Plain earth. Holds a little damp."), GroundLayer.Soil);
