@@ -20,6 +20,10 @@ namespace FrogTerrarium.Simulation
         Swish = 11,
         Clank = 12,
         Button = 13,
+        // Phase 8 part 9: living sound.
+        Drip = 14,
+        Rustle = 15,
+        Room = 16,
     }
 
     /// <summary>The kinds of call a frog makes (real frogs have several, each for its own moment).</summary>
@@ -487,6 +491,68 @@ namespace FrogTerrarium.Simulation
                     }
                     return Normalise(s, 0.5f);
                 }
+                case SoundKind.Drip:
+                {
+                    // One drop landing: a tiny tick, then a small bubble whose note rises quickly
+                    // (a real drop's "plink" is a bubble snapping shut under the surface).
+                    var s = Buffer(0.12f);
+                    float start = 900f + 700f * Unit(ref rng);
+                    double phase = 0;
+                    for (int n = 0; n < s.Length; n++)
+                    {
+                        float t = n / (float)SampleRate;
+                        float tick = n < 40 ? rng.Next() * (1f - n / 40f) * 0.4f : 0f;
+                        phase += 2 * Math.PI * start * (1f + 2.5f * t / 0.12f) / SampleRate;
+                        float ring = (float)Math.Sin(phase) * (float)Math.Exp(-t * 45f) * Math.Min(1f, t * 2000f);
+                        s[n] = tick + ring;
+                    }
+                    return Normalise(s, 0.4f);
+                }
+                case SoundKind.Rustle:
+                {
+                    // Leaves pushed aside: a few soft, crackly bursts of bright noise.
+                    var s = Buffer(0.35f);
+                    var leaf = new Resonator();
+                    float hp = 0f, last = 0f;
+                    int bursts = 3 + (int)(Unit(ref rng) * 2.99f);
+                    for (int b = 0; b < bursts; b++)
+                    {
+                        int at = (int)((0.02f + 0.25f * Unit(ref rng)) * SampleRate);
+                        int len = (int)((0.03f + 0.05f * Unit(ref rng)) * SampleRate);
+                        float loud = 0.5f + 0.5f * Unit(ref rng);
+                        for (int n = at; n < Math.Min(s.Length, at + len); n++)
+                        {
+                            float u = (n - at) / (float)len;
+                            float x = rng.Next();
+                            hp = x - last; // keep the hiss, lose the rumble
+                            last = x;
+                            float crackle = rng.Next() > 0.86f ? 2f : 1f;
+                            s[n] += (0.6f * hp + 0.4f * leaf.Run(x, 3200f, 2500f)) * loud * crackle * (float)Math.Sin(Math.PI * u);
+                        }
+                    }
+                    return Normalise(s, 0.4f);
+                }
+                case SoundKind.Room:
+                {
+                    // The room outside, heard through the glass: a slow, muffled murmur rising and
+                    // falling, like someone talking in the next room, with a soft knock (a door, a
+                    // cup put down). All low notes: glass lets through little of the top.
+                    var s = Buffer(2.4f);
+                    float lp1 = 0f, lp2 = 0f;
+                    var chest = new Resonator();
+                    float rate = 3f + 2f * Unit(ref rng), knockAt = 0.4f + 1.5f * Unit(ref rng);
+                    for (int n = 0; n < s.Length; n++)
+                    {
+                        float t = n / (float)SampleRate;
+                        lp1 += 0.03f * (rng.Next() - lp1);
+                        lp2 += 0.03f * (lp1 - lp2);
+                        float words = 0.5f + 0.5f * (float)Math.Sin(2 * Math.PI * rate * t + 2f * Math.Sin(2 * Math.PI * 0.7 * t));
+                        float voice = chest.Run(lp2, 220f + 60f * (float)Math.Sin(2 * Math.PI * 0.5 * t), 180f) * words * words;
+                        float knock = t > knockAt && t < knockAt + 0.15f ? (float)Math.Sin(2 * Math.PI * 95 * t) * (float)Math.Exp(-(t - knockAt) * 30f) : 0f;
+                        s[n] = (voice * 6f + lp2 * 2f) * Swell(t / 2.4f, 0.2f, 0.3f) + 0.6f * knock;
+                    }
+                    return Normalise(s, 0.35f);
+                }
             }
             return Buffer(0.1f);
         }
@@ -521,6 +587,9 @@ namespace FrogTerrarium.Simulation
             }
             return active == 0 ? 0f : crossings * 0.5f * SampleRate / active;
         }
+
+        /// <summary>A dice roll from 0 to 1 (the noise itself runs from -1 to 1).</summary>
+        private static float Unit(ref Noise rng) => 0.5f + 0.5f * rng.Next();
 
         internal static float[] Buffer(float seconds) => new float[(int)(seconds * SampleRate)];
 

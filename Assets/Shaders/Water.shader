@@ -4,6 +4,9 @@
 // - it reflects the room more at low angles (Fresnel), with a sharp glint of the lamp,
 // - and it fades out softly where it meets the shore.
 // The ripples are small moving waves made from a few sine waves, so it needs no textures.
+// Phase 8 part 9: with High detail on (_FrogCaustics, set by the game), the ground under the water
+// shows the moving net of bright lines that ripples focus the lamp's light into (caustics). It is
+// worked out from where the ground is under each point of the water, so there is no extra pass.
 Shader "FrogTerrarium/Water"
 {
     Properties
@@ -46,6 +49,23 @@ Shader "FrogTerrarium/Water"
                 half _Clarity;
                 half _Refraction;
             CBUFFER_END
+
+            // Set for every material by the game (TankVisuals): 1 when High detail is on.
+            float _FrogCaustics;
+
+            // The bright net of light under ripples: two layers of a cheap wave pattern, sharpened
+            // into thin lines where they meet. p is in metres on the ground.
+            float Caustic(float2 p, float t)
+            {
+                float2 q = p * 3.1;
+                float a = sin(q.x + sin(q.y * 1.3 + t * 0.9) * 1.4 + t * 0.6)
+                        + sin(q.y * 1.1 + sin(q.x * 0.9 - t * 0.7) * 1.6 - t * 0.5);
+                float2 r = p * 5.3 + 7.0;
+                float b = sin(r.x * 0.8 + sin(r.y + t * 1.2) * 1.2 - t * 0.8)
+                        + sin(r.y * 1.2 + sin(r.x * 1.1 + t) * 1.1 + t * 0.7);
+                float lines = (1.0 - abs(a) * 0.5) * (1.0 - abs(b) * 0.5);
+                return pow(saturate(lines), 6.0);
+            }
 
             struct Attributes { float4 positionOS : POSITION; };
 
@@ -95,6 +115,18 @@ Shader "FrogTerrarium/Water"
                 float bentDepth = LinearEyeDepth(SampleSceneDepth(bent), _ZBufferParams);
                 if (bentDepth < surfaceDepth) bent = uv; else thickness = max(0, bentDepth - surfaceDepth);
                 half3 ground = SampleSceneColor(bent);
+
+                if (_FrogCaustics > 0.5 && thickness > 0.005)
+                {
+                    // Where the ground is under this pixel: along the view ray, as far as the depth says.
+                    float3 ray = -view;
+                    float3 forward = -UNITY_MATRIX_V[2].xyz;
+                    float3 floorWS = _WorldSpaceCameraPos + ray * ((surfaceDepth + thickness) / max(0.05, dot(ray, forward)));
+                    Light lamp = GetMainLight(TransformWorldToShadowCoord(floorWS));
+                    float depthFade = saturate(thickness * 12.0) * exp(-thickness * 1.5);
+                    float c = Caustic(floorWS.xz, _Time.y);
+                    ground *= 1.0 + c * 0.9 * depthFade * lamp.shadowAttenuation * saturate(lamp.direction.y * 1.5);
+                }
 
                 // Absorption: shallow water is clear and faintly tinted; deep water fades to the deep colour.
                 float absorb = 1.0 - exp(-thickness * _Clarity);

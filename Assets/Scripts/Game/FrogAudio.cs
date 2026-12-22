@@ -75,11 +75,16 @@ namespace FrogTerrarium.Game
             public float CallStart = -100f, CallLength, CallRate = 1f;
             public bool Scared;
             public int SeenFrame;
+            public float LastX, LastZ;
         }
         private readonly Dictionary<int, Heard> _frogs = new Dictionary<int, Heard>();
         private int _frame, _newestSeen = int.MaxValue;
         private float _clock, _nextCricket, _nextPlop, _nextGulp, _nextCroak;
         private World _world;
+        // Phase 8 part 9: living sound (see TankSounds).
+        private float _nextRustle, _nextRustleCheck, _nextCricketRustle, _nextDrip, _nextRoom = 30f;
+        private int _watchedCricket = -1;
+        private float _watchedX, _watchedZ, _watchedAt;
 
         /// <summary>How many single croaks and chuckles have been heard since the game began (for tests).</summary>
         public int CroaksHeard { get; private set; }
@@ -231,6 +236,21 @@ namespace FrogTerrarium.Game
                 heard.Cooldown = cooldown;
                 heard.Ride = ride;
 
+                // Pushing through a plant or leaf litter rustles the leaves.
+                if (!fresh && near && !water && ride == 0 && dt > 0f && _clock > _nextRustle && _clock > _nextRustleCheck)
+                {
+                    float dx = pos.x - heard.LastX, dz = pos.z - heard.LastZ;
+                    float speed = Mathf.Sqrt(dx * dx + dz * dz) / dt;
+                    float loud = TankSounds.RustleVolume(speed, size);
+                    if (loud > 0f)
+                    {
+                        _nextRustleCheck = _clock + 0.15f;
+                        if (TankSounds.LeafyAt(world, pos.x, pos.z) != null) Rustle(pos, loud);
+                    }
+                }
+                heard.LastX = pos.x;
+                heard.LastZ = pos.z;
+
                 // A frog that's just been startled may squeak.
                 bool scared = a.Goal[i] == Goal.Flee || a.Goal[i] == Goal.Escape || (a.Goal[i] == Goal.Hide && a.Alarm[i] > 0f);
                 if (scared && !heard.Scared && !fresh && near && (stage == LifeStage.Adult || stage == LifeStage.Elder || stage == LifeStage.Juvenile)
@@ -248,7 +268,11 @@ namespace FrogTerrarium.Game
                 bool quiet = _clock - heard.CallStart > heard.CallLength + 3f;
                 bool canCall = a.Sex[i] == Sex.Male && grown && awake && quiet && a.Comfort[i] > 0.35f;
                 float chance = CallChance * (_clock < _chorusUntil[a.Species[i]] ? ChorusBoost : 1f) * CallMood(world, i, sp);
-                if (canCall && calling < MaxCallers && Random.value < chance * dt)
+                // Warm frogs call much more often, cool ones less (see TankSounds.ChorusTempo).
+                // (The temperature is only looked up for a frog whose dice could make him call at all.)
+                float roll = Random.value;
+                if (canCall && calling < MaxCallers && roll < chance * TankSounds.MaxTempo * dt
+                    && roll < chance * TankSounds.ChorusTempo(MicroClimate.TemperatureOf(world, a, i)) * dt)
                 {
                     // Answering a rival close in time, he sometimes breaks into a fast trill instead of his song.
                     var kind = chance > CallChance && Random.value < 0.35f ? CallKind.Trill : CallKind.Song;
@@ -286,6 +310,7 @@ namespace FrogTerrarium.Game
                 _nextCricket = _clock + Mathf.Lerp(6f, 1.2f, Mathf.Clamp01(insects / 60f)) * Random.Range(0.6f, 1.4f) / Mathf.Max(0.2f, keen);
             }
 
+            UpdateLivingSound(world, ear, hear2, insects);
             UpdateGatherings(world, ear, hear2);
 
             if (_frame % 300 == 0)
@@ -525,7 +550,9 @@ namespace FrogTerrarium.Game
             var voice = VoiceOf(sp, kind);
             int take = Random.Range(0, SoundSynth.CallTakes);
             var clip = voice.Clips[(int)kind][take];
-            float play = pitch * SoundSynth.VoiceOf(a.Id[i]) * Random.Range(0.98f, 1.02f) / Mathf.Sqrt(Mathf.Clamp(a.Genes[i].Size, 0.6f, 1.6f));
+            // A warm frog's voice is a little higher, a cool one's lower (see TankSounds.ChorusPitch).
+            float warmth = _world != null ? TankSounds.ChorusPitch(MicroClimate.TemperatureOf(_world, a, i)) : 1f;
+            float play = pitch * warmth * SoundSynth.VoiceOf(a.Id[i]) * Random.Range(0.98f, 1.02f) / Mathf.Sqrt(Mathf.Clamp(a.Genes[i].Size, 0.6f, 1.6f));
             heard.CallStart = _clock;
             heard.CallLength = clip.length / play;
             heard.CallRate = voice.Rates[(int)kind][take] * play;
@@ -540,6 +567,74 @@ namespace FrogTerrarium.Game
             for (int i = 0; i < a.Count; i++)
                 if (a.Kind[i] == AgentKind.Insect && target-- == 0) return i;
             return -1;
+        }
+
+        /// <summary>How many leaf rustles, drips and room sounds have played (for tests).</summary>
+        public int Rustles => Played[(int)SoundKind.Rustle];
+        public int Drips => Played[(int)SoundKind.Drip];
+
+        private void Rustle(Vector3 pos, float loud)
+        {
+            Play(SoundKind.Rustle, pos, 0.35f * loud * GameSettings.Ambience, Random.Range(0.85f, 1.2f));
+            _nextRustle = _clock + 0.35f;
+        }
+
+        /// <summary>
+        /// Phase 8 part 9: crickets rustling through leaves, water dripping where it really falls,
+        /// and now and then a muffled sound from the room outside the glass. Each plays only when
+        /// something happens, through the same few voices as every other tank sound.
+        /// </summary>
+        private void UpdateLivingSound(World world, Vector3 ear, float hear2, int insects)
+        {
+            // Crickets: watch one at a time, and if it is scuttling through leaves, rustle.
+            if (insects > 0 && _clock > _nextCricketRustle)
+            {
+                var a = world.Agents;
+                int i = _watchedCricket >= 0 && _watchedCricket < a.Count && a.Kind[_watchedCricket] == AgentKind.Insect ? _watchedCricket : -1;
+                if (i >= 0 && _clock > _watchedAt)
+                {
+                    var pos = new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]);
+                    float gap = _clock - _watchedAt + 0.3f;
+                    float dx = pos.x - _watchedX, dz = pos.z - _watchedZ;
+                    float loud = TankSounds.RustleVolume(Mathf.Sqrt(dx * dx + dz * dz) / gap, 0.08f);
+                    if (loud > 0f && _clock > _nextRustle && (pos - ear).sqrMagnitude < hear2 && TankSounds.LeafyAt(world, pos.x, pos.z) != null)
+                        Rustle(pos, loud);
+                    i = -1;
+                }
+                if (i < 0)
+                {
+                    i = PickInsect(a, insects);
+                    if (i >= 0) { _watchedX = a.PosX[i]; _watchedZ = a.PosZ[i]; }
+                    _watchedAt = _clock + 0.3f;
+                }
+                _watchedCricket = i;
+                _nextCricketRustle = _clock + 0.3f;
+            }
+
+            // Drips where water falls: waterfalls, misters spraying, streaming glass, soaked leaves.
+            if (_clock > _nextDrip)
+            {
+                int places = TankSounds.CountDrips(world);
+                if (places > 0 && TankSounds.FindDrip(world, Random.value, Random.value, out float x, out float y, out float z) != TankSounds.DripSource.None)
+                {
+                    var pos = new Vector3(x, y, z);
+                    if ((pos - ear).sqrMagnitude < hear2)
+                        Play(SoundKind.Drip, pos, 0.3f * GameSettings.Ambience, Random.Range(0.8f, 1.25f));
+                }
+                _nextDrip = _clock + TankSounds.DripGap(places) * Random.Range(0.6f, 1.4f);
+            }
+
+            // The room outside, muffled by the glass: from behind the camera, not inside the tank.
+            if (_clock > _nextRoom)
+            {
+                if (!FirstPersonCamera.Active)
+                {
+                    var cam = Camera.main;
+                    var behind = cam != null ? ear - cam.transform.forward * 4f + Random.insideUnitSphere * 2f : ear;
+                    Play(SoundKind.Room, behind, 0.25f * GameSettings.Ambience, Random.Range(0.85f, 1.1f));
+                }
+                _nextRoom = _clock + TankSounds.RoomGap(world.Night, Random.value);
+            }
         }
 
         private void PlayRide(PartKind kind, Vector3 pos)

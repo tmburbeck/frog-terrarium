@@ -17,6 +17,7 @@ namespace FrogTerrarium.Game
         HealthScreen, SettingsWindow, StatsOverlay, SpeedTest,
         Photo,
         FirstPerson, Hop, BodySize, FreeMouse,
+        MacroLens,
     }
 
     /// <summary>
@@ -62,6 +63,7 @@ namespace FrogTerrarium.Game
                 case GameAction.Hop: return slot == 0 ? KeyCode.Space : KeyCode.None;
                 case GameAction.BodySize: return slot == 0 ? KeyCode.V : KeyCode.None;
                 case GameAction.FreeMouse: return slot == 0 ? KeyCode.E : KeyCode.None;
+                case GameAction.MacroLens: return slot == 0 ? KeyCode.M : KeyCode.None;
                 default: return KeyCode.None;
             }
         }
@@ -95,6 +97,7 @@ namespace FrogTerrarium.Game
                 case GameAction.Hop: return "First person: hop (twice to fly)";
                 case GameAction.BodySize: return "First person: frog or builder size";
                 case GameAction.FreeMouse: return "First person: free the mouse";
+                case GameAction.MacroLens: return "Camera lens: normal, macro or tilt-shift";
                 default: return a.ToString();
             }
         }
@@ -265,7 +268,7 @@ namespace FrogTerrarium.Game
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience, _music = DefaultMusic;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f, DefaultMusic = 0.5f;
         private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true, _altReality, _labMenus = true, _frogHours = true;
-        private static int _tankNight, _menuStyle = (int)DefaultMenuStyle;
+        private static int _tankNight, _menuStyle = (int)DefaultMenuStyle, _lens, _highDetail = -1;
         /// <summary>The menu look a new player gets: the cosy paper and wood one Tim picked.</summary>
         public const UiTheme DefaultMenuStyle = UiTheme.FieldJournal;
 
@@ -295,6 +298,34 @@ namespace FrogTerrarium.Game
 
         /// <summary>The camera keeps what it looks at sharp and blurs things nearer or further away, like a close-up photo.</summary>
         public static bool DepthOfField { get { Load(); return _depthOfField; } set => _depthOfField = value; }
+
+        /// <summary>The camera lens (Phase 8 part 9): normal, a close-up macro lens, or tilt-shift (the tank looks like a tiny model).</summary>
+        public static LensMode Lens { get { Load(); return (LensMode)_lens; } set => _lens = Math.Max(0, Math.Min(MacroLens.ModeCount - 1, (int)value)); }
+
+        /// <summary>
+        /// High detail: the costlier looks (the glass bending what is behind it, light patterns
+        /// under water, the round macro blur). On by default, except on ARM chips such as Tim's
+        /// Snapdragon laptop, where they would cost smoothness. Simple graphics and "Stay smooth"
+        /// pausing effects also switch them off.
+        /// </summary>
+        public static bool HighDetail { get { Load(); return _highDetail < 0 ? DefaultHighDetail : _highDetail != 0; } set => _highDetail = value ? 1 : 0; }
+
+        /// <summary>
+        /// High detail starts off on ARM chips (Snapdragon laptops, including a game built for ordinary
+        /// PCs running there, which is why the chip's names are checked too) and on everywhere else.
+        /// </summary>
+        public static bool DefaultHighDetail
+        {
+            get
+            {
+                var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
+                if (arch == System.Runtime.InteropServices.Architecture.Arm64 || arch == System.Runtime.InteropServices.Architecture.Arm) return false;
+                string chip = SystemInfo.processorType ?? "";
+                return chip.IndexOf("ARM", StringComparison.OrdinalIgnoreCase) < 0 && chip.IndexOf("Snapdragon", StringComparison.OrdinalIgnoreCase) < 0
+                    && chip.IndexOf("Qualcomm", StringComparison.OrdinalIgnoreCase) < 0
+                    && (SystemInfo.graphicsDeviceName ?? "").IndexOf("Adreno", StringComparison.OrdinalIgnoreCase) < 0;
+            }
+        }
 
         /// <summary>Alternative reality is unlocked on this computer: by finishing the story, or early from Settings.</summary>
         public static bool AltRealityUnlocked { get { Load(); return _altReality; } set => _altReality = value; }
@@ -346,6 +377,8 @@ namespace FrogTerrarium.Game
             _highContrast = PlayerPrefs.GetInt(Prefix + "HighContrast", 0) != 0;
             _menuStyle = Math.Max(0, Math.Min(UiPalette.Count - 1, PlayerPrefs.GetInt(Prefix + "MenuStyle", (int)DefaultMenuStyle)));
             _depthOfField = PlayerPrefs.GetInt(Prefix + "DepthOfField", 1) != 0;
+            _lens = Math.Max(0, Math.Min(MacroLens.ModeCount - 1, PlayerPrefs.GetInt(Prefix + "Lens", 0)));
+            _highDetail = Math.Max(-1, Math.Min(1, PlayerPrefs.GetInt(Prefix + "HighDetail", -1)));
             _tips = PlayerPrefs.GetInt(Prefix + "Tips", 1) != 0;
             _decorations = PlayerPrefs.GetInt(Prefix + "Decorations", 1) != 0;
             _tankNight = Math.Max(0, Math.Min(TankNightNames.Length - 1, PlayerPrefs.GetInt(Prefix + "TankNight", 0)));
@@ -376,6 +409,8 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetInt(Prefix + "HighContrast", _highContrast ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "MenuStyle", _menuStyle);
             PlayerPrefs.SetInt(Prefix + "DepthOfField", _depthOfField ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "Lens", _lens);
+            PlayerPrefs.SetInt(Prefix + "HighDetail", _highDetail);
             PlayerPrefs.SetInt(Prefix + "Tips", _tips ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "Decorations", _decorations ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "TankNight", _tankNight);
@@ -400,6 +435,8 @@ namespace FrogTerrarium.Game
             _uiScale = _orbitSpeed = _zoomSpeed = _panSpeed = 1f;
             _invertY = _colourBlind = _highContrast = false;
             _depthOfField = true;
+            _lens = 0;
+            _highDetail = -1;
             _tips = true;
             _decorations = _nightDims = _menuSounds = _menuMotion = _autoSharpness = _frogHours = true;
             _labMenus = true;

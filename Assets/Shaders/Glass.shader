@@ -4,6 +4,11 @@
 // Phase 8 part 2: _Fog (0 clear to 1 streaming) fogs the pane with condensation, scatters beads of
 // water on it, and above 0.6 runs drips down it. All procedural maths (no textures), cheap enough for
 // the Snapdragon laptop, and nothing at all is added when _Fog is 0.
+// Phase 8 part 9: the glass has thickness. Its edges (where you see into the pane from the side)
+// show the deep green of real glass, and looking through at a slant tints things a little more,
+// because the light goes through more glass. With High detail on (_FrogGlassBend, set by the game),
+// what is behind the pane's edges is also bent sideways a little, the way a thick pane shifts
+// what you see through its rim. Each mesh's second UV channel holds the pane's size in metres.
 Shader "FrogTerrarium/Glass"
 {
     Properties
@@ -33,6 +38,7 @@ Shader "FrogTerrarium/Glass"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
@@ -40,6 +46,13 @@ Shader "FrogTerrarium/Glass"
                 half _Reflect;
                 half _Fog;
             CBUFFER_END
+
+            // Set for every material by the game (TankVisuals): 1 when High detail is on.
+            float _FrogGlassBend;
+
+            // How wide the green edge of the pane looks, and how far in the High detail bending reaches (metres).
+            #define GLASS_EDGE 0.08
+            #define GLASS_BEND_REACH 0.3
 
             float Hash11(float p) { p = frac(p * 0.1031); p *= p + 33.33; p *= p + p; return frac(p); }
             float2 Hash22(float2 p)
@@ -49,13 +62,15 @@ Shader "FrogTerrarium/Glass"
                 return frac((q.xx + q.yz) * q.zy);
             }
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float2 size : TEXCOORD1; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float fogFactor : TEXCOORD2;
+                float4 edge : TEXCOORD3; // distance (metres) to the left, right, bottom and top of the pane
+                float4 screenPos : TEXCOORD4;
             };
 
             Varyings Vert(Attributes v)
@@ -66,6 +81,9 @@ Shader "FrogTerrarium/Glass"
                 o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
+                float2 size = max(v.size, float2(0.001, 0.001));
+                o.edge = float4(v.uv.x * size.x, (1.0 - v.uv.x) * size.x, v.uv.y * size.y, (1.0 - v.uv.y) * size.y);
+                o.screenPos = ComputeScreenPos(p.positionCS);
                 return o;
             }
 
@@ -85,6 +103,31 @@ Shader "FrogTerrarium/Glass"
                 half3 tint = _Tint.rgb;
                 half3 colour = reflected * fresnel + sun.color * glint + (1.0 - tint) * 0.02;
                 half alpha = saturate(_Base + fresnel * 0.75 + glint);
+
+                // Thickness: the pane's edge glows the green of real glass seen end on, and a slant
+                // view goes through more glass, so it is a little greener. Lit by the room's light.
+                float toEdge = min(min(i.edge.x, i.edge.y), min(i.edge.z, i.edge.w));
+                float rim = 1.0 - smoothstep(0.0, GLASS_EDGE, toEdge);
+                float slant = saturate((1.0 / max(ndv, 0.2) - 1.0) * 0.05);
+                half3 glassGreen = half3(0.32, 0.58, 0.5) * (SampleSH(n) * 0.8 + sun.color * 0.15);
+                colour += glassGreen * (rim * 0.55 + slant * 0.35);
+                alpha = saturate(alpha + rim * 0.45 + slant * 0.3);
+
+                // High detail: near the edges, what is behind is seen shifted a little sideways.
+                if (_FrogGlassBend > 0.5)
+                {
+                    float band = (1.0 - smoothstep(0.0, GLASS_BEND_REACH, toEdge)) * (1.0 - rim * 0.6);
+                    if (band > 0.001)
+                    {
+                        float2 uv = i.screenPos.xy / i.screenPos.w;
+                        float3 nView = mul((float3x3)UNITY_MATRIX_V, n);
+                        float2 shift = nView.xy * (0.006 + 0.01 * (1.0 - ndv)) * band;
+                        half3 behind = SampleSceneColor(saturate(uv + shift));
+                        half cover = band * 0.7 * (1.0 - alpha);
+                        colour += behind * cover * lerp(half3(1, 1, 1), _Tint.rgb, 0.5);
+                        alpha = saturate(alpha + cover);
+                    }
+                }
 
                 if (_Fog > 0.001)
                 {

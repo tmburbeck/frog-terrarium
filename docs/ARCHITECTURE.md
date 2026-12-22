@@ -158,6 +158,25 @@ paths a little darker). New brushes: `BrushMode.Dig` lowers the middle, heaps ha
 ring just outside and turns dug moss to soil; `BrushMode.Pack` flattens gently and packs the ground
 hard. No randomness. Saved from version 62.
 
+**Macro lens, thick glass and living sound (Phase 8 part 9).** No simulation or save change. The
+numbers live in the engine-free `MacroLens` and `TankSounds` (both tested by `MacroAndSoundTests`).
+`GameSettings.Lens` (Settings, or the M key) picks Normal, Macro (85 mm, about 2.5 times the blur)
+or Tilt-shift (135 mm, opened up, a touch more colour and contrast so the tank looks like a model).
+`GameSettings.HighDetail` defaults off on ARM chips (Snapdragon laptops) and on elsewhere;
+`TankVisuals.UseRichLooks` also needs graphics above Simple and effects not paused by
+`AutoSharpness`. With it, the focus blur is Bokeh and the shader globals `_FrogGlassBend` and
+`_FrogCaustics` are 1; without it, the cheaper Gaussian blur of what is behind the subject is used and
+both globals are 0. `Glass.shader` always draws the green edges of a thick pane (each glass mesh's
+second UV channel holds the pane size in metres) and a slightly greener slant view; on High detail
+it also shifts what is behind the pane's edges by sampling the opaque texture. `Water.shader` on
+High detail lights the ground under the water with a moving caustic net, placed from the depth
+texture (no extra pass). `FrogAudio` adds event-only sounds through its existing 12 voices: leaf
+rustles (`SoundKind.Rustle`) when a frog or a watched cricket moves through a plant or leaf litter,
+drips (`SoundKind.Drip`) from wall waterfalls, spraying misters, glass past `SurfaceWater.DripsFrom`
+and soaked leaves, and a muffled room sound (`SoundKind.Room`) behind the camera every 40-120 s
+(three times rarer at night). Calls play `TankSounds.ChorusPitch` higher and start
+`TankSounds.ChorusTempo` times more often with the frog's own temperature (base 24 C).
+
 ## Agents: how a frog decides what to do
 
 Every 10 Hz brain tick, for each agent:
