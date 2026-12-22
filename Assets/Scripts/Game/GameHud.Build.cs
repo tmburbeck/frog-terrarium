@@ -699,10 +699,23 @@ namespace FrogTerrarium.Game
             if (tip.Length > 0) GUILayout.Label(tip, _smallStyle);
         }
 
+        /// <summary>A fruit dish's state, with a Fresh fruit button (see FruitFlies).</summary>
+        private void DrawFruitDish(World world, PlacedPart p)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(FruitFlies.Describe(p), _labelStyle, GUILayout.Width(220f));
+            GUI.enabled = p.Growth > 0.05f;
+            string label = world.Economy.Enabled ? "Fresh fruit " + Economy.Format(FruitFlies.FreshFruitCost) : "Fresh fruit";
+            if (GUILayout.Button(label, GUILayout.Width(100f)))
+                _partMessage = FruitFlies.FreshFruit(world, p, out string why) ? "New fruit in the dish." : why;
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+        }
+
         private void DrawPartInspector(World world, PlacedPart p, float w)
         {
             const float pw = PartInspectorWidth;
-            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f) + (PlantLife.IsPlant(p.Kind) ? 52f : 0f);
+            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f) + (PlantLife.IsPlant(p.Kind) || FruitFlies.IsFruit(p.Kind) ? 52f : 0f);
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
@@ -738,6 +751,7 @@ namespace FrogTerrarium.Game
             tools.RecolourSelectedPart(ColourPicker(new Color32(p.R, p.G, p.B, 255), info, p.Material));
             if (Ageing.Ages(p.Kind)) DrawWeathering(world, p);
             if (PlantLife.IsPlant(p.Kind)) DrawPlantHealth(world, p);
+            if (FruitFlies.IsFruit(p.Kind)) DrawFruitDish(world, p);
             if (!string.IsNullOrEmpty(_partMessage)) GUILayout.Label(_partMessage, _smallStyle);
 
             GUILayout.FlexibleSpace();

@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 60;
+        public const int CurrentVersion = 61;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -477,6 +477,15 @@ namespace FrogTerrarium.Simulation
                     for (int i = 0; i < a.Count; i++) { WriteMorphGenes(w, a.Genes[i]); WriteMorphGenes(w, a.MateGenes[i]); }
                     foreach (var e in world.Escaped) WriteMorphGenes(w, e.Genes);
                 }
+
+                // Version 61: fruit flies (a flag, then every cell if any) and how rotten each fruit dish is
+                // (0-255, in the same order as the parts, fruit dishes only).
+                var flyEnv = world.Environment;
+                FruitFlies.Recount(flyEnv);
+                w.Write(flyEnv.AnyFlies);
+                if (flyEnv.AnyFlies) for (int i = 0; i < flyEnv.Flies.Length; i++) w.Write(flyEnv.Flies[i]);
+                foreach (var part in world.Parts.All)
+                    if (FruitFlies.IsFruit(part.Kind)) w.Write(WearByte(part.Growth));
             }
         }
 
@@ -602,6 +611,7 @@ namespace FrogTerrarium.Simulation
                 case 58: return ReadV58(r);
                 case 59: return ReadV59(r);
                 case 60: return ReadV60(r);
+                case 61: return ReadV61(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1105,6 +1115,19 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>Version 61: everything in version 60, then fruit flies and each fruit dish's rot (see <see cref="FruitFlies"/>).</summary>
+        private static World ReadV61(BinaryReader r)
+        {
+            var world = ReadV60(r);
+            var env = world.Environment;
+            if (r.ReadBoolean())
+                for (int i = 0; i < env.Flies.Length; i++) env.Flies[i] = TerrainGrid.Clamp(ReadFinite(r), 0f, 1f);
+            FruitFlies.Recount(env);
+            foreach (var part in world.Parts.All)
+                if (FruitFlies.IsFruit(part.Kind)) part.Growth = r.ReadByte() / 255f;
+            return world;
+        }
 
         /// <summary>Version 60: everything in version 59, then the colour-morph and pattern genes (see <see cref="Morphs"/>).</summary>
         private static World ReadV60(BinaryReader r)

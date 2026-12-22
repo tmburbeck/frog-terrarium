@@ -477,6 +477,13 @@ namespace FrogTerrarium.Game
                 : why;
         }
 
+        /// <summary>Puts a culture of fruit flies on every fruit dish (Phase 8 part 7, see FruitFlies).</summary>
+        public void AddFruitFlies()
+        {
+            if (_world == null) return;
+            LastAction = FruitFlies.AddCulture(_world, out string why) ? "Added fruit flies: they breed on the fruit and the frogs snap them up" : why;
+        }
+
         /// <summary>Takes all frog eggs out of the water.</summary>
         public void CollectEggs()
         {

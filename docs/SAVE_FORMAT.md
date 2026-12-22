@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **60**. |
+| 4 | Format version (int32, little-endian). Currently **61**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -412,6 +412,11 @@ genes? If so, for every agent (in order) its genes and then its mate's genes, an
 escaped frog its genes, each as: morph genes (uint16, two bits per morph: 0, 1 or 2 copies; morphs
 are Golden, Powder, Banded, Red, Patternless), then three float32 pattern genes (spots, spot size,
 bands, each -1 to 1). See `Morphs`. Older saves load with no morph genes and the species' own pattern.
+
+**Version 61 body:** the same as version 60, then a bool: are there any fruit flies? If so, every
+cell's flies (float32, 0 to 1, in `EnvironmentField` order). Then for every fruit dish, in the same
+order as the parts, how rotten its fruit is (one byte, 0 fresh to 255 spent). See `FruitFlies`. Older
+saves load with no flies.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
