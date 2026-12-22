@@ -105,6 +105,10 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(2, GameSettings.TankNight);
             Assert.GreaterOrEqual(boot.Runner.Sim.World.Agents.Count, 500);
             Assert.AreEqual(PerformanceBenchmark.TargetFrogs, boot.Runner.Sim.World.Agents.CountOf(FrogTerrarium.Simulation.AgentKind.Frog));
+            // The test tank stays the same as new kinds of piece are added (results stay comparable).
+            Assert.AreEqual(FrogTerrarium.Simulation.PartKind.Vine, FrogTerrarium.Simulation.Parts.All[PerformanceBenchmark.PieceKindsTested - 1].Kind);
+            foreach (var p in boot.Runner.Sim.World.Parts.All)
+                Assert.AreNotEqual(FrogTerrarium.Simulation.PartKind.FruitDish, p.Kind, "newer kinds are left out of the test");
             for (int i = 0; i < 5; i++) yield return null;
             StringAssert.Contains("Benchmark running", boot.Benchmark.Status);
             StringAssert.Contains("Benchmark running", boot.Overlay.BuildText());
@@ -119,6 +123,7 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(partsBefore, after.Parts.Count, "its pieces go away too");
             Assert.AreEqual(nightBefore, GameSettings.TankNight, "and the night setting is back as it was");
             StringAssert.Contains("back as it was", boot.Benchmark.Status);
+            StringAssert.Contains("High detail", boot.Benchmark.Status, "the result says which costlier looks were on");
         }
 
         [UnityTest]

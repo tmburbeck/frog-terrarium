@@ -45,6 +45,15 @@ namespace FrogTerrarium.Game
         public const int TargetFrogs = 100, TargetInsects = 400;
         /// <summary>Building pieces the test tops the tank up to, and how many of them at least are lamps.</summary>
         public const int TargetParts = 150, TargetLamps = 12;
+
+        /// <summary>
+        /// The test only picks pieces from the first this-many kinds in the catalogue (everything up
+        /// to the climbing vine, as it was at Phase 8 part 6). Adding new kinds of piece used to change
+        /// which 150 pieces the test built (more or fewer lamps, different landmarks), so two results
+        /// could differ only because the test tank did. With the list frozen, every test builds the
+        /// same tank and results can be compared from one version to the next.
+        /// </summary>
+        public const int PieceKindsTested = 125;
         public const float Duration = 20f;
 
         /// <summary>
@@ -156,11 +165,12 @@ namespace FrogTerrarium.Game
             var lamps = new System.Collections.Generic.List<PartKind>();
             foreach (var info in Parts.All) if (info.LightRange > 0f) lamps.Add(info.Kind);
             int target = Mathf.Min(TargetParts, PartStore.MaxParts);
+            int testedKinds = Mathf.Min(PieceKindsTested, Parts.All.Length);
             for (int tries = 0; world.Parts.Count < target && tries < target * 20; tries++)
             {
                 bool lamp = lamps.Count > 0 && world.Parts.Lights.Count < TargetLamps;
                 var kind = lamp ? lamps[(int)(rng.NextFloat() * lamps.Count) % lamps.Count]
-                                : Parts.All[(int)(rng.NextFloat() * Parts.All.Length) % Parts.All.Length].Kind;
+                                : Parts.All[(int)(rng.NextFloat() * testedKinds) % testedKinds].Kind;
                 var info = Parts.Info(kind);
                 if (info.OnBackWall) continue;
                 float x = (rng.NextFloat() * 2f - 1f) * world.HalfSizeX * 0.9f, z = (rng.NextFloat() * 2f - 1f) * world.HalfSizeZ * 0.9f;
@@ -310,6 +320,9 @@ namespace FrogTerrarium.Game
             var sb = new StringBuilder();
             sb.AppendFormat("Benchmark {0}: {1:0} FPS average ({2:0.0} ms a frame), worst frame {3:0.0} ms, {4} slow frames, sim {5:0.00} ms per tick, {6} animals, {7} pieces ({8} lamps). Your tank is back as it was.",
                 pass ? "PASSED" : "FAILED", _fps, _mainMs, _worstMs, _slowFrames, _msPerTick, _agentsAverage, _partsCount, _lightsCount);
+            // Which of the costlier looks were on, so two results can be compared fairly.
+            sb.AppendFormat("\nHigh detail {0}, lens {1}, focus blur {2}.", TankVisuals.UseRichLooks ? "on" : "off",
+                MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField ? "on" : "off");
             int biggest = -1;
             for (int k = 0; k < 7; k++) // the switches, not the smaller pictures
                 if (PhaseMs[k] > 0 && (biggest < 0 || PhaseMs[k] < PhaseMs[biggest])) biggest = k;
