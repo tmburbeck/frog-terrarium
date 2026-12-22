@@ -425,6 +425,26 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator GoalBoard_WorksInTheSandbox()
+        {
+            // Phase 9 part 1: the board fills by itself, a goal can be picked, and the panel and the small
+            // list at the top left draw without errors.
+            var boot = Boot(4, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            world.Goals.Refresh(world);
+            Assert.IsTrue(world.Goals.NeedsPick);
+            boot.Hud.OpenRequests(true);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(world.Goals.Pick(world, GoalSize.Long, 0));
+            world.Goals.AddOwn("Build a castle");
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsNotNull(world.Goals.Active[2]);
+        }
+
+        [UnityTest]
         public IEnumerator RequestsPanel_ShowsTodaysRequests()
         {
             // Phase 6 part 2: the game tells the board today's date, requests arrive in money mode,

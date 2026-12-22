@@ -235,6 +235,7 @@ namespace FrogTerrarium.Game
                     text += " +" + Economy.Format(pay);
                 }
             }
+            if (result.Main >= 0 && result.Main < _subjects.Count) world.Goals.NotePhoto(world, _subjects[result.Main].Doing, result.Stars);
             if (update.NewPages.Count > 0 || update.WantedDone.Count > 0 || result.Stars == 3) UiAudio.Play(UiSound.Done);
             return text;
         }

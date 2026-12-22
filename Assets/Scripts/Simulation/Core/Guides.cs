@@ -60,7 +60,17 @@ namespace FrogTerrarium.Simulation
                 Steps = new[]
                 {
                     S("requests", "Three small requests come every day, from visitors, buyers and friends. They pay a bonus."),
-                    S("panel:requests", "Unfinished requests wait for up to three days, and you can swap one for free each day. No pressure."),
+                    S("panel:requests", "They are under your goals. Unfinished requests wait for up to three days, and you can swap one for free each day. No pressure."),
+                },
+            },
+            new Guide
+            {
+                Id = "goals", Title = "The goal board",
+                When = w => GoalBoard.Available(w) && w.SimTime > 60.0 && w.Goals.NeedsPick,
+                Steps = new[]
+                {
+                    S("requests", "Not sure what to do next? Goals always has ideas: a quick one, one for today and a long project."),
+                    S("panel:requests", "Pick whichever sounds fun, or write your own. There is no time limit, and skipping them costs nothing."),
                 },
             },
             new Guide
@@ -71,7 +81,7 @@ namespace FrogTerrarium.Simulation
                 {
                     S("build", "Slides, stairs and air tunnels are in Build. Bored frogs ride them all by themselves."),
                     S("panel:build", "Snap pieces end to end and frogs ride the whole chain."),
-                    S("requests", "Once you have a few, put on a show from Requests: visitors pay extra to watch."),
+                    S("requests", "Once you have a few, put on a show from Goals: visitors pay extra to watch."),
                 },
             },
             new Guide

@@ -42,7 +42,7 @@ namespace FrogTerrarium.Tests
             Assert.IsNotNull(m.Ping(w, HighlightKind.Squabble, "one", 0f, 0f));
             Assert.IsNull(m.Ping(w, HighlightKind.Squabble, "two", 0f, 0f));
             Assert.IsNotNull(m.Ping(w, HighlightKind.Escape, "other kind", 0f, 0f));
-            Wait(w, MomentBoard.SameKindGap + 1);
+            Wait(w, MomentBoard.GapOf(HighlightKind.Squabble) + 1);
             Assert.IsNotNull(m.Ping(w, HighlightKind.Squabble, "three", 0f, 0f));
         }
 

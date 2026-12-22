@@ -24,6 +24,7 @@ namespace FrogTerrarium.Simulation
             sim.AddSystem(new FruitFlySystem());
             sim.AddSystem(new RequestSystem());
             sim.AddSystem(new MomentSystem());
+            sim.AddSystem(new GoalSystem());
             sim.AddSystem(new AlertSystem());
             sim.AddSystem(new ScenarioSystem());
             sim.AddSystem(new StorySystem());

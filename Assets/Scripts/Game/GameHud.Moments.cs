@@ -72,7 +72,7 @@ namespace FrogTerrarium.Game
 
         private void DrawChoice(World world, Choice c, float w)
         {
-            const float pw = 560f, ph = 150f;
+            const float pw = 560f, ph = 166f;
             var r = Panel(new Rect((w - pw) * 0.5f, 130f, pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 8f, r.width - 24f, r.height - 14f));
             GUILayout.BeginHorizontal();
@@ -113,7 +113,7 @@ namespace FrogTerrarium.Game
             if (want != fav) m.SetFavourite(world, want ? record.Id : 0, out _);
         }
 
-        /// <summary>The Put on a show button and its status, for the Requests panel.</summary>
+        /// <summary>The Put on a show button and its status, for the Goals panel.</summary>
         private void DrawShowButton(World world)
         {
             var m = world.Moments;

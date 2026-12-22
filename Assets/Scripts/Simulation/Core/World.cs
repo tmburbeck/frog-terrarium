@@ -178,6 +178,8 @@ namespace FrogTerrarium.Simulation
         public RequestBoard Requests { get; } = new RequestBoard();
         /// <summary>Play moments: highlights, choice events, star frogs, shows (Phase 6). Saved from version 18.</summary>
         public MomentBoard Moments { get; } = new MomentBoard();
+        /// <summary>The goal board (Phase 9): something to aim for, always. Saved from version 63.</summary>
+        public GoalBoard Goals { get; } = new GoalBoard();
         /// <summary>Alternative reality (Phase 7): frogs waking up. Off in a normal tank. Saved from version 54.</summary>
         public AwakeningState Awakening { get; } = new AwakeningState();
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>
@@ -248,6 +250,19 @@ namespace FrogTerrarium.Simulation
                 z = rng.Range(minZ, maxZ);
                 if (!Terrain.IsWater(x, z)) return;
             }
+        }
+
+        /// <summary>Picks a random spot under water. False if it didn't find any in 60 tries (a dry tank).</summary>
+        public bool FindWater(SeededRandom rng, out float x, out float z)
+        {
+            x = z = 0f;
+            for (int attempt = 0; attempt < 60; attempt++)
+            {
+                x = rng.Range(-HalfSizeX, HalfSizeX);
+                z = rng.Range(-HalfSizeZ, HalfSizeZ);
+                if (Terrain.IsWater(x, z)) return true;
+            }
+            return false;
         }
 
         /// <summary>Adds a grown White's tree frog standing on the surface at (x, z). Sex alternates by id.</summary>
