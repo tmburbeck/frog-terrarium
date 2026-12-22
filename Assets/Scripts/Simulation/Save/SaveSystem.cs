@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 62;
+        public const int CurrentVersion = 63;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -496,6 +496,9 @@ namespace FrogTerrarium.Simulation
                 if (anyDent) w.Write(ground.Dent);
                 w.Write(anyFirm);
                 if (anyFirm) w.Write(ground.Firm);
+
+                // Version 63: the goal board (a flag, then the goals if there are any).
+                WriteGoals(w, world.Goals);
             }
         }
 
@@ -543,6 +546,7 @@ namespace FrogTerrarium.Simulation
                 {
                     var world = ReadVersion(r, version);
                     if (version < FirstAwakeningVersion) NoSpark(world);
+                    if (version < FirstGoalsVersion) NoNewCardsOrOrders(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -556,6 +560,18 @@ namespace FrogTerrarium.Simulation
         private const int FirstThemeSetsVersion = 53;
         /// <summary>The version that brought Alternative reality (and the Spark).</summary>
         private const int FirstAwakeningVersion = 54;
+
+        /// <summary>The version that brought the goal board, 12 more choice cards and orders that need breeding.</summary>
+        private const int FirstGoalsVersion = 63;
+
+        /// <summary>No game before version 63 could write these, so a save that has them is damaged.</summary>
+        private static void NoNewCardsOrOrders(World world)
+        {
+            if (world.Moments.Pending != null && world.Moments.Pending.Kind > ChoiceKind.Journalist)
+                throw new SaveFormatException("Damaged save: unknown choice event.");
+            foreach (var c in world.Economy.Contracts)
+                if (c.NeedsBreeding) throw new SaveFormatException("Damaged save: unknown contract.");
+        }
 
         private static World ReadVersion(BinaryReader r, int version)
         {
@@ -623,6 +639,7 @@ namespace FrogTerrarium.Simulation
                 case 60: return ReadV60(r);
                 case 61: return ReadV61(r);
                 case 62: return ReadV62(r);
+                case 63: return ReadV63(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -876,7 +893,7 @@ namespace FrogTerrarium.Simulation
             if (r.ReadBoolean())
             {
                 byte kind = r.ReadByte();
-                if (kind > (byte)ChoiceKind.Journalist) throw new SaveFormatException("Damaged save: unknown choice event.");
+                if (kind >= MomentBoard.ChoiceKinds) throw new SaveFormatException("Damaged save: unknown choice event.");
                 var c = new Choice { Kind = (ChoiceKind)kind, A = r.ReadByte(), Expires = r.ReadDouble() };
                 if (c.A >= SpeciesCatalog.Frogs.Length || double.IsNaN(c.Expires)) throw new SaveFormatException("Damaged save: bad choice event.");
                 m.Pending = c;
@@ -1126,6 +1143,64 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        /// <summary>The goal board: a flag, and the rest only if there is something on it.</summary>
+        private static void WriteGoals(BinaryWriter w, GoalBoard b)
+        {
+            w.Write(!b.Blank);
+            if (b.Blank) return;
+            for (int s = 0; s < GoalBoard.Sizes; s++)
+            {
+                w.Write(b.Finished[s]);
+                w.Write(b.Active[s] != null);
+                if (b.Active[s] != null) WriteGoal(w, b.Active[s]);
+                w.Write((byte)b.Offers[s].Count);
+                foreach (var g in b.Offers[s]) WriteGoal(w, g);
+            }
+            w.Write((byte)b.Own.Count);
+            foreach (string own in b.Own) w.Write(own);
+        }
+
+        private static void WriteGoal(BinaryWriter w, TankGoal g)
+        {
+            w.Write((byte)g.Kind); w.Write(g.A); w.Write(g.B);
+            w.Write(g.Type); w.Write(g.Target); w.Write(g.SinceId);
+            w.Write(g.Progress);
+        }
+
+        /// <summary>Version 63: everything in version 62, then the goal board (see <see cref="GoalBoard"/>).</summary>
+        private static World ReadV63(BinaryReader r)
+        {
+            var world = ReadV62(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Goals;
+            for (int s = 0; s < GoalBoard.Sizes; s++)
+            {
+                b.Finished[s] = r.ReadInt32();
+                if (b.Finished[s] < 0) throw new SaveFormatException("Damaged save: bad goals.");
+                if (r.ReadBoolean()) b.Active[s] = ReadGoal(r, (GoalSize)s);
+                int offers = r.ReadByte();
+                if (offers > GoalBoard.OffersEach) throw new SaveFormatException("Damaged save: bad goals.");
+                for (int k = 0; k < offers; k++) b.Offers[s].Add(ReadGoal(r, (GoalSize)s));
+            }
+            int own = r.ReadByte();
+            if (own > GoalBoard.MaxOwn) throw new SaveFormatException("Damaged save: bad goals.");
+            for (int k = 0; k < own; k++) b.AddOwn(r.ReadString());
+            return world;
+        }
+
+        private static TankGoal ReadGoal(BinaryReader r, GoalSize size)
+        {
+            byte kind = r.ReadByte();
+            var g = new TankGoal
+            {
+                Kind = (TankGoalKind)kind, A = r.ReadByte(), B = r.ReadByte(),
+                Type = r.ReadInt32(), Target = r.ReadInt32(), SinceId = r.ReadInt32(), Progress = ReadFinite(r),
+            };
+            if (kind > (byte)TankGoalKind.WholeThemes || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
+                throw new SaveFormatException("Damaged save: bad goals.");
+            return g;
+        }
 
         /// <summary>Version 62: everything in version 61, then the frogs' dents and packed ground (see <see cref="Substrate"/>).</summary>
         private static World ReadV62(BinaryReader r)
@@ -1426,7 +1501,7 @@ namespace FrogTerrarium.Simulation
             {
                 var c = new Contract { Id = r.ReadInt32() };
                 byte kind = r.ReadByte();
-                if (kind > (byte)ContractKind.Registered) throw new SaveFormatException("Damaged save: unknown contract.");
+                if (kind > (byte)ContractKind.Morph) throw new SaveFormatException("Damaged save: unknown contract.");
                 c.Kind = (ContractKind)kind;
                 c.A = r.ReadByte(); c.B = r.ReadByte();
                 c.Type = r.ReadInt32();
@@ -1434,9 +1509,9 @@ namespace FrogTerrarium.Simulation
                 c.Reward = r.ReadSingle();
                 c.Deadline = r.ReadDouble();
                 c.Buyer = r.ReadString();
-                bool badSpecies = (c.Kind == ContractKind.Species || c.Kind == ContractKind.Hybrid)
+                bool badSpecies = (c.Kind == ContractKind.Species || c.Kind == ContractKind.Hybrid || c.Kind == ContractKind.Raised)
                     && (c.A >= SpeciesCatalog.Frogs.Length || c.B >= SpeciesCatalog.Frogs.Length);
-                if (badSpecies || (c.Kind == ContractKind.Mutation && c.A >= Mutations.Count))
+                if (badSpecies || (c.Kind == ContractKind.Mutation && c.A >= Mutations.Count) || (c.Kind == ContractKind.Morph && c.A >= Morphs.Count))
                     throw new SaveFormatException("Damaged save: bad contract.");
                 eco.Contracts.Add(c);
             }

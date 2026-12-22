@@ -17,7 +17,7 @@ namespace FrogTerrarium.Game
         private const float FoldedBarWidth = 690f;
         // Panel widths, shared so the top bar and the alerts can keep out of their way.
         private const float DeviceInspectorWidth = 320f, FrogInspectorWidth = 340f, PartInspectorWidth = 380f;
-        /// <summary>The widest menu on the left (Health and Requests).</summary>
+        /// <summary>The widest menu on the left (Health and Goals).</summary>
         private const float LeftMenuWidth = 460f;
         /// <summary>Room kept beside the one-row bar for the widest panel at the top right (the part inspector).</summary>
         private const float TopRightPanelRoom = PartInspectorWidth + 32f;
@@ -92,7 +92,7 @@ namespace FrogTerrarium.Game
             bool album = SmallToggle(ShowAlbum, UiIcon.Album, "Album", Tip("Frog album", GameAction.Photo, "Your photos and the photo journal. The key gets the camera out."), 84f);
             if (album != ShowAlbum) OpenAlbum(album);
             Anchor("album");
-            bool requests = SmallToggle(ShowRequests, UiIcon.Requests, RequestsLabel(world), Tip("Requests", "Wishes from visitors and buyers, with rewards."), 130f);
+            bool requests = SmallToggle(ShowRequests, UiIcon.Requests, RequestsLabel(world), Tip("Goals", "Things to aim for, and requests from visitors and buyers."), 130f);
             if (requests != ShowRequests) OpenRequests(requests);
             Anchor("requests");
             if (world.Story == null || world.Story.MasteryOpen)
@@ -174,7 +174,7 @@ namespace FrogTerrarium.Game
                         c.Delivered > 0 ? " (" + c.Delivered + " given)" : "", Economy.Format(world.ContractPay(c)), Math.Ceiling(minutes)), _smallStyle);
                 }
                 if (eco.Contracts.Count > 0)
-                    GUILayout.Label("Click a frog that fits and use its order button to hand it over.", _smallStyle);
+                    GUILayout.Label("Click a frog that fits and use its order button to hand it over. Missing an order for frogs raised in your tank costs no reputation.", _smallStyle);
                 GUILayout.Space(8f);
 
                 GUILayout.Label("Research (" + eco.ResearchPoints + " points)", _labelStyle);

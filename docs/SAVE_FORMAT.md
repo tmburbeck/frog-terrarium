@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **62**. |
+| 4 | Format version (int32, little-endian). Currently **63**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -422,6 +422,15 @@ saves load with no flies.
 per terrain point (in `TerrainGrid` order): its dent in millimetres. The heights saved earlier already
 include the dents. Then a bool: is any point packed? If so, one byte per point: how packed it is
 (0-255). See `Substrate`. Older saves load with no dents and loose ground.
+
+**Version 63 body:** the same as version 62, then a bool: is there anything on the goal board? If so, for
+each goal size (quick, session, long): goals finished (int32); a bool and, if true, the picked goal; the
+number of offers (byte, at most 3) and each offer. Then the number of the player's own goals (byte, at
+most 6) and each as a string. A goal is its kind, A and B (a byte each), then type, target and the next
+frog id when it was picked (int32 each), then its progress (float32). See `GoalBoard`. The layout of
+choice events and orders did not change, but choice kinds 6-17 and order kinds 4-5 are only allowed from
+this version, and the choice marks (which have always had their own length) are now 36 long. Older saves
+load with an empty board, which fills with offers within a few seconds.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

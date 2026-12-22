@@ -5,13 +5,14 @@ using UnityEngine;
 namespace FrogTerrarium.Game
 {
     /// <summary>
-    /// The Requests panel (Phase 6, part 2): today's requests from regulars and buyers, the
+    /// The Goals panel: the goal board (see GameHud.Goals.cs), and under it, in money mode, the
+    /// requests (Phase 6, part 2): today's requests from regulars and buyers, the
     /// week's big request and any live visitor wish, each with its progress and reward, and the
     /// once-a-day free swap.
     /// </summary>
     public sealed partial class GameHud
     {
-        /// <summary>Whether the Requests panel is showing.</summary>
+        /// <summary>Whether the Goals panel is showing.</summary>
         public bool ShowRequests;
         private Vector2 _requestsScroll;
         private string _requestsMessage = "";
@@ -27,12 +28,14 @@ namespace FrogTerrarium.Game
             _requestsMessage = "";
         }
 
-        /// <summary>The Requests button's label, with how many are open.</summary>
+        /// <summary>The Goals button's label, with how many goals and requests are open.</summary>
         private static string RequestsLabel(World world)
         {
             var board = world.Requests;
-            if (!world.Economy.Enabled || board.CountOpen == 0) return "Requests";
-            return (board.LiveWish != null ? "Requests! (" : "Requests (") + board.CountOpen + ")";
+            int open = world.Economy.Enabled ? board.CountOpen : 0;
+            if (GoalBoard.Available(world)) foreach (var goal in world.Goals.Active) if (goal != null) open++;
+            if (open == 0) return "Goals";
+            return (board.LiveWish != null ? "Goals! (" : "Goals (") + open + ")";
         }
 
         private void DrawRequests(World world, float h)
@@ -43,18 +46,17 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
             AnchorRect("panel:requests", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
-            if (TitleRow("Requests")) ShowRequests = false;
-            if (!world.Economy.Enabled)
+            if (TitleRow("Goals")) ShowRequests = false;
+            _requestsScroll = GUILayout.BeginScrollView(_requestsScroll);
+            DrawGoalBoard(world);
+            if (world.Economy.Enabled)
             {
-                GUILayout.Label("Requests come in money mode: small jobs from regulars, visitors and buyers that pay a bonus.", _smallStyle);
-            }
-            else
-            {
+                GUILayout.Space(8f);
+                GUILayout.Label("Requests", _headerStyle);
                 GUILayout.Label("Three new requests arrive each day and stay for " + RequestBoard.StackDays + " days, so missing a day costs nothing. "
                     + "They finish by themselves as you play and pay a bonus. Finished so far: " + board.Completed + ".", _smallStyle);
                 DrawShowButton(world);
                 GUILayout.Space(4f);
-                _requestsScroll = GUILayout.BeginScrollView(_requestsScroll);
                 var live = board.LiveWish;
                 if (live != null)
                 {
@@ -83,9 +85,9 @@ namespace FrogTerrarium.Game
                     DrawRequest(world, q);
                 }
                 if (dailies == 0) GUILayout.Label("All done! New requests arrive tomorrow.", _smallStyle);
-                GUILayout.EndScrollView();
                 GUILayout.Label(board.RerollUsedToday ? "Today's free swap is used." : "You can swap one request a day for free.", _smallStyle);
             }
+            GUILayout.EndScrollView();
             if (_requestsMessage.Length > 0) GUILayout.Label(_requestsMessage, _smallStyle);
             GUILayout.EndArea();
         }

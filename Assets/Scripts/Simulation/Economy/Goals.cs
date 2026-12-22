@@ -1,0 +1,644 @@
+using System;
+using System.Collections.Generic;
+
+namespace FrogTerrarium.Simulation
+{
+    /// <summary>How big a goal is: the board always has room for one of each. Never reorder: saves store the number.</summary>
+    public enum GoalSize : byte
+    {
+        /// <summary>A few minutes.</summary>
+        Quick = 0,
+        /// <summary>Something for this sitting.</summary>
+        Session = 1,
+        /// <summary>A project over several sittings.</summary>
+        Long = 2,
+    }
+
+    /// <summary>What a goal on the board asks for. Never reorder: saves store the number.</summary>
+    public enum TankGoalKind : byte
+    {
+        /// <summary>Quick: a photo with 2 stars or more of a frog doing something (A is a <see cref="ShotMoment"/>).</summary>
+        Photo = 0,
+        /// <summary>Quick: this many pieces of a landmark set (A).</summary>
+        ThemeCorner = 1,
+        /// <summary>Quick: this many different kinds of building part.</summary>
+        PartKinds = 2,
+        /// <summary>Quick: this many different building materials in use.</summary>
+        Materials = 3,
+        /// <summary>Quick: this many different kinds of playground, band or games piece.</summary>
+        PlayKinds = 4,
+        /// <summary>Quick: this many frogs riding or playing at the same time.</summary>
+        Crowd = 5,
+        /// <summary>Session: breed a frog showing a colour morph (A).</summary>
+        BreedMorph = 6,
+        /// <summary>Session: breed a frog showing a mutation (A).</summary>
+        BreedMutation = 7,
+        /// <summary>Session: breed a hybrid of two species (A and B).</summary>
+        BreedHybrid = 8,
+        /// <summary>Session: have this many star frogs in the tank.</summary>
+        Stars = 9,
+        /// <summary>Session: keep A species and good tank health together for this many minutes in a row.</summary>
+        HappyMix = 10,
+        /// <summary>Session: every different piece of a landmark set (A).</summary>
+        WholeTheme = 11,
+        /// <summary>Session: raise this many froglets from eggs laid after the goal was picked.</summary>
+        Family = 12,
+        /// <summary>Long: a family line that breeds true for this many generations.</summary>
+        Lineage = 13,
+        /// <summary>Long: breed one frog showing two colour morphs (A and B) at once.</summary>
+        DoubleMorph = 14,
+        /// <summary>Long: find this many different mutations in all.</summary>
+        MutationsFound = 15,
+        /// <summary>Long: register this many new species in all.</summary>
+        Register = 16,
+        /// <summary>Long: a colony of this many frogs of a registered species (Type).</summary>
+        Colony = 17,
+        /// <summary>Long: this many whole landmark sets in the tank at once.</summary>
+        WholeThemes = 18,
+    }
+
+    /// <summary>One goal: on offer, or picked. Saved from version 63.</summary>
+    public sealed class TankGoal
+    {
+        public TankGoalKind Kind;
+        /// <summary>Details, depending on the kind.</summary>
+        public byte A, B;
+        /// <summary>The type of frog wanted (Colony).</summary>
+        public int Type;
+        public int Target;
+        /// <summary>The next frog id when the goal was picked: only frogs laid after that count as newly bred.</summary>
+        public int SinceId;
+        public float Progress;
+
+        public GoalSize Size => SizeOf(Kind);
+        public float Share => Target <= 0 ? 1f : Math.Max(0f, Math.Min(1f, Progress / Target));
+        public bool Done => Progress >= Target;
+
+        /// <summary>Whether A and B name things that exist (for reading saves).</summary>
+        public bool DetailsFit
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case TankGoalKind.Photo: return A <= (byte)ShotMoment.NightLights;
+                    case TankGoalKind.ThemeCorner:
+                    case TankGoalKind.WholeTheme: return A < ThemeSets.Count;
+                    case TankGoalKind.BreedMorph: return A < Morphs.Count;
+                    case TankGoalKind.DoubleMorph: return A < Morphs.Count && B < Morphs.Count;
+                    case TankGoalKind.BreedMutation: return A < Mutations.RandomCount;
+                    case TankGoalKind.BreedHybrid: return A < SpeciesCatalog.Frogs.Length && B < SpeciesCatalog.Frogs.Length;
+                    default: return true;
+                }
+            }
+        }
+
+        public static GoalSize SizeOf(TankGoalKind kind) =>
+            kind <= TankGoalKind.Crowd ? GoalSize.Quick : kind <= TankGoalKind.Family ? GoalSize.Session : GoalSize.Long;
+
+        /// <summary>What it asks, in plain words.</summary>
+        public string Describe(World w)
+        {
+            switch (Kind)
+            {
+                case TankGoalKind.Photo: return "Take a 2-star photo of " + PhotoOf((ShotMoment)A);
+                case TankGoalKind.ThemeCorner: return "Build a corner of the " + ThemeSets.All[A].Name + ": " + Target + " of its pieces";
+                case TankGoalKind.PartKinds: return "Use " + Target + " different kinds of building part";
+                case TankGoalKind.Materials: return "Build with " + Target + " different materials";
+                case TankGoalKind.PlayKinds: return "Have " + Target + (Target == 1 ? " kind" : " different kinds") + " of playground, band or games piece";
+                case TankGoalKind.Crowd: return "Get " + Target + " frogs playing at the same time";
+                case TankGoalKind.BreedMorph: return "Breed a " + MorphName(A) + " frog";
+                case TankGoalKind.BreedMutation: return "Breed a new frog with " + Mutations.Info((Mutation)A).Name.ToLowerInvariant();
+                case TankGoalKind.BreedHybrid: return "Breed a " + SpeciesCatalog.FrogOf(A).ShortName + " × " + SpeciesCatalog.FrogOf(B).ShortName + " hybrid";
+                case TankGoalKind.Stars: return "Have " + Target + (Target == 1 ? " star frog" : " star frogs") + " in the tank";
+                case TankGoalKind.HappyMix: return "Keep " + A + " species and tank health at " + GoalBoard.HappyScore + " or more for " + Target + " minutes in a row";
+                case TankGoalKind.WholeTheme: return "Build every kind of piece in the " + ThemeSets.All[A].Name;
+                case TankGoalKind.Family: return "Raise a new family: " + Target + " froglets from new eggs";
+                case TankGoalKind.Lineage: return "Keep one family line breeding true for " + Target + " generations";
+                case TankGoalKind.DoubleMorph: return "Breed one frog that is both " + MorphName(A) + " and " + MorphName(B);
+                case TankGoalKind.MutationsFound: return "Find " + Target + " different mutations in all";
+                case TankGoalKind.Register: return Target == 1 ? "Register a species of your own" : "Register " + Target + " species of your own";
+                case TankGoalKind.Colony: return "Grow a colony of " + Target + " " + ColonyName(w);
+                default: return "Have " + Target + (Target == 1 ? " whole landmark set" : " whole landmark sets") + " in the tank at once";
+            }
+        }
+
+        /// <summary>A nudge in the right direction.</summary>
+        public string Hint()
+        {
+            switch (Kind)
+            {
+                case TankGoalKind.Photo: return "Get close, and wait for the moment.";
+                case TankGoalKind.Materials: return "Pick a material when you place walls, floors and bricks.";
+                case TankGoalKind.Crowd: return "Put pieces close together, or put on a show.";
+                case TankGoalKind.BreedMorph:
+                case TankGoalKind.DoubleMorph: return "Frog cards show the colour genes each frog carries, hidden ones too.";
+                case TankGoalKind.BreedMutation: return "Pair up frogs that carry it. Two copies are needed for hidden ones.";
+                case TankGoalKind.BreedHybrid: return "A female only pairs with the other species when no male of her own kind is near.";
+                case TankGoalKind.Stars: return "Frogs become stars by riding, performing, raising young and winning fights.";
+                case TankGoalKind.Lineage: return "Keep frogs of the same kind together, and give them room.";
+                case TankGoalKind.Register: return "A new kind must breed true for " + Simulation.Lineage.GenerationsToRegister + " generations.";
+                default: return "";
+            }
+        }
+
+        private static string MorphName(byte m) => Morphs.Info((Morph)m).Name.ToLowerInvariant();
+
+        private string ColonyName(World w)
+        {
+            foreach (var r in w.Registered) if (r.Type == Type) return r.Name;
+            return "frogs of your own species";
+        }
+
+        private static string PhotoOf(ShotMoment m)
+        {
+            switch (m)
+            {
+                case ShotMoment.Eating: return "a frog catching its dinner";
+                case ShotMoment.Leaping: return "a frog in mid-leap";
+                case ShotMoment.Sleeping: return "a sleeping frog";
+                case ShotMoment.Swimming: return "a frog having a swim";
+                case ShotMoment.Playing: return "a frog at play";
+                default: return "a frog";
+            }
+        }
+    }
+
+    /// <summary>
+    /// The goal board (Phase 9, part 1): something to aim for, always. There is room for one quick
+    /// goal, one for this sitting and one long project. An empty place offers three to pick from; a
+    /// finished goal pays out and offers three more. Goals never run out, have no time limit and cost
+    /// nothing to put aside, and nothing bad happens to a player who ignores them. They ask for a
+    /// design, a decision or a discovery, never for upkeep.
+    ///
+    /// Unlike daily requests they also work in the sandbox, where they count toward the keeper rank
+    /// only. The player can write goals of their own as well. Saved from version 63.
+    /// </summary>
+    public sealed class GoalBoard
+    {
+        public const int Sizes = 3, OffersEach = 3;
+        public const int HappyScore = 80;
+        /// <summary>The fewest stars a goal photo needs.</summary>
+        public const int PhotoStars = 2;
+        public const int MaxOwn = 6, MaxOwnLength = 60;
+
+        /// <summary>What a finished goal is worth, by size: Mastery, research points, and how many times a daily request's money.</summary>
+        public static readonly int[] Xp = { 30, 120, 400 }, Research = { 0, 1, 4 }, Pay = { 1, 3, 10 };
+        /// <summary>Points toward the keeper rank, by size.</summary>
+        public static readonly int[] RankPoints = { 1, 3, 8 };
+
+        private static readonly int[] RankAt = { 0, 5, 15, 35, 70, 120, 200 };
+        private static readonly string[] RankNames =
+        {
+            "New keeper", "Frog friend", "Pond tender", "Tank artist", "Master keeper", "Frog whisperer", "Living legend",
+        };
+
+        /// <summary>The picked goal of each size, or null.</summary>
+        public readonly TankGoal[] Active = new TankGoal[Sizes];
+        /// <summary>What each empty place offers.</summary>
+        public readonly List<TankGoal>[] Offers = { new List<TankGoal>(), new List<TankGoal>(), new List<TankGoal>() };
+        /// <summary>Goals finished so far, by size.</summary>
+        public readonly int[] Finished = new int[Sizes];
+        /// <summary>The player's own goals, in their words.</summary>
+        public readonly List<string> Own = new List<string>();
+
+        public int FinishedTotal => Finished[0] + Finished[1] + Finished[2];
+        public int Points => Finished[0] * RankPoints[0] + Finished[1] * RankPoints[1] + Finished[2] * RankPoints[2];
+
+        /// <summary>True when there is nothing on it to save.</summary>
+        public bool Blank
+        {
+            get
+            {
+                if (FinishedTotal > 0 || Own.Count > 0) return false;
+                for (int s = 0; s < Sizes; s++) if (Active[s] != null || Offers[s].Count > 0) return false;
+                return true;
+            }
+        }
+
+        private int RankIndex
+        {
+            get
+            {
+                int k = 0;
+                while (k + 1 < RankAt.Length && Points >= RankAt[k + 1]) k++;
+                return k;
+            }
+        }
+
+        /// <summary>The keeper rank the finished goals add up to.</summary>
+        public string Rank => RankNames[RankIndex];
+        /// <summary>Points still needed for the next rank (0 at the top).</summary>
+        public int ToNextRank => RankIndex + 1 < RankAt.Length ? RankAt[RankIndex + 1] - Points : 0;
+
+        /// <summary>
+        /// Whether the board is in use: not during a scenario (it has its own goals), and in the story
+        /// only once Mastery is open, so the first two chapters are not crowded.
+        /// </summary>
+        public static bool Available(World w) => !w.InScenario && (w.Story == null || w.Story.MasteryOpen);
+
+        /// <summary>True if a place is empty and has goals to pick from.</summary>
+        public bool NeedsPick
+        {
+            get
+            {
+                for (int s = 0; s < Sizes; s++) if (Active[s] == null && Offers[s].Count > 0) return true;
+                return false;
+            }
+        }
+
+        public static string SizeName(GoalSize size) =>
+            size == GoalSize.Quick ? "Quick goal" : size == GoalSize.Session ? "Goal for today" : "Long project";
+
+        /// <summary>What finishing a goal of this size gives, in plain words.</summary>
+        public static string RewardText(World w, GoalSize size)
+        {
+            int s = (int)size;
+            string rank = RankPoints[s] + (RankPoints[s] == 1 ? " rank point" : " rank points");
+            if (!w.Economy.Enabled) return rank;
+            return Economy.Format(Money(w, size)) + ", " + Xp[s] + " Mastery, "
+                + (Research[s] > 0 ? Research[s] + (Research[s] == 1 ? " research point, " : " research points, ") : "") + rank;
+        }
+
+        private static float Money(World w, GoalSize size) => RequestBoard.DailyReward(w) * Pay[(int)size];
+
+        // ------------------------------------------------------------------ offering and picking
+
+        /// <summary>Fills empty places with offers, and swaps out offers that have come true or can't be done any more.</summary>
+        public void Refresh(World w)
+        {
+            if (!Available(w)) return;
+            for (int s = 0; s < Sizes; s++)
+            {
+                if (Active[s] != null) continue;
+                if (Offers[s].Count == 0 || Offers[s].Exists(g => !StillGood(w, g))) MakeOffers(w, (GoalSize)s);
+            }
+        }
+
+        private static bool StillGood(World w, TankGoal g)
+        {
+            if (IsBreeding(g.Kind) && !CanBreed(w)) return false;
+            if (g.Kind == TankGoalKind.Colony && !w.IsRegistered(g.Type)) return false;
+            return CountsFromPick(g.Kind) || Measure(w, g) < g.Target;
+        }
+
+        /// <summary>Kinds whose progress starts when the goal is picked; the others look at the tank as it is.</summary>
+        private static bool CountsFromPick(TankGoalKind k) =>
+            k == TankGoalKind.Photo || k == TankGoalKind.Crowd || k == TankGoalKind.HappyMix || k == TankGoalKind.Family
+            || k == TankGoalKind.BreedMorph || k == TankGoalKind.BreedMutation || k == TankGoalKind.BreedHybrid || k == TankGoalKind.DoubleMorph;
+
+        private static bool IsBreeding(TankGoalKind k) =>
+            (k >= TankGoalKind.BreedMorph && k <= TankGoalKind.BreedHybrid) || (k >= TankGoalKind.Family && k <= TankGoalKind.Colony);
+
+        private static bool CanBreed(World w) => w.BreedingEnabled && w.FrogCount() >= 2;
+
+        /// <summary>Three different goals for a place (fewer if the tank can't do that many).</summary>
+        public void MakeOffers(World w, GoalSize size)
+        {
+            var had = new List<TankGoalKind>();
+            foreach (var g in Offers[(int)size]) had.Add(g.Kind);
+            Offers[(int)size].Clear();
+            var rng = w.Random.Get("Goals");
+            var pool = Possible(w, size, rng);
+            // Something new first: kinds that were just on offer only come back when there is nothing else.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var fresh = pool.FindAll(g => pass == 1 || !had.Contains(g.Kind));
+                while (fresh.Count > 0 && Offers[(int)size].Count < OffersEach)
+                {
+                    int k = rng.Range(0, fresh.Count);
+                    Offers[(int)size].Add(fresh[k]);
+                    pool.Remove(fresh[k]);
+                    fresh.RemoveAt(k);
+                }
+            }
+        }
+
+        /// <summary>Picks one of the offers for a place. The other two go.</summary>
+        public bool Pick(World w, GoalSize size, int offer)
+        {
+            int s = (int)size;
+            if (Active[s] != null || offer < 0 || offer >= Offers[s].Count) return false;
+            var g = Offers[s][offer];
+            Offers[s].Clear();
+            g.SinceId = w.Agents.NextId;
+            g.Progress = CountsFromPick(g.Kind) ? 0f : Measure(w, g);
+            Active[s] = g;
+            return true;
+        }
+
+        /// <summary>Puts the picked goal of a size aside, free, and offers three others.</summary>
+        public void PutAside(World w, GoalSize size)
+        {
+            int s = (int)size;
+            if (Active[s] == null) return;
+            Offers[s].Clear();
+            Offers[s].Add(Active[s]); // so the same kind isn't offered straight back
+            Active[s] = null;
+            MakeOffers(w, size);
+        }
+
+        /// <summary>One goal of every kind of this size that the tank could do from here.</summary>
+        public static List<TankGoal> Possible(World w, GoalSize size, SeededRandom rng)
+        {
+            var list = new List<TankGoal>();
+            void Add(TankGoalKind kind, int target, int a = 0, int b = 0, int type = 0) =>
+                list.Add(new TankGoal { Kind = kind, Target = target, A = (byte)a, B = (byte)b, Type = type });
+            bool room = w.Parts.Count + 6 <= PartStore.MaxParts;
+            bool breed = CanBreed(w);
+            var sets = ThemeSets.Unlocked(w);
+            int pieces = w.Parts.PlayPieces.Count;
+
+            if (size == GoalSize.Quick)
+            {
+                var shots = new List<ShotMoment> { ShotMoment.Eating, ShotMoment.Leaping, ShotMoment.Sleeping, ShotMoment.Swimming };
+                if (pieces > 0) shots.Add(ShotMoment.Playing);
+                Add(TankGoalKind.Photo, 1, (int)shots[rng.Range(0, shots.Count)]);
+                if (room)
+                {
+                    if (sets.Count > 0)
+                    {
+                        int set = sets[rng.Range(0, sets.Count)];
+                        Add(TankGoalKind.ThemeCorner, ThemeSets.CountIn(w, set) + 3, set);
+                    }
+                    int kinds = PartKindsUsed(w), canUse = 0, playKinds = 0;
+                    foreach (var info in Parts.All)
+                    {
+                        if (!w.Economy.PartUnlocked(info.Kind)) continue;
+                        canUse++;
+                        if (Playground.IsPiece(info.Kind)) playKinds++;
+                    }
+                    if (kinds + 3 <= canUse) Add(TankGoalKind.PartKinds, kinds + 3);
+                    int materials = MaterialsUsed(w);
+                    if (materials + 2 <= PartMaterials.All.Length) Add(TankGoalKind.Materials, materials + 2);
+                    int play = PlayKindsUsed(w);
+                    if (play < playKinds) Add(TankGoalKind.PlayKinds, Math.Min(playKinds, play + 2));
+                }
+                if (pieces >= 4 && LandFrogs(w) >= 8) Add(TankGoalKind.Crowd, rng.Range(3, 6));
+                return list;
+            }
+
+            if (size == GoalSize.Session)
+            {
+                if (breed)
+                {
+                    // Only what the tank's own genes can show within a generation or so: one copy of a
+                    // dominant gene, or two of a hidden one.
+                    var morphs = new List<int>();
+                    for (int m = 0; m < Morphs.Count; m++) if (CopiesAbout(w, (Morph)m) >= (Morphs.Info((Morph)m).Dominance == Dominance.Dominant ? 1 : 2)) morphs.Add(m);
+                    if (morphs.Count > 0) Add(TankGoalKind.BreedMorph, 1, morphs[rng.Range(0, morphs.Count)]);
+                    var muts = new List<int>();
+                    for (int m = 0; m < Mutations.RandomCount; m++) if (CopiesAbout(w, (Mutation)m) >= (Mutations.Info((Mutation)m).Dominant ? 1 : 2)) muts.Add(m);
+                    if (muts.Count > 0) Add(TankGoalKind.BreedMutation, 1, muts[rng.Range(0, muts.Count)]);
+                    var pairs = new List<int>();
+                    for (int x = 0; x < SpeciesCatalog.Frogs.Length; x++)
+                        for (int y = x + 1; y < SpeciesCatalog.Frogs.Length; y++)
+                            if (SpeciesCatalog.CanInterbreed((byte)x, (byte)y) && w.Economy.SpeciesUnlocked((byte)x) && w.Economy.SpeciesUnlocked((byte)y))
+                                pairs.Add(x * 8 + y);
+                    if (pairs.Count > 0)
+                    {
+                        int p = pairs[rng.Range(0, pairs.Count)];
+                        Add(TankGoalKind.BreedHybrid, 1, p / 8, p % 8);
+                    }
+                    Add(TankGoalKind.Family, rng.Range(4, 9));
+                }
+                int stars = w.Moments.Stars(w).Count;
+                if (stars < 12) Add(TankGoalKind.Stars, stars + (stars == 0 ? 1 : 2));
+                int species = RequestBoard.SpeciesPresent(w), open = RequestBoard.UnlockedSpecies(w);
+                Add(TankGoalKind.HappyMix, 10, Math.Max(1, Math.Min(open, species + 1)));
+                if (room)
+                {
+                    var unfinished = sets.FindAll(s => !IsWhole(w, s));
+                    if (unfinished.Count > 0)
+                    {
+                        int set = unfinished[rng.Range(0, unfinished.Count)];
+                        Add(TankGoalKind.WholeTheme, ThemeSets.All[set].Parts.Length, set);
+                    }
+                }
+                return list;
+            }
+
+            if (breed)
+            {
+                int gen = LongestLine(w);
+                if (gen < 100) Add(TankGoalKind.Lineage, Math.Max(5, gen + 3));
+                int m1 = rng.Range(0, Morphs.Count), m2 = (m1 + rng.Range(1, Morphs.Count)) % Morphs.Count;
+                Add(TankGoalKind.DoubleMorph, 1, m1, m2);
+                int found = TankBuild.Bits(w.DiscoveredMutations & ((1u << Mutations.RandomCount) - 1));
+                if (found < Mutations.RandomCount) Add(TankGoalKind.MutationsFound, Math.Min(Mutations.RandomCount, found + 3));
+                Add(TankGoalKind.Register, w.Registered.Count + 1);
+                if (w.Registered.Count > 0)
+                {
+                    int type = w.Registered[rng.Range(0, w.Registered.Count)].Type;
+                    int now = w.CountOfType(type);
+                    if (now + 5 <= w.FrogLimit) Add(TankGoalKind.Colony, Math.Max(10, now + 5), type: type);
+                }
+            }
+            int whole = WholeSets(w);
+            if (room && whole < sets.Count) Add(TankGoalKind.WholeThemes, Math.Min(sets.Count, whole + 2));
+            return list;
+        }
+
+        // ------------------------------------------------------------------ progress
+
+        /// <summary>Checks the picked goals (once a second) and pays the ones that are done.</summary>
+        public void Update(World w, float dt)
+        {
+            if (!Available(w)) return;
+            for (int s = 0; s < Sizes; s++)
+            {
+                var g = Active[s];
+                if (g == null) continue;
+                if (g.Kind == TankGoalKind.HappyMix)
+                {
+                    // Tank health looks at every frog, so it is only worked out when the species are there.
+                    bool happy = RequestBoard.SpeciesPresent(w) >= g.A && TankHealth.Compute(w).Score >= HappyScore;
+                    g.Progress = happy ? g.Progress + dt / 60f : 0f;
+                }
+                else if (g.Kind == TankGoalKind.Photo) { } // the camera tells the board
+                else if (CountsFromPick(g.Kind)) g.Progress = Math.Max(g.Progress, Measure(w, g)); // a frog that moves on still counts
+                else g.Progress = Measure(w, g);
+                if (g.Done) Finish(w, g);
+            }
+        }
+
+        /// <summary>The game took a photo: counts if it is good enough and shows what a goal asks for.</summary>
+        public void NotePhoto(World w, ShotMoment doing, int stars)
+        {
+            var g = Active[(int)GoalSize.Quick];
+            if (g == null || g.Kind != TankGoalKind.Photo || stars < PhotoStars || (ShotMoment)g.A != doing || !Available(w)) return;
+            g.Progress = g.Target;
+            Finish(w, g);
+        }
+
+        private void Finish(World w, TankGoal g)
+        {
+            int s = (int)g.Size;
+            Active[s] = null;
+            string before = Rank;
+            Finished[s]++;
+            string text = "Goal done: " + g.Describe(w) + "!";
+            if (w.Economy.Enabled)
+            {
+                float money = Money(w, g.Size);
+                w.Economy.Earn(money);
+                w.Economy.AddResearchPoints(Research[s]);
+                w.Build.AddXp(w, Xp[s]);
+                text += " +" + Economy.Format(money) + ".";
+            }
+            if (Rank != before) text += " You are now a " + Rank.ToLowerInvariant() + "!";
+            w.Announce(text + " Pick your next one in Goals.");
+            Offers[s].Clear();
+            Offers[s].Add(g); // so the same kind isn't offered straight back
+            MakeOffers(w, g.Size);
+        }
+
+        /// <summary>How far along a goal is right now.</summary>
+        public static float Measure(World w, TankGoal g)
+        {
+            switch (g.Kind)
+            {
+                case TankGoalKind.ThemeCorner: return ThemeSets.CountIn(w, g.A);
+                case TankGoalKind.PartKinds: return PartKindsUsed(w);
+                case TankGoalKind.Materials: return MaterialsUsed(w);
+                case TankGoalKind.PlayKinds: return PlayKindsUsed(w);
+                case TankGoalKind.Crowd: return EconomySystem.Riders(w);
+                case TankGoalKind.BreedMorph: return NewlyBred(w, g, i => Morphs.Strength(w.Agents.Genes[i].Morphs, (Morph)g.A) >= 1f);
+                case TankGoalKind.BreedMutation: return NewlyBred(w, g, i => Mutations.Shows(w.Agents.Genes[i].Visible, (Mutation)g.A));
+                case TankGoalKind.BreedHybrid: return NewlyBred(w, g, i => IsCross(w.Agents, i, g.A, g.B));
+                case TankGoalKind.Stars: return w.Moments.Stars(w).Count;
+                case TankGoalKind.WholeTheme: return KindsOfSet(w, g.A);
+                case TankGoalKind.Family: return NewlyBred(w, g, i => true);
+                case TankGoalKind.Lineage: return LongestLine(w);
+                case TankGoalKind.DoubleMorph:
+                    return NewlyBred(w, g, i => Morphs.Strength(w.Agents.Genes[i].Morphs, (Morph)g.A) >= 1f && Morphs.Strength(w.Agents.Genes[i].Morphs, (Morph)g.B) >= 1f);
+                case TankGoalKind.MutationsFound: return TankBuild.Bits(w.DiscoveredMutations & ((1u << Mutations.RandomCount) - 1));
+                case TankGoalKind.Register: return w.Registered.Count;
+                case TankGoalKind.Colony: return w.CountOfType(g.Type);
+                case TankGoalKind.WholeThemes: return WholeSets(w);
+                default: return g.Progress;
+            }
+        }
+
+        // ------------------------------------------------------------------ the player's own goals
+
+        /// <summary>Adds a goal in the player's own words. False if it is empty or the list is full.</summary>
+        public bool AddOwn(string text)
+        {
+            text = (text ?? "").Trim();
+            if (text.Length == 0 || Own.Count >= MaxOwn) return false;
+            if (text.Length > MaxOwnLength) text = text.Substring(0, MaxOwnLength);
+            Own.Add(text);
+            return true;
+        }
+
+        public void RemoveOwn(int index)
+        {
+            if (index >= 0 && index < Own.Count) Own.RemoveAt(index);
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private static int LandFrogs(World w)
+        {
+            int n = 0;
+            for (int i = 0; i < w.Agents.Count; i++) if (w.Agents.IsLandFrog(i)) n++;
+            return n;
+        }
+
+        /// <summary>Froglets and older, with a mother in this tank, laid after the goal was picked.</summary>
+        private static int NewlyBred(World w, TankGoal g, Func<int, bool> fits)
+        {
+            var a = w.Agents;
+            int n = 0;
+            for (int i = 0; i < a.Count; i++)
+                if (a.IsLandFrog(i) && a.Id[i] >= g.SinceId && a.MotherId[i] != 0 && fits(i)) n++;
+            return n;
+        }
+
+        private static bool IsCross(AgentStore a, int i, byte x, byte y)
+        {
+            var g = a.Genes[i];
+            return g.IsHybrid && ((a.Species[i] == x && g.HybridSpecies == y) || (a.Species[i] == y && g.HybridSpecies == x));
+        }
+
+        private static int CopiesAbout(World w, Morph m)
+        {
+            var a = w.Agents;
+            int n = 0;
+            for (int i = 0; i < a.Count; i++) if (a.Kind[i] == AgentKind.Frog) n += Morphs.Copies(a.Genes[i].Morphs, m);
+            return n;
+        }
+
+        private static int CopiesAbout(World w, Mutation m)
+        {
+            var a = w.Agents;
+            int n = 0;
+            for (int i = 0; i < a.Count; i++) if (a.Kind[i] == AgentKind.Frog) n += Mutations.Copies(a.Genes[i].Alleles, m);
+            return n;
+        }
+
+        private static int LongestLine(World w)
+        {
+            var a = w.Agents;
+            int best = 0;
+            for (int i = 0; i < a.Count; i++) if (a.IsLandFrog(i)) best = Math.Max(best, a.Genes[i].Generation);
+            return best;
+        }
+
+        private static int PartKindsUsed(World w)
+        {
+            var kinds = new HashSet<PartKind>();
+            foreach (var p in w.Parts.All) kinds.Add(p.Kind);
+            return kinds.Count;
+        }
+
+        private static int PlayKindsUsed(World w)
+        {
+            var kinds = new HashSet<PartKind>();
+            foreach (var p in w.Parts.All) if (Playground.IsPiece(p.Kind)) kinds.Add(p.Kind);
+            return kinds.Count;
+        }
+
+        private static int MaterialsUsed(World w)
+        {
+            var used = new HashSet<PartMaterial>();
+            foreach (var p in w.Parts.All) if (PartMaterials.Takes(p.Kind)) used.Add(p.Material);
+            return used.Count;
+        }
+
+        /// <summary>How many different kinds of a landmark set's pieces are in the tank.</summary>
+        private static int KindsOfSet(World w, int set)
+        {
+            var kinds = new HashSet<PartKind>();
+            foreach (var p in w.Parts.All) if (Array.IndexOf(ThemeSets.All[set].Parts, p.Kind) >= 0) kinds.Add(p.Kind);
+            return kinds.Count;
+        }
+
+        private static bool IsWhole(World w, int set) => KindsOfSet(w, set) >= ThemeSets.All[set].Parts.Length;
+
+        private static int WholeSets(World w)
+        {
+            int n = 0;
+            for (int s = 0; s < ThemeSets.Count; s++) if (IsWhole(w, s)) n++;
+            return n;
+        }
+    }
+
+    /// <summary>The goal board, once a second: offers for empty places, and progress on picked goals.</summary>
+    public sealed class GoalSystem : ISimSystem
+    {
+        public string Name => "Goals";
+        public int TicksPerSecond => 1;
+
+        private int _wait;
+
+        public void Tick(World world, float dt)
+        {
+            world.Goals.Update(world, dt);
+            if (_wait-- > 0) return;
+            _wait = 4; // offers change slowly
+            world.Goals.Refresh(world);
+        }
+    }
+}

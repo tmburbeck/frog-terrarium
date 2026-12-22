@@ -42,6 +42,19 @@ namespace FrogTerrarium.Simulation
         TappingKid = 3,
         WrongDelivery = 4,
         Journalist = 5,
+        // Phase 9 part 1 (saved from version 63).
+        SchoolTrip = 6,
+        YogaClass = 7,
+        MysteryEggs = 8,
+        TravellingBreeder = 9,
+        LoudFrogs = 10,
+        FilmCrew = 11,
+        LeakyRoof = 12,
+        Scientist = 13,
+        MysteryCrate = 14,
+        SnackSpill = 15,
+        Influencer = 16,
+        Busker = 17,
     }
 
     /// <summary>A choice waiting for the player. Saved from version 18.</summary>
@@ -64,6 +77,18 @@ namespace FrogTerrarium.Simulation
                     case ChoiceKind.PowerFlicker: return "The lights flicker";
                     case ChoiceKind.TappingKid: return "A kid tapping on the glass";
                     case ChoiceKind.WrongDelivery: return "A wrong delivery";
+                    case ChoiceKind.SchoolTrip: return "A school trip";
+                    case ChoiceKind.YogaClass: return "Frog yoga";
+                    case ChoiceKind.MysteryEggs: return "A jar on the doorstep";
+                    case ChoiceKind.TravellingBreeder: return "A travelling breeder";
+                    case ChoiceKind.LoudFrogs: return "A sleepy neighbour";
+                    case ChoiceKind.FilmCrew: return "Lights, camera, frog";
+                    case ChoiceKind.LeakyRoof: return "Drip, drip, drip";
+                    case ChoiceKind.Scientist: return "A scientist with a clipboard";
+                    case ChoiceKind.MysteryCrate: return "A crate with no label";
+                    case ChoiceKind.SnackSpill: return "Crisps in the tank";
+                    case ChoiceKind.Influencer: return "A famous selfie";
+                    case ChoiceKind.Busker: return "A busker at the door";
                     default: return "The local paper";
                 }
             }
@@ -80,6 +105,18 @@ namespace FrogTerrarium.Simulation
                     case ChoiceKind.PowerFlicker: return "The power flickers. It might go out for a bit and let the tank cool down.";
                     case ChoiceKind.TappingKid: return "A delighted kid is tapping on the glass. The parents look ready to tip.";
                     case ChoiceKind.WrongDelivery: return "A van dropped off " + MomentBoard.DeliveryCrickets + " crickets meant for another shop.";
+                    case ChoiceKind.SchoolTrip: return "Thirty children are at the door, and all of them want to see the frogs right now.";
+                    case ChoiceKind.YogaClass: return "A yoga teacher says nothing is calmer than a frog, and wants to hold a class beside the tank.";
+                    case ChoiceKind.MysteryEggs: return "Someone left a jar of " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + " eggs with a note: \"They're special. Please help.\"";
+                    case ChoiceKind.TravellingBreeder: return "A breeder with a van full of tanks has a young " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + " with rare colour genes hidden inside.";
+                    case ChoiceKind.LoudFrogs: return "The neighbour hasn't slept in a week. Apparently your frogs sing at three in the morning.";
+                    case ChoiceKind.FilmCrew: return "A film crew needs a jungle by lunchtime, and yours is the only one in town.";
+                    case ChoiceKind.LeakyRoof: return "It is raining, and the roof has started dripping straight into the tank. Some of the frogs look delighted.";
+                    case ChoiceKind.Scientist: return "A frog scientist would love to weigh and measure everyone for a study.";
+                    case ChoiceKind.MysteryCrate: return "A market trader has a sealed crate from an old pet shop. It might be treasure. It rattles.";
+                    case ChoiceKind.SnackSpill: return "A visitor has dropped a whole bag of crisps into the tank, and is very sorry about it.";
+                    case ChoiceKind.Influencer: return "Someone with two million followers wants a selfie with your frogs, flash and all.";
+                    case ChoiceKind.Busker: return "A busker with a tiny ukulele offers to play for the frogs.";
                     default: return "A reporter wants a photo of your star frog for the front page.";
                 }
             }
@@ -95,6 +132,18 @@ namespace FrogTerrarium.Simulation
                 case ChoiceKind.PowerFlicker: return which == 0 ? "Buy a battery (" + Economy.Format(MomentBoard.BatteryCost) + ")" : "Risk it";
                 case ChoiceKind.TappingKid: return which == 0 ? "Let them watch" : "Ask them to stop";
                 case ChoiceKind.WrongDelivery: return which == 0 ? "Keep them" : "Send them back";
+                case ChoiceKind.SchoolTrip: return which == 0 ? "Let them all in" : "Small groups only";
+                case ChoiceKind.YogaClass: return which == 0 ? "Rent them the floor" : "Keep it quiet for the frogs";
+                case ChoiceKind.MysteryEggs: return which == 0 ? "Put them in the water" : "Give them to the science club";
+                case ChoiceKind.TravellingBreeder: return which == 0 ? "Buy the frog (" + Economy.Format(MomentBoard.BreederCost) + ")" : "Swap breeding notes";
+                case ChoiceKind.LoudFrogs: return which == 0 ? "Send a gift basket (" + Economy.Format(MomentBoard.BasketCost) + ")" : "Blame the crickets";
+                case ChoiceKind.FilmCrew: return which == 0 ? "Bring in the big lights" : "Natural light only";
+                case ChoiceKind.LeakyRoof: return which == 0 ? "Let it rain" : "Fetch a bucket";
+                case ChoiceKind.Scientist: return which == 0 ? "Measure everyone" : "Look, don't touch";
+                case ChoiceKind.MysteryCrate: return which == 0 ? "Buy it (" + Economy.Format(MomentBoard.CrateCost) + ")" : "Leave it alone";
+                case ChoiceKind.SnackSpill: return which == 0 ? "Clean the tank (" + Economy.Format(MomentBoard.SpillCost) + ")" : "Laugh it off";
+                case ChoiceKind.Influencer: return which == 0 ? "Say cheese" : "No flash, please";
+                case ChoiceKind.Busker: return which == 0 ? "Tip them " + Economy.Format(MomentBoard.BuskerTip) : "Ask for a quick song outside";
                 default: return which == 0 ? "Pose the star" : "Not today";
             }
         }
@@ -109,6 +158,18 @@ namespace FrogTerrarium.Simulation
                 case ChoiceKind.PowerFlicker: return which == 0 ? "Nothing happens." : "Half the time the tank cools by 3 °C.";
                 case ChoiceKind.TappingKid: return which == 0 ? "A $15 tip, but the frogs get a little stressed." : "+1 reputation.";
                 case ChoiceKind.WrongDelivery: return which == 0 ? "Free crickets for the frogs." : "+2 reputation.";
+                case ChoiceKind.SchoolTrip: return which == 0 ? "$40 in tickets, but the frogs get stressed." : "+3 reputation.";
+                case ChoiceKind.YogaClass: return which == 0 ? "$25 rent." : "Every frog calms down.";
+                case ChoiceKind.MysteryEggs: return which == 0 ? "Three eggs, each with a hidden mutation. They need water and room." : "+1 research point.";
+                case ChoiceKind.TravellingBreeder: return which == 0 ? "A grown frog hiding two colour genes, for you to breed out." : "+1 research point.";
+                case ChoiceKind.LoudFrogs: return which == 0 ? "+4 reputation." : "-2 reputation, and it is still funny.";
+                case ChoiceKind.FilmCrew: return which == 0 ? "$60, but the lights warm the tank by 2 °C." : "+3 reputation.";
+                case ChoiceKind.LeakyRoof: return which == 0 ? "The air gets much damper, which some frogs love and others don't." : "Nothing happens.";
+                case ChoiceKind.Scientist: return which == 0 ? "+2 research points, but nobody likes being weighed." : "+1 reputation.";
+                case ChoiceKind.MysteryCrate: return which == 0 ? "Half the time it is worth three times that. Otherwise it is mostly packing straw." : "Nothing happens.";
+                case ChoiceKind.SnackSpill: return which == 0 ? "The tank is spotless again." : "+2 reputation, but the tank gets dirtier.";
+                case ChoiceKind.Influencer: return which == 0 ? "+6 reputation, but the frogs get stressed." : "+2 reputation.";
+                case ChoiceKind.Busker: return which == 0 ? "The frogs calm down and feel like playing." : "+1 reputation.";
                 default: return which == 0 ? "+5 reputation, but the star gets stressed." : "Nothing happens.";
             }
         }
@@ -175,7 +236,8 @@ namespace FrogTerrarium.Simulation
     ///
     /// * Highlight pings: rare moments (a first ride, a show, a new mutation, a squabble, an escape,
     ///   a new star) offer to fly the camera there; watching gives a little Mastery.
-    /// * Choice events: about every 10 minutes in money mode, a two-option card with real effects.
+    /// * Choice events: about every 10 minutes in money mode, a two-option card with real effects. The
+    ///   whole pack comes up before any card is repeated.
     ///   Every answer is remembered (<see cref="Marks"/>) for the story to come.
     /// * Named star frogs: frogs that do notable things become stars with a title and a life log.
     ///   The player can pick a favourite, and visitors come to see it.
@@ -190,12 +252,31 @@ namespace FrogTerrarium.Simulation
         public const float HighlightSeconds = 60f;
         public const int MaxHighlights = 5;
         public const int XpPerWatch = 5;
-        /// <summary>The same kind of highlight comes at most this often.</summary>
+        /// <summary>The same kind of highlight comes at most this often (see <see cref="GapOf"/> for everyday kinds).</summary>
         public const float SameKindGap = 30f;
+
+        /// <summary>
+        /// Seconds between two highlights of a kind. Everyday things in a busy tank (squabbles, rides,
+        /// shows) wait much longer than real discoveries, so a ping stays worth looking at.
+        /// </summary>
+        public static float GapOf(HighlightKind kind)
+        {
+            switch (kind)
+            {
+                case HighlightKind.Squabble:
+                case HighlightKind.Show: return 600f;
+                case HighlightKind.FirstRide: return 240f;
+                case HighlightKind.Escape:
+                case HighlightKind.NewStar: return 180f;
+                default: return SameKindGap;
+            }
+        }
 
         public const float ChoiceEveryMin = 540f, ChoiceEveryMax = 780f, ChoiceWaits = 180f;
         public const float BatteryCost = 40f, SpyPoster = 30f, KidTip = 15f;
         public const int DeliveryCrickets = 30;
+        public const float BreederCost = 60f, BasketCost = 20f, CrateCost = 50f, SpillCost = 10f, BuskerTip = 10f;
+        public const int ChoiceKinds = 18, JarEggs = 3;
 
         public const int StarScore = 30;
         public const int MaxHallOfFame = 12;
@@ -217,7 +298,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Adds a highlight ping, unless one of the same kind came very recently.</summary>
         public Highlight Ping(World world, HighlightKind kind, string text, float x, float z, int frogId = 0)
         {
-            if (world.SimTime - _lastOfKind[(int)kind] < SameKindGap) return null;
+            if (world.SimTime - _lastOfKind[(int)kind] < GapOf(kind)) return null;
             _lastOfKind[(int)kind] = world.SimTime;
             var h = new Highlight { Id = _nextHighlight++, Kind = kind, Text = text, X = x, Z = z, FrogId = frogId, Time = world.SimTime };
             Highlights.Add(h);
@@ -389,7 +470,9 @@ namespace FrogTerrarium.Simulation
         /// <summary>Seconds until the next choice may come.</summary>
         public float ChoiceTimer = 300f;
         /// <summary>How often each answer was given: index = kind × 2 + option. Saved, for the story.</summary>
-        public readonly int[] Marks = new int[12];
+        public readonly int[] Marks = new int[ChoiceKinds * 2];
+
+        private int Answered(ChoiceKind kind) => MarkOf(kind, 0) + MarkOf(kind, 1);
 
         public int MarkOf(ChoiceKind kind, int option) => Marks[(int)kind * 2 + option];
 
@@ -405,8 +488,18 @@ namespace FrogTerrarium.Simulation
             var kinds = new List<ChoiceKind> { ChoiceKind.RivalSpy, ChoiceKind.PowerFlicker, ChoiceKind.TappingKid, ChoiceKind.WrongDelivery };
             if (world.FrogCount() < world.FrogLimit) kinds.Add(ChoiceKind.StrayFrog);
             if (Stars(world).Count > 0) kinds.Add(ChoiceKind.Journalist);
+            for (var k = ChoiceKind.SchoolTrip; k <= ChoiceKind.Busker; k++)
+            {
+                if ((k == ChoiceKind.MysteryEggs || k == ChoiceKind.TravellingBreeder) && world.FrogCount() + JarEggs > world.FrogLimit) continue;
+                if (k == ChoiceKind.MysteryEggs && !world.FindWater(rng, out _, out _)) continue;
+                kinds.Add(k);
+            }
+            // Cards answered least come first, so the whole pack is seen before any card comes round again.
+            int least = int.MaxValue;
+            foreach (var k in kinds) least = Math.Min(least, Answered(k));
+            kinds.RemoveAll(k => Answered(k) > least);
             var c = new Choice { Kind = kinds[rng.Range(0, kinds.Count)], Expires = world.SimTime + ChoiceWaits };
-            if (c.Kind == ChoiceKind.StrayFrog)
+            if (c.Kind == ChoiceKind.StrayFrog || c.Kind == ChoiceKind.MysteryEggs || c.Kind == ChoiceKind.TravellingBreeder)
             {
                 var open = new List<byte>();
                 for (int s = 0; s < SpeciesCatalog.Frogs.Length; s++) if (world.Economy.SpeciesUnlocked((byte)s)) open.Add((byte)s);
@@ -478,6 +571,83 @@ namespace FrogTerrarium.Simulation
                         }
                         return n + " free crickets are hopping around the tank.";
                     }
+                case ChoiceKind.SchoolTrip:
+                    if (option == 1) { Reputation(world, 3f); return "Everyone got a proper look, and a sticker. (+3 reputation)"; }
+                    eco.Earn(40f * pay);
+                    Rattle(world, 0.15f);
+                    return "It was loud. (+" + Economy.Format(40f * pay) + ")";
+                case ChoiceKind.YogaClass:
+                    if (option == 0) { eco.Earn(25f * pay); return "Namaste. (+" + Economy.Format(25f * pay) + ")"; }
+                    Rattle(world, -0.3f);
+                    return "Peace and quiet. The frogs have calmed down.";
+                case ChoiceKind.MysteryEggs:
+                {
+                    if (option == 1) { eco.AddResearchPoints(1); return "The science club is thrilled. (+1 research point)"; }
+                    if (!world.FindWater(rng, out float ex, out float ez)) { Unanswer(c, option); return "The eggs need water. Dig a pool first."; }
+                    for (int n = 0; n < JarEggs; n++)
+                    {
+                        var parent = Genome.Default;
+                        parent.Alleles = Mutations.WithCopies(0, (Mutation)rng.Range(0, Mutations.RandomCount), 2);
+                        world.AddEgg(ex, ez, c.A, rng.Chance(0.5f) ? Sex.Female : Sex.Male, parent, Genome.Default);
+                    }
+                    return "The eggs are in the water. Now we wait.";
+                }
+                case ChoiceKind.TravellingBreeder:
+                {
+                    if (option == 1) { eco.AddResearchPoints(1); return "You both learned something. (+1 research point)"; }
+                    if (!eco.Spend(BreederCost, "the breeder's frog", out string why)) { Unanswer(c, option); return why; }
+                    world.FindDryGround(rng, -world.HalfSizeX * 0.3f, world.HalfSizeX * 0.3f, -world.HalfSizeZ * 0.3f, world.HalfSizeZ * 0.3f, out float x, out float z);
+                    int i = world.AddFrog(x, z, c.A, rng.Chance(0.5f) ? Sex.Female : Sex.Male);
+                    var g = world.Agents.Genes[i];
+                    int first = rng.Range(0, Morphs.Count), second = (first + rng.Range(1, Morphs.Count)) % Morphs.Count;
+                    g.Morphs = Morphs.WithCopies(Morphs.WithCopies(g.Morphs, (Morph)first, 1), (Morph)second, 1);
+                    world.Agents.Genes[i] = g;
+                    return SpeciesCatalog.FrogName(world.Agents.Id[i]) + " has moved in, carrying " + Morphs.Info((Morph)first).Name.ToLowerInvariant()
+                        + " and " + Morphs.Info((Morph)second).Name.ToLowerInvariant() + " genes.";
+                }
+                case ChoiceKind.LoudFrogs:
+                    if (option == 1) { Reputation(world, -2f); return "The crickets have no comment. (-2 reputation)"; }
+                    if (!eco.Spend(BasketCost, "a gift basket", out string noBasket)) { Unanswer(c, option); return noBasket; }
+                    Reputation(world, 4f);
+                    return "Earplugs, tea and a frog badge. You have a new regular. (+4 reputation)";
+                case ChoiceKind.FilmCrew:
+                    if (option == 1) { Reputation(world, 3f); return "The director calls it \"moody\". (+3 reputation)"; }
+                    eco.Earn(60f * pay);
+                    var warm = world.Environment;
+                    for (int k = 0; k < warm.Temperature.Length; k++) warm.Temperature[k] += 2f;
+                    return "And cut! The tank will cool down again soon. (+" + Economy.Format(60f * pay) + ")";
+                case ChoiceKind.LeakyRoof:
+                    if (option == 1) return "The bucket is doing a great job.";
+                    var damp = world.Environment;
+                    for (int k = 0; k < damp.Humidity.Length; k++) damp.Humidity[k] = Math.Min(100f, damp.Humidity[k] + 15f);
+                    return "It is raining in the tank.";
+                case ChoiceKind.Scientist:
+                    if (option == 1) { Reputation(world, 1f); return "They sketched every frog instead. (+1 reputation)"; }
+                    eco.AddResearchPoints(2);
+                    Rattle(world, 0.15f);
+                    return "The study says your frogs are \"above averagely round\". (+2 research points)";
+                case ChoiceKind.MysteryCrate:
+                    if (option == 1) return "It rattles away down the street.";
+                    if (!eco.Spend(CrateCost, "the crate", out string noCrate)) { Unanswer(c, option); return noCrate; }
+                    if (rng.Chance(0.5f)) { eco.Earn(CrateCost * 3f); return "Antique frog figurines! A collector pays " + Economy.Format(CrateCost * 3f) + " for them."; }
+                    eco.Earn(10f);
+                    return "Packing straw, and one very nice spoon. (+" + Economy.Format(10f) + ")";
+                case ChoiceKind.SnackSpill:
+                    if (option == 1) { Reputation(world, 2f); world.Dirt = Math.Min(100f, world.Dirt + 15f); return "The cleanup crew has never been happier. (+2 reputation)"; }
+                    if (!eco.Spend(SpillCost, "cleaning up", out string noClean)) { Unanswer(c, option); return noClean; }
+                    world.Dirt = 0f;
+                    return "Not a crumb left.";
+                case ChoiceKind.Influencer:
+                    if (option == 1) { Reputation(world, 2f); return "They post a very tasteful one. (+2 reputation)"; }
+                    Reputation(world, 6f);
+                    Rattle(world, 0.2f);
+                    return "Your frogs are trending. They'd rather be asleep. (+6 reputation)";
+                case ChoiceKind.Busker:
+                    if (option == 1) { Reputation(world, 1f); return "The whole street hums along. (+1 reputation)"; }
+                    if (!eco.Spend(BuskerTip, "the busker", out string noTip)) { Unanswer(c, option); return noTip; }
+                    Rattle(world, -0.2f);
+                    for (int i = 0; i < world.Agents.Count; i++) if (world.Agents.IsLandFrog(i)) world.Agents.Play[i] = Math.Max(world.Agents.Play[i], 0.9f);
+                    return "Toes are tapping. Every last one of them.";
                 default:
                     if (option == 1) return "Maybe next time.";
                     var stars = Stars(world);
@@ -487,6 +657,20 @@ namespace FrogTerrarium.Simulation
                     Reputation(world, 5f);
                     return StarName(stars[0]) + " is on the front page! (+5 reputation)";
             }
+        }
+
+        /// <summary>Puts a choice back on the table when its answer could not be paid for or done.</summary>
+        private void Unanswer(Choice c, int option)
+        {
+            Pending = c;
+            Marks[(int)c.Kind * 2 + option]--;
+        }
+
+        /// <summary>Stresses every frog a little, or calms them (a negative amount).</summary>
+        private static void Rattle(World world, float amount)
+        {
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++) if (a.IsLandFrog(i)) a.Stress[i] = Math.Max(0f, Math.Min(1f, a.Stress[i] + amount));
         }
 
         private static void Reputation(World world, float change) =>
