@@ -151,6 +151,10 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(1f, AwakeningState.CultureProgress(w));
             Wait(w, 1, new AwakeningSystem());
             Assert.AreEqual(AwakeningCard.CultureReady, w.Awakening.PendingCard.Id);
+            Assert.AreEqual(2, w.Awakening.Stage, "stage 2 is open");
+            w.Awakening.Dismiss();
+            Wait(w, 5, new AwakeningSystem());
+            Assert.IsNull(w.Awakening.PendingCard, "the card shows once");
         }
 
         [Test]

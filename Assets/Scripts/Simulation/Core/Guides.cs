@@ -24,8 +24,8 @@ namespace FrogTerrarium.Simulation
     /// matters, with a spotlight on the button they talk about. In story mode Mo says them.
     /// Which guides were seen is kept on the player's computer by the game, not in saves.
     ///
-    /// Anchors the game knows: money, build, health, frogs, species, mastery, requests, album, speed, save,
-    /// and panel:money, panel:build, panel:mastery, panel:requests, panel:frogs, panel:species, panel:album.
+    /// Anchors the game knows: money, build, health, frogs, species, mastery, requests, album, culture, speed, save,
+    /// and panel:money, panel:build, panel:mastery, panel:requests, panel:frogs, panel:species, panel:album, panel:culture.
     /// </summary>
     public static class Guides
     {
@@ -71,6 +71,16 @@ namespace FrogTerrarium.Simulation
                 {
                     S("requests", "Not sure what to do next? Goals always has ideas: a quick one, one for today and a long project."),
                     S("panel:requests", "Pick whichever sounds fun, or write your own. There is no time limit, and skipping them costs nothing."),
+                },
+            },
+            new Guide
+            {
+                Id = "culture", Title = "The frogs' patron",
+                When = w => CultureState.Active(w) && w.Culture.Works.Count > 0,
+                Steps = new[]
+                {
+                    S("culture", "The frogs are making art. Each species has its own taste. Open Culture to see it."),
+                    S("panel:culture", "Encourage a style, order a piece, dress a frog or hold a fashion show. Click a frog-made piece in the tank to keep it: they copy what you keep."),
                 },
             },
             new Guide

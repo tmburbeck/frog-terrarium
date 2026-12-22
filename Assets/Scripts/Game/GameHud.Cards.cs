@@ -166,6 +166,8 @@ namespace FrogTerrarium.Game
             if (a.HasHome[i]) Add("Territory", ChipGood, "Territory\nHolds a patch of the tank and chases off rival males.");
             if (a.MateId[i] != 0) Add("Carrying eggs", ChipGood, "");
             if (star) Add("Star", ChipStar, "");
+            if (world.Culture.Dressed.TryGetValue(a.Id[i], out var outfit))
+                Add(CultureState.WearNames[(int)outfit.Wear], ChipStar, CultureState.WearNames[(int)outfit.Wear] + "\nMade by itself, in " + CultureState.ColourName(outfit.Hue).ToLowerInvariant() + ".");
 
             // Lay the chips out in rows, wrapping when the next one won't fit.
             float x = 0f;

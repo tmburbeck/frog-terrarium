@@ -94,13 +94,19 @@ namespace FrogTerrarium.Game
                 line = "Waiting for the first leap, in about " + Minutes(s.SecondsToLeap(world)) + ". A healthy, busy tank speeds it up.";
                 progress = s.NextLeap > 0f ? Mathf.Clamp01(s.Charge / s.NextLeap) : 0f;
             }
+            else if (CultureState.Active(world))
+            {
+                AwakeningState.CountSparked(world, out _, out int sparked);
+                var c = world.Culture;
+                line = "Leaps: " + s.Leaps + " · sparked grown frogs: " + sparked + " · frog-made pieces: " + c.Works.Count + " · dressed up: " + c.Dressed.Count;
+                progress = -1f; // the next stage is not playable yet
+            }
             else
             {
                 AwakeningState.CountSparked(world, out int grown, out int sparked);
                 progress = AwakeningState.CultureProgress(world);
                 line = "Leaps: " + s.Leaps + " · sparked grown frogs: " + sparked + " of " + grown
                     + " · culture " + Mathf.RoundToInt(progress * 100f) + "%";
-                if (progress >= 1f && s.Stage >= AwakeningState.BuiltStages) line += " (coming in an update)";
             }
 
             float inner = EraMeterWidth - 24f;
@@ -110,6 +116,14 @@ namespace FrogTerrarium.Game
             GUI.Label(new Rect(r.x + 12f, r.y + 6f, inner, 20f), head, _labelStyle);
             float lh = _smallStyle.CalcHeight(new GUIContent(line), inner);
             GUI.Label(new Rect(r.x + 12f, r.y + 26f, inner, lh), line, _smallStyle);
+
+            if (progress < 0f)
+            {
+                var button = new Rect(r.xMax - 92f, r.y + 5f, 80f, 22f);
+                AnchorRect("culture", button);
+                if (GUI.Button(button, "Culture")) OpenGoals(GoalTab.Culture);
+                return;
+            }
 
             // The bar: how far to the next step.
             var bar = new Rect(r.x + 12f, r.y + ph - 12f, inner, 5f);

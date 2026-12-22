@@ -459,6 +459,43 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Culture_DrawsFrogArtAndOutfits()
+        {
+            // Alternative reality stage 2: dressed frogs, a frog-made piece and the Culture tab go through
+            // the real game loop without errors.
+            var boot = Boot(6, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            AwakeningState.Start(world);
+            world.Awakening.Dismiss();
+            world.Awakening.Leaps = 1;
+            world.Awakening.Stage = 2;
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog) continue;
+                var g = a.Genes[i];
+                g.Alleles = Mutations.WithCopies(g.Alleles, Mutation.Spark, 2);
+                a.Genes[i] = g;
+                world.Culture.Dressed[a.Id[i]] = new Outfit { Wear = (Wearable)(1 + i % CultureState.Wearables), Hue = 0.1f * (i % 10), R = 180, G = 120, B = 90 };
+            }
+            PlacedPart art = null;
+            for (float x = -5f; x < 5f && art == null; x += 0.5f)
+                art = world.Parts.Place(new PlacedPart { Kind = PartKind.PebbleSpiral, X = x, Z = 1f, R = 160, G = 150, B = 140 }, world.Terrain, out _);
+            Assert.IsNotNull(art);
+            world.Culture.Works.Add(new ArtWork { PartId = art.Id, Maker = 1, Species = 0, Hue = 0.4f });
+            boot.Tools.SelectedPartId = art.Id;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Culture);
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Tools.CopySelectedPart();
+            Assert.AreNotEqual(Tool.Build, boot.Tools.CurrentTool, "only frogs can make it");
+            boot.Tools.RemovePart(art.Id);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsNull(world.Parts.Find(art.Id));
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
         public IEnumerator RequestsPanel_ShowsTodaysRequests()
         {
             // Phase 6 part 2: the game tells the board today's date, requests arrive in money mode,

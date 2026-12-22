@@ -460,6 +460,18 @@ namespace FrogTerrarium.Game
 
             if (detail == Detail.Tiny) return; // a dot of a frog: body and eyes only
 
+            // Alternative reality: what the frog made itself to wear (see CultureState).
+            if (world.Culture.Dressed.TryGetValue(id, out var outfit))
+            {
+                var dye = new Color(outfit.R / 255f, outfit.G / 255f, outfit.B / 255f);
+                foreach (var o in FrogOutfits.Of(outfit.Wear))
+                {
+                    var turn = Quaternion.LookRotation(new Vector3(o.Along.X, o.Along.Y, o.Along.Z), new Vector3(o.Up.X, o.Up.Y, o.Up.Z));
+                    Add(detail == Detail.Full ? Part.Ball : Part.FarBall, dye * o.Shade,
+                        root * Matrix4x4.TRS(OnBody(o.At.X, o.At.Y, o.At.Z), turn, new Vector3(o.Size.X, o.Size.Y, o.Size.Z)));
+                }
+            }
+
             // Back legs: thigh, shin and a webbed foot, folding under the body or stretching out.
             bool full = detail == Detail.Full;
             var footMesh = sp.LikesPerches ? Part.FootTree : Part.FootToad;

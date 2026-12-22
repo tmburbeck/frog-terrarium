@@ -545,6 +545,8 @@ namespace FrogTerrarium.Game
             var a = world.Agents;
             if (a.Kind[i] == AgentKind.Frog && a.Stage[i] == LifeStage.Egg) return "Developing in the water";
             if (a.Kind[i] == AgentKind.Frog && a.Stage[i] == LifeStage.Tadpole) return "Swimming about and grazing";
+            if (a.Goal[i] == Goal.Wander && world.Culture.PlaceFor(a.Id[i], out _, out _, out _, out _))
+                return world.Culture.ShowOn ? "In a fashion show" : world.Culture.Job.Wear != Wearable.None ? "Making something to wear" : "Making art";
             switch (a.Goal[i])
             {
                 case Goal.Eat:

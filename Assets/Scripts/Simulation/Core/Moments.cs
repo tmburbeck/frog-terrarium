@@ -18,6 +18,10 @@ namespace FrogTerrarium.Simulation
         Leap,
         /// <summary>Alternative reality: sparked frogs gathering in a circle at night.</summary>
         NightCircle,
+        /// <summary>Alternative reality: the first piece of its kind made by a frog.</summary>
+        FrogMade,
+        /// <summary>Alternative reality: a fashion show starts.</summary>
+        FashionShow,
     }
 
     /// <summary>A rare moment worth flying the camera to. Lasts a minute; not saved.</summary>
@@ -291,7 +295,7 @@ namespace FrogTerrarium.Simulation
 
         public readonly List<Highlight> Highlights = new List<Highlight>();
         private int _nextHighlight = 1;
-        private readonly double[] _lastOfKind = { -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9 };
+        private readonly double[] _lastOfKind = { -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9 };
         private readonly HashSet<int> _riddenPieces = new HashSet<int>();
         private int _showsBefore;
 
