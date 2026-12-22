@@ -54,6 +54,10 @@ namespace FrogTerrarium.Game
         private float _tableX = -1f, _tableZ = -1f;
         private int _tableFinish = -1, _tableAddOns = -1;
         private DepthOfField _focus;
+        private ColorAdjustments _colour;
+        private const float BaseContrast = 8f, BaseSaturation = 6f;
+        private static readonly int GlassBendId = Shader.PropertyToID("_FrogGlassBend");
+        private static readonly int CausticsId = Shader.PropertyToID("_FrogCaustics");
         private Cubemap _room;
         private Mesh _cube;
 
@@ -96,6 +100,7 @@ namespace FrogTerrarium.Game
             }
             if (world.Style != _builtStyle) ApplyStyle(world.Style);
             UpdateFocus();
+            UpdateRichLooks();
             UpdateGlassFog(world);
             GraphicsSafety.Watch();
         }
@@ -259,8 +264,9 @@ namespace FrogTerrarium.Game
 
             var colour = profile.Add<ColorAdjustments>();
             colour.postExposure.Override(0.45f);
-            colour.contrast.Override(8f);
-            colour.saturation.Override(6f);
+            colour.contrast.Override(BaseContrast);
+            colour.saturation.Override(BaseSaturation);
+            _colour = colour;
 
             var white = profile.Add<WhiteBalance>();
             white.temperature.Override(5f);
@@ -316,8 +322,46 @@ namespace FrogTerrarium.Game
             // Zoom out far enough to see the whole of a big tank (the room tank is 80 units long).
             if (runner != null && runner.Sim != null)
                 orbit.maxDistance = Mathf.Max(60f, runner.Sim.World.HalfSizeX * 1.75f);
-            _focus.focusDistance.value = Mathf.Max(0.1f, orbit.distance);
-            _focus.aperture.value = ApertureFor(orbit.distance);
+            float d = Mathf.Max(0.1f, orbit.distance);
+            var lens = GameSettings.Lens;
+            _focus.focusDistance.value = d;
+            if (UseRichLooks)
+            {
+                // The round "bokeh" blur, in front of and behind what you look at.
+                _focus.mode.value = DepthOfFieldMode.Bokeh;
+                _focus.focalLength.value = MacroLens.FocalLength(lens);
+                _focus.aperture.value = MacroLens.Aperture(lens, d);
+            }
+            else
+            {
+                // High detail off (the default on Snapdragon laptops): the cheap blur of what is behind.
+                MacroLens.Gaussian(lens, d, out float start, out float end, out float radius);
+                _focus.mode.value = DepthOfFieldMode.Gaussian;
+                _focus.gaussianStart.value = start;
+                _focus.gaussianEnd.value = end;
+                _focus.gaussianMaxRadius.value = radius;
+                _focus.highQualitySampling.value = false;
+            }
+            if (_colour != null)
+            {
+                bool toy = _focus.active;
+                _colour.saturation.value = BaseSaturation + (toy ? MacroLens.ExtraSaturation(lens) : 0f);
+                _colour.contrast.value = BaseContrast + (toy ? MacroLens.ExtraContrast(lens) : 0f);
+            }
+        }
+
+        /// <summary>
+        /// True when the costlier looks are on: High detail is set, the graphics are not Simple, and
+        /// "Stay smooth" has not paused effects because frames got slow.
+        /// </summary>
+        public static bool UseRichLooks => GameSettings.HighDetail && GraphicsSafety.Level < GraphicsSafety.Simple && !AutoSharpness.EffectsOff;
+
+        /// <summary>Tells the glass and water shaders whether to draw their High detail extras (glass bending, light under water).</summary>
+        private static void UpdateRichLooks()
+        {
+            float on = UseRichLooks ? 1f : 0f;
+            Shader.SetGlobalFloat(GlassBendId, on);
+            Shader.SetGlobalFloat(CausticsId, on);
         }
 
         // ---------------------------------------------------------------- glass, frame and stand
@@ -460,6 +504,9 @@ namespace FrogTerrarium.Game
             };
             mesh.normals = new[] { outward, outward, outward, outward };
             mesh.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            // The pane's size, for the glass shader's thick green edges (see Glass.shader).
+            var size = new Vector2(halfWidth * 2f, WallHeight);
+            mesh.uv2 = new[] { size, size, size, size };
             bool flip = Vector3.Dot(Vector3.Cross(Vector3.up, side), outward) < 0f;
             mesh.triangles = flip ? new[] { 0, 2, 1, 0, 3, 2 } : new[] { 0, 1, 2, 0, 2, 3 };
             mesh.RecalculateBounds();
@@ -506,7 +553,12 @@ namespace FrogTerrarium.Game
                 tris[t++] = v; tris[t++] = v + 1; tris[t++] = v + 3;
                 tris[t++] = v; tris[t++] = v + 3; tris[t++] = v + 2;
             }
-            var mesh = new Mesh { name = name, vertices = verts, normals = normals, uv = uv, triangles = tris };
+            float across = 0f;
+            for (int i = 1; i < n; i++) across += Vector3.Distance(verts[i * 2], verts[(i - 1) * 2]);
+            var size = new Vector2(across, WallHeight);
+            var uv2 = new Vector2[verts.Length];
+            for (int i = 0; i < uv2.Length; i++) uv2[i] = size;
+            var mesh = new Mesh { name = name, vertices = verts, normals = normals, uv = uv, uv2 = uv2, triangles = tris };
             mesh.RecalculateBounds();
             var go = new GameObject(name);
             go.transform.SetParent(_tank, false);

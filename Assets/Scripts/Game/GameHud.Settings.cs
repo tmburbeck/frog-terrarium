@@ -22,6 +22,7 @@ namespace FrogTerrarium.Game
 
         private static readonly string[] MenuStyleNames =
             { UiPalette.NameOf(UiTheme.MossGlass), UiPalette.NameOf(UiTheme.FieldJournal), UiPalette.NameOf(UiTheme.LabConsole) };
+        private static readonly string[] LensNames = { "Normal", "Macro", "Tilt-shift" };
 
         public void OpenSettings(bool open)
         {
@@ -123,6 +124,12 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Menus glide into place as they open. Switch off for menus that simply appear.", _smallStyle);
             GameSettings.DepthOfField = GUILayout.Toggle(GameSettings.DepthOfField, " Camera focus blur");
             GUILayout.Label("Keeps what the camera looks at sharp and softly blurs the rest, like a close-up photo.", _smallStyle);
+            GUILayout.Label("Camera lens (" + GameSettings.KeyFor(GameAction.MacroLens) + ")", _smallStyle);
+            GameSettings.Lens = (LensMode)GUILayout.Toolbar((int)GameSettings.Lens, LensNames);
+            GUILayout.Label("Macro keeps only a thin slice sharp, like a close-up photo of a real frog. Tilt-shift makes the tank look like a tiny model. Both need Camera focus blur.", _smallStyle);
+            GameSettings.HighDetail = GUILayout.Toggle(GameSettings.HighDetail, " High detail");
+            GUILayout.Label("The glass gently bends what is behind it at its edges, light ripples on the ground under water, and the focus blur is rounder. "
+                + "Off by default on Snapdragon (ARM) laptops, where it costs smoothness.", _smallStyle);
             GameSettings.AutoSharpness = GUILayout.Toggle(GameSettings.AutoSharpness, " Stay smooth on slower computers");
             GUILayout.Label("When frames get slow, the picture is drawn a little smaller and the soft corner shading and focus blur pause, "
                 + "until there is room again. Now: " + (AutoSharpness.Step == 0 ? "full quality" : Mathf.RoundToInt(AutoSharpness.Scale * 100f) + "% size" + (AutoSharpness.EffectsOff ? ", effects paused" : "")) + ".", _smallStyle);

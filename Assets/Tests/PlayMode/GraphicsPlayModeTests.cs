@@ -23,6 +23,8 @@ namespace FrogTerrarium.Tests
             }
             GameSettings.DepthOfField = true;
             GameSettings.Decorations = true;
+            GameSettings.Lens = LensMode.Normal;
+            GameSettings.HighDetail = true;
             GraphicsSafety.Level = GraphicsSafety.Full;
         }
 
@@ -149,6 +151,35 @@ namespace FrogTerrarium.Tests
             GameSettings.DepthOfField = false;
             yield return null;
             Assert.IsFalse(focus.active, "the Settings switch turns the focus blur off");
+        }
+
+        [UnityTest]
+        public IEnumerator MacroLens_BlursMore_AndHighDetailOffUsesTheCheapBlur()
+        {
+            var boot = Boot();
+            GameSettings.HighDetail = true;
+            yield return null;
+            var cam = Camera.main;
+            Assert.IsTrue(boot.Visuals.Effects.sharedProfile.TryGet<DepthOfField>(out var focus));
+            cam.GetComponent<OrbitCamera>().distance = 2f;
+            GameSettings.Lens = LensMode.Normal;
+            yield return null;
+            Assert.AreEqual(DepthOfFieldMode.Bokeh, focus.mode.value);
+            Assert.AreEqual(TankVisuals.ApertureFor(2f), focus.aperture.value, 1e-4f, "the normal lens is unchanged");
+            float normal = focus.focalLength.value;
+
+            GameSettings.Lens = LensMode.Macro;
+            yield return null;
+            Assert.Greater(focus.focalLength.value, normal, "a longer macro lens");
+            Assert.Less(focus.aperture.value, TankVisuals.ApertureFor(2f), "opened up for a thinner sharp slice");
+            Assert.AreEqual(1f, Shader.GetGlobalFloat("_FrogGlassBend"), "High detail glass");
+
+            GameSettings.HighDetail = false;
+            yield return null;
+            Assert.AreEqual(DepthOfFieldMode.Gaussian, focus.mode.value, "cheap blur without High detail");
+            Assert.Greater(focus.gaussianStart.value, 2f, "what you look at stays sharp");
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_FrogGlassBend"), "no glass bending without High detail");
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_FrogCaustics"), "no light patterns under water without High detail");
         }
 
         [UnityTest]

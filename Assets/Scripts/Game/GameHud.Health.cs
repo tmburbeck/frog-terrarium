@@ -45,6 +45,14 @@ namespace FrogTerrarium.Game
                 OpenSettings(!ShowSettings);
                 e.Use();
             }
+            else if (GUIUtility.keyboardControl == 0 && GameSettings.IsKeyEvent(e, GameAction.MacroLens))
+            {
+                GameSettings.Lens = MacroLens.Next(GameSettings.Lens);
+                GameSettings.Save();
+                if (tools != null)
+                    tools.LastAction = "Camera lens: " + MacroLens.Name(GameSettings.Lens) + (GameSettings.DepthOfField ? "." : " (switch on Camera focus blur in Settings to see it).");
+                e.Use();
+            }
         }
 
         private static Color ScoreColour(int score) =>
