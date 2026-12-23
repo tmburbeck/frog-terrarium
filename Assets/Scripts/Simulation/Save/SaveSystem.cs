@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 68;
+        public const int CurrentVersion = 69;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -513,6 +513,9 @@ namespace FrogTerrarium.Simulation
 
                 // Version 68: trouble (a flag, then its setting, what is coming or happening, and how the last ones went).
                 WriteTroubles(w, world.Troubles);
+
+                // Version 69: the frog derby (a flag, then the cups won and the frogs trained; never a race that is on).
+                WriteDerby(w, world.Derby);
             }
         }
 
@@ -564,6 +567,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstAwakenedTiesVersion) NoAwakenedTies(world);
                     if (version < FirstExpeditionsVersion) NoGoalsFrom(world, TankGoalKind.BringHome);
                     if (version < FirstTroublesVersion) NoGoalsFrom(world, TankGoalKind.Trouble);
+                    if (version < FirstDerbyVersion) { NoGoalsFrom(world, TankGoalKind.DerbyWin); NoRaceFlags(world); }
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -589,6 +593,15 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The version that brought trouble to prepare for.</summary>
         private const int FirstTroublesVersion = 68;
+
+        /// <summary>The version that brought the frog derby and its race flags.</summary>
+        private const int FirstDerbyVersion = 69;
+
+        private static void NoRaceFlags(World world)
+        {
+            foreach (var p in world.Parts.All)
+                if (p.Kind >= PartKind.RaceFlag) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
 
         /// <summary>Older games could not write goals from this kind on, so an older save that has them is damaged.</summary>
         private static void NoGoalsFrom(World world, TankGoalKind first)
@@ -693,6 +706,7 @@ namespace FrogTerrarium.Simulation
                 case 66: return OnlyPartsBefore(ReadV65(r), PartKind.Bromeliad); // the same layout; see NoAwakenedTies
                 case 67: return ReadV67(r);
                 case 68: return ReadV68(r);
+                case 69: return ReadV69(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1243,6 +1257,42 @@ namespace FrogTerrarium.Simulation
             return world;
         }
 
+        private static void WriteDerby(BinaryWriter w, DerbyBoard b)
+        {
+            w.Write(!b.Blank);
+            if (b.Blank) return;
+            w.Write((byte)b.CupsWon); w.Write(b.GrudgesWon); w.Write(b.Races); w.Write(b.Points);
+            w.Write((ushort)b.Frogs.Count);
+            foreach (var f in b.Frogs)
+            {
+                w.Write(f.Id); w.Write((sbyte)f.Focus); w.Write(f.Races); w.Write(f.Wins);
+                foreach (float s in f.Learnt) w.Write(s);
+            }
+        }
+
+        private static SaveFormatException BadDerby() => new SaveFormatException("Damaged save: bad derby.");
+
+        /// <summary>Version 69: everything in version 68, then the frog derby (see <see cref="DerbyBoard"/>).</summary>
+        private static World ReadV69(BinaryReader r)
+        {
+            var world = ReadV68(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Derby;
+            b.CupsWon = r.ReadByte(); b.GrudgesWon = r.ReadInt32(); b.Races = r.ReadInt32(); b.Points = r.ReadInt32();
+            if (b.CupsWon > DerbyBoard.Cups.Length || b.GrudgesWon < 0 || (b.GrudgesWon > 0 && !b.Grudge) || b.Races < 0 || b.Points < 0) throw BadDerby();
+            int n = r.ReadUInt16();
+            for (int k = 0; k < n; k++)
+            {
+                var f = new DerbyFrog { Id = r.ReadInt32(), Focus = r.ReadSByte(), Races = r.ReadInt32(), Wins = r.ReadInt32() };
+                if (f.Id <= 0 || b.Find(f.Id) != null || f.Focus < -1 || f.Focus >= DerbyBoard.Skills || f.Races < 0 || f.Wins < 0 || f.Wins > f.Races) throw BadDerby();
+                for (int s = 0; s < DerbyBoard.Skills; s++) if ((f.Learnt[s] = ReadFinite(r)) < 0f) throw BadDerby();
+                if (f.Total > DerbyBoard.MaxLearnt + 0.01f) throw BadDerby();
+                b.Frogs.Add(f);
+            }
+            world.Goals.CountBonus(world);
+            return world;
+        }
+
         private static void WriteExpeditions(BinaryWriter w, World world)
         {
             var b = world.Expeditions;
@@ -1579,7 +1629,7 @@ namespace FrogTerrarium.Simulation
                 Kind = (TankGoalKind)kind, A = r.ReadByte(), B = r.ReadByte(),
                 Type = r.ReadInt32(), Target = r.ReadInt32(), SinceId = r.ReadInt32(), Progress = ReadFinite(r),
             };
-            if (kind > (byte)TankGoalKind.Trouble || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
+            if (kind > (byte)TankGoalKind.AllCups || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
                 throw new SaveFormatException("Damaged save: bad goals.");
             return g;
         }

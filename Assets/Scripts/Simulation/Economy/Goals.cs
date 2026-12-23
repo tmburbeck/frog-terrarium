@@ -77,6 +77,13 @@ namespace FrogTerrarium.Simulation
         Explorer = 27,
         /// <summary>Session: come through a piece of trouble with this many stars (from save version 68).</summary>
         Trouble = 28,
+        // The frog derby (from save version 69).
+        /// <summary>Session: win this many derby races against Sheen Pets.</summary>
+        DerbyWin = 29,
+        /// <summary>Session: win a derby race with a frog bred in the tank.</summary>
+        HomebredWin = 30,
+        /// <summary>Long: win all of Sheen Pets' cups.</summary>
+        AllCups = 31,
     }
 
     /// <summary>One goal: on offer, or picked. Saved from version 63.</summary>
@@ -122,7 +129,7 @@ namespace FrogTerrarium.Simulation
 
         public static GoalSize SizeOf(TankGoalKind kind)
         {
-            if (kind >= TankGoalKind.BringHome) return kind == TankGoalKind.Explorer ? GoalSize.Long : GoalSize.Session;
+            if (kind >= TankGoalKind.BringHome) return kind == TankGoalKind.Explorer || kind == TankGoalKind.AllCups ? GoalSize.Long : GoalSize.Session;
             if (kind >= TankGoalKind.KeepForms)
                 return kind <= TankGoalKind.AwakePhoto ? GoalSize.Quick : kind <= TankGoalKind.SparkedFamily ? GoalSize.Session : GoalSize.Long;
             return kind <= TankGoalKind.Crowd ? GoalSize.Quick : kind <= TankGoalKind.Family ? GoalSize.Session : GoalSize.Long;
@@ -164,6 +171,9 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.SparkedKinds: return "Have grown frogs with the Spark in " + Target + " different species";
                 case TankGoalKind.BringHome: return "Bring home " + Target + " finds from expeditions";
                 case TankGoalKind.Trouble: return "Come through a storm or other trouble with " + Target + " stars or more";
+                case TankGoalKind.DerbyWin: return Target == 1 ? "Win a frog derby race against Sheen Pets" : "Win " + Target + " frog derby races against Sheen Pets";
+                case TankGoalKind.HomebredWin: return "Win a frog derby race with a frog bred in your own tank";
+                case TankGoalKind.AllCups: return "Win all " + Target + " of Sheen Pets' derby cups";
                 case TankGoalKind.Explorer: return "Discover " + Target + " of the plants and curios only expeditions find";
                 default: return "Have " + Target + (Target == 1 ? " whole landmark set" : " whole landmark sets") + " in the tank at once";
             }
@@ -192,6 +202,9 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.Gallery: return "Look at a spot and order pieces there, in Culture.";
                 case TankGoalKind.BringHome: return "Turning back early keeps what is in the pack.";
                 case TankGoalKind.Trouble: return "When a warning comes, build what helps and pick a plan in Trouble.";
+                case TankGoalKind.DerbyWin: return "Build the course to suit your racer, in Derby.";
+                case TankGoalKind.HomebredWin: return "Long legs sprint, claws climb, big frogs swim, bold frogs keep their nerve.";
+                case TankGoalKind.AllCups: return "Each cup asks for something else. More than one racer helps.";
                 case TankGoalKind.Explorer: return "Look for plants or curios, and take the hard trail.";
                 case TankGoalKind.SparkedKinds: return "Leaps strike any species. A hybrid can carry the Spark across.";
                 default: return "";
@@ -264,7 +277,7 @@ namespace FrogTerrarium.Simulation
         public int BonusPoints { get; private set; }
 
         /// <summary>Adds up the rank points won elsewhere again.</summary>
-        public void CountBonus(World w) => BonusPoints = w.Commissions.Points + w.Culture.Points + ExpeditionBoard.Points(w) + w.Troubles.Points;
+        public void CountBonus(World w) => BonusPoints = w.Commissions.Points + w.Culture.Points + ExpeditionBoard.Points(w) + w.Troubles.Points + w.Derby.Points;
 
         /// <summary>True when there is nothing on it to save.</summary>
         public bool Blank
@@ -347,7 +360,7 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Kinds whose progress starts when the goal is picked; the others look at the tank as it is.</summary>
         private static bool CountsFromPick(TankGoalKind k) =>
-            k == TankGoalKind.Trouble || k == TankGoalKind.BringHome || k == TankGoalKind.AwakePhoto || k == TankGoalKind.ShowStars || k == TankGoalKind.SparkedFamily
+            k == TankGoalKind.DerbyWin || k == TankGoalKind.HomebredWin || k == TankGoalKind.Trouble || k == TankGoalKind.BringHome || k == TankGoalKind.AwakePhoto || k == TankGoalKind.ShowStars || k == TankGoalKind.SparkedFamily
             || k == TankGoalKind.Photo || k == TankGoalKind.Crowd || k == TankGoalKind.HappyMix || k == TankGoalKind.Family
             || k == TankGoalKind.BreedMorph || k == TankGoalKind.BreedMutation || k == TankGoalKind.BreedHybrid || k == TankGoalKind.DoubleMorph;
 
@@ -455,6 +468,8 @@ namespace FrogTerrarium.Simulation
             {
                 Add(TankGoalKind.BringHome, rng.Range(3, 6));
                 if (w.Troubles.Level != TroubleLevel.Off) Add(TankGoalKind.Trouble, 2);
+                Add(TankGoalKind.DerbyWin, rng.Range(1, 3));
+                if (breed) Add(TankGoalKind.HomebredWin, 1);
                 if (breed)
                 {
                     // Only what the tank's own genes can show within a generation or so: one copy of a
@@ -495,6 +510,7 @@ namespace FrogTerrarium.Simulation
 
             int known = ExpeditionBoard.PartsKnown(w), all = 2 * ExpeditionBoard.Places.Length;
             if (known < all) Add(TankGoalKind.Explorer, Math.Min(all, known + 3));
+            Add(TankGoalKind.AllCups, DerbyBoard.Cups.Length);
             if (breed)
             {
                 int gen = LongestLine(w);
@@ -584,7 +600,8 @@ namespace FrogTerrarium.Simulation
                     bool happy = RequestBoard.SpeciesPresent(w) >= g.A && TankHealth.Compute(w).Score >= HappyScore;
                     g.Progress = happy ? g.Progress + dt / 60f : 0f;
                 }
-                else if (g.Kind == TankGoalKind.Photo || g.Kind == TankGoalKind.AwakePhoto || g.Kind == TankGoalKind.ShowStars || g.Kind == TankGoalKind.Trouble) { } // the camera and the judge tell the board
+                else if (g.Kind == TankGoalKind.Photo || g.Kind == TankGoalKind.AwakePhoto || g.Kind == TankGoalKind.ShowStars || g.Kind == TankGoalKind.Trouble
+                    || g.Kind == TankGoalKind.DerbyWin || g.Kind == TankGoalKind.HomebredWin) { } // the camera and the judge tell the board
                 else if (CountsFromPick(g.Kind)) g.Progress = Math.Max(g.Progress, Measure(w, g)); // a frog that moves on still counts
                 else g.Progress = Measure(w, g);
                 if (g.Done) Finish(w, g);
@@ -608,6 +625,16 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>A piece of trouble is over.</summary>
         public void NoteTrouble(World w, int stars) => NoteStars(w, TankGoalKind.Trouble, stars);
+
+        /// <summary>A derby race against Sheen Pets is over.</summary>
+        public void NoteDerby(World w, bool won, bool homebred)
+        {
+            var g = Active[(int)GoalSize.Session];
+            if (g == null || !won || !Available(w)) return;
+            if (g.Kind != TankGoalKind.DerbyWin && !(g.Kind == TankGoalKind.HomebredWin && homebred)) return;
+            g.Progress++;
+            if (g.Done) Finish(w, g);
+        }
 
         private void NoteStars(World w, TankGoalKind kind, int stars)
         {
@@ -668,6 +695,7 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.Gallery: return w.Culture.BiggestGallery(w);
                 case TankGoalKind.SparkedKinds: return SparkedSpecies(w);
                 case TankGoalKind.BringHome: return w.Expeditions.FindsHome - g.SinceId;
+                case TankGoalKind.AllCups: return w.Derby.CupsWon;
                 case TankGoalKind.Explorer: return ExpeditionBoard.PartsKnown(w);
                 default: return g.Progress;
             }

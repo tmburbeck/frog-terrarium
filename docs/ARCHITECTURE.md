@@ -1162,3 +1162,22 @@ pipe, a rival's stunt or a night prowler. It runs once a second, and never durin
 * **No lasting harm**: `CapStress` (called by `NeedsSystem`) keeps frogs below the point where they climb out
   while it runs and for 240 s after.
 * **Game side**: `GameHud.Troubles.cs`, a tab in the Goals panel, plus a line in the goal list.
+
+## Frog derby (Phase 9, part 5)
+
+`DerbyBoard` (in `World.Derby`, saved from version 69) races one of the player's frogs against three from Sheen
+Pets, in the real tank.
+
+* **Course**: `DerbyCourse` joins the race flags (part 143) in the order they were placed, and looks at the tank
+  every 0.25 m: flat, water, climbing (steep ground or a piece up to 0.75 m tall to hop over) or beside a
+  playground piece. Fences, walls and taller pieces block it. It is worked out again only when a part or the
+  ground changes.
+* **Racer**: five skills. `Talent` comes from species, genes and mutations; training adds up to 30 points in all,
+  faster when the course has a lot of what is being learnt. Ground decides which skill counts (`Pace`).
+* **Race**: `DerbySystem` runs 30 times a second after `MovementSystem`. The brain and movement skip the racing
+  frog (`RacingId`) and the derby moves it. The rivals live in their own small `AgentStore` (`Rivals`), so they
+  never count as frogs of the tank; `FrogRenderer` draws them with the rest. Tactic and two pushes spend energy.
+* **Cups**: six in order, each asking something of the course and each paid once, then grudge matches that get
+  harder with every win. No entry fee, no clock, no loss.
+* **Game side**: `GameHud.Derby.cs`: a tab in the Goals panel, a small panel while a race is on, and dots and
+  numbers along the course.

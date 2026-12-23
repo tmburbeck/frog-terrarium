@@ -115,6 +115,16 @@ namespace FrogTerrarium.Simulation
             },
             new Guide
             {
+                Id = "derby", Title = "The frog derby",
+                When = w => GoalBoard.Available(w) && w.Derby.Blank && w.SimTime > 2700.0,
+                Steps = new[]
+                {
+                    S("requests", "Sheen Pets says its frogs are the fastest in town. Open Goals to prove them wrong."),
+                    S("panel:requests", "In the Derby tab, lay out a course with race flags, pick a racer and choose what it trains. The course is yours, so build it to suit your frog."),
+                },
+            },
+            new Guide
+            {
                 Id = "playground", Title = "The playground",
                 When = w => w.Economy.Enabled ? w.Economy.Has(Research.Playground) : w.Parts.PlayPieces.Count > 0,
                 Steps = new[]
