@@ -673,6 +673,22 @@ namespace FrogTerrarium.Tests
             Assert.IsTrue(urp.supportsHDR && cam.allowHDR && cam.allowMSAA);
         }
 
+        [UnityTest]
+        public IEnumerator WithoutHighDetail_EdgesAndShadowsAreLighter()
+        {
+            Boot();
+            yield return null;
+            var urp = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            GameSettings.HighDetail = false;
+            GraphicsSafety.Apply(Camera.main);
+            Assert.AreEqual(2, urp.msaaSampleCount, "2x edge smoothing on slower chips");
+            Assert.AreEqual(2, urp.shadowCascadeCount, "pieces drawn into the shadow map twice, not four times");
+            GameSettings.HighDetail = true;
+            GraphicsSafety.Apply(Camera.main);
+            Assert.AreEqual(4, urp.msaaSampleCount);
+            Assert.AreEqual(4, urp.shadowCascadeCount);
+        }
+
         [Test]
         public void Focus_IsSharperPerUnitWhenZoomedIn()
         {
