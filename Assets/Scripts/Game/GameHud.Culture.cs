@@ -23,6 +23,7 @@ namespace FrogTerrarium.Game
             var c = world.Culture;
             GUILayout.Label("Your sparked frogs make art and clothes by themselves. You are their patron: what you encourage and keep is what they copy.", _smallStyle);
             DrawMakingNow(world, c);
+            DrawBuildEffects(world);
             if (_cultureMessage.Length > 0) GUILayout.Label(_cultureMessage, _smallStyle);
             GUILayout.Space(6f);
             DrawColonies(world, c);
@@ -43,6 +44,19 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Now: " + line, _smallStyle);
         }
 
+        /// <summary>What the tank build does to the culture (see <see cref="TankBuild.Awakened"/>).</summary>
+        private void DrawBuildEffects(World world)
+        {
+            bool any = false;
+            foreach (var school in TankBuild.Schools)
+            {
+                if (!world.Build.Awakened(world, school.Id)) continue;
+                any = true;
+                GUILayout.Label(school.AwakeName + " (" + school.Name + "): " + school.AwakeText, _smallStyle);
+            }
+            if (!any) GUILayout.Label("Your tank build matters here too: " + TankBuild.AwakenedNeeds + " nodes in one school in Mastery change how the culture grows.", _smallStyle);
+        }
+
         private void DrawColonies(World world, CultureState c)
         {
             GUILayout.Label("Styles", _labelStyle);
@@ -52,7 +66,7 @@ namespace FrogTerrarium.Game
                 var s = c.Styles[k];
                 if (!s.Known) continue;
                 any = true;
-                GUILayout.Label(SpeciesCatalog.FrogOf((byte)k).Name + ": likes " + Plural(s.Favourite) + ", " + CultureState.WearNames[(int)s.FavouriteDress].ToLowerInvariant() + "s and "
+                GUILayout.Label(SpeciesCatalog.FrogOf((byte)k).Name + ": likes " + CultureState.Plural(s.Favourite) + ", " + CultureState.WearNames[(int)s.FavouriteDress].ToLowerInvariant() + "s and "
                     + CultureState.ColourName(s.Hue).ToLowerInvariant() + ". Made " + s.Made + ".", _smallStyle);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("Encourage", _smallStyle, GUILayout.Width(74f));
@@ -66,7 +80,6 @@ namespace FrogTerrarium.Game
             else GUILayout.Label("A style changes a little with every piece. Click a piece in the tank to keep it or send it back.", _smallStyle);
         }
 
-        private static string Plural(ArtForm f) => f == ArtForm.InsectDish ? "insect dishes" : CultureState.FormNames[(int)f].ToLowerInvariant() + "s";
         private static string ColourChoice(int pick) => pick == 0 ? "Their own colour" : CultureState.ColourNames[pick - 1];
 
         private void DrawOrders(World world, CultureState c)
@@ -95,7 +108,7 @@ namespace FrogTerrarium.Game
             if (GUILayout.Button(CultureState.FormNames[_orderForm], GUILayout.Width(120f))) _orderForm = (_orderForm + 1) % CultureState.Forms;
             if (GUILayout.Button(CultureState.SizeNames[_orderSize], GUILayout.Width(70f))) _orderSize = (_orderSize + 1) % CultureState.SizeNames.Length;
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Order" + (money ? " " + Economy.Format(CultureState.SizeCost[_orderSize]) : ""), GUILayout.Width(100f)))
+            if (GUILayout.Button("Order" + (money ? " " + Economy.Format(CultureState.PriceOf(world, CultureState.SizeCost[_orderSize])) : ""), GUILayout.Width(100f)))
             {
                 var at = LookingAt();
                 _cultureMessage = c.OrderArt(world, (ArtForm)_orderForm, _orderSize, _orderColour, at.x, at.z, out string why)
@@ -113,7 +126,7 @@ namespace FrogTerrarium.Game
             GUILayout.Label("For " + SpeciesCatalog.FrogName(frog), _smallStyle, GUILayout.Width(150f));
             if (GUILayout.Button(CultureState.WearNames[_orderWear + 1], GUILayout.Width(120f))) _orderWear = (_orderWear + 1) % CultureState.Wearables;
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Order" + (money ? " " + Economy.Format(CultureState.OutfitCost) : ""), GUILayout.Width(100f)))
+            if (GUILayout.Button("Order" + (money ? " " + Economy.Format(CultureState.PriceOf(world, CultureState.OutfitCost)) : ""), GUILayout.Width(100f)))
                 _cultureMessage = c.OrderOutfit(world, frog, (Wearable)(_orderWear + 1), _orderColour, out string why) ? "Ordered. It will make it when it has a moment." : why;
             GUILayout.EndHorizontal();
         }

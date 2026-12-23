@@ -101,6 +101,7 @@ namespace FrogTerrarium.Game
                 };
                 s.Doing = MomentOf(world, a, i, size, frogs, s.ByLight);
                 s.Landmark = (byte)(ThemeSets.SetAt(world, a.PosX[i], a.PosZ[i], a.RidePart[i]) + 1);
+                s.Awake = AwakeShots.Of(world, i);
                 _subjects.Add(s);
             }
             return _subjects;
@@ -235,7 +236,7 @@ namespace FrogTerrarium.Game
                     text += " +" + Economy.Format(pay);
                 }
             }
-            if (result.Main >= 0 && result.Main < _subjects.Count) world.Goals.NotePhoto(world, _subjects[result.Main].Doing, result.Stars);
+            if (result.Main >= 0 && result.Main < _subjects.Count) world.Goals.NotePhoto(world, _subjects[result.Main].Doing, result.Stars, _subjects[result.Main].Awake);
             if (update.NewPages.Count > 0 || update.WantedDone.Count > 0 || result.Stars == 3) UiAudio.Play(UiSound.Done);
             return text;
         }

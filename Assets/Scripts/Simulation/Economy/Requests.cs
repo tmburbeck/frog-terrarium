@@ -26,10 +26,19 @@ namespace FrogTerrarium.Simulation
         Decorate = 8,
         /// <summary>Keep this many different species in the tank.</summary>
         Variety = 9,
-        /// <summary>A passing visitor wants to see a species (A below 100) or a mutation (A - 100).</summary>
+        /// <summary>A passing visitor wants to see a species (A below 100), a mutation (A - 100), or in an awakened tank an outfit or a frog-made piece.</summary>
         Wish = 10,
         /// <summary>Have this many pieces of a landmark theme set (A, see <see cref="ThemeSets"/>) in the tank.</summary>
         Landmarks = 11,
+        // Alternative reality (from save version 66): only asked in an awakened tank.
+        /// <summary>See a frog leap.</summary>
+        Leap = 12,
+        /// <summary>Raise this many froglets with the Spark.</summary>
+        SparkedFroglet = 13,
+        /// <summary>The frogs make this many things, art or clothes.</summary>
+        FrogMade = 14,
+        /// <summary>Hold a fashion show that wins <see cref="RequestBoard.ShowStars"/> stars.</summary>
+        FashionShow = 15,
     }
 
     /// <summary>One request: what is asked, how far along it is, and what it pays. Saved from version 17.</summary>
@@ -56,6 +65,27 @@ namespace FrogTerrarium.Simulation
 
         public float Share => Target <= 0 ? 1f : Math.Min(1f, Progress / Target);
 
+        /// <summary>Whether A names something that exists (for reading saves).</summary>
+        public bool DetailsFit
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case RequestKind.Mutant: return A < Mutations.Count;
+                    case RequestKind.Landmarks: return A < ThemeSets.Count;
+                    case RequestKind.Wish:
+                        if (A >= RequestBoard.WishArt) return A - RequestBoard.WishArt < CultureState.Forms;
+                        if (A >= RequestBoard.WishOutfit) return A - RequestBoard.WishOutfit < CultureState.Wearables;
+                        return A >= 100 ? A - 100 < Mutations.Count : A < SpeciesCatalog.Frogs.Length;
+                    default: return true;
+                }
+            }
+        }
+
+        /// <summary>True for requests only an awakened tank gets.</summary>
+        public bool NeedsAwakening => Kind >= RequestKind.Leap || (Kind == RequestKind.Wish && A >= RequestBoard.WishOutfit);
+
         /// <summary>What it asks, in plain words.</summary>
         public string Describe()
         {
@@ -74,6 +104,10 @@ namespace FrogTerrarium.Simulation
                 case RequestKind.Wish: return "wants to see " + RequestBoard.WishName(A);
                 case RequestKind.Landmarks:
                     return "Build a corner of the " + (A < ThemeSets.Count ? ThemeSets.All[A].Name : "landmarks") + ": have " + Target + " of its pieces in the tank";
+                case RequestKind.Leap: return "See a frog leap and get the Spark";
+                case RequestKind.SparkedFroglet: return "Raise " + (Target == 1 ? "a froglet" : Target + " froglets") + " with the Spark";
+                case RequestKind.FrogMade: return "Have your frogs make " + Target + " things, art or clothes";
+                case RequestKind.FashionShow: return "Hold a frog fashion show that wins " + RequestBoard.ShowStars + " stars";
                 default: return "Something odd";
             }
         }
@@ -110,6 +144,12 @@ namespace FrogTerrarium.Simulation
         /// <summary>A live wish lasts this long (simulation seconds), and a new one comes this often.</summary>
         public const float WishSeconds = 300f, WishEveryMin = 480f, WishEveryMax = 900f;
         public const float WishReputation = 2f;
+        /// <summary>Wishes from here on ask for a frog in an outfit (+ the outfit - 1), and then for a frog-made piece (+ its form).</summary>
+        public const byte WishOutfit = 200, WishArt = 210;
+        /// <summary>How often a wish in the culture stage is a researcher's.</summary>
+        public const float ResearcherShare = 0.6f;
+        /// <summary>The stars a requested fashion show needs.</summary>
+        public const int ShowStars = 2;
 
         public readonly List<Request> Open = new List<Request>();
         /// <summary>The last day requests were handed out for (0 = never). Saved.</summary>
@@ -202,6 +242,14 @@ namespace FrogTerrarium.Simulation
             if (shows) list.Add(RequestKind.Shows);
             if (world.BreedingEnabled && world.FrogCount() >= 2) list.Add(RequestKind.Froglets);
             if (weekly) return list;
+            if (world.Awakening.On)
+            {
+                AwakeningState.CountSparked(world, out int grown, out int sparked);
+                if (sparked < grown) list.Add(RequestKind.Leap);
+                if (sparked > 0 && world.BreedingEnabled && world.FrogCount() >= 2) list.Add(RequestKind.SparkedFroglet);
+                if (CultureState.Active(world)) list.Add(RequestKind.FrogMade);
+                if (CultureState.Active(world) && world.Culture.Dressed.Count >= CultureState.Models) list.Add(RequestKind.FashionShow);
+            }
             if (pieces.Count >= 2) list.Add(RequestKind.Crowd);
             if (world.DiscoveredMutations != 0) list.Add(RequestKind.Mutant);
             if (world.Parts.Count + 3 <= PartStore.MaxParts) list.Add(RequestKind.Decorate);
@@ -213,12 +261,12 @@ namespace FrogTerrarium.Simulation
         /// <summary>The kinds each school likes to be asked for: requests lean toward the tank's build.</summary>
         private static readonly RequestKind[][] SchoolKinds =
         {
-            new[] { RequestKind.Visitors, RequestKind.Decorate, RequestKind.Variety, RequestKind.Landmarks }, // Showroom
-            new[] { RequestKind.Mutant, RequestKind.Froglets, RequestKind.Variety },         // Breeder's Lab
-            new[] { RequestKind.Healthy, RequestKind.Froglets },                             // Wild Habitat
-            new[] { RequestKind.Rides, RequestKind.Crowd, RequestKind.Shows },               // Funhouse
-            new[] { RequestKind.Healthy, RequestKind.Orders },                               // Clockwork
-            new[] { RequestKind.Mutant, RequestKind.Orders, RequestKind.Visitors },          // Chaos
+            new[] { RequestKind.Visitors, RequestKind.Decorate, RequestKind.Variety, RequestKind.Landmarks, RequestKind.FashionShow }, // Showroom
+            new[] { RequestKind.Mutant, RequestKind.Froglets, RequestKind.Variety, RequestKind.SparkedFroglet }, // Breeder's Lab
+            new[] { RequestKind.Healthy, RequestKind.Froglets, RequestKind.FrogMade },       // Wild Habitat
+            new[] { RequestKind.Rides, RequestKind.Crowd, RequestKind.Shows, RequestKind.FashionShow, RequestKind.FrogMade }, // Funhouse
+            new[] { RequestKind.Healthy, RequestKind.Orders, RequestKind.FrogMade },         // Clockwork
+            new[] { RequestKind.Mutant, RequestKind.Orders, RequestKind.Visitors, RequestKind.Leap }, // Chaos
         };
 
         /// <summary>How likely a kind is for this tank: 2, plus 3 for its main school and 1 for its second.</summary>
@@ -295,11 +343,16 @@ namespace FrogTerrarium.Simulation
                     r.Target = Math.Min(PartStore.MaxParts, Math.Max(3, ThemeSets.CountIn(world, r.A) + rng.Range(2, 4)));
                     break;
                 }
+                case RequestKind.SparkedFroglet: r.Target = rng.Range(1, 4); break;
+                case RequestKind.FrogMade: r.Target = rng.Range(3, 7); break;
+                case RequestKind.Leap:
+                case RequestKind.FashionShow: r.Target = 1; break;
             }
             float money = DailyReward(world);
             r.Reward = weekly ? 5f * money : money;
             r.Xp = weekly ? XpPerWeekly : XpPerRequest;
-            r.Research = (byte)(weekly ? 2 : kind == RequestKind.Mutant || kind == RequestKind.Froglets || kind == RequestKind.Variety ? 1 : 0);
+            r.Research = (byte)(weekly ? 2 : kind == RequestKind.Mutant || kind == RequestKind.Froglets || kind == RequestKind.Variety
+                || kind == RequestKind.Leap || kind == RequestKind.SparkedFroglet ? 1 : 0);
             return r;
         }
 
@@ -308,6 +361,8 @@ namespace FrogTerrarium.Simulation
         /// <summary>The name of what a wish asks for: "a red-eyed tree frog" or "a frog with teeth".</summary>
         public static string WishName(byte a)
         {
+            if (a >= WishArt) return "a frog-made " + CultureState.FormNames[a - WishArt].ToLowerInvariant();
+            if (a >= WishOutfit) return "a frog in a " + CultureState.WearNames[a - WishOutfit + 1].ToLowerInvariant();
             if (a >= 100) return "a frog with " + Mutations.Info((Mutation)(a - 100)).Name.ToLowerInvariant();
             return "a " + SpeciesCatalog.FrogOf(a).Name.ToLowerInvariant();
         }
@@ -332,20 +387,31 @@ namespace FrogTerrarium.Simulation
                 if (world.Economy.SpeciesUnlocked((byte)s) && !WishMet(world, (byte)s)) options.Add((byte)s);
             for (int m = 0; m < Mutations.Count; m++)
                 if ((world.DiscoveredMutations & (1 << m)) != 0 && !WishMet(world, (byte)(100 + m))) options.Add((byte)(100 + m));
+            // Word gets round about a tank with a culture: many visitors are researchers, with odder wishes.
+            bool researcher = false;
+            if (CultureState.Active(world) && rng.Chance(ResearcherShare))
+            {
+                var odd = new List<byte>();
+                for (byte k = 0; k < CultureState.Wearables; k++) if (!WishMet(world, (byte)(WishOutfit + k))) odd.Add((byte)(WishOutfit + k));
+                for (byte k = 0; k < CultureState.Forms; k++) if (!WishMet(world, (byte)(WishArt + k))) odd.Add((byte)(WishArt + k));
+                if (odd.Count > 0) { options = odd; researcher = true; }
+            }
             if (options.Count == 0) return;
             var r = new Request
             {
                 Id = NextId++, Kind = RequestKind.Wish, A = options[rng.Range(0, options.Count)], Target = 1, Day = Today, Live = true,
-                Deadline = world.SimTime + WishSeconds, Giver = "A visitor",
-                Reward = Math.Max(10f, RoundTo5(DailyReward(world) * 0.4f)), Xp = XpPerWish,
+                Deadline = world.SimTime + WishSeconds, Giver = researcher ? "A researcher" : "A visitor",
+                Reward = Math.Max(10f, RoundTo5(DailyReward(world) * (researcher ? 0.6f : 0.4f))), Xp = XpPerWish,
             };
             Open.Add(r);
-            world.Announce("A visitor wants to see " + WishName(r.A) + "! Show one within 5 minutes for a tip (Requests).");
+            world.Announce(r.Giver + " wants to see " + WishName(r.A) + "! Show one within 5 minutes for a tip (Requests).");
         }
 
         /// <summary>True if a grown-enough frog (froglet or older) in the tank fits a wish.</summary>
         public static bool WishMet(World world, byte a)
         {
+            if (a >= WishArt) return world.Culture.AnyPieceOf(world, (ArtForm)(a - WishArt));
+            if (a >= WishOutfit) return world.Culture.AnyoneWears(world, (Wearable)(a - WishOutfit + 1));
             var ag = world.Agents;
             for (int i = 0; i < ag.Count; i++)
             {
@@ -432,7 +498,7 @@ namespace FrogTerrarium.Simulation
             world.Economy.AddResearchPoints(r.Research);
             if (r.Live) world.Economy.Reputation = Math.Min(100f, world.Economy.Reputation + WishReputation);
             world.Build.AddXp(world, r.Xp);
-            string what = r.Live ? "The visitor loved " + WishName(r.A).Substring(2) : (r.Weekly ? "Weekly request done: " : "Request done: ") + r.Describe();
+            string what = r.Live ? "The" + r.Giver.Substring(1) + " loved " + WishName(r.A).Substring(2) : (r.Weekly ? "Weekly request done: " : "Request done: ") + r.Describe();
             world.Announce(what + "! " + r.Giver + " gave you " + Economy.Format(r.Reward) + ".");
         }
 
