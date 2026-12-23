@@ -190,14 +190,14 @@ def hud(p, W, H, folded=False):
         x += w + 8
 
     # Tool bar.
-    bw, bh = (W - 24, 190) if folded else (1250, 140)
+    bw, bh = (W - 24, 190) if folded else (1370, 140)
     bx0, by0 = (W - bw) / 2, H - bh - 8
     # Cursor readout above the tool bar.
     p.nine("panel", 12, by0 - 8 - 28, 380, 28)
     p.text(20, by0 - 8 - 28 + 4, "24.0 °C   80% humidity   Moss", p.body14)
     p.nine("panel", bx0, by0, bw, bh)
     groups = [("Pick", [("Select", "Select", False)]),
-              ("Shape ground", [("Raise", "Raise", False), ("Lower", "Lower", True), ("Smooth", "Smooth", False)]),
+              ("Shape ground", [("Raise", "Raise", False), ("Lower", "Lower", True), ("Smooth", "Smooth", False), ("Lower", "Dig", False), ("Smooth", "Pack", False)]),
               ("Paint", [("Soil", "Soil", False), ("Moss", "Moss", False), ("Sand", "Sand", False), ("Rock", "Rock", False)]),
               ("Devices", [("Heater", "Heater", False), ("Mister", "Mister", False), ("Feeder", "Feeder", False), ("Controller", "Smart", False)]),
               ("Life", [("Frog", "Frog", False), ("Species", "Green tree $25", False), ("Crickets", "Crickets", False)]),
@@ -232,7 +232,7 @@ def hud(p, W, H, folded=False):
         x, y = bx0 + 12, y + 30
     else:
         x += 8
-    for ic, lab, w in [("Save", "Save", 66), ("Load", "Load", 66), (None, None, 8), ("Frogs", "Frogs", 74), ("Health", "Health", 78), ("Species", "Species", 86), (None, None, 8), ("Menu", "Menu", 74)]:
+    for ic, lab, w in [("Save", "Save", 66), ("Load", "Load", 66), (None, None, 8), ("Frogs", "Frogs", 74), ("Health", "Health", 78), ("Species", "Species", 86), (None, None, 8), ("Menu", "Menu", 74), ("Quit", "Quit", 66)]:
         if ic is None:
             x += w; continue
         p.small_button(x, y, w, lab, ic, on=(lab == "Menu" and not folded))
@@ -244,7 +244,7 @@ def hud(p, W, H, folded=False):
 
 
 def menu_popup(p, mx, bar_top):
-    rows = [("NewGame", "New game"), ("Files", "Files"), ("Settings", "Settings (F1)"), ("Album", "Take a photo (K)"), ("Stats", "Stats (F3)"), ("SpeedTest", "Speed test (F8)")]
+    rows = [("NewGame", "New game"), ("Files", "Files"), ("Settings", "Settings (F1)"), ("Album", "Take a photo (K)"), ("Stats", "Stats (F3)"), ("SpeedTest", "Speed test (F8)"), ("Quit", "Quit")]
     ph = 16 + len(rows) * 28
     x0, y0 = mx, bar_top - ph - 8
     p.nine("panel", x0, y0, 190, ph)

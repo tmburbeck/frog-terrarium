@@ -48,6 +48,7 @@ changed in the **Settings** window (Settings button or F1).
 | F5 / F9 | Quick-save / quick-load (also the Save and Load buttons). The game also autosaves every 5 minutes, on quitting and before another tank replaces yours: Menu > Files |
 | F1 | Settings: keys, menu size, colour-blind colours, high contrast, camera speeds |
 | P | Pause |
+| Quit button | At the end of the tool bar (also in Menu). Asks first, and says whether your tank will be saved |
 | 1 / 2 / 3 | Speed x1 / x2 / x4 (also the 1x 2x 4x buttons at the top left) |
 | F | First-person build mode: walk around inside the tank (also the Walk in button) |
 

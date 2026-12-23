@@ -240,8 +240,7 @@ namespace FrogTerrarium.Game
         /// </summary>
         public bool KeepTank(float atLeast = 0f)
         {
-            if (!AutosaveOn || GameSettings.AutosaveMinutes == 0 || Sim == null || AtTitle || PerformanceBenchmark.AnyRunning
-                || _sinceAutosave < atLeast) return false;
+            if (!CanKeepTank(atLeast)) return false;
             FinishWriting();
             _sinceAutosave = 0f; // also after a failure, so it tries again later and not every frame
             try
@@ -259,6 +258,10 @@ namespace FrogTerrarium.Game
                 return false;
             }
         }
+
+        private bool CanKeepTank(float atLeast) =>
+            AutosaveOn && GameSettings.AutosaveMinutes != 0 && Sim != null && !AtTitle && !PerformanceBenchmark.AnyRunning
+            && _sinceAutosave >= atLeast;
 
         /// <summary>Waits for an autosave still being written, and reports it if it failed.</summary>
         public void FinishWriting()
@@ -294,9 +297,13 @@ namespace FrogTerrarium.Game
         {
             // A tank that was opened or autosaved is always kept, so Continue carries on right here. A
             // brand new one is only kept once it has been played a little.
-            KeepTank(_loaded || _autosaveIsThisTank ? 0f : WorthKeeping);
+            KeepTank(KeptOnQuitAfter);
             FinishWriting();
         }
+
+        private float KeptOnQuitAfter => _loaded || _autosaveIsThisTank ? 0f : WorthKeeping;
+        /// <summary>Whether quitting right now would autosave the tank (the Quit question tells the player).</summary>
+        public bool SavesOnQuit => CanKeepTank(KeptOnQuitAfter);
 
         private void Update()
         {

@@ -14,6 +14,7 @@ namespace FrogTerrarium.Simulation
         Settings, Files, NewGame, Stats, SpeedTest,
         Warning, Critical, Info, Done,
         Sleep, Stress, Play,
+        Quit,
     }
 
     /// <summary>
@@ -252,6 +253,12 @@ namespace FrogTerrarium.Simulation
                     c.Shape(Blue, false).Poly(0.5f, 0.5f, 0.86f, 0.62f, 0.62f, 0.86f);
                     c.Shape(Gold, false).Poly(0.5f, 0.5f, 0.14f, 0.64f, 0.34f, 0.86f);
                     c.Shape(Ink, false).Circle(0.5f, 0.5f, 0.05f);
+                    break;
+                case UiIcon.Quit:
+                    // An open doorway with an arrow going out of it.
+                    c.Shape(Wood).Box(0.1f, 0.1f, 0.56f, 0.9f, 0.05f);
+                    c.Shape(Paper, false).Box(0.2f, 0.2f, 0.48f, 0.82f, 0.02f);
+                    c.Shape(Red).Line(0.36f, 0.5f, 0.64f, 0.5f, 0.07f).Poly(0.62f, 0.26f, 0.94f, 0.5f, 0.62f, 0.74f);
                     break;
                 case UiIcon.SpeedTest:
                     c.Shape(Stone).Box(0.42f, 0.06f, 0.58f, 0.18f, 0.02f);

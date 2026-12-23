@@ -667,6 +667,17 @@ namespace FrogTerrarium.Tests
             boot.Hud.OpenSnapMode(false);
             Assert.IsFalse(boot.Hud.SnapMode);
 
+            // The Quit question draws, keeps clicks off the tank, and goes away again.
+            boot.Hud.ShowGameMenu = true;
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenQuit(true);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(boot.Hud.ShowQuit);
+            Assert.IsFalse(boot.Hud.ShowGameMenu);
+            Assert.IsTrue(boot.Hud.IsPointerOverUi(Vector3.zero), "clicks answer the question");
+            boot.Hud.OpenQuit(false);
+            Assert.IsFalse(boot.Hud.ShowQuit);
+
             // The title screen draws over the tank, keeps clicks off the tank, and closes.
             // Settings opens over it; pressing play flies the camera back to where it was and hands it back.
             var orbit = Camera.main != null ? Camera.main.GetComponent<OrbitCamera>() : null;
@@ -1001,12 +1012,17 @@ namespace FrogTerrarium.Tests
                 runner.AtTitle = true;
                 Assert.IsFalse(runner.KeepTank());
                 runner.AtTitle = false;
+                Assert.IsFalse(runner.SavesOnQuit, "a tank only just started isn't kept, and the Quit question says so");
                 ulong firstSeed = runner.Sim.World.Seed;
                 Assert.IsTrue(runner.KeepTank());
                 for (int i = 0; i < 5; i++) yield return null;
                 Assert.IsTrue(runner.KeepTank());
                 runner.FinishWriting();
                 Assert.IsTrue(File.Exists(runner.Autosaves.PathOf(0)));
+                Assert.IsTrue(runner.SavesOnQuit, "a tank that has been autosaved is always kept");
+                GameSettings.AutosaveMinutes = 0;
+                Assert.IsFalse(runner.SavesOnQuit, "autosave is off");
+                GameSettings.AutosaveMinutes = 5;
                 Assert.IsFalse(File.Exists(runner.Autosaves.PathOf(1)));
 
                 // A new tank: the first one moves down, and can be opened again.
