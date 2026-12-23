@@ -192,10 +192,11 @@ namespace FrogTerrarium.Simulation
             float fx = world.FocusX, fz = world.FocusZ, fr2 = world.FocusRadius * world.FocusRadius;
             int far = 0;
 
-            int count = a.Count;
+            int count = a.Count, racing = world.Derby.RacingId;
             for (int i = 0; i < count; i++)
             {
                 if (_removed[i]) continue;
+                if (racing != 0 && a.Id[i] == racing) continue; // in a race: the derby moves it
                 _ctx.Index = i;
                 if (a.Cooldown[i] > 0f) a.Cooldown[i] -= dt;
                 if (a.Timer[i] > 0f) a.Timer[i] -= dt;

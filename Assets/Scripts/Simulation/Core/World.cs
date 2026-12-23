@@ -186,6 +186,8 @@ namespace FrogTerrarium.Simulation
         public ExpeditionBoard Expeditions { get; } = new ExpeditionBoard();
         /// <summary>Storms, heatwaves and other trouble to prepare for.</summary>
         public TroubleBoard Troubles { get; } = new TroubleBoard();
+        /// <summary>The frog derby: the race that is on, the racers and the cups won. Saved from version 69.</summary>
+        public DerbyBoard Derby { get; } = new DerbyBoard();
         /// <summary>Alternative reality (Phase 7): frogs waking up. Off in a normal tank. Saved from version 54.</summary>
         public AwakeningState Awakening { get; } = new AwakeningState();
         /// <summary>What the sparked frogs make and wear (stage 2 of Alternative reality; see <see cref="CultureState"/>).</summary>

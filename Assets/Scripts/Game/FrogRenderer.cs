@@ -188,6 +188,37 @@ namespace FrogTerrarium.Game
             _eyes.Items.Clear(); _eyes.Iris.Clear(); _eyes.Skin.Clear();
             Skipped = 0;
             Simpler = 0;
+            AddFrogs(world, a, simSeconds, simDelta);
+            if (world.Derby.On) AddFrogs(world, world.Derby.Rivals, simSeconds, simDelta); // Sheen Pets' racers are only visiting
+            foreach (var b in _batches.Values)
+            {
+                if (b.Items.Count == 0) continue;
+                var rp = new RenderParams(_material) { matProps = b.Colour };
+                int n = 0;
+                foreach (var m in b.Items)
+                {
+                    _batch[n++] = m;
+                    if (n == _batch.Length) { Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n); n = 0; }
+                }
+                if (n > 0) Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n);
+            }
+            if (Detailed)
+            {
+                foreach (var b in _skin) DrawSkin(b);
+                DrawEyes();
+            }
+            // Forget frogs that have gone (eaten, sold, escaped, grown up into a new record).
+            if (_frame % 300 == 0)
+            {
+                var gone = new List<int>();
+                foreach (var kv in _anims) if (_frame - kv.Value.SeenFrame > 60) gone.Add(kv.Key);
+                foreach (int id in gone) _anims.Remove(id);
+            }
+        }
+
+        /// <summary>Adds every frog, egg and tadpole of a store to this frame's batches.</summary>
+        private void AddFrogs(World world, AgentStore a, float simSeconds, float simDelta)
+        {
             var eggColour = new Color(0.86f, 0.86f, 0.74f);
             var yolk = new Color(0.12f, 0.1f, 0.08f);
             for (int i = 0; i < a.Count; i++)
@@ -213,30 +244,6 @@ namespace FrogTerrarium.Game
                     continue;
                 }
                 DrawFrog(world, a, i, sp, pos, size, simSeconds, simDelta);
-            }
-            foreach (var b in _batches.Values)
-            {
-                if (b.Items.Count == 0) continue;
-                var rp = new RenderParams(_material) { matProps = b.Colour };
-                int n = 0;
-                foreach (var m in b.Items)
-                {
-                    _batch[n++] = m;
-                    if (n == _batch.Length) { Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n); n = 0; }
-                }
-                if (n > 0) Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n);
-            }
-            if (Detailed)
-            {
-                foreach (var b in _skin) DrawSkin(b);
-                DrawEyes();
-            }
-            // Forget frogs that have gone (eaten, sold, escaped, grown up into a new record).
-            if (_frame % 300 == 0)
-            {
-                var gone = new List<int>();
-                foreach (var kv in _anims) if (_frame - kv.Value.SeenFrame > 60) gone.Add(kv.Key);
-                foreach (int id in gone) _anims.Remove(id);
             }
         }
 
@@ -310,8 +317,10 @@ namespace FrogTerrarium.Game
                 pos.x = Mathf.Clamp(pos.x, -world.HalfSizeX, world.HalfSizeX);
                 pos.z = Mathf.Clamp(pos.z, -world.HalfSizeZ, world.HalfSizeZ);
             }
-            if (!riding) pos.y = MovementSystem.SurfaceHeight(world, pos.x, pos.z);
-            else if (RiderInLift(world, a.RidePart[i], out float floor)) pos.y = floor;
+            // A racer hops over what is on the course, and the derby knows how high.
+            bool racer = a != world.Agents || id == world.Derby.RacingId;
+            if (!riding && !racer) pos.y = MovementSystem.SurfaceHeight(world, pos.x, pos.z);
+            else if (riding && RiderInLift(world, a.RidePart[i], out float floor)) pos.y = floor;
 
             // In a band that is playing: bob along to the beat (the singer's throat swells with it too).
             float singing = 0f;

@@ -183,6 +183,8 @@ namespace FrogTerrarium.Simulation
         ClamShell = 140,
         GlowFungus = 141,
         Geode = 142,
+        // Frog derby (from save version 69).
+        RaceFlag = 143,
     }
 
     /// <summary>
@@ -616,6 +618,8 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.45f, SizeY = 0.24f, SizeZ = 0.2f, R = 96, G = 232, B = 168, Damp = 0.5f, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.Geode, Cost = 40f, Name = "Geode", Description = "Expedition find, from the sleeping volcano. A dull stone, until somebody broke it open.",
                 SizeX = 0.36f, SizeY = 0.32f, SizeZ = 0.36f, R = 150, G = 88, B = 196, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.RaceFlag, Cost = 4f, Name = "Race flag", Description = "Marks out a course for the frog derby. Racers go from flag to flag in the order you put them down, so the first is the start and the last is the finish.",
+                SizeX = 0.12f, SizeY = 0.7f, SizeZ = 0.12f, R = 214, G = 60, B = 52, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

@@ -510,6 +510,40 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Derby_LaysACourseAndRunsARace()
+        {
+            // Phase 9 part 5: flags, a race with Sheen Pets' frogs drawn beside the tank's own, and the result, through the real game loop.
+            var boot = Boot(6, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var derby = world.Derby;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Derby);
+            bool laid = false;
+            string why = "";
+            for (float x = -6f; x <= 6f && !laid; x += 2f)
+                for (float z = -3f; z <= 3f && !laid; z += 1.5f) laid = derby.LayCourse(world, x, z, out why);
+            Assert.IsTrue(laid, why);
+            for (int k = 0; k < 3; k++) yield return null;
+            int id = derby.Fastest(world, 1)[0].Key, i = world.Agents.IndexOf(id);
+            world.Agents.MateId[i] = 0;
+            world.Agents.RidePart[i] = 0;
+            world.Agents.Hunger[i] = world.Agents.Thirst[i] = world.Agents.Stress[i] = 0f;
+            Assert.IsTrue(derby.Enter(world, id, RaceTactic.Steady, false, out why), why);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(derby.On);
+            Assert.AreEqual(DerbyBoard.RivalCount, derby.Rivals.Count);
+            for (int k = 0; k < 1200 && derby.On; k++)
+            {
+                boot.Runner.Sim.Advance(0.25);
+                if (k % 10 == 0) yield return null;
+            }
+            Assert.IsNotNull(derby.Last);
+            Assert.AreEqual(1, derby.Races);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
         public IEnumerator Culture_DrawsFrogArtAndOutfits()
         {
             // Alternative reality stage 2: dressed frogs, a frog-made piece and the Culture tab go through

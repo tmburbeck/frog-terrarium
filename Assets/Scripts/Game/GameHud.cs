@@ -101,6 +101,7 @@ namespace FrogTerrarium.Game
             _goalListShown = WantsGoalList(world);
 
             HandleHealthKey();
+            DrawCourseDots(world);
             DrawBuildBar(w, h);
             DrawCursorReadout(world, h);
             DrawLegend(w, h);
@@ -125,6 +126,7 @@ namespace FrogTerrarium.Game
             DrawCrashNotice(w);
             DrawAwakening(world, w, h);
             DrawMoments(world, w, h);
+            DrawRace(world, w, h);
             if (ShowMastery) DrawMastery(world, w, h);
             if (ShowAlbum) DrawAlbum(world, w, h);
             if (ShowFiles) DrawFiles(world, w, h);

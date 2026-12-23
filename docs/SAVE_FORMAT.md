@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **68**. |
+| 4 | Format version (int32, little-endian). Currently **69**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -480,6 +480,14 @@ for none). Then whether one is here (bool), and if so its kind (byte), whether i
 left (float), the plan (byte), whether that was paid for (bool) and its price (float), three needs (check
 byte, target int32), and points for being ready, comfort added up and seconds counted (floats). See
 `TroubleBoard`. Goal 28 is allowed from this version; an older save with it is refused.
+
+**Version 69 body:** version 68, then the frog derby: a flag (bool, false for a tank that never raced or trained
+a frog), and if it is set the cups won (byte, 0 to 6), grudge matches won (int32, only once all cups are won),
+races run and rank points (int32). Then a ushort count of trained or raced frogs, each with its id (int32), what
+it is training (sbyte, -1 for nothing), races and wins (int32) and five floats of skill learnt (sprint, swim,
+climb, nerve, stamina; 30 in all at most). A race that is on is not saved: after loading, the frog is simply
+where it was. See `DerbyBoard`. Part 143 (race flag) and goals 29 to 31 are allowed from this version; an older
+save with one is refused.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

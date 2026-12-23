@@ -137,7 +137,7 @@ namespace FrogTerrarium.Simulation
             }
             // Whatever stands on ground that sprang back rises with it.
             for (int i = 0; i < a.Count; i++)
-                if (a.RidePart[i] == 0) a.PosY[i] = MovementSystem.SurfaceHeight(world, a.PosX[i], a.PosZ[i]);
+                if (a.RidePart[i] == 0 && a.Id[i] != world.Derby.RacingId) a.PosY[i] = MovementSystem.SurfaceHeight(world, a.PosX[i], a.PosZ[i]);
         }
 
         /// <summary>The deepest dent and how many points are dented (for tests and the inspector).</summary>

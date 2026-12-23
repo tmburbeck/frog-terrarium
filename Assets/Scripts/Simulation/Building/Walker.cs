@@ -212,7 +212,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>True if a body this wide and tall fits through the arch of an arched wall or archway at (x, z).</summary>
-        private static bool ThroughArch(PlacedPart p, float bottom, float x, float z, float feet, float radius, float height)
+        internal static bool ThroughArch(PlacedPart p, float bottom, float x, float z, float feet, float radius, float height)
         {
             float half, top;
             if (p.Kind == PartKind.ArchedWall) { half = MadeShapes.ArchHalfWidth; top = MadeShapes.ArchTop; }
