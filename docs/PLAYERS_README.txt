@@ -11,10 +11,12 @@ from Settings).
 Controls
   Right mouse drag        turn the camera
   Middle drag / WASD      move the camera
-  Scroll wheel            zoom
+  Scroll wheel            zoom toward the mouse pointer
+  Double-click            centre the camera there (outside the tank: see it all)
   Left mouse              use the tool picked in the bar at the bottom
   1 / 2 / 3, P            speed x1 / x2 / x4, pause
-  F5 / F9                 quick save / quick load
+  F5 / F9                 quick save / quick load (the game also autosaves:
+                          see Menu, Files)
   H                       tank health
   F1                      settings (every key can be changed there)
 

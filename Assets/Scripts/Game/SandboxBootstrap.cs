@@ -89,6 +89,8 @@ namespace FrogTerrarium.Game
             if (FirstPerson == null) FirstPerson = cam.gameObject.AddComponent<FirstPersonCamera>();
             FirstPerson.runner = Runner;
             FirstPerson.tools = Tools;
+            orbit.runner = Runner;
+            orbit.hud = Hud;
             Hud.runner = Runner;
             Hud.tools = Tools;
             Hud.terrainView = Terrain;

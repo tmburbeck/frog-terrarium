@@ -41,6 +41,9 @@ namespace FrogTerrarium.Game
             return false;
         }
 
+        /// <summary>True if the mouse is over a panel, where the wheel scrolls the panel instead of zooming the camera.</summary>
+        public bool IsPointerOverMenu(Vector3 mousePosition) => !SnapMode && IsPointerOverUi(mousePosition);
+
         private void OnGUI()
         {
             if (runner == null || runner.Sim == null || tools == null || _hideForPhoto) return;
@@ -55,6 +58,7 @@ namespace FrogTerrarium.Game
             EnsureStyles();
             UiAudio.Ensure(gameObject);
             var ev = Event.current;
+            if (ev.type == EventType.MouseDown && ev.button == 0 && tools.OwnsClick(Input.mousePosition)) ev.Use(); // the second half of a double-click in the tank
             bool mouseDown = ev.type == EventType.MouseDown;
             HandleEscape();
             _scale = Mathf.Max(1f, Screen.height / 1080f) * GameSettings.UiScale;
@@ -201,7 +205,7 @@ namespace FrogTerrarium.Game
                         + R + " turns it, " + G + " switches grid. Esc stops.";
                 default: return "Click a frog, device or building part to inspect it. Right drag orbits, middle drag or "
                     + GameSettings.KeyFor(GameAction.PanForward) + GameSettings.KeyFor(GameAction.PanLeft) + GameSettings.KeyFor(GameAction.PanBack) + GameSettings.KeyFor(GameAction.PanRight)
-                    + " pans, scroll zooms. " + GameSettings.KeyFor(GameAction.FirstPerson) + " walks in first person. "
+                    + " pans, scroll zooms to the pointer, double-click centres. " + GameSettings.KeyFor(GameAction.FirstPerson) + " walks in first person. "
                     + GameSettings.KeyFor(GameAction.SettingsWindow) + " for settings and keys.";
             }
         }

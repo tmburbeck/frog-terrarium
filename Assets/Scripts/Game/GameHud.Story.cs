@@ -46,7 +46,7 @@ namespace FrogTerrarium.Game
             GUILayout.Label("The story teaches the game as it goes, so it is a good first game. Saves work as usual.", _smallStyle);
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Starting the story replaces this tank. Save first if you want to keep it.", _smallStyle);
+            GUILayout.Label("Starting the story replaces this tank. " + KeepHint, _smallStyle);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Cancel", GUILayout.Width(80f))) ShowNewGame = false;
             if (GUILayout.Button("Start the story", GUILayout.Width(130f)))

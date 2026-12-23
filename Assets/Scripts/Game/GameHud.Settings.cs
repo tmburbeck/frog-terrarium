@@ -157,6 +157,9 @@ namespace FrogTerrarium.Game
             GameSettings.OrbitSpeed = SettingSlider("Turn speed", GameSettings.OrbitSpeed, GameSettings.MinSpeed, GameSettings.MaxSpeed, 0.05f);
             GameSettings.PanSpeed = SettingSlider("Move speed", GameSettings.PanSpeed, GameSettings.MinSpeed, GameSettings.MaxSpeed, 0.05f);
             GameSettings.ZoomSpeed = SettingSlider("Zoom speed", GameSettings.ZoomSpeed, GameSettings.MinSpeed, GameSettings.MaxSpeed, 0.05f);
+            GameSettings.ZoomToPointer = GUILayout.Toggle(GameSettings.ZoomToPointer, " Zoom toward the mouse pointer");
+            GUILayout.Label("Off zooms on the middle of the screen. Either way, double-click a frog or a spot with the Select tool to centre on it, "
+                + "or double-click outside the tank to see all of it.", _smallStyle);
             GameSettings.InvertY = GUILayout.Toggle(GameSettings.InvertY, " Invert up and down when turning");
         }
 
@@ -243,7 +246,7 @@ namespace FrogTerrarium.Game
                 GUILayout.EndHorizontal();
             }
             GUILayout.Label("Always the same: Esc (back to Select), Shift (turn the other way), Ctrl+Z and Ctrl+Y (undo and redo), "
-                + "right mouse (turn the camera), middle mouse (move it) and the scroll wheel (zoom).", _smallStyle);
+                + "right mouse (turn the camera), middle mouse (move it) and the scroll wheel (zoom), double-click (centre the camera).", _smallStyle);
             GUILayout.EndScrollView();
         }
 

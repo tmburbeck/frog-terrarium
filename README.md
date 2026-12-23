@@ -34,7 +34,8 @@ changed in the **Settings** window (Settings button or F1).
 | Left mouse | Use the current tool from the build bar (sculpt, paint, place, select) |
 | Right mouse drag | Orbit the camera |
 | Middle mouse drag, or WASD / arrow keys | Pan |
-| Scroll wheel | Zoom |
+| Scroll wheel | Zoom toward the mouse pointer (Settings can switch it to the middle of the screen) |
+| Double-click (Select tool) | Centre the camera on that frog or spot; outside the tank, see the whole tank |
 | [ and ] | Smaller / bigger brush |
 | Ctrl+Z / Ctrl+Y | Undo / redo a terrain stroke (last 50) |
 | Delete | Remove the selected device or building part |
@@ -44,7 +45,7 @@ changed in the **Settings** window (Settings button or F1).
 | H | Show or hide the tank health screen (also the Health button) |
 | O or F3 | Show or hide the stats overlay (also the Stats button) |
 | B or F8 | Run the 20-second speed test with 500 animals (also the Speed test button) |
-| F5 / F9 | Quick-save / quick-load (also the Save and Load buttons) |
+| F5 / F9 | Quick-save / quick-load (also the Save and Load buttons). The game also autosaves every 5 minutes, on quitting and before another tank replaces yours: Menu > Files |
 | F1 | Settings: keys, menu size, colour-blind colours, high contrast, camera speeds |
 | P | Pause |
 | 1 / 2 / 3 | Speed x1 / x2 / x4 (also the 1x 2x 4x buttons at the top left) |

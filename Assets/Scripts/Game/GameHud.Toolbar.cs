@@ -216,7 +216,7 @@ namespace FrogTerrarium.Game
             // brightness and so on unless you also hold Fn.
             if (SmallButton(UiIcon.Save, "Save", Tip("Quick save", GameAction.QuickSave, "Saves the tank."), 66f)) runner.QuickSave();
             Anchor("save");
-            if (SmallButton(UiIcon.Load, "Load", Tip("Quick load", GameAction.QuickLoad, "Goes back to the last save."), 66f)) runner.QuickLoad();
+            if (SmallButton(UiIcon.Load, "Load", Tip("Quick load", GameAction.QuickLoad, "Goes back to your last quick save. Autosaves are in Menu, Files."), 66f)) runner.QuickLoad();
             GUILayout.Space(8f);
             bool population = SmallToggle(ShowPopulation, UiIcon.Frogs, "Frogs", Tip("Frogs", "Every frog in the tank, by species, with their families."), 74f);
             if (population != ShowPopulation)
@@ -286,7 +286,7 @@ namespace FrogTerrarium.Game
             if (e.type == EventType.MouseDown && !r.Contains(e.mousePosition) && !_gameMenuButton.Contains(e.mousePosition)) ShowGameMenu = false;
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 8f, r.width - 16f, r.height - 16f));
             if (MenuItem(UiIcon.NewGame, "New game", Tip("New game", "Start a new tank, story or scenario."))) { ShowGameMenu = false; OpenNewGame(true); }
-            if (MenuItem(UiIcon.Files, "Files", Tip("Files", "Share maps, species and blueprints with friends."))) { ShowGameMenu = false; OpenFiles(true); }
+            if (MenuItem(UiIcon.Files, "Files", Tip("Files", "Open autosaves, and share maps, species and blueprints with friends."))) { ShowGameMenu = false; OpenFiles(true); }
             if (MenuItem(UiIcon.Settings, "Settings (" + GameSettings.KeyFor(GameAction.SettingsWindow) + ")", Tip("Settings", "Menu style and size, camera, sound and keys."))) { ShowGameMenu = false; OpenSettings(true); }
             if (MenuItem(UiIcon.Album, "Camera (" + GameSettings.KeyFor(GameAction.Photo) + ")", Tip("Camera", "Frame a shot of your frogs. Each photo gets stars and fills the photo journal."))) { ShowGameMenu = false; OpenSnapMode(true); }
             if (overlay != null && MenuItem(UiIcon.Stats, "Stats (" + GameSettings.KeyFor(GameAction.StatsOverlay) + ")", Tip("Stats", "Numbers for the curious: frame rate, frogs, insects.")))

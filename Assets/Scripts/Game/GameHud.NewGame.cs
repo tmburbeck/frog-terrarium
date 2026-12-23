@@ -58,7 +58,7 @@ namespace FrogTerrarium.Game
                 DrawScenarioPicker();
                 GUILayout.FlexibleSpace();
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Starting a scenario replaces this tank. Save first if you want to keep it.", _smallStyle);
+                GUILayout.Label("Starting a scenario replaces this tank. " + KeepHint, _smallStyle);
                 GUILayout.FlexibleSpace();
                 if (GUILayout.Button("Cancel", GUILayout.Width(80f))) ShowNewGame = false;
                 if (GUILayout.Button("Start", GUILayout.Width(100f))) StartPickedScenario();
@@ -181,7 +181,7 @@ namespace FrogTerrarium.Game
 
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Starting a new game replaces this tank. Save first if you want to keep it.", _smallStyle);
+            GUILayout.Label("Starting a new game replaces this tank. " + KeepHint, _smallStyle);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Cancel", GUILayout.Width(80f))) ShowNewGame = false;
             if (GUILayout.Button("Start", GUILayout.Width(100f)))
