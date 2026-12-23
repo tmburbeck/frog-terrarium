@@ -95,6 +95,16 @@ namespace FrogTerrarium.Simulation
             },
             new Guide
             {
+                Id = "expeditions", Title = "Expeditions",
+                When = w => GoalBoard.Available(w) && w.Expeditions.Blank && w.SimTime > 1500.0,
+                Steps = new[]
+                {
+                    S("requests", "There are frogs out there no shop has ever sold. Open Goals to send an expedition."),
+                    S("panel:requests", "In the Expeditions tab, pick a place, what to look for and how far to go. At each stop you choose: the easy trail, the hard one, or home with what you have."),
+                },
+            },
+            new Guide
+            {
                 Id = "playground", Title = "The playground",
                 When = w => w.Economy.Enabled ? w.Economy.Has(Research.Playground) : w.Parts.PlayPieces.Count > 0,
                 Steps = new[]

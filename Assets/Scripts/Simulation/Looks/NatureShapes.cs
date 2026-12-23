@@ -60,6 +60,16 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Hide: case PartKind.Plant: case PartKind.Fern: case PartKind.MossPad: case PartKind.Vine:
                 case PartKind.LeafLitter: case PartKind.CorkBark: case PartKind.FruitDish:
                 case PartKind.PebbleStack: case PartKind.PebbleSpiral: case PartKind.ShellRing: case PartKind.LeafFan: case PartKind.InsectDish:
+                case PartKind.Bromeliad:
+                case PartKind.Amber:
+                case PartKind.LivingStones:
+                case PartKind.DesertRose:
+                case PartKind.PitcherPlant:
+                case PartKind.Ammonite:
+                case PartKind.BeachOrchid:
+                case PartKind.ClamShell:
+                case PartKind.GlowFungus:
+                case PartKind.Geode:
                     return true;
                 default:
                     return false;
@@ -67,7 +77,8 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>True for the parts with thin leaves that must be drawn from both sides.</summary>
-        public static bool HasLeaves(PartKind kind) => kind == PartKind.Plant || kind == PartKind.Fern || kind == PartKind.LeafLitter || kind == PartKind.LeafFan;
+        public static bool HasLeaves(PartKind kind) => kind == PartKind.Plant || kind == PartKind.Fern || kind == PartKind.LeafLitter || kind == PartKind.LeafFan
+            || kind == PartKind.Bromeliad || kind == PartKind.PitcherPlant || kind == PartKind.BeachOrchid || kind == PartKind.LivingStones;
 
         /// <summary>Which shape a placed part uses: the same part always gets the same one.</summary>
         public static int VariantFor(int partId)
@@ -106,6 +117,16 @@ namespace FrogTerrarium.Simulation
                 case PartKind.ShellRing: return FrogArtShapes.ShellRing(seed, info.SizeX);
                 case PartKind.LeafFan: return FrogArtShapes.LeafFan(seed, info.SizeX);
                 case PartKind.InsectDish: return FrogArtShapes.InsectDish(seed, info.SizeX, info.SizeY);
+                case PartKind.Bromeliad: return FindShapes.Bromeliad(seed, info.SizeX, info.SizeY);
+                case PartKind.Amber: return FindShapes.Amber(seed, info.SizeX, info.SizeY);
+                case PartKind.LivingStones: return FindShapes.LivingStones(seed, info.SizeX, info.SizeY);
+                case PartKind.DesertRose: return FindShapes.DesertRose(seed, info.SizeX, info.SizeY);
+                case PartKind.PitcherPlant: return FindShapes.PitcherPlant(seed, info.SizeX, info.SizeY);
+                case PartKind.Ammonite: return FindShapes.Ammonite(seed, info.SizeX, info.SizeY);
+                case PartKind.BeachOrchid: return FindShapes.BeachOrchid(seed, info.SizeX, info.SizeY);
+                case PartKind.ClamShell: return FindShapes.ClamShell(seed, info.SizeX, info.SizeY);
+                case PartKind.GlowFungus: return FindShapes.GlowFungus(seed, info.SizeX, info.SizeY);
+                case PartKind.Geode: return FindShapes.Geode(seed, info.SizeX, info.SizeY);
                 default: return null;
             }
         }

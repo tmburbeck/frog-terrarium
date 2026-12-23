@@ -57,7 +57,8 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>True for the parts that live and grow.</summary>
         public static bool IsPlant(PartKind kind) =>
-            kind == PartKind.Plant || kind == PartKind.Fern || kind == PartKind.MossPad || kind == PartKind.Vine;
+            kind == PartKind.Plant || kind == PartKind.Fern || kind == PartKind.MossPad || kind == PartKind.Vine
+            || kind == PartKind.Bromeliad || kind == PartKind.PitcherPlant || kind == PartKind.BeachOrchid;
 
         /// <summary>What is wrong with a plant here right now (None if all is well).</summary>
         public static PlantTrouble TroubleAt(World world, PlacedPart p)

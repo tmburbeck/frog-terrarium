@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 66;
+        public const int CurrentVersion = 67;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -507,6 +507,9 @@ namespace FrogTerrarium.Simulation
                 WriteCulture(w, world.Culture);
 
                 // Version 66: nothing new is written; the awakened goals, requests, clients and choice cards are allowed.
+
+                // Version 67: expeditions (a flag, then the trip, the finds and what has been discovered).
+                WriteExpeditions(w, world);
             }
         }
 
@@ -556,6 +559,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstAwakeningVersion) NoSpark(world);
                     if (version < FirstGoalsVersion) NoNewCardsOrOrders(world);
                     if (version < FirstAwakenedTiesVersion) NoAwakenedTies(world);
+                    if (version < FirstExpeditionsVersion) NoExpeditionGoals(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -575,6 +579,18 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The version that brought Alternative reality's goals, requests, clients and choice cards.</summary>
         private const int FirstAwakenedTiesVersion = 66;
+
+        /// <summary>The version that brought expeditions, and the goals about them.</summary>
+        private const int FirstExpeditionsVersion = 67;
+
+        /// <summary>No game before version 67 could write these, so an older save that has them is damaged.</summary>
+        private static void NoExpeditionGoals(World world)
+        {
+            bool bad = false;
+            foreach (var g in world.Goals.Active) bad |= g != null && g.Kind >= TankGoalKind.BringHome;
+            foreach (var offers in world.Goals.Offers) bad |= offers.Exists(g => g.Kind >= TankGoalKind.BringHome);
+            if (bad) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
 
         /// <summary>No game before version 66 could write these, so an older save that has them is damaged.</summary>
         private static void NoAwakenedTies(World world)
@@ -667,7 +683,8 @@ namespace FrogTerrarium.Simulation
                 case 63: return ReadV63(r);
                 case 64: return OnlyPartsBefore(ReadV64(r), PartKind.PebbleStack);
                 case 65:
-                case 66: return ReadV65(r); // the same layout; see NoAwakenedTies
+                case 66: return OnlyPartsBefore(ReadV65(r), PartKind.Bromeliad); // the same layout; see NoAwakenedTies
+                case 67: return ReadV67(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1169,6 +1186,82 @@ namespace FrogTerrarium.Simulation
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
 
+        private static void WriteExpeditions(BinaryWriter w, World world)
+        {
+            var b = world.Expeditions;
+            bool any = !b.Blank || world.Economy.FoundParts != 0;
+            w.Write(any);
+            if (!any) return;
+            w.Write(world.Economy.FoundParts);
+            w.Write((byte)b.Trips.Length);
+            foreach (int t in b.Trips) w.Write((ushort)t);
+            w.Write(b.FindsHome); w.Write(b.HomeUnit);
+            WriteFinds(w, b.Home);
+            var trip = b.Out;
+            w.Write(trip != null);
+            if (trip == null) return;
+            w.Write(trip.Place); w.Write((byte)trip.Look); w.Write(trip.Range); w.Write(trip.Stop);
+            w.Write(trip.Left); w.Write(trip.Heading); w.Write(trip.Unit); w.Write(trip.Note);
+            WriteFinds(w, trip.Pack);
+            w.Write((byte)trip.Trails.Count);
+            foreach (var t in trip.Trails) { w.Write((byte)t.Kind); w.Write(t.Rarity); }
+        }
+
+        private static void WriteFinds(BinaryWriter w, System.Collections.Generic.List<Find> finds)
+        {
+            w.Write((byte)finds.Count);
+            foreach (var f in finds) { w.Write((byte)f.Kind); w.Write(f.Rarity); w.Write(f.Place); w.Write(f.Species); w.Write((byte)f.Sex); }
+        }
+
+        private static SaveFormatException BadExpedition() => new SaveFormatException("Damaged save: bad expedition.");
+
+        /// <summary>Version 67: everything in version 65, then expeditions (see <see cref="ExpeditionBoard"/>).</summary>
+        private static World ReadV67(BinaryReader r)
+        {
+            var world = ReadV65(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Expeditions;
+            int places = ExpeditionBoard.Places.Length;
+            world.Economy.FoundParts = r.ReadUInt16();
+            if (world.Economy.FoundParts >> (ExpeditionBoard.LastFind - ExpeditionBoard.FirstFind + 1) != 0) throw BadExpedition();
+            if (r.ReadByte() != places) throw BadExpedition();
+            for (int k = 0; k < places; k++) b.Trips[k] = r.ReadUInt16();
+            b.FindsHome = r.ReadInt32(); b.HomeUnit = ReadFinite(r);
+            if (b.FindsHome < 0 || b.HomeUnit < 0f) throw BadExpedition();
+            ReadFinds(r, b.Home);
+            world.Goals.CountBonus(world);
+            if (!r.ReadBoolean()) return world;
+            var trip = new Trip { Place = r.ReadByte(), Look = (FindKind)r.ReadByte(), Range = r.ReadByte(), Stop = r.ReadByte() };
+            if (trip.Place >= places || trip.Look > FindKind.Curio || trip.Range >= ExpeditionBoard.Stops.Length) throw BadExpedition();
+            trip.Left = ReadFinite(r); trip.Heading = r.ReadBoolean(); trip.Unit = ReadFinite(r); trip.Note = r.ReadString();
+            int stops = ExpeditionBoard.Stops[trip.Range];
+            if (trip.Stop > stops || (!trip.Heading && trip.Stop == stops) || trip.Left < 0f || trip.Unit < 0f || trip.Note.Length > ExpeditionBoard.MaxNote) throw BadExpedition();
+            ReadFinds(r, trip.Pack);
+            int trails = r.ReadByte();
+            if (trails != 0 && (trails != 2 || trip.Heading)) throw BadExpedition();
+            for (int k = 0; k < trails; k++)
+            {
+                var t = new Trail { Kind = (FindKind)r.ReadByte(), Rarity = r.ReadByte() };
+                if (t.Kind > FindKind.Curio || t.Rarity > 2) throw BadExpedition();
+                trip.Trails.Add(t);
+            }
+            b.Out = trip;
+            return world;
+        }
+
+        private static void ReadFinds(BinaryReader r, System.Collections.Generic.List<Find> finds)
+        {
+            int n = r.ReadByte();
+            if (n > ExpeditionBoard.Stops[ExpeditionBoard.Stops.Length - 1]) throw BadExpedition();
+            for (int k = 0; k < n; k++)
+            {
+                var f = new Find { Kind = (FindKind)r.ReadByte(), Rarity = r.ReadByte(), Place = r.ReadByte(), Species = r.ReadByte(), Sex = (Sex)r.ReadByte() };
+                if (f.Kind > FindKind.Curio || f.Rarity > 2 || f.Place >= ExpeditionBoard.Places.Length
+                    || f.Species >= SpeciesCatalog.Frogs.Length || f.Sex > Sex.Male) throw BadExpedition();
+                finds.Add(f);
+            }
+        }
+
         private static void WriteCommissions(BinaryWriter w, CommissionBoard b)
         {
             w.Write(!b.Blank);
@@ -1308,7 +1401,7 @@ namespace FrogTerrarium.Simulation
                 if ((c.Offers[k] = r.ReadByte()) >= CultureState.Themes) throw BadCulture();
             c.Shows = r.ReadInt32(); c.ShowStars = r.ReadInt32(); c.Points = r.ReadInt32(); c.Cooldown = ReadFinite(r);
             if (c.Shows < 0 || c.ShowStars < 0 || c.Points < 0) throw BadCulture();
-            world.Goals.BonusPoints += c.Points;
+            world.Goals.CountBonus(world);
             int models = r.ReadByte();
             if (models != 0 && models != CultureState.Models) throw BadCulture();
             if (models == 0) return world;
@@ -1336,7 +1429,7 @@ namespace FrogTerrarium.Simulation
             b.Finished = r.ReadInt32(); b.Stars = r.ReadInt32(); b.Points = r.ReadInt32();
             int past = r.ReadByte();
             if (b.Finished < 0 || b.Stars < 0 || b.Points < 0 || past > CommissionBoard.MaxPast) throw BadCommission();
-            world.Goals.BonusPoints = b.Points;
+            world.Goals.CountBonus(world);
             for (int k = 0; k < past; k++)
             {
                 var p = new PastCommission { Client = r.ReadByte(), Size = r.ReadByte(), Stars = r.ReadByte() };
@@ -1429,7 +1522,7 @@ namespace FrogTerrarium.Simulation
                 Kind = (TankGoalKind)kind, A = r.ReadByte(), B = r.ReadByte(),
                 Type = r.ReadInt32(), Target = r.ReadInt32(), SinceId = r.ReadInt32(), Progress = ReadFinite(r),
             };
-            if (kind > (byte)TankGoalKind.SparkedKinds || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
+            if (kind > (byte)TankGoalKind.Explorer || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
                 throw new SaveFormatException("Damaged save: bad goals.");
             return g;
         }

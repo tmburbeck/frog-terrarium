@@ -810,7 +810,7 @@ namespace FrogTerrarium.Simulation
             Shows++;
             ShowStars += stars;
             Points += ShowPoints[stars];
-            w.Goals.BonusPoints = w.Commissions.Points + Points;
+            w.Goals.CountBonus(w);
             w.Goals.NoteShow(w, stars);
             if (stars >= RequestBoard.ShowStars) w.Requests.Note(w, RequestKind.FashionShow);
             // What wins is what everyone wants to wear next.

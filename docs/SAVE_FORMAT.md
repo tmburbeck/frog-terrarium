@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **66**. |
+| 4 | Format version (int32, little-endian). Currently **67**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -460,6 +460,17 @@ dish) are allowed from this version; an older save with one is refused.
 allowed: goals 19 to 25, requests 12 to 15, wishes for an outfit (A from 200) or a frog-made piece (A from
 210), brief needs 11 to 13, clients 10 to 12 and choice cards 18 to 21 (so there are eight more answer
 counts). An older save with one of these is refused.
+
+**Version 67 body:** version 66, then expeditions: a flag (bool), and if it is set the plants and curios
+found (uint16, one bit per part kind from 133), the number of places (byte, 5) and trips finished to each
+(uint16), finds brought home in all (int32), the money unit of the finds at home (float) and those finds.
+Then whether a trip is out (bool), and if so its place, what it looks for, its range and stops done (four
+bytes), seconds of walking left (float), whether it is heading home (bool), its money unit (float), what
+happened last (string, at most 300 characters), the finds in the pack and the ways on (a count byte, 0 or 2,
+then kind and rarity bytes). Finds are a count byte, then five bytes each: kind (0 frog, 1 plant, 2 curio),
+rarity (0 to 2), place, species and sex. See `ExpeditionBoard`. Parts 133 to 142 (bromeliad, amber, living
+stones, desert rose, pitcher plant, ammonite, beach orchid, giant clam shell, glow fungus, geode) and goals
+26 and 27 are allowed from this version; an older save with one is refused.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
