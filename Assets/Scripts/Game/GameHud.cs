@@ -98,7 +98,10 @@ namespace FrogTerrarium.Game
             float rightPanelLeft = rightPanelW > 0f ? w - rightPanelW - 12f : w;
             bool leftMenuOpen = ShowHealth || ShowMoney || ShowRequests || ShowBuild || ShowPopulation;
 
+            _goalListShown = WantsGoalList(world);
+
             HandleHealthKey();
+            DrawCourseDots(world);
             DrawBuildBar(w, h);
             DrawCursorReadout(world, h);
             DrawLegend(w, h);
@@ -116,12 +119,14 @@ namespace FrogTerrarium.Game
             if (frog >= 0) DrawFrogInspector(world, frog, w);
             else if (Orbit != null) Orbit.following = false;
             if (showPart) DrawPartInspector(world, part, w);
+            DrawGoalList(world);
             DrawScenario(world, w, h);
             DrawTutorial(world, w, h);
             DrawStory(world, w, h);
             DrawCrashNotice(w);
             DrawAwakening(world, w, h);
             DrawMoments(world, w, h);
+            DrawRace(world, w, h);
             if (ShowMastery) DrawMastery(world, w, h);
             if (ShowAlbum) DrawAlbum(world, w, h);
             if (ShowFiles) DrawFiles(world, w, h);
@@ -316,7 +321,7 @@ namespace FrogTerrarium.Game
             float left = 12f + _topBarWidth + 8f, right = rightPanelLeft - 8f, y = 10f;
             if (right - left < minW)
             {
-                left = leftMenuOpen ? 12f + LeftMenuWidth + 8f : 12f;
+                left = leftMenuOpen ? 12f + LeftMenuWidth + 8f : _goalListShown ? 12f + GoalListWidth + 8f : 12f;
                 y = BelowTopBar;
                 if (right - left < minW) { left = 12f; right = w - 12f; } // too cramped: overlap rather than squash
             }
@@ -542,6 +547,8 @@ namespace FrogTerrarium.Game
             var a = world.Agents;
             if (a.Kind[i] == AgentKind.Frog && a.Stage[i] == LifeStage.Egg) return "Developing in the water";
             if (a.Kind[i] == AgentKind.Frog && a.Stage[i] == LifeStage.Tadpole) return "Swimming about and grazing";
+            if (a.Goal[i] == Goal.Wander && world.Culture.PlaceFor(a.Id[i], out _, out _, out _, out _))
+                return world.Culture.ShowOn ? "In a fashion show" : world.Culture.Job.Wear != Wearable.None ? "Making something to wear" : "Making art";
             switch (a.Goal[i])
             {
                 case Goal.Eat:

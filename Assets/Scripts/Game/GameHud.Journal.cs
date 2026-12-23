@@ -5,8 +5,8 @@ using UnityEngine;
 namespace FrogTerrarium.Game
 {
     /// <summary>
-    /// The album's Photo journal page: the wanted shots at the top, then one page per species, mutation
-    /// and moment with the best photo of it so far (an empty frame until you catch it).
+    /// The album's Photo journal page: the wanted shots at the top, then one page per species, mutation,
+    /// moment and landmark set (and what awakened frogs get up to) with the best photo of it so far (an empty frame until you catch it).
     /// </summary>
     public sealed partial class GameHud
     {
@@ -18,6 +18,9 @@ namespace FrogTerrarium.Game
             var j = Journal;
             int filled = 0;
             var pages = PhotoJournal.AllPages();
+            // The Awakening chapter only turns up once there is something to put in it, so as not to spoil it.
+            bool awakening = world.Awakening.On || pages.Exists(p => p.StartsWith("awakening:", System.StringComparison.Ordinal) && j.Best.ContainsKey(p));
+            if (!awakening) pages.RemoveAll(p => p.StartsWith("awakening:", System.StringComparison.Ordinal));
             foreach (var p in pages) if (j.Best.ContainsKey(p)) filled++;
 
             GUILayout.BeginHorizontal();
@@ -42,6 +45,8 @@ namespace FrogTerrarium.Game
             DrawJournalSection(j, "Species", "species:");
             DrawJournalSection(j, "Mutations", "mutation:");
             DrawJournalSection(j, "Moments", "moment:");
+            DrawJournalSection(j, "Landmark postcards", "landmark:");
+            if (awakening) DrawJournalSection(j, "Awakening", "awakening:");
         }
 
         private void DrawJournalSection(PhotoJournal j, string title, string prefix)
@@ -90,6 +95,7 @@ namespace FrogTerrarium.Game
             if (kind == "mutation") return "A frog that shows " + PhotoJudge.PageName(page).ToLowerInvariant() + ".";
             if (kind == "landmark" && int.TryParse(what, out int set) && set >= 0 && set < ThemeSets.Count)
                 return "A frog on or beside a landmark from the " + ThemeSets.All[set].Name + " set.";
+            if (kind == "awakening" && int.TryParse(what, out int shot)) return AwakeShots.Hint((AwakeShot)shot);
             return "A good, close shot of a " + PhotoJudge.PageName(page).ToLowerInvariant() + ".";
         }
     }

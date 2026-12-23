@@ -230,6 +230,7 @@ namespace FrogTerrarium.Game
                 SelectedPartId = LookPartId;
                 var kind = world.Parts.Find(LookPartId).Kind;
                 CopySelectedPart();
+                if (CultureState.IsFrogMade(kind)) return;
                 var fp = FirstPersonCamera.Instance;
                 if (fp != null) fp.TookPiece(kind);
                 LastAction = "Copied the " + Parts.Info(kind).Name.ToLowerInvariant() + " to the hotbar.";

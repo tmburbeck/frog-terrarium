@@ -10,6 +10,10 @@ namespace FrogTerrarium.Simulation
         Hybrid = 2,
         /// <summary>A grown frog of a species the player registered.</summary>
         Registered = 3,
+        /// <summary>Grown frogs of one species that hatched in this tank (from version 63).</summary>
+        Raised = 4,
+        /// <summary>A grown frog that hatched in this tank and shows a colour morph fully (from version 63).</summary>
+        Morph = 5,
     }
 
     /// <summary>
@@ -48,9 +52,14 @@ namespace FrogTerrarium.Simulation
                 case ContractKind.Hybrid:
                     return g.IsHybrid && ((a.Species[i] == A && g.HybridSpecies == B) || (a.Species[i] == B && g.HybridSpecies == A));
                 case ContractKind.Registered: return Lineage.TypeOf(a, i) == Type;
+                case ContractKind.Raised: return a.MotherId[i] != 0 && a.Species[i] == A;
+                case ContractKind.Morph: return a.MotherId[i] != 0 && Morphs.Strength(g.Morphs, (Morph)A) >= 1f;
                 default: return false;
             }
         }
+
+        /// <summary>Orders that have to be bred for. They get longer, and missing one costs no reputation.</summary>
+        public bool NeedsBreeding => Kind == ContractKind.Raised || Kind == ContractKind.Morph;
 
         /// <summary>"2 grown red-eyed tree frogs", "a grown frog with teeth" and so on.</summary>
         public string Describe(World w)
@@ -63,6 +72,13 @@ namespace FrogTerrarium.Simulation
                     string name = SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant();
                     return many + (Needed == 1 ? name : name + "s");
                 }
+                case ContractKind.Raised:
+                {
+                    string name = SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant();
+                    return many + (Needed == 1 ? name : name + "s") + " raised in your tank";
+                }
+                case ContractKind.Morph:
+                    return many + Morphs.Info((Morph)A).Name.ToLowerInvariant() + (Needed == 1 ? " frog" : " frogs") + " raised in your tank";
                 case ContractKind.Mutation:
                     return many + (Needed == 1 ? "frog" : "frogs") + " with " + Mutations.All[A].Name.ToLowerInvariant();
                 case ContractKind.Hybrid:

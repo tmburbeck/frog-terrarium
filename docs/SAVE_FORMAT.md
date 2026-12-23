@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **62**. |
+| 4 | Format version (int32, little-endian). Currently **69**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -422,6 +422,72 @@ saves load with no flies.
 per terrain point (in `TerrainGrid` order): its dent in millimetres. The heights saved earlier already
 include the dents. Then a bool: is any point packed? If so, one byte per point: how packed it is
 (0-255). See `Substrate`. Older saves load with no dents and loose ground.
+
+**Version 63 body:** the same as version 62, then a bool: is there anything on the goal board? If so, for
+each goal size (quick, session, long): goals finished (int32); a bool and, if true, the picked goal; the
+number of offers (byte, at most 3) and each offer. Then the number of the player's own goals (byte, at
+most 6) and each as a string. A goal is its kind, A and B (a byte each), then type, target and the next
+frog id when it was picked (int32 each), then its progress (float32). See `GoalBoard`. The layout of
+choice events and orders did not change, but choice kinds 6-17 and order kinds 4-5 are only allowed from
+this version, and the choice marks (which have always had their own length) are now 36 long. Older saves
+load with an empty board, which fills with offers within a few seconds.
+
+**Version 64 body:** the same as version 63, then a bool: is there anything on the commission board? If
+so: commissions finished, stars and rank points won (int32 each); the past work (a byte count, at most 30,
+then client, size and stars, a byte each); the offers (a byte count, at most 3, then each brief); and a
+bool for whether one is being worked on. If so, its brief, then the first part id that counts (int32), the
+last and best scores (int32, -1 for none), when the opening ends and when the next may start (float64),
+the act (byte), and the guests and seconds counted so far (float32 each). A brief is its client and size
+(a byte each), then its lines (a byte count, then need and A as bytes and the target as an int32). See
+`CommissionBoard`. Older saves load with no commissions, and three clients come within a second.
+
+**Version 65 body:** the same as version 64, then a bool: is there any frog culture (Alternative reality
+stage 2)? If so: the firsts already announced (uint16, one bit each) and seconds to the next piece
+(float); the styles (a byte count, one per species: known (bool), encouraged form and colour (two bytes,
+0 = none), and when known the hue and richness (floats), things made (int32), then the liking for each of
+the 5 art forms and 4 wearables (floats, 0 to 1)); the frog-made pieces (a byte count, at most 48: part
+id and maker's id (int32), species (byte), hue (float), kept (bool)); the outfits (int32 count: frog id
+(int32), wearable (byte), hue (float), red, green, blue); the order (a bool, then frog id (int32, 0 for
+art), wearable, form, size, colour (bytes), x, z); the piece being made (a bool, then frog id (int32),
+wearable, form (bytes), scale, turn, x, z, where the frog stands (x, z), seconds done and left (floats),
+ordered (bool), colour (byte)); the three show themes on offer (bytes); shows held, their stars and rank
+points (int32), the rest left (float); and the models of a show that is on (a byte count, 0 or 4: their
+ids (int32), then theme (byte), x, z, seconds left and seconds in place (floats)). See `CultureState`. The
+frog-made parts (kinds 128 pebble stack, 129 pebble spiral, 130 shell ring, 131 leaf fan and 132 insect
+dish) are allowed from this version; an older save with one is refused.
+
+**Version 66 body:** the same layout as version 65. Alternative reality's ties to the rest of the game are
+allowed: goals 19 to 25, requests 12 to 15, wishes for an outfit (A from 200) or a frog-made piece (A from
+210), brief needs 11 to 13, clients 10 to 12 and choice cards 18 to 21 (so there are eight more answer
+counts). An older save with one of these is refused.
+
+**Version 67 body:** version 66, then expeditions: a flag (bool), and if it is set the plants and curios
+found (uint16, one bit per part kind from 133), the number of places (byte, 5) and trips finished to each
+(uint16), finds brought home in all (int32), the money unit of the finds at home (float) and those finds.
+Then whether a trip is out (bool), and if so its place, what it looks for, its range and stops done (four
+bytes), seconds of walking left (float), whether it is heading home (bool), its money unit (float), what
+happened last (string, at most 300 characters), the finds in the pack and the ways on (a count byte, 0 or 2,
+then kind and rarity bytes). Finds are a count byte, then five bytes each: kind (0 frog, 1 plant, 2 curio),
+rarity (0 to 2), place, species and sex. See `ExpeditionBoard`. Parts 133 to 142 (bromeliad, amber, living
+stones, desert rose, pitcher plant, ammonite, beach orchid, giant clam shell, glow fungus, geode) and goals
+26 and 27 are allowed from this version; an older save with one is refused.
+
+**Version 68 body:** version 67, then trouble to prepare for: a flag (bool, false for a tank that still has the
+starting settings), and if it is set the level (byte: 0 off, 1 calm, 2 normal, 3 wild), seconds to the next
+warning and seconds of settling left (floats), the number of kinds (byte, 5) and how often each was met
+(int32), how many were handled, stars and rank points (int32), the last kind (byte) and its score (sbyte, -1
+for none). Then whether one is here (bool), and if so its kind (byte), whether it is running (bool), seconds
+left (float), the plan (byte), whether that was paid for (bool) and its price (float), three needs (check
+byte, target int32), and points for being ready, comfort added up and seconds counted (floats). See
+`TroubleBoard`. Goal 28 is allowed from this version; an older save with it is refused.
+
+**Version 69 body:** version 68, then the frog derby: a flag (bool, false for a tank that never raced or trained
+a frog), and if it is set the cups won (byte, 0 to 6), grudge matches won (int32, only once all cups are won),
+races run and rank points (int32). Then a ushort count of trained or raced frogs, each with its id (int32), what
+it is training (sbyte, -1 for nothing), races and wins (int32) and five floats of skill learnt (sprint, swim,
+climb, nerve, stamina; 30 in all at most). A race that is on is not saved: after loading, the frog is simply
+where it was. See `DerbyBoard`. Part 143 (race flag) and goals 29 to 31 are allowed from this version; an older
+save with one is refused.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

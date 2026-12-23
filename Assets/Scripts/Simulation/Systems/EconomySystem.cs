@@ -70,7 +70,7 @@ namespace FrogTerrarium.Simulation
                 float marketing = eco.Has(Research.Marketing) ? 1.25f : 1f;
                 float crowd = build.Times(BuildStat.Visitors) + (build.StarId != 0 ? TankBuild.StarVisitors : 0f)
                               + world.Moments.ShowCrowd(world) + (world.Moments.FavouriteHere(world) ? MomentBoard.FavouriteVisitors : 0f);
-                eco.VisitorsPerMinute = eco.Appeal * VisitorsPerAppeal * (0.5f + eco.Reputation / 100f) * marketing * crowd;
+                eco.VisitorsPerMinute = eco.Appeal * VisitorsPerAppeal * (0.5f + eco.Reputation / 100f) * marketing * crowd * world.Troubles.VisitorTimes;
                 // Reputation slowly follows how good the tank is (faster with Showroom nodes).
                 float target = Math.Min(100f, eco.Appeal) * wellbeing;
                 float follow = Math.Min(1f, 0.02f * build.Times(BuildStat.Reputation));
@@ -169,6 +169,7 @@ namespace FrogTerrarium.Simulation
             raw += (0.25f * Math.Min(parts.Count, 120) + 1.5f * Bits(kinds) + 0.75f * Math.Min(colours.Count, 20)) * build.Times(BuildStat.DecorAppeal);
             // Visitors love watching frogs play: each piece is a small draw, and frogs on rides a bigger one.
             raw += (1.5f * Math.Min(world.Parts.PlayPieces.Count, 10) + 3f * Math.Min(Riders(world), 8)) * build.Times(BuildStat.PlayAppeal);
+            raw += world.Culture.Appeal(world);
             // Visitors like a clean tank: a filthy one loses 40% of its appeal.
             float appeal = raw * (0.4f + 0.6f * wellbeing) * (1f - 0.4f * world.Dirt / 100f);
             // Lights out keystone: a tank run by machines feels less alive.
@@ -219,8 +220,8 @@ namespace FrogTerrarium.Simulation
             for (int k = eco.Contracts.Count - 1; k >= 0; k--)
             {
                 if (world.SimTime <= eco.Contracts[k].Deadline) continue;
+                if (!eco.Contracts[k].NeedsBreeding) eco.Reputation -= 3f; // a missed order
                 eco.Contracts.RemoveAt(k);
-                eco.Reputation -= 3f; // a missed order
             }
             eco.ContractTimer -= dt;
             if (eco.ContractTimer > 0f) return;
@@ -230,15 +231,62 @@ namespace FrogTerrarium.Simulation
             if (c != null) eco.Contracts.Add(c);
         }
 
+        /// <summary>Frogs sold or delivered before buyers start asking for frogs bred in the tank.</summary>
+        public const int KnownAfterSold = 6;
+        /// <summary>How long an order that has to be bred for lasts.</summary>
+        public const float BreedingSeconds = 1800f;
+        /// <summary>What a known shop gets for plain shop frogs, as a share of their price.</summary>
+        public const float ShopFrogPay = 1.15f;
+
+        /// <summary>Species with a grown pair in the tank (none while breeding is off).</summary>
+        private static List<byte> Breedable(World world)
+        {
+            var list = new List<byte>();
+            if (!world.BreedingEnabled) return list;
+            var a = world.Agents;
+            int females = 0, males = 0;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog || a.Stage[i] != LifeStage.Adult) continue;
+                if (a.Sex[i] == Sex.Female) females |= 1 << a.Species[i]; else males |= 1 << a.Species[i];
+            }
+            for (byte s = 0; s < SpeciesCatalog.Frogs.Length; s++) if ((females & males & (1 << s)) != 0) list.Add(s);
+            return list;
+        }
+
+        /// <summary>Colour morphs with at least two copies among the tank's frogs, so they can be bred out.</summary>
+        private static List<byte> MorphsAbout(World world)
+        {
+            var list = new List<byte>();
+            if (!world.BreedingEnabled) return list;
+            var a = world.Agents;
+            for (byte m = 0; m < Morphs.Count; m++)
+            {
+                int copies = 0;
+                for (int i = 0; i < a.Count; i++) if (a.Kind[i] == AgentKind.Frog) copies += Morphs.Copies(a.Genes[i].Morphs, (Morph)m);
+                if (copies >= 2) list.Add(m);
+            }
+            return list;
+        }
+
         /// <summary>A new contract for something the player could supply, or null.</summary>
         public static Contract MakeContract(World world, SeededRandom rng)
         {
             var eco = world.Economy;
-            var choices = new List<ContractKind> { ContractKind.Species, ContractKind.Species };
+            // The first orders are for shop frogs. Once the shop has filled a few, buyers mostly want frogs
+            // that were bred here, and pay little over the shop price for ones that weren't.
+            bool known = eco.Sold >= KnownAfterSold;
+            var raise = known ? Breedable(world) : new List<byte>();
+            var morphs = known ? MorphsAbout(world) : new List<byte>();
+            var choices = new List<ContractKind> { ContractKind.Species };
+            if (!known) choices.Add(ContractKind.Species);
+            if (raise.Count > 0) { choices.Add(ContractKind.Raised); choices.Add(ContractKind.Raised); }
+            if (morphs.Count > 0) choices.Add(ContractKind.Morph);
             if (world.DiscoveredMutations != 0) choices.Add(ContractKind.Mutation);
             if (world.DiscoveredHybrids != 0UL) choices.Add(ContractKind.Hybrid);
             if (world.Registered.Count > 0) choices.Add(ContractKind.Registered);
             var c = new Contract { Id = eco.NextContractId++, Kind = choices[rng.Range(0, choices.Count)], Deadline = world.SimTime + Economy.ContractSeconds };
+            if (c.NeedsBreeding) c.Deadline = world.SimTime + BreedingSeconds;
             c.Buyer = Buyers[rng.Range(0, Buyers.Length)];
             switch (c.Kind)
             {
@@ -248,9 +296,19 @@ namespace FrogTerrarium.Simulation
                     for (int s = 0; s < SpeciesCatalog.Frogs.Length; s++) if (eco.SpeciesUnlocked((byte)s)) open.Add((byte)s);
                     c.A = open[rng.Range(0, open.Count)];
                     c.Needed = rng.Range(1, 4);
-                    c.Reward = (float)Math.Round(SpeciesCatalog.FrogOf(c.A).Value * c.Needed * 1.6f);
+                    c.Reward = (float)Math.Round(SpeciesCatalog.FrogOf(c.A).Value * c.Needed * (known ? ShopFrogPay : 1.6f));
                     break;
                 }
+                case ContractKind.Raised:
+                    c.A = raise[rng.Range(0, raise.Count)];
+                    c.Needed = rng.Range(2, 5);
+                    c.Reward = (float)Math.Round(SpeciesCatalog.FrogOf(c.A).Value * c.Needed * 2.2f);
+                    break;
+                case ContractKind.Morph:
+                    c.A = morphs[rng.Range(0, morphs.Count)];
+                    c.Needed = 1;
+                    c.Reward = 220f;
+                    break;
                 case ContractKind.Mutation:
                 {
                     var found = new List<byte>();

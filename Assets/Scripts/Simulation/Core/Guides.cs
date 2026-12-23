@@ -24,8 +24,8 @@ namespace FrogTerrarium.Simulation
     /// matters, with a spotlight on the button they talk about. In story mode Mo says them.
     /// Which guides were seen is kept on the player's computer by the game, not in saves.
     ///
-    /// Anchors the game knows: money, build, health, frogs, species, mastery, requests, album, speed, save,
-    /// and panel:money, panel:build, panel:mastery, panel:requests, panel:frogs, panel:species, panel:album.
+    /// Anchors the game knows: money, build, health, frogs, species, mastery, requests, album, culture, speed, save,
+    /// and panel:money, panel:build, panel:mastery, panel:requests, panel:frogs, panel:species, panel:album, panel:culture.
     /// </summary>
     public static class Guides
     {
@@ -60,7 +60,67 @@ namespace FrogTerrarium.Simulation
                 Steps = new[]
                 {
                     S("requests", "Three small requests come every day, from visitors, buyers and friends. They pay a bonus."),
-                    S("panel:requests", "Unfinished requests wait for up to three days, and you can swap one for free each day. No pressure."),
+                    S("panel:requests", "Open the Requests tab to see them. Unfinished requests wait for up to three days, and you can swap one for free each day. No pressure."),
+                },
+            },
+            new Guide
+            {
+                Id = "goals", Title = "The goal board",
+                When = w => GoalBoard.Available(w) && w.SimTime > 60.0 && w.Goals.NeedsPick,
+                Steps = new[]
+                {
+                    S("requests", "Not sure what to do next? Goals always has ideas: a quick one, one for today and a long project."),
+                    S("panel:requests", "Pick whichever sounds fun, or write your own. There is no time limit, and skipping them costs nothing."),
+                },
+            },
+            new Guide
+            {
+                Id = "culture", Title = "The frogs' patron",
+                When = w => CultureState.Active(w) && w.Culture.Works.Count > 0,
+                Steps = new[]
+                {
+                    S("culture", "The frogs are making art. Each species has its own taste. Open Culture to see it."),
+                    S("panel:culture", "Encourage a style, order a piece, dress a frog or hold a fashion show. Click a frog-made piece in the tank to keep it: they copy what you keep."),
+                },
+            },
+            new Guide
+            {
+                Id = "commissions", Title = "Commissions",
+                When = w => w.Commissions.Active == null && w.Commissions.Offers.Count > 0 && w.SimTime > 900.0,
+                Steps = new[]
+                {
+                    S("requests", "Word is getting round: clients want exhibits built. Open Goals to meet them."),
+                    S("panel:requests", "In the Commissions tab, take a brief you like. Build something new for it, raise the frogs, then hold an opening night for the judge."),
+                },
+            },
+            new Guide
+            {
+                Id = "expeditions", Title = "Expeditions",
+                When = w => GoalBoard.Available(w) && w.Expeditions.Blank && w.SimTime > 1500.0,
+                Steps = new[]
+                {
+                    S("requests", "There are frogs out there no shop has ever sold. Open Goals to send an expedition."),
+                    S("panel:requests", "In the Expeditions tab, pick a place, what to look for and how far to go. At each stop you choose: the easy trail, the hard one, or home with what you have."),
+                },
+            },
+            new Guide
+            {
+                Id = "trouble", Title = "Trouble",
+                When = w => GoalBoard.Available(w) && w.Troubles.Warned,
+                Steps = new[]
+                {
+                    S("requests", "Trouble is on its way, and you have a few minutes. Open Goals to see what."),
+                    S("panel:requests", "The Trouble tab lists what helps. Build some of it, pick a plan, and let it come. You can also sit it out, or choose how often trouble comes."),
+                },
+            },
+            new Guide
+            {
+                Id = "derby", Title = "The frog derby",
+                When = w => GoalBoard.Available(w) && w.Derby.Blank && w.SimTime > 2700.0,
+                Steps = new[]
+                {
+                    S("requests", "Sheen Pets says its frogs are the fastest in town. Open Goals to prove them wrong."),
+                    S("panel:requests", "In the Derby tab, lay out a course with race flags, pick a racer and choose what it trains. The course is yours, so build it to suit your frog."),
                 },
             },
             new Guide
@@ -71,7 +131,7 @@ namespace FrogTerrarium.Simulation
                 {
                     S("build", "Slides, stairs and air tunnels are in Build. Bored frogs ride them all by themselves."),
                     S("panel:build", "Snap pieces end to end and frogs ride the whole chain."),
-                    S("requests", "Once you have a few, put on a show from Requests: visitors pay extra to watch."),
+                    S("requests", "Once you have a few, put on a show from the Requests tab in Goals: visitors pay extra to watch."),
                 },
             },
             new Guide

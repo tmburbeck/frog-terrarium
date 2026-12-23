@@ -158,7 +158,7 @@ namespace FrogTerrarium.Simulation
                 if (covered && change < 0f) change *= CoverCalming;
                 change *= change < 0f ? calm : stressRate;
                 if (star != 0 && a.Id[i] == star) change += TankBuild.StarStressPerSecond; // the star of the show feels watched
-                a.Stress[i] = noStress ? 0f : Clamp01(a.Stress[i] + change * dt);
+                a.Stress[i] = noStress ? 0f : world.Troubles.CapStress(world, a.Stress[i], Clamp01(a.Stress[i] + change * dt));
             }
         }
 

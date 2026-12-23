@@ -54,7 +54,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Parts that are walked through rather than into: leaves, moss, and gates (they swing open).</summary>
         public static bool Solid(PartKind kind)
             => kind != PartKind.Plant && kind != PartKind.Fern && kind != PartKind.MossPad && kind != PartKind.Gate
-               && kind != PartKind.LeafLitter;
+               && kind != PartKind.LeafLitter && kind != PartKind.PebbleSpiral && kind != PartKind.ShellRing && kind != PartKind.LeafFan;
 
         /// <summary>
         /// Puts the walker down at (x, z): on the ground (or a low part on it), or on top of whatever is
@@ -212,7 +212,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>True if a body this wide and tall fits through the arch of an arched wall or archway at (x, z).</summary>
-        private static bool ThroughArch(PlacedPart p, float bottom, float x, float z, float feet, float radius, float height)
+        internal static bool ThroughArch(PlacedPart p, float bottom, float x, float z, float feet, float radius, float height)
         {
             float half, top;
             if (p.Kind == PartKind.ArchedWall) { half = MadeShapes.ArchHalfWidth; top = MadeShapes.ArchTop; }

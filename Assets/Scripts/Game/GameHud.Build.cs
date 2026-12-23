@@ -73,11 +73,14 @@ namespace FrogTerrarium.Game
         /// <summary>Which page of the Build menu is open (0 parts, 1 tank, 2 blueprints).</summary>
         public int BuildTab { get => _buildTab; set => _buildTab = value; }
 
+        /// <summary>Every part the player can build (not the frog-made ones).</summary>
+        private static readonly PartInfo[] Buildable = System.Array.FindAll(Parts.All, p => !CultureState.IsFrogMade(p.Kind));
+
         /// <summary>The parts to build, and how the next one is placed, sized, made and coloured.</summary>
         private void DrawPartsTab(World world)
         {
             // The parts, three to a row.
-            var all = Parts.All;
+            var all = Buildable;
             for (int k = 0; k < all.Length; k += 3)
             {
                 GUILayout.BeginHorizontal();
@@ -85,7 +88,7 @@ namespace FrogTerrarium.Game
                 {
                     bool on = tools.CurrentTool == Tool.Build && tools.BuildKind == all[j].Kind;
                     bool open = world.Economy.PartUnlocked(all[j].Kind);
-                    string label = !open ? all[j].Name + " (locked)"
+                    string label = !open ? all[j].Name + (ExpeditionBoard.IsFind(all[j].Kind) ? " (not found)" : " (locked)")
                         : world.Economy.Enabled ? all[j].Name + " " + Economy.Format(all[j].Cost) : all[j].Name;
                     GUI.enabled = open;
                     if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(110f)) && !on) tools.ChooseBuildPart(all[j].Kind);
@@ -715,7 +718,7 @@ namespace FrogTerrarium.Game
         private void DrawPartInspector(World world, PlacedPart p, float w)
         {
             const float pw = PartInspectorWidth;
-            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f) + (PlantLife.IsPlant(p.Kind) || FruitFlies.IsFruit(p.Kind) ? 52f : 0f);
+            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f) + (PlantLife.IsPlant(p.Kind) || FruitFlies.IsFruit(p.Kind) ? 52f : 0f) + (CultureState.IsFrogMade(p.Kind) ? 72f : 0f);
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
@@ -752,6 +755,7 @@ namespace FrogTerrarium.Game
             if (Ageing.Ages(p.Kind)) DrawWeathering(world, p);
             if (PlantLife.IsPlant(p.Kind)) DrawPlantHealth(world, p);
             if (FruitFlies.IsFruit(p.Kind)) DrawFruitDish(world, p);
+            if (CultureState.IsFrogMade(p.Kind)) DrawFrogArt(world, p);
             if (!string.IsNullOrEmpty(_partMessage)) GUILayout.Label(_partMessage, _smallStyle);
 
             GUILayout.FlexibleSpace();
@@ -763,7 +767,7 @@ namespace FrogTerrarium.Game
             }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Move", GUILayout.Width(56f))) { _partMessage = ""; tools.StartMovingPart(); }
-            if (GUILayout.Button("Copy", GUILayout.Width(52f))) { _partMessage = ""; tools.CopySelectedPart(); OpenBuildMenu(true); }
+            if (GUILayout.Button("Copy", GUILayout.Width(52f))) { CopyPart(p); }
             if (GUILayout.Button("Save stack", GUILayout.Width(80f)))
             {
                 var ids = new List<int>();
@@ -776,6 +780,14 @@ namespace FrogTerrarium.Game
             if (GUILayout.Button("Delete", GUILayout.Width(60f))) { _partMessage = ""; tools.RemovePart(p.Id); }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
+        }
+
+        private void CopyPart(PlacedPart p)
+        {
+            _partMessage = "";
+            tools.CopySelectedPart();
+            if (CultureState.IsFrogMade(p.Kind)) _partMessage = tools.LastAction;
+            else OpenBuildMenu(true);
         }
 
         private static string Reason(string prefix, string why) => string.IsNullOrEmpty(why) ? "" : prefix + why;

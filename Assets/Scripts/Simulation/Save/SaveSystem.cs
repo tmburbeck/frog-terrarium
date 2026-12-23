@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 62;
+        public const int CurrentVersion = 69;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -496,6 +496,26 @@ namespace FrogTerrarium.Simulation
                 if (anyDent) w.Write(ground.Dent);
                 w.Write(anyFirm);
                 if (anyFirm) w.Write(ground.Firm);
+
+                // Version 63: the goal board (a flag, then the goals if there are any).
+                WriteGoals(w, world.Goals);
+
+                // Version 64: commissions (a flag, then the board if there is anything on it).
+                WriteCommissions(w, world.Commissions);
+
+                // Version 65: culture (a flag, then what the frogs made, wear and like if there is any).
+                WriteCulture(w, world.Culture);
+
+                // Version 66: nothing new is written; the awakened goals, requests, clients and choice cards are allowed.
+
+                // Version 67: expeditions (a flag, then the trip, the finds and what has been discovered).
+                WriteExpeditions(w, world);
+
+                // Version 68: trouble (a flag, then its setting, what is coming or happening, and how the last ones went).
+                WriteTroubles(w, world.Troubles);
+
+                // Version 69: the frog derby (a flag, then the cups won and the frogs trained; never a race that is on).
+                WriteDerby(w, world.Derby);
             }
         }
 
@@ -543,6 +563,11 @@ namespace FrogTerrarium.Simulation
                 {
                     var world = ReadVersion(r, version);
                     if (version < FirstAwakeningVersion) NoSpark(world);
+                    if (version < FirstGoalsVersion) NoNewCardsOrOrders(world);
+                    if (version < FirstAwakenedTiesVersion) NoAwakenedTies(world);
+                    if (version < FirstExpeditionsVersion) NoGoalsFrom(world, TankGoalKind.BringHome);
+                    if (version < FirstTroublesVersion) NoGoalsFrom(world, TankGoalKind.Trouble);
+                    if (version < FirstDerbyVersion) { NoGoalsFrom(world, TankGoalKind.DerbyWin); NoRaceFlags(world); }
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -556,6 +581,58 @@ namespace FrogTerrarium.Simulation
         private const int FirstThemeSetsVersion = 53;
         /// <summary>The version that brought Alternative reality (and the Spark).</summary>
         private const int FirstAwakeningVersion = 54;
+
+        /// <summary>The version that brought the goal board, 12 more choice cards and orders that need breeding.</summary>
+        private const int FirstGoalsVersion = 63;
+
+        /// <summary>The version that brought Alternative reality's goals, requests, clients and choice cards.</summary>
+        private const int FirstAwakenedTiesVersion = 66;
+
+        /// <summary>The version that brought expeditions, and the goals about them.</summary>
+        private const int FirstExpeditionsVersion = 67;
+
+        /// <summary>The version that brought trouble to prepare for.</summary>
+        private const int FirstTroublesVersion = 68;
+
+        /// <summary>The version that brought the frog derby and its race flags.</summary>
+        private const int FirstDerbyVersion = 69;
+
+        private static void NoRaceFlags(World world)
+        {
+            foreach (var p in world.Parts.All)
+                if (p.Kind >= PartKind.RaceFlag) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
+
+        /// <summary>Older games could not write goals from this kind on, so an older save that has them is damaged.</summary>
+        private static void NoGoalsFrom(World world, TankGoalKind first)
+        {
+            bool bad = false;
+            foreach (var g in world.Goals.Active) bad |= g != null && g.Kind >= first;
+            foreach (var offers in world.Goals.Offers) bad |= offers.Exists(g => g.Kind >= first);
+            if (bad) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
+
+        /// <summary>No game before version 66 could write these, so an older save that has them is damaged.</summary>
+        private static void NoAwakenedTies(World world)
+        {
+            bool bad = world.Moments.Pending != null && world.Moments.Pending.Kind >= ChoiceKind.FrogGift;
+            foreach (var q in world.Requests.Open) bad |= q.NeedsAwakening;
+            foreach (var g in world.Goals.Active) bad |= g != null && g.NeedsAwakening;
+            foreach (var offers in world.Goals.Offers) bad |= offers.Exists(g => g.NeedsAwakening);
+            bad |= world.Commissions.Active != null && world.Commissions.Active.Info.Awake;
+            bad |= world.Commissions.Offers.Exists(c => c.Info.Awake);
+            foreach (var p in world.Commissions.Past) bad |= CommissionBoard.Clients[p.Client].Awake;
+            if (bad) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
+
+        /// <summary>No game before version 63 could write these, so a save that has them is damaged.</summary>
+        private static void NoNewCardsOrOrders(World world)
+        {
+            if (world.Moments.Pending != null && world.Moments.Pending.Kind > ChoiceKind.Journalist)
+                throw new SaveFormatException("Damaged save: unknown choice event.");
+            foreach (var c in world.Economy.Contracts)
+                if (c.NeedsBreeding) throw new SaveFormatException("Damaged save: unknown contract.");
+        }
 
         private static World ReadVersion(BinaryReader r, int version)
         {
@@ -623,6 +700,13 @@ namespace FrogTerrarium.Simulation
                 case 60: return ReadV60(r);
                 case 61: return ReadV61(r);
                 case 62: return ReadV62(r);
+                case 63: return ReadV63(r);
+                case 64: return OnlyPartsBefore(ReadV64(r), PartKind.PebbleStack);
+                case 65:
+                case 66: return OnlyPartsBefore(ReadV65(r), PartKind.Bromeliad); // the same layout; see NoAwakenedTies
+                case 67: return ReadV67(r);
+                case 68: return ReadV68(r);
+                case 69: return ReadV69(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -842,7 +926,7 @@ namespace FrogTerrarium.Simulation
             {
                 var q = new Request { Id = r.ReadInt32() };
                 byte kind = r.ReadByte();
-                if (kind > (byte)RequestKind.Landmarks) throw new SaveFormatException("Damaged save: unknown request.");
+                if (kind > (byte)RequestKind.FashionShow) throw new SaveFormatException("Damaged save: unknown request.");
                 q.Kind = (RequestKind)kind;
                 q.A = r.ReadByte();
                 q.Target = r.ReadInt32();
@@ -856,10 +940,7 @@ namespace FrogTerrarium.Simulation
                 q.Xp = r.ReadInt32();
                 q.Research = r.ReadByte();
                 q.Giver = r.ReadString();
-                bool badDetail = q.Kind == RequestKind.Mutant ? q.A >= Mutations.Count
-                               : q.Kind == RequestKind.Landmarks ? q.A >= ThemeSets.Count
-                               : q.Kind == RequestKind.Wish && (q.A >= 100 ? q.A - 100 >= Mutations.Count : q.A >= SpeciesCatalog.Frogs.Length);
-                if (badDetail || float.IsNaN(q.Progress) || float.IsNaN(q.Reward) || double.IsNaN(q.Deadline) || q.Target < 0 || q.Xp < 0)
+                if (!q.DetailsFit || float.IsNaN(q.Progress) || float.IsNaN(q.Reward) || double.IsNaN(q.Deadline) || q.Target < 0 || q.Xp < 0)
                     throw new SaveFormatException("Damaged save: bad request.");
                 board.Open.Add(q);
             }
@@ -876,7 +957,7 @@ namespace FrogTerrarium.Simulation
             if (r.ReadBoolean())
             {
                 byte kind = r.ReadByte();
-                if (kind > (byte)ChoiceKind.Journalist) throw new SaveFormatException("Damaged save: unknown choice event.");
+                if (kind >= MomentBoard.ChoiceKinds) throw new SaveFormatException("Damaged save: unknown choice event.");
                 var c = new Choice { Kind = (ChoiceKind)kind, A = r.ReadByte(), Expires = r.ReadDouble() };
                 if (c.A >= SpeciesCatalog.Frogs.Length || double.IsNaN(c.Expires)) throw new SaveFormatException("Damaged save: bad choice event.");
                 m.Pending = c;
@@ -1126,6 +1207,432 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
+
+        private static void WriteTroubles(BinaryWriter w, TroubleBoard b)
+        {
+            w.Write(!b.Blank);
+            if (b.Blank) return;
+            w.Write((byte)b.Level); w.Write(b.Timer); w.Write(b.Settling);
+            w.Write((byte)b.Met.Length);
+            foreach (int m in b.Met) w.Write(m);
+            w.Write(b.Handled); w.Write(b.Stars); w.Write(b.Points);
+            w.Write((byte)b.LastKind); w.Write((sbyte)b.LastScore);
+            w.Write(b.Here);
+            if (!b.Here) return;
+            w.Write((byte)b.Kind); w.Write(b.Running); w.Write(b.Left); w.Write(b.Plan); w.Write(b.Paid); w.Write(b.PricePaid);
+            foreach (var n in b.Needs) { w.Write((byte)n.Check); w.Write(n.Target); }
+            w.Write(b.Ready); w.Write(b.ComfortSum); w.Write(b.Seconds);
+        }
+
+        private static SaveFormatException BadTrouble() => new SaveFormatException("Damaged save: bad trouble.");
+
+        /// <summary>Version 68: everything in version 67, then trouble (see <see cref="TroubleBoard"/>).</summary>
+        private static World ReadV68(BinaryReader r)
+        {
+            var world = ReadV67(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Troubles;
+            byte level = r.ReadByte();
+            if (level > (byte)TroubleLevel.Wild) throw BadTrouble();
+            b.Restore((TroubleLevel)level);
+            b.Timer = ReadFinite(r); b.Settling = ReadFinite(r);
+            if (r.ReadByte() != TroubleBoard.Kinds) throw BadTrouble();
+            for (int k = 0; k < TroubleBoard.Kinds; k++) if ((b.Met[k] = r.ReadInt32()) < 0) throw BadTrouble();
+            b.Handled = r.ReadInt32(); b.Stars = r.ReadInt32(); b.Points = r.ReadInt32();
+            b.LastKind = (TroubleKind)r.ReadByte(); b.LastScore = r.ReadSByte();
+            if (b.Handled < 0 || b.Stars < 0 || b.Points < 0 || (int)b.LastKind >= TroubleBoard.Kinds || b.LastScore < -1 || b.LastScore > 100) throw BadTrouble();
+            world.Goals.CountBonus(world);
+            b.Here = r.ReadBoolean();
+            if (!b.Here) return world;
+            b.Kind = (TroubleKind)r.ReadByte(); b.Running = r.ReadBoolean(); b.Left = ReadFinite(r);
+            b.Plan = r.ReadByte(); b.Paid = r.ReadBoolean(); b.PricePaid = ReadFinite(r);
+            if ((int)b.Kind >= TroubleBoard.Kinds || b.Plan >= TroubleBoard.PlansEach || b.PricePaid < 0f || level == 0) throw BadTrouble();
+            for (int k = 0; k < TroubleBoard.NeedsEach; k++)
+            {
+                b.Needs[k] = new TroubleNeed { Check = (TroubleCheck)r.ReadByte(), Target = r.ReadInt32() };
+                if ((int)b.Needs[k].Check >= TroubleBoard.Checks || b.Needs[k].Target < 1) throw BadTrouble();
+            }
+            b.Ready = ReadFinite(r); b.ComfortSum = ReadFinite(r); b.Seconds = ReadFinite(r);
+            if (b.Seconds < 0f) throw BadTrouble();
+            return world;
+        }
+
+        private static void WriteDerby(BinaryWriter w, DerbyBoard b)
+        {
+            w.Write(!b.Blank);
+            if (b.Blank) return;
+            w.Write((byte)b.CupsWon); w.Write(b.GrudgesWon); w.Write(b.Races); w.Write(b.Points);
+            w.Write((ushort)b.Frogs.Count);
+            foreach (var f in b.Frogs)
+            {
+                w.Write(f.Id); w.Write((sbyte)f.Focus); w.Write(f.Races); w.Write(f.Wins);
+                foreach (float s in f.Learnt) w.Write(s);
+            }
+        }
+
+        private static SaveFormatException BadDerby() => new SaveFormatException("Damaged save: bad derby.");
+
+        /// <summary>Version 69: everything in version 68, then the frog derby (see <see cref="DerbyBoard"/>).</summary>
+        private static World ReadV69(BinaryReader r)
+        {
+            var world = ReadV68(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Derby;
+            b.CupsWon = r.ReadByte(); b.GrudgesWon = r.ReadInt32(); b.Races = r.ReadInt32(); b.Points = r.ReadInt32();
+            if (b.CupsWon > DerbyBoard.Cups.Length || b.GrudgesWon < 0 || (b.GrudgesWon > 0 && !b.Grudge) || b.Races < 0 || b.Points < 0) throw BadDerby();
+            int n = r.ReadUInt16();
+            for (int k = 0; k < n; k++)
+            {
+                var f = new DerbyFrog { Id = r.ReadInt32(), Focus = r.ReadSByte(), Races = r.ReadInt32(), Wins = r.ReadInt32() };
+                if (f.Id <= 0 || b.Find(f.Id) != null || f.Focus < -1 || f.Focus >= DerbyBoard.Skills || f.Races < 0 || f.Wins < 0 || f.Wins > f.Races) throw BadDerby();
+                for (int s = 0; s < DerbyBoard.Skills; s++) if ((f.Learnt[s] = ReadFinite(r)) < 0f) throw BadDerby();
+                if (f.Total > DerbyBoard.MaxLearnt + 0.01f) throw BadDerby();
+                b.Frogs.Add(f);
+            }
+            world.Goals.CountBonus(world);
+            return world;
+        }
+
+        private static void WriteExpeditions(BinaryWriter w, World world)
+        {
+            var b = world.Expeditions;
+            bool any = !b.Blank || world.Economy.FoundParts != 0;
+            w.Write(any);
+            if (!any) return;
+            w.Write(world.Economy.FoundParts);
+            w.Write((byte)b.Trips.Length);
+            foreach (int t in b.Trips) w.Write((ushort)t);
+            w.Write(b.FindsHome); w.Write(b.HomeUnit);
+            WriteFinds(w, b.Home);
+            var trip = b.Out;
+            w.Write(trip != null);
+            if (trip == null) return;
+            w.Write(trip.Place); w.Write((byte)trip.Look); w.Write(trip.Range); w.Write(trip.Stop);
+            w.Write(trip.Left); w.Write(trip.Heading); w.Write(trip.Unit); w.Write(trip.Note);
+            WriteFinds(w, trip.Pack);
+            w.Write((byte)trip.Trails.Count);
+            foreach (var t in trip.Trails) { w.Write((byte)t.Kind); w.Write(t.Rarity); }
+        }
+
+        private static void WriteFinds(BinaryWriter w, System.Collections.Generic.List<Find> finds)
+        {
+            w.Write((byte)finds.Count);
+            foreach (var f in finds) { w.Write((byte)f.Kind); w.Write(f.Rarity); w.Write(f.Place); w.Write(f.Species); w.Write((byte)f.Sex); }
+        }
+
+        private static SaveFormatException BadExpedition() => new SaveFormatException("Damaged save: bad expedition.");
+
+        /// <summary>Version 67: everything in version 65, then expeditions (see <see cref="ExpeditionBoard"/>).</summary>
+        private static World ReadV67(BinaryReader r)
+        {
+            var world = ReadV65(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Expeditions;
+            int places = ExpeditionBoard.Places.Length;
+            world.Economy.FoundParts = r.ReadUInt16();
+            if (world.Economy.FoundParts >> (ExpeditionBoard.LastFind - ExpeditionBoard.FirstFind + 1) != 0) throw BadExpedition();
+            if (r.ReadByte() != places) throw BadExpedition();
+            for (int k = 0; k < places; k++) b.Trips[k] = r.ReadUInt16();
+            b.FindsHome = r.ReadInt32(); b.HomeUnit = ReadFinite(r);
+            if (b.FindsHome < 0 || b.HomeUnit < 0f) throw BadExpedition();
+            ReadFinds(r, b.Home);
+            world.Goals.CountBonus(world);
+            if (!r.ReadBoolean()) return world;
+            var trip = new Trip { Place = r.ReadByte(), Look = (FindKind)r.ReadByte(), Range = r.ReadByte(), Stop = r.ReadByte() };
+            if (trip.Place >= places || trip.Look > FindKind.Curio || trip.Range >= ExpeditionBoard.Stops.Length) throw BadExpedition();
+            trip.Left = ReadFinite(r); trip.Heading = r.ReadBoolean(); trip.Unit = ReadFinite(r); trip.Note = r.ReadString();
+            int stops = ExpeditionBoard.Stops[trip.Range];
+            if (trip.Stop > stops || (!trip.Heading && trip.Stop == stops) || trip.Left < 0f || trip.Unit < 0f || trip.Note.Length > ExpeditionBoard.MaxNote) throw BadExpedition();
+            ReadFinds(r, trip.Pack);
+            int trails = r.ReadByte();
+            if (trails != 0 && (trails != 2 || trip.Heading)) throw BadExpedition();
+            for (int k = 0; k < trails; k++)
+            {
+                var t = new Trail { Kind = (FindKind)r.ReadByte(), Rarity = r.ReadByte() };
+                if (t.Kind > FindKind.Curio || t.Rarity > 2) throw BadExpedition();
+                trip.Trails.Add(t);
+            }
+            b.Out = trip;
+            return world;
+        }
+
+        private static void ReadFinds(BinaryReader r, System.Collections.Generic.List<Find> finds)
+        {
+            int n = r.ReadByte();
+            if (n > ExpeditionBoard.Stops[ExpeditionBoard.Stops.Length - 1]) throw BadExpedition();
+            for (int k = 0; k < n; k++)
+            {
+                var f = new Find { Kind = (FindKind)r.ReadByte(), Rarity = r.ReadByte(), Place = r.ReadByte(), Species = r.ReadByte(), Sex = (Sex)r.ReadByte() };
+                if (f.Kind > FindKind.Curio || f.Rarity > 2 || f.Place >= ExpeditionBoard.Places.Length
+                    || f.Species >= SpeciesCatalog.Frogs.Length || f.Sex > Sex.Male) throw BadExpedition();
+                finds.Add(f);
+            }
+        }
+
+        private static void WriteCommissions(BinaryWriter w, CommissionBoard b)
+        {
+            w.Write(!b.Blank);
+            if (b.Blank) return;
+            w.Write(b.Finished); w.Write(b.Stars); w.Write(b.Points);
+            w.Write((byte)b.Past.Count);
+            foreach (var p in b.Past) { w.Write(p.Client); w.Write(p.Size); w.Write(p.Stars); }
+            w.Write((byte)b.Offers.Count);
+            foreach (var c in b.Offers) WriteBrief(w, c);
+            w.Write(b.Active != null);
+            if (b.Active == null) return;
+            var a = b.Active;
+            WriteBrief(w, a);
+            w.Write(a.SincePart);
+            w.Write(a.LastScore); w.Write(a.BestScore);
+            w.Write(a.OpenUntil); w.Write(a.NextOpening);
+            w.Write((byte)a.Act);
+            w.Write(a.Guests); w.Write(a.Seconds);
+        }
+
+        private static void WriteCulture(BinaryWriter w, CultureState c)
+        {
+            w.Write(!c.Blank);
+            if (c.Blank) return;
+            w.Write(c.Firsts);
+            w.Write(c.NextMake);
+            w.Write((byte)c.Styles.Length);
+            foreach (var s in c.Styles)
+            {
+                w.Write(s.Known);
+                w.Write(s.WantForm); w.Write(s.WantColour);
+                if (!s.Known) continue;
+                w.Write(s.Hue); w.Write(s.Richness); w.Write(s.Made);
+                foreach (float v in s.Taste) w.Write(v);
+                foreach (float v in s.Dress) w.Write(v);
+            }
+            w.Write((byte)c.Works.Count);
+            foreach (var a in c.Works) { w.Write(a.PartId); w.Write(a.Maker); w.Write(a.Species); w.Write(a.Hue); w.Write(a.Kept); }
+            w.Write(c.Dressed.Count);
+            foreach (var kv in c.Dressed)
+            {
+                w.Write(kv.Key); w.Write((byte)kv.Value.Wear); w.Write(kv.Value.Hue);
+                w.Write(kv.Value.R); w.Write(kv.Value.G); w.Write(kv.Value.B);
+            }
+            w.Write(c.Order != null);
+            if (c.Order != null)
+            {
+                var o = c.Order;
+                w.Write(o.Frog); w.Write((byte)o.Wear); w.Write((byte)o.Form); w.Write(o.Size); w.Write(o.Colour); w.Write(o.X); w.Write(o.Z);
+            }
+            w.Write(c.Job != null);
+            if (c.Job != null)
+            {
+                var j = c.Job;
+                w.Write(j.Frog); w.Write((byte)j.Wear); w.Write((byte)j.Form); w.Write(j.Scale); w.Write(j.Rotation);
+                w.Write(j.X); w.Write(j.Z); w.Write(j.StandX); w.Write(j.StandZ); w.Write(j.Done); w.Write(j.Left);
+                w.Write(j.Ordered); w.Write(j.Colour);
+            }
+            foreach (byte t in c.Offers) w.Write(t);
+            w.Write(c.Shows); w.Write(c.ShowStars); w.Write(c.Points); w.Write(c.Cooldown);
+            w.Write((byte)c.Lineup.Count);
+            if (!c.ShowOn) return;
+            foreach (int id in c.Lineup) w.Write(id);
+            w.Write((byte)c.Theme); w.Write(c.ShowX); w.Write(c.ShowZ); w.Write(c.ShowLeft); w.Write(c.InPlace);
+        }
+
+        private static SaveFormatException BadCulture() => new SaveFormatException("Damaged save: bad frog culture.");
+
+        private static float ReadShare(BinaryReader r)
+        {
+            float v = ReadFinite(r);
+            if (v < 0f || v > 1f) throw BadCulture();
+            return v;
+        }
+
+        /// <summary>Version 65: everything in version 64, then culture (see <see cref="CultureState"/>).</summary>
+        private static World ReadV65(BinaryReader r)
+        {
+            var world = ReadV64(r);
+            if (!r.ReadBoolean()) return world;
+            var c = world.Culture;
+            c.Firsts = r.ReadUInt16();
+            c.NextMake = ReadFinite(r);
+            int styles = r.ReadByte();
+            if (styles > c.Styles.Length) throw BadCulture();
+            for (int k = 0; k < styles; k++)
+            {
+                var s = c.Styles[k];
+                s.Known = r.ReadBoolean();
+                s.WantForm = r.ReadByte(); s.WantColour = r.ReadByte();
+                if (s.WantForm > CultureState.Forms || s.WantColour > CultureState.ColourNames.Length) throw BadCulture();
+                if (!s.Known) continue;
+                s.Hue = ReadShare(r); s.Richness = ReadShare(r); s.Made = r.ReadInt32();
+                if (s.Made < 0) throw BadCulture();
+                for (int f = 0; f < CultureState.Forms; f++) s.Taste[f] = ReadShare(r);
+                for (int f = 0; f < CultureState.Wearables; f++) s.Dress[f] = ReadShare(r);
+            }
+            int works = r.ReadByte();
+            if (works > CultureState.MaxWorks) throw BadCulture();
+            for (int k = 0; k < works; k++)
+            {
+                var a = new ArtWork { PartId = r.ReadInt32(), Maker = r.ReadInt32(), Species = r.ReadByte(), Hue = ReadShare(r), Kept = r.ReadBoolean() };
+                if (a.Species >= c.Styles.Length) throw BadCulture();
+                c.Works.Add(a);
+            }
+            int dressed = r.ReadInt32();
+            if (dressed < 0 || dressed > 100000) throw BadCulture();
+            for (int k = 0; k < dressed; k++)
+            {
+                int id = r.ReadInt32();
+                byte wear = r.ReadByte();
+                if (wear == 0 || wear > CultureState.Wearables || c.Dressed.ContainsKey(id)) throw BadCulture();
+                c.Dressed[id] = new Outfit { Wear = (Wearable)wear, Hue = ReadShare(r), R = r.ReadByte(), G = r.ReadByte(), B = r.ReadByte() };
+            }
+            if (r.ReadBoolean())
+            {
+                int frog = r.ReadInt32();
+                byte wear = r.ReadByte(), form = r.ReadByte(), size = r.ReadByte(), colour = r.ReadByte();
+                if (wear > CultureState.Wearables || (frog != 0) != (wear != 0) || form >= CultureState.Forms || size >= CultureState.SizeScale.Length
+                    || colour > CultureState.ColourNames.Length) throw BadCulture();
+                c.Order = new ArtOrder { Frog = frog, Wear = (Wearable)wear, Form = (ArtForm)form, Size = size, Colour = colour, X = ReadFinite(r), Z = ReadFinite(r) };
+            }
+            if (r.ReadBoolean())
+            {
+                int frog = r.ReadInt32();
+                byte wear = r.ReadByte(), form = r.ReadByte();
+                var j = new ArtJob
+                {
+                    Frog = frog, Wear = (Wearable)wear, Form = (ArtForm)form, Scale = ReadFinite(r), Rotation = ReadFinite(r),
+                    X = ReadFinite(r), Z = ReadFinite(r), StandX = ReadFinite(r), StandZ = ReadFinite(r), Done = ReadFinite(r), Left = ReadFinite(r),
+                    Ordered = r.ReadBoolean(), Colour = r.ReadByte(),
+                };
+                if (wear > CultureState.Wearables || form >= CultureState.Forms || j.Colour > CultureState.ColourNames.Length || (j.Ordered && c.Order == null)) throw BadCulture();
+                c.Job = j;
+            }
+            for (int k = 0; k < c.Offers.Length; k++)
+                if ((c.Offers[k] = r.ReadByte()) >= CultureState.Themes) throw BadCulture();
+            c.Shows = r.ReadInt32(); c.ShowStars = r.ReadInt32(); c.Points = r.ReadInt32(); c.Cooldown = ReadFinite(r);
+            if (c.Shows < 0 || c.ShowStars < 0 || c.Points < 0) throw BadCulture();
+            world.Goals.CountBonus(world);
+            int models = r.ReadByte();
+            if (models != 0 && models != CultureState.Models) throw BadCulture();
+            if (models == 0) return world;
+            for (int k = 0; k < models; k++) c.Lineup.Add(r.ReadInt32());
+            byte theme = r.ReadByte();
+            if (theme >= CultureState.Themes) throw BadCulture();
+            c.Theme = (ShowTheme)theme;
+            c.ShowX = ReadFinite(r); c.ShowZ = ReadFinite(r); c.ShowLeft = ReadFinite(r); c.InPlace = ReadFinite(r);
+            return world;
+        }
+
+        private static void WriteBrief(BinaryWriter w, Commission c)
+        {
+            w.Write(c.Client); w.Write(c.Size);
+            w.Write((byte)c.Brief.Count);
+            foreach (var line in c.Brief) { w.Write((byte)line.Need); w.Write(line.A); w.Write(line.Target); }
+        }
+
+        /// <summary>Version 64: everything in version 63, then the commissions (see <see cref="CommissionBoard"/>).</summary>
+        private static World ReadV64(BinaryReader r)
+        {
+            var world = ReadV63(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Commissions;
+            b.Finished = r.ReadInt32(); b.Stars = r.ReadInt32(); b.Points = r.ReadInt32();
+            int past = r.ReadByte();
+            if (b.Finished < 0 || b.Stars < 0 || b.Points < 0 || past > CommissionBoard.MaxPast) throw BadCommission();
+            world.Goals.CountBonus(world);
+            for (int k = 0; k < past; k++)
+            {
+                var p = new PastCommission { Client = r.ReadByte(), Size = r.ReadByte(), Stars = r.ReadByte() };
+                if (p.Client >= CommissionBoard.Clients.Length || p.Size > 2 || p.Stars > 3) throw BadCommission();
+                b.Past.Add(p);
+            }
+            int offers = r.ReadByte();
+            if (offers > CommissionBoard.OffersAtOnce) throw BadCommission();
+            for (int k = 0; k < offers; k++) b.Offers.Add(ReadBrief(r));
+            if (!r.ReadBoolean()) return world;
+            var a = ReadBrief(r);
+            a.SincePart = r.ReadInt32();
+            a.LastScore = r.ReadInt32(); a.BestScore = r.ReadInt32();
+            a.OpenUntil = r.ReadDouble(); a.NextOpening = r.ReadDouble();
+            byte act = r.ReadByte();
+            a.Act = (OpeningAct)act;
+            a.Guests = ReadFinite(r); a.Seconds = ReadFinite(r);
+            if (act > (byte)OpeningAct.QuietEvening || a.LastScore > 100 || a.BestScore > 100 || double.IsNaN(a.OpenUntil) || double.IsNaN(a.NextOpening))
+                throw BadCommission();
+            b.Active = a;
+            return world;
+        }
+
+        private static Commission ReadBrief(BinaryReader r)
+        {
+            var c = new Commission { Client = r.ReadByte(), Size = r.ReadByte() };
+            int lines = r.ReadByte();
+            if (c.Client >= CommissionBoard.Clients.Length || c.Size > 2 || lines > 8) throw BadCommission();
+            for (int k = 0; k < lines; k++)
+            {
+                var line = new BriefLine { Need = (BriefNeed)r.ReadByte(), A = r.ReadByte(), Target = r.ReadInt32() };
+                if (!line.Fits) throw BadCommission();
+                c.Brief.Add(line);
+            }
+            return c;
+        }
+
+        private static SaveFormatException BadCommission() => new SaveFormatException("Damaged save: bad commissions.");
+
+        /// <summary>The goal board: a flag, and the rest only if there is something on it.</summary>
+        private static void WriteGoals(BinaryWriter w, GoalBoard b)
+        {
+            w.Write(!b.Blank);
+            if (b.Blank) return;
+            for (int s = 0; s < GoalBoard.Sizes; s++)
+            {
+                w.Write(b.Finished[s]);
+                w.Write(b.Active[s] != null);
+                if (b.Active[s] != null) WriteGoal(w, b.Active[s]);
+                w.Write((byte)b.Offers[s].Count);
+                foreach (var g in b.Offers[s]) WriteGoal(w, g);
+            }
+            w.Write((byte)b.Own.Count);
+            foreach (string own in b.Own) w.Write(own);
+        }
+
+        private static void WriteGoal(BinaryWriter w, TankGoal g)
+        {
+            w.Write((byte)g.Kind); w.Write(g.A); w.Write(g.B);
+            w.Write(g.Type); w.Write(g.Target); w.Write(g.SinceId);
+            w.Write(g.Progress);
+        }
+
+        /// <summary>Version 63: everything in version 62, then the goal board (see <see cref="GoalBoard"/>).</summary>
+        private static World ReadV63(BinaryReader r)
+        {
+            var world = ReadV62(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Goals;
+            for (int s = 0; s < GoalBoard.Sizes; s++)
+            {
+                b.Finished[s] = r.ReadInt32();
+                if (b.Finished[s] < 0) throw new SaveFormatException("Damaged save: bad goals.");
+                if (r.ReadBoolean()) b.Active[s] = ReadGoal(r, (GoalSize)s);
+                int offers = r.ReadByte();
+                if (offers > GoalBoard.OffersEach) throw new SaveFormatException("Damaged save: bad goals.");
+                for (int k = 0; k < offers; k++) b.Offers[s].Add(ReadGoal(r, (GoalSize)s));
+            }
+            int own = r.ReadByte();
+            if (own > GoalBoard.MaxOwn) throw new SaveFormatException("Damaged save: bad goals.");
+            for (int k = 0; k < own; k++) b.AddOwn(r.ReadString());
+            return world;
+        }
+
+        private static TankGoal ReadGoal(BinaryReader r, GoalSize size)
+        {
+            byte kind = r.ReadByte();
+            var g = new TankGoal
+            {
+                Kind = (TankGoalKind)kind, A = r.ReadByte(), B = r.ReadByte(),
+                Type = r.ReadInt32(), Target = r.ReadInt32(), SinceId = r.ReadInt32(), Progress = ReadFinite(r),
+            };
+            if (kind > (byte)TankGoalKind.AllCups || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
+                throw new SaveFormatException("Damaged save: bad goals.");
+            return g;
+        }
 
         /// <summary>Version 62: everything in version 61, then the frogs' dents and packed ground (see <see cref="Substrate"/>).</summary>
         private static World ReadV62(BinaryReader r)
@@ -1426,7 +1933,7 @@ namespace FrogTerrarium.Simulation
             {
                 var c = new Contract { Id = r.ReadInt32() };
                 byte kind = r.ReadByte();
-                if (kind > (byte)ContractKind.Registered) throw new SaveFormatException("Damaged save: unknown contract.");
+                if (kind > (byte)ContractKind.Morph) throw new SaveFormatException("Damaged save: unknown contract.");
                 c.Kind = (ContractKind)kind;
                 c.A = r.ReadByte(); c.B = r.ReadByte();
                 c.Type = r.ReadInt32();
@@ -1434,9 +1941,9 @@ namespace FrogTerrarium.Simulation
                 c.Reward = r.ReadSingle();
                 c.Deadline = r.ReadDouble();
                 c.Buyer = r.ReadString();
-                bool badSpecies = (c.Kind == ContractKind.Species || c.Kind == ContractKind.Hybrid)
+                bool badSpecies = (c.Kind == ContractKind.Species || c.Kind == ContractKind.Hybrid || c.Kind == ContractKind.Raised)
                     && (c.A >= SpeciesCatalog.Frogs.Length || c.B >= SpeciesCatalog.Frogs.Length);
-                if (badSpecies || (c.Kind == ContractKind.Mutation && c.A >= Mutations.Count))
+                if (badSpecies || (c.Kind == ContractKind.Mutation && c.A >= Mutations.Count) || (c.Kind == ContractKind.Morph && c.A >= Morphs.Count))
                     throw new SaveFormatException("Damaged save: bad contract.");
                 eco.Contracts.Add(c);
             }

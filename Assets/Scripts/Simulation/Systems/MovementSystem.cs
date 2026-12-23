@@ -25,8 +25,10 @@ namespace FrogTerrarium.Simulation
             var a = world.Agents;
             var terrain = world.Terrain;
             a.RememberPositions(); // so the game can draw each agent smoothly between this step and the last
+            int racing = world.Derby.RacingId;
             for (int i = 0; i < a.Count; i++)
             {
+                if (racing != 0 && a.Id[i] == racing) continue; // the derby moves it (see DerbyBoard)
                 if (a.RidePart[i] != 0)
                 {
                     // Riding a playground piece: follow its route instead of walking.

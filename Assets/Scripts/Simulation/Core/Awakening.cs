@@ -46,7 +46,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>The stage names, by stage number (0 = waiting for the first leap).</summary>
         public static readonly string[] StageNames = { "Stirring", "Sudden leaps", "Culture", "Identity and factions", "Language", "Technology ages", "Far future" };
         /// <summary>The stages that can be played so far. Later ones come in updates.</summary>
-        public const int BuiltStages = 1;
+        public const int BuiltStages = 2;
 
         /// <summary>Leap progress needed for the first leap: a few minutes of a decent tank.</summary>
         public const float FirstLeapMin = 240f, FirstLeapMax = 420f;
@@ -109,7 +109,8 @@ namespace FrogTerrarium.Simulation
             {
                 Id = AwakeningCard.CultureReady, Title = "Something new", Speaker = "Mo",
                 Text = "They've started lining up pebbles. In patterns. And one of them is wearing a leaf. On purpose, I think.\n\n"
-                    + "A quarter of your grown frogs have the Spark now. Culture is on its way: frog-made art, fashion and food come in a coming update.",
+                    + "A quarter of your grown frogs have the Spark now. From here on they make their own art, clothes and even dinner parties, and every family has its own taste.\n\n"
+                    + "They keep looking up at you, though. I think you're their patron. The Culture button is at the top.",
             },
         };
 
@@ -166,6 +167,22 @@ namespace FrogTerrarium.Simulation
             }
         }
 
+        /// <summary>The species with the most sparked grown frogs, or -1 when there are none.</summary>
+        public static int LeadingColony(World world)
+        {
+            var a = world.Agents;
+            var count = new int[SpeciesCatalog.Frogs.Length];
+            int best = -1;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog || a.Stage[i] < LifeStage.Juvenile || !HasSpark(a, i)) continue;
+                int s = a.Species[i];
+                count[s]++;
+                if (best < 0 || count[s] > count[best]) best = s;
+            }
+            return best;
+        }
+
         public static bool HasSpark(AgentStore a, int i) => Mutations.Shows(a.Genes[i].Visible, Mutation.Spark);
 
         /// <summary>How close stage 2 is, 0 to 1 (both the share and the head count must be met).</summary>
@@ -181,13 +198,14 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>
         /// How fast leap progress builds, per second: 0.5 in a poor tank up to about 1.9 in a healthy,
-        /// varied one with frogs at play; twice that in Chaos mode.
+        /// varied one with frogs at play; twice that in Chaos mode, and half as much again with a Breeder's Lab build.
         /// </summary>
         public float LeapRate(World world)
         {
             float rate = 0.5f + Health / 100f;
             rate += 0.1f * Math.Min(4, Variety(world));
             if (world.Chaos) rate *= 2f;
+            if (world.Build.Awakened(world, BuildSchool.BreedersLab)) rate *= 1.5f;
             return rate;
         }
 
@@ -227,9 +245,18 @@ namespace FrogTerrarium.Simulation
             {
                 Charge = 0f;
                 NextLeap = world.Random.Get("awakening").Range(LeapMin, LeapMax);
+                // The first two leaps each have a card of their own; after those, a Chaos build wakes two at once.
+                if (Leaps > 2 && world.Build.Awakened(world, BuildSchool.Chaos)) Leap(world);
             }
 
-            if (Stage == 1 && Leaps >= 1 && CultureProgress(world) >= 1f) Queue(AwakeningCard.CultureReady);
+            if (Stage == 1 && Leaps >= 1 && CultureProgress(world) >= 1f)
+            {
+                Stage = 2;
+                // A tank from before this stage could be played has seen an older version of the card.
+                CardsSeen &= unchecked((ushort)~(1 << (int)AwakeningCard.CultureReady));
+                Queue(AwakeningCard.CultureReady);
+                world.Announce("A new stage: culture. The frogs are making things.");
+            }
         }
 
         /// <summary>
@@ -276,6 +303,7 @@ namespace FrogTerrarium.Simulation
             string name = SpeciesCatalog.FrogName(a.Id[pick]);
             world.NewsAt("A leap! " + name + " has the Spark.", a.PosX[pick], a.PosZ[pick]);
             world.Moments.Ping(world, HighlightKind.Leap, name + " just woke up", a.PosX[pick], a.PosZ[pick], a.Id[pick]);
+            world.Requests.Note(world, RequestKind.Leap);
             if (Leaps == 1) Queue(AwakeningCard.FirstLeap);
             else if (Leaps == 2) Queue(AwakeningCard.SecondLeap);
             return true;

@@ -127,6 +127,7 @@ namespace FrogTerrarium.Game
         {
             var p = _world?.Parts.Find(SelectedPartId);
             if (p == null) return;
+            if (CultureState.IsFrogMade(p.Kind)) { LastAction = "Only frogs can make that. Order one in Goals, Culture."; return; }
             ChooseBuildPart(p.Kind);
             BuildRotation = p.Rotation;
             BuildScale = p.Scale;
@@ -159,7 +160,7 @@ namespace FrogTerrarium.Game
             var p = _world?.Parts.Find(id);
             if (p == null) return;
             LastAction = "Removed the " + p.Info.Name.ToLowerInvariant();
-            _world.Economy.RefundHalf(Economy.PartCost(p));
+            if (_world.Culture.WorkOf(id) == null) _world.Economy.RefundHalf(Economy.PartCost(p)); // what the frogs made cost nothing
             _world.Parts.Remove(id);
             if (SelectedPartId == id) SelectedPartId = 0;
             _ghostKey = float.NaN;
@@ -283,7 +284,7 @@ namespace FrogTerrarium.Game
             {
                 // Show money and research problems before the click, too.
                 var eco = world.Economy;
-                if (!eco.PartUnlocked(ghost.Kind)) { GhostValid = false; why = "it needs " + Economy.UnlockedBy(ghost.Kind) + " research (Money menu)."; }
+                if (!eco.PartUnlocked(ghost.Kind)) { GhostValid = false; why = "it needs " + Economy.NeededFor(ghost.Kind) + "."; }
                 else if (!eco.CanAfford(Economy.PartCost(ghost))) { GhostValid = false; why = "not enough money (" + Economy.Format(Economy.PartCost(ghost)) + ")."; }
             }
             GhostWhy = why;
@@ -331,7 +332,7 @@ namespace FrogTerrarium.Game
             var pieces = HasCursor ? RunPieces(CursorPoint.x, CursorPoint.z) : new List<PlacedPart> { _runFirst };
             var eco = world.Economy;
             string name = _runFirst.Info.Name.ToLowerInvariant();
-            if (!eco.PartUnlocked(_runFirst.Kind)) { LastAction = _runFirst.Info.Name + " needs " + Economy.UnlockedBy(_runFirst.Kind) + " research first (Money menu)."; return; }
+            if (!eco.PartUnlocked(_runFirst.Kind)) { LastAction = _runFirst.Info.Name + " needs " + Economy.NeededFor(_runFirst.Kind) + " first."; return; }
             float spent = 0f;
             string poor = "";
             int placed = Runs.Place(world.Parts, world.Terrain, pieces, p =>
@@ -396,7 +397,7 @@ namespace FrogTerrarium.Game
                         return;
                     }
                     var eco = world.Economy;
-                    if (!eco.PartUnlocked(Ghost.Kind)) { LastAction = Ghost.Info.Name + " needs " + Economy.UnlockedBy(Ghost.Kind) + " research first (Money menu)."; break; }
+                    if (!eco.PartUnlocked(Ghost.Kind)) { LastAction = Ghost.Info.Name + " needs " + Economy.NeededFor(Ghost.Kind) + " first."; break; }
                     float cost = Economy.PartCost(Ghost);
                     if (!eco.CanAfford(cost)) { eco.Spend(cost, "a " + Ghost.Info.Name.ToLowerInvariant(), out string poor); LastAction = poor; break; }
                     var p = world.Parts.Place(Ghost, world.Terrain, out string why);
@@ -422,7 +423,7 @@ namespace FrogTerrarium.Game
                     var eco = world.Economy;
                     float cost = BlueprintCost(bp);
                     foreach (var part in bp.Parts)
-                        if (!eco.PartUnlocked(part.Kind)) { LastAction = "This blueprint uses a " + part.Info.Name.ToLowerInvariant() + ", which needs " + Economy.UnlockedBy(part.Kind) + " research first."; return; }
+                        if (!eco.PartUnlocked(part.Kind)) { LastAction = "This blueprint uses a " + part.Info.Name.ToLowerInvariant() + ", which needs " + Economy.NeededFor(part.Kind) + " first."; return; }
                     if (!eco.CanAfford(cost)) { eco.Spend(cost, "This blueprint", out string poor); LastAction = poor; break; }
                     int n = bp.PlaceInto(world.Parts, world.Terrain, _bpX, _bpZ, _bpRotation, out string why);
                     if (n > 0) eco.Spend(cost, "", out _);

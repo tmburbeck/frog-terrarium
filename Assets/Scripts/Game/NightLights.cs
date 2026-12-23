@@ -53,7 +53,7 @@ namespace FrogTerrarium.Game
         {
             if (runner == null || runner.Sim == null) return;
             var world = runner.Sim.World;
-            float night = NightAt(DateTime.Now);
+            float night = Mathf.Max(NightAt(DateTime.Now), world.Troubles.Dark); // a storm or a prowler brings the dark with it
             // Ease towards it, so switching the setting fades rather than snaps.
             _night = _night < 0f ? night : Mathf.MoveTowards(_night, night, Time.unscaledDeltaTime * 0.5f);
             world.Night = _night;

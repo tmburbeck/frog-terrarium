@@ -89,6 +89,11 @@ namespace FrogTerrarium.Simulation
         public bool SideWallsOwned;
         /// <summary>True once the bowfront glass has been bought (see <see cref="TankLooks.SetBowfront"/>). Saved from version 40.</summary>
         public bool BowfrontOwned;
+        /// <summary>
+        /// The plants and curios expeditions have found, one bit per kind from <see cref="ExpeditionBoard.FirstFind"/>.
+        /// They are never for sale: the sandbox has to find them too. Saved from version 67.
+        /// </summary>
+        public ushort FoundParts { get; internal set; }
         /// <summary>Visitors so far.</summary>
         public long Visitors;
         /// <summary>Frogs sold so far.</summary>
@@ -152,6 +157,14 @@ namespace FrogTerrarium.Simulation
             if (!Enabled || amount <= 0) return;
             Money += amount;
             EarnedBonus += amount;
+        }
+
+        /// <summary>Gives back all of what something cost, when it is called off before it was used.</summary>
+        public void Refund(double cost)
+        {
+            if (!Enabled || cost <= 0) return;
+            Money += cost;
+            SpentShop -= cost;
         }
 
         /// <summary>Gives back half of what something cost, when it is taken out of the tank.</summary>
@@ -304,9 +317,22 @@ namespace FrogTerrarium.Simulation
             if (Enabled) ResearchPoints += n;
         }
 
+        private static int FindBit(PartKind kind) => 1 << (kind - ExpeditionBoard.FirstFind);
+
+        /// <summary>An expedition's plant or curio can be built from now on.</summary>
+        public void LearnPart(PartKind kind)
+        {
+            if (ExpeditionBoard.IsFind(kind)) FoundParts |= (ushort)FindBit(kind);
+        }
+
+        /// <summary>What a locked part needs first, for messages: "Masonry research (Money menu)".</summary>
+        public static string NeededFor(PartKind kind) => ExpeditionBoard.IsFind(kind)
+            ? "an expedition to the " + ExpeditionBoard.PlaceOf(kind).Name.ToLowerInvariant() + " (Goals)" : UnlockedBy(kind) + " research (Money menu)";
+
         /// <summary>Whether the Build menu offers a part (starter parts always; others need research).</summary>
         public bool PartUnlocked(PartKind kind)
         {
+            if (ExpeditionBoard.IsFind(kind)) return (FoundParts & FindBit(kind)) != 0;
             switch (kind)
             {
                 case PartKind.Branch:

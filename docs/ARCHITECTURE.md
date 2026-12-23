@@ -1094,3 +1094,90 @@ shower fades as the humidity field dries). Worked out on the spot, so nothing ne
 * Building near frogs also startles them (part 3's `World.Disturb` from every tool press in the tank).
 * **Game side**: a sleeping-goal frog that is still moving hops instead of gliding in the sleep pose;
   card texts "Heading back to its favourite resting spot" and "Checking out something new in the tank".
+
+## Frog culture (Alternative reality, stage 2)
+
+`CultureState` (in `World.Culture`, saved from version 65) runs once a second while an awakened tank is in
+stage 2, which `AwakeningState.Step` opens when a quarter of the grown frogs (and at least 4) carry the
+Spark. All its dice come from the "culture" stream.
+
+* **Making things.** Every 100 to 180 s one free, content sparked frog gets an `ArtJob`: a piece of art at a
+  dry free spot, or something to wear. `PlaceFor` tells `BrainSystem` where that frog is wanted; its Wander
+  score rises to `CalledScore`, which beats play and naps but not real hunger or fright, so a neglected tank
+  simply makes less. Pieces are ordinary parts (kinds 128 to 132) the player cannot build: the Build menu,
+  goals and commissions leave them out (a kept piece does count in an exhibit).
+* **Tidy by itself.** At most 8 loose pieces stand at once: the frogs take the oldest apart. Kept and ordered
+  pieces stay until the player removes them.
+* **Styles.** One `ColonyStyle` per species: a liking for each form and outfit, a hue and a richness, made up
+  on first use. Each new piece copies it with small mistakes. Encouraging, keeping, sending back, ordering and
+  winning a show pull it one way.
+* **Fashion shows.** Four dressed frogs, one of three themes, 75 s: 60 points for the theme, 20 for looks and
+  20 for being in place. Rank points add to `GoalBoard.BonusPoints` along with the commissions'.
+* **Ties to the rest of the game** (save version 66). All of it needs `Awakening.On`, so ordinary tanks play
+  and roll their dice as before.
+  * *Tank builds*: `TankBuild.Awakened(world, school)` is true with 3 nodes in a school. The effects sit where
+    they act: `LeapRate` and `Step` in `AwakeningState`, the rest in `CultureState`. Their names and texts are
+    in `TankBuild.Schools`, which the Mastery window and the Culture tab show.
+  * *Requests, goals, commissions, choice cards*: new kinds at the end of the usual enums, with a
+    `NeedsAwakening` or `Awake` flag. The goal board always makes one of its three offers an awakened one.
+  * *Photos*: `AwakeShots.Of` says what a frog does that only awakened frogs do, for the journal's Awakening
+    chapter and the photo goal. These pages are never on the wanted list.
+  * *Riding on purpose*: a hungry sparked frog that sees no crickets rides an elevator as a lookout
+    (`BrainSystem.LookOut`), then heads for the nearest one within 14 m.
+* **Game side**: `GameHud.Culture.cs` (a tab in the Goals panel, opened from the Era meter),
+  `FrogArtShapes` for the pieces and `FrogOutfits` for the clothes, which `FrogRenderer` draws as a few balls
+  on the body in its usual colour batches.
+
+## Expeditions (Phase 9, part 3)
+
+`ExpeditionBoard` (in `World.Expeditions`, saved from version 67) gives the player something to plan and gamble
+on. It moves once a second, only while the game runs, and never touches the tank unless the player unpacks
+a frog.
+
+* **A trip**: a place (`Places`: species, a colour gene, a mutation, a plant and a curio each), what to look
+  for, and how far (2, 3 or 4 stops). Between stops it walks for 40 s; at a stop it waits as long as the player
+  likes with an easy trail, a hard trail and the way home.
+* **Risk**: `Chance` shows the real odds: 92, 74 or 55% by rarity, 4 points less per stop, 3 points more per
+  earlier trip there (up to 4). A trail that goes wrong loses the newest find only.
+* **Unpacking**: frogs move in with the place's genes (`Keep`), a rare plant or curio joins the Build menu for
+  good (`Economy.LearnPart`), and anything can go to the museum (`Donate`). The museum always pays less than
+  the trip cost, so trips are for finds, not for income.
+* **Find-only parts**: kinds 133 to 142. `Economy.PartUnlocked` says no to them until they are found, in the
+  sandbox too, and `Economy.NeededFor` words the reason. Shapes are in `FindShapes`.
+* **Game side**: `GameHud.Expeditions.cs`, a tab in the Goals panel, plus a line in the goal list.
+
+## Trouble to prepare for (Phase 9, part 4)
+
+`TroubleBoard` (in `World.Troubles`, saved from version 68) now and then sends a storm, a heatwave, a burst
+pipe, a rival's stunt or a night prowler. It runs once a second, and never during a scenario or early story.
+
+* **Course**: a warning (300 s, or until the player lets it come), then 120 s of it, then a score. The player
+  can sit it out for free, and `SetLevel` picks Off, Calm, Normal or Wild. The kind met least comes next.
+* **Being ready**: three `TroubleNeed`s counted live in the tank, with targets a little above what it has at the
+  warning, and one of three plans. A free plan is worth more the better the need it leans on is met; a paid one
+  is always worth full points. Three nodes in the right Mastery school add 10 points.
+* **What it does** is real, but only while it runs: `RoomHeat`, `RoomDamp` and `PowerOut` are read by
+  `EnvironmentSystem`, `VisitorTimes` by `EconomySystem`, `Dark` by `NightLights`. No setting of the tank is
+  changed, so there is nothing to put right afterwards.
+* **No lasting harm**: `CapStress` (called by `NeedsSystem`) keeps frogs below the point where they climb out
+  while it runs and for 240 s after.
+* **Game side**: `GameHud.Troubles.cs`, a tab in the Goals panel, plus a line in the goal list.
+
+## Frog derby (Phase 9, part 5)
+
+`DerbyBoard` (in `World.Derby`, saved from version 69) races one of the player's frogs against three from Sheen
+Pets, in the real tank.
+
+* **Course**: `DerbyCourse` joins the race flags (part 143) in the order they were placed, and looks at the tank
+  every 0.25 m: flat, water, climbing (steep ground or a piece up to 0.75 m tall to hop over) or beside a
+  playground piece. Fences, walls and taller pieces block it. It is worked out again only when a part or the
+  ground changes.
+* **Racer**: five skills. `Talent` comes from species, genes and mutations; training adds up to 30 points in all,
+  faster when the course has a lot of what is being learnt. Ground decides which skill counts (`Pace`).
+* **Race**: `DerbySystem` runs 30 times a second after `MovementSystem`. The brain and movement skip the racing
+  frog (`RacingId`) and the derby moves it. The rivals live in their own small `AgentStore` (`Rivals`), so they
+  never count as frogs of the tank; `FrogRenderer` draws them with the rest. Tactic and two pushes spend energy.
+* **Cups**: six in order, each asking something of the course and each paid once, then grudge matches that get
+  harder with every win. No entry fee, no clock, no loss.
+* **Game side**: `GameHud.Derby.cs`: a tab in the Goals panel, a small panel while a race is on, and dots and
+  numbers along the course.

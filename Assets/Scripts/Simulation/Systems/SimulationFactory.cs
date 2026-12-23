@@ -24,10 +24,16 @@ namespace FrogTerrarium.Simulation
             sim.AddSystem(new FruitFlySystem());
             sim.AddSystem(new RequestSystem());
             sim.AddSystem(new MomentSystem());
+            sim.AddSystem(new GoalSystem());
+            sim.AddSystem(new CommissionSystem());
             sim.AddSystem(new AlertSystem());
             sim.AddSystem(new ScenarioSystem());
             sim.AddSystem(new StorySystem());
             sim.AddSystem(new AwakeningSystem());
+            sim.AddSystem(new CultureSystem());
+            sim.AddSystem(new ExpeditionSystem());
+            sim.AddSystem(new TroubleSystem());
+            sim.AddSystem(new DerbySystem());
             return sim;
         }
     }

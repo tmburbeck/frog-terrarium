@@ -144,7 +144,7 @@ namespace FrogTerrarium.Simulation
                 .Add(Goal.Flee, ScoreFrogFlee)
                 .Add(Goal.Play, ScorePlay)
                 .Add(Goal.Hide, ScoreHide)
-                .Add(Goal.Wander, c => 0.15f);
+                .Add(Goal.Wander, ScoreWander);
             InsectPicker = new UtilityGoalPicker { MinCommitSeconds = 0.5f }
                 .Add(Goal.Flee, ScoreFlee)
                 .Add(Goal.Wander, c => 0.2f);
@@ -192,10 +192,11 @@ namespace FrogTerrarium.Simulation
             float fx = world.FocusX, fz = world.FocusZ, fr2 = world.FocusRadius * world.FocusRadius;
             int far = 0;
 
-            int count = a.Count;
+            int count = a.Count, racing = world.Derby.RacingId;
             for (int i = 0; i < count; i++)
             {
                 if (_removed[i]) continue;
+                if (racing != 0 && a.Id[i] == racing) continue; // in a race: the derby moves it
                 _ctx.Index = i;
                 if (a.Cooldown[i] > 0f) a.Cooldown[i] -= dt;
                 if (a.Timer[i] > 0f) a.Timer[i] -= dt;
@@ -325,6 +326,13 @@ namespace FrogTerrarium.Simulation
             if (a.Goal[i] == Goal.Drink && a.Thirst[i] > 0.05f && s < 0.4f) s = 0.4f;
             return s;
         }
+
+        /// <summary>Nothing better to do; a frog that is making something or in a fashion show wants to get on with it.</summary>
+        private static float ScoreWander(AgentContext c) =>
+            c.World.Culture.PlaceFor(c.Agents.Id[c.Index], out _, out _, out _, out _) ? CalledScore : 0.15f;
+
+        /// <summary>Beats play, company and a nap, but not real hunger, thirst or fright.</summary>
+        public const float CalledScore = 0.62f;
 
         private static float ScoreSleep(AgentContext c)
         {
@@ -856,6 +864,15 @@ namespace FrogTerrarium.Simulation
         private BtStatus WanderOrCircle(AgentContext c)
         {
             var a = c.Agents; int i = c.Index;
+            if (c.World.Culture.PlaceFor(a.Id[i], out float px, out float pz, out float lookX, out float lookZ))
+            {
+                // Making something, or in a fashion show: go there and stand facing it.
+                a.TargetX[i] = px; a.TargetZ[i] = pz;
+                float ex = px - a.PosX[i], ez = pz - a.PosZ[i];
+                if (ex * ex + ez * ez < 0.0025f) { Stop(a, i); Face(a, i, lookX, lookZ); }
+                else MoveToward(a, i, px, pz, Sp(c).WanderSpeed * Small(c));
+                return BtStatus.Running;
+            }
             if (!_circle || !_circleSlot.TryGetValue(a.Id[i], out int slot))
             {
                 MaybeInvestigate(c);
@@ -889,7 +906,8 @@ namespace FrogTerrarium.Simulation
         /// <summary>
         /// No insect in sight. An ordinary frog wanders about hoping to find some; a sparked frog in an
         /// awakened tank thinks first: it checks eight directions a few metres away and heads for the one
-        /// with the most crickets. Uses no random numbers.
+        /// with the most crickets. If there are none, it rides an elevator to look out over the tank, and
+        /// then knows where to go. Uses no random numbers.
         /// </summary>
         private BtStatus SearchForInsects(AgentContext c)
         {
@@ -915,9 +933,58 @@ namespace FrogTerrarium.Simulation
                         a.TargetX[i] = bx; a.TargetZ[i] = bz;
                         a.Timer[i] = 4f;
                     }
+                    else if (LookOut(c)) return BtStatus.Running;
                 }
             }
             return Wander(c, Sp(c).TravelSpeed * Small(c), 0.1f);
+        }
+
+        /// <summary>How far a sparked frog sees from the top of an elevator, and how far it walks to one, in metres.</summary>
+        public const float LookOutSight = 14f, LookOutWalk = 8f;
+        /// <summary>The view stays in its mind for as long as the ride is still this much fun (about half a minute).</summary>
+        private const float LookOutFresh = 0.6f;
+
+        /// <summary>
+        /// A hungry sparked frog with nothing in sight uses the elevator on purpose, as a lookout. Fresh
+        /// from a ride it heads for the nearest cricket it saw from up there. True while it stands
+        /// waiting for the doors or gets on; walking there is left to the usual search.
+        /// </summary>
+        private bool LookOut(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (a.Fun[i] > LookOutFresh)
+            {
+                int prey = c.Hash.FindNearest(a, a.PosX[i], a.PosZ[i], LookOutSight, AgentKind.Insect, i, c.Removed);
+                if (prey < 0) return false;
+                a.TargetX[i] = a.PosX[prey]; a.TargetZ[i] = a.PosZ[prey];
+                a.Timer[i] = 8f;
+                return false;
+            }
+            var parts = c.World.Parts;
+            PlacedPart lift = null;
+            float best = LookOutWalk * LookOutWalk, ex = 0f, ez = 0f;
+            foreach (var p in parts.PlayPieces)
+            {
+                var info = Playground.InfoOf(p.Kind);
+                if (!info.Elevator || Riders(p.Id) >= info.Capacity) continue;
+                Playground.EntryFor(c.World, p, a.PosX[i], a.PosZ[i], out float x, out float z);
+                float d2 = (x - a.PosX[i]) * (x - a.PosX[i]) + (z - a.PosZ[i]) * (z - a.PosZ[i]);
+                if (d2 < best) { best = d2; lift = p; ex = x; ez = z; }
+            }
+            if (lift == null) return false;
+            if (!Playground.CanBoard(parts, lift, ex, ez, a.PosX[i], a.PosZ[i]))
+            {
+                a.TargetX[i] = ex; a.TargetZ[i] = ez;
+                a.Timer[i] = 8f;
+                return false;
+            }
+            if (Playground.DoorsOpen(Playground.ElevatorPhase(c.World, lift)))
+            {
+                Playground.StartRide(c.World, i, lift);
+                _riders[lift.Id] = Riders(lift.Id) + 1;
+            }
+            else { Stop(a, i); Face(a, i, lift.X, lift.Z); }
+            return true;
         }
 
         // ---------------------------------------------------------------- trees

@@ -434,6 +434,162 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator GoalBoard_WorksInTheSandbox()
+        {
+            // Phase 9 part 1: the board fills by itself, a goal can be picked, and the panel and the small
+            // list at the top left draw without errors.
+            var boot = Boot(4, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            world.Goals.Refresh(world);
+            Assert.IsTrue(world.Goals.NeedsPick);
+            boot.Hud.OpenRequests(true);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(world.Goals.Pick(world, GoalSize.Long, 0));
+            world.Goals.AddOwn("Build a castle");
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsNotNull(world.Goals.Active[2]);
+
+            // Part 2: the commissions tab, with offers, a brief being worked on, an opening and a score.
+            world.Commissions.Refresh(world);
+            Assert.AreEqual(CommissionBoard.OffersAtOnce, world.Commissions.Offers.Count);
+            boot.Hud.OpenGoals(GameHud.GoalTab.Commissions);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Commissions.Take(world, 0));
+            for (int k = 0; k < 3; k++) yield return null;
+            world.Commissions.Active.LastScore = world.Commissions.Active.BestScore = 72;
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Commissions.Finish(world));
+            boot.Hud.OpenGoals(GameHud.GoalTab.Requests);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
+        public IEnumerator Expeditions_PanelGoesThroughAWholeTrip()
+        {
+            // Phase 9 part 3: planning, a stop, unpacking and building a find, through the real game loop.
+            var boot = Boot(6, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var board = world.Expeditions;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Expeditions);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(board.Leave(world, 4, FindKind.Curio, 0, out string why), why);
+            for (int k = 0; k < 3; k++) yield return null;
+            board.Update(world, 100f);
+            Assert.IsTrue(board.Out.Waiting);
+            for (int k = 0; k < 3; k++) yield return null;
+            board.Out.Pack.Add(new Find { Kind = FindKind.Curio, Rarity = 1, Place = 4 });
+            board.TurnBack();
+            board.Update(world, 100f);
+            Assert.IsNull(board.Out);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Tools.ChooseBuildPart(PartKind.Geode);
+            Assert.IsFalse(world.Economy.PartUnlocked(PartKind.Geode));
+            Assert.IsTrue(board.Keep(world, 0, out _));
+            Assert.IsTrue(world.Economy.PartUnlocked(PartKind.Geode));
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
+        public IEnumerator Trouble_PanelGoesThroughAWarningAndAStorm()
+        {
+            // Phase 9 part 4: the warning, the storm itself (with the lights going down) and the result, through the real game loop.
+            var boot = Boot(6, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Trouble);
+            for (int k = 0; k < 3; k++) yield return null;
+            world.Troubles.Warn(world, TroubleKind.Storm);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Troubles.PickPlan(world, 1, out string why), why);
+            world.Troubles.Begin(world);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Troubles.PowerOut);
+            Assert.Greater(world.Troubles.Dark, 0f);
+            world.Troubles.Update(world, TroubleBoard.LastsSeconds);
+            Assert.IsFalse(world.Troubles.Here);
+            Assert.GreaterOrEqual(world.Troubles.LastScore, 0);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
+        public IEnumerator Derby_LaysACourseAndRunsARace()
+        {
+            // Phase 9 part 5: flags, a race with Sheen Pets' frogs drawn beside the tank's own, and the result, through the real game loop.
+            var boot = Boot(6, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var derby = world.Derby;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Derby);
+            bool laid = false;
+            string why = "";
+            for (float x = -6f; x <= 6f && !laid; x += 2f)
+                for (float z = -3f; z <= 3f && !laid; z += 1.5f) laid = derby.LayCourse(world, x, z, out why);
+            Assert.IsTrue(laid, why);
+            for (int k = 0; k < 3; k++) yield return null;
+            int id = derby.Fastest(world, 1)[0].Key, i = world.Agents.IndexOf(id);
+            world.Agents.MateId[i] = 0;
+            world.Agents.RidePart[i] = 0;
+            world.Agents.Hunger[i] = world.Agents.Thirst[i] = world.Agents.Stress[i] = 0f;
+            Assert.IsTrue(derby.Enter(world, id, RaceTactic.Steady, false, out why), why);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(derby.On);
+            Assert.AreEqual(DerbyBoard.RivalCount, derby.Rivals.Count);
+            for (int k = 0; k < 1200 && derby.On; k++)
+            {
+                boot.Runner.Sim.Advance(0.25);
+                if (k % 10 == 0) yield return null;
+            }
+            Assert.IsNotNull(derby.Last);
+            Assert.AreEqual(1, derby.Races);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
+        public IEnumerator Culture_DrawsFrogArtAndOutfits()
+        {
+            // Alternative reality stage 2: dressed frogs, a frog-made piece and the Culture tab go through
+            // the real game loop without errors.
+            var boot = Boot(6, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            AwakeningState.Start(world);
+            world.Awakening.Dismiss();
+            world.Awakening.Leaps = 1;
+            world.Awakening.Stage = 2;
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog) continue;
+                var g = a.Genes[i];
+                g.Alleles = Mutations.WithCopies(g.Alleles, Mutation.Spark, 2);
+                a.Genes[i] = g;
+                world.Culture.Dressed[a.Id[i]] = new Outfit { Wear = (Wearable)(1 + i % CultureState.Wearables), Hue = 0.1f * (i % 10), R = 180, G = 120, B = 90 };
+            }
+            PlacedPart art = null;
+            for (float x = -5f; x < 5f && art == null; x += 0.5f)
+                art = world.Parts.Place(new PlacedPart { Kind = PartKind.PebbleSpiral, X = x, Z = 1f, R = 160, G = 150, B = 140 }, world.Terrain, out _);
+            Assert.IsNotNull(art);
+            world.Culture.Works.Add(new ArtWork { PartId = art.Id, Maker = 1, Species = 0, Hue = 0.4f });
+            boot.Tools.SelectedPartId = art.Id;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Culture);
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Tools.CopySelectedPart();
+            Assert.AreNotEqual(Tool.Build, boot.Tools.CurrentTool, "only frogs can make it");
+            boot.Tools.RemovePart(art.Id);
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsNull(world.Parts.Find(art.Id));
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
         public IEnumerator RequestsPanel_ShowsTodaysRequests()
         {
             // Phase 6 part 2: the game tells the board today's date, requests arrive in money mode,

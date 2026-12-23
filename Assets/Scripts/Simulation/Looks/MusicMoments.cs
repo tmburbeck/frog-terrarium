@@ -34,7 +34,7 @@ namespace FrogTerrarium.Simulation
             var story = world.Story;
             int chapter = story != null ? story.Chapter : 0, beat = story != null ? story.Beat : 0;
             bool ended = story != null && story.Ended;
-            int requests = world.Requests.Completed;
+            int requests = world.Requests.Completed + world.Goals.FinishedTotal + world.Commissions.Finished;
             ushort mutations = world.DiscoveredMutations;
             ulong hybrids = world.DiscoveredHybrids;
             Sting? found = null;
@@ -57,9 +57,10 @@ namespace FrogTerrarium.Simulation
         /// <summary>Forget the last tank (a new game or a load).</summary>
         public void Reset() => _primed = false;
 
-        /// <summary>The tank is in trouble: at least one critical alert is up.</summary>
+        /// <summary>The tank is in trouble: a storm or the like is on, or at least one critical alert is up.</summary>
         public static bool Trouble(World world)
         {
+            if (world.Troubles.Running) return true;
             foreach (var al in world.Alerts.All) if (al.Level == AlertLevel.Critical) return true;
             return false;
         }
