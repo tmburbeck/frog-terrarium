@@ -88,7 +88,7 @@ namespace FrogTerrarium.Game
                 {
                     bool on = tools.CurrentTool == Tool.Build && tools.BuildKind == all[j].Kind;
                     bool open = world.Economy.PartUnlocked(all[j].Kind);
-                    string label = !open ? all[j].Name + " (locked)"
+                    string label = !open ? all[j].Name + (ExpeditionBoard.IsFind(all[j].Kind) ? " (not found)" : " (locked)")
                         : world.Economy.Enabled ? all[j].Name + " " + Economy.Format(all[j].Cost) : all[j].Name;
                     GUI.enabled = open;
                     if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(110f)) && !on) tools.ChooseBuildPart(all[j].Kind);

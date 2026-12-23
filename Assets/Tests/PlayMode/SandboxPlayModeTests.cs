@@ -459,6 +459,34 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Expeditions_PanelGoesThroughAWholeTrip()
+        {
+            // Phase 9 part 3: planning, a stop, unpacking and building a find, through the real game loop.
+            var boot = Boot(6, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            var board = world.Expeditions;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Expeditions);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(board.Leave(world, 4, FindKind.Curio, 0, out string why), why);
+            for (int k = 0; k < 3; k++) yield return null;
+            board.Update(world, 100f);
+            Assert.IsTrue(board.Out.Waiting);
+            for (int k = 0; k < 3; k++) yield return null;
+            board.Out.Pack.Add(new Find { Kind = FindKind.Curio, Rarity = 1, Place = 4 });
+            board.TurnBack();
+            board.Update(world, 100f);
+            Assert.IsNull(board.Out);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Tools.ChooseBuildPart(PartKind.Geode);
+            Assert.IsFalse(world.Economy.PartUnlocked(PartKind.Geode));
+            Assert.IsTrue(board.Keep(world, 0, out _));
+            Assert.IsTrue(world.Economy.PartUnlocked(PartKind.Geode));
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
         public IEnumerator Culture_DrawsFrogArtAndOutfits()
         {
             // Alternative reality stage 2: dressed frogs, a frog-made piece and the Culture tab go through

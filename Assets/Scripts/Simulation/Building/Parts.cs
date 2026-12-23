@@ -172,6 +172,17 @@ namespace FrogTerrarium.Simulation
         ShellRing = 130,
         LeafFan = 131,
         InsectDish = 132,
+        // Only expeditions find these (see ExpeditionBoard).
+        Bromeliad = 133,
+        Amber = 134,
+        LivingStones = 135,
+        DesertRose = 136,
+        PitcherPlant = 137,
+        Ammonite = 138,
+        BeachOrchid = 139,
+        ClamShell = 140,
+        GlowFungus = 141,
+        Geode = 142,
     }
 
     /// <summary>
@@ -585,6 +596,26 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.5f, SizeY = 0.05f, SizeZ = 0.5f, R = 128, G = 148, B = 76, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.InsectDish, Cost = 12f, Name = "Insect dish", Description = "Frog-made. A bark plate with beetles arranged just so. Frogs nearby share the first helping.",
                 SizeX = 0.32f, SizeY = 0.08f, SizeZ = 0.32f, R = 140, G = 112, B = 76, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Bromeliad, Cost = 28f, Name = "Bromeliad", Description = "Expedition find, from the cloud forest. A rosette of arching leaves round a red heart that holds water. Damp air and cover.",
+                SizeX = 0.5f, SizeY = 0.32f, SizeZ = 0.5f, R = 78, G = 140, B = 62, Damp = 2f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Amber, Cost = 35f, Name = "Amber", Description = "Expedition find, from the cloud forest. Tree resin set hard millions of years ago, with a beetle caught in it.",
+                SizeX = 0.22f, SizeY = 0.2f, SizeZ = 0.22f, R = 226, G = 142, B = 34, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.LivingStones, Cost = 22f, Name = "Living stones", Description = "Expedition find, from the red desert. Plants that pass for pebbles, until one flowers. They need no care at all.",
+                SizeX = 0.4f, SizeY = 0.1f, SizeZ = 0.4f, R = 158, G = 142, B = 112, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.DesertRose, Cost = 35f, Name = "Desert rose", Description = "Expedition find, from the red desert. Crystals grown in wet sand in the shape of a flower.",
+                SizeX = 0.32f, SizeY = 0.24f, SizeZ = 0.32f, R = 206, G = 164, B = 126, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.PitcherPlant, Cost = 28f, Name = "Pitcher plant", Description = "Expedition find, from the great river. Tall pitchers with red lips. Damp air around it; insects should keep clear.",
+                SizeX = 0.4f, SizeY = 0.5f, SizeZ = 0.4f, R = 122, G = 156, B = 66, Damp = 1.5f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Ammonite, Cost = 35f, Name = "Ammonite", Description = "Expedition find, from the great river. A sea creature's coiled shell, turned to stone, still in its rock.",
+                SizeX = 0.36f, SizeY = 0.34f, SizeZ = 0.2f, R = 176, G = 140, B = 104, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.BeachOrchid, Cost = 28f, Name = "Beach orchid", Description = "Expedition find, from the lost islands. Long sprays of flowers in any colour you like.",
+                SizeX = 0.45f, SizeY = 0.6f, SizeZ = 0.45f, R = 214, G = 120, B = 196, Damp = 1f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.ClamShell, Cost = 40f, Name = "Giant clam shell", Description = "Expedition find, from the lost islands. As wide as three frogs, and a favourite place to sit.",
+                SizeX = 0.6f, SizeY = 0.32f, SizeZ = 0.42f, R = 226, G = 214, B = 194, Shade = 0.3f, Perch = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.GlowFungus, Cost = 28f, Name = "Glow fungus", Description = "Expedition find, from the sleeping volcano. Little caps on old wood that shine in the dark.",
+                SizeX = 0.45f, SizeY = 0.24f, SizeZ = 0.2f, R = 96, G = 232, B = 168, Damp = 0.5f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.Geode, Cost = 40f, Name = "Geode", Description = "Expedition find, from the sleeping volcano. A dull stone, until somebody broke it open.",
+                SizeX = 0.36f, SizeY = 0.32f, SizeZ = 0.36f, R = 150, G = 88, B = 196, Perch = true, Sockets = new Socket[0] },
         };
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };

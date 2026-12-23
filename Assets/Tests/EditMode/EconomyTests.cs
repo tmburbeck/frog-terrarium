@@ -31,7 +31,7 @@ namespace FrogTerrarium.Tests
             Assert.IsTrue(eco.Spend(1e6, "a castle", out _));
             Assert.AreEqual(0.0, eco.Money);
             foreach (var r in Economy.AllResearch) Assert.IsTrue(eco.Has(r.Id));
-            foreach (var p in Parts.All) Assert.IsTrue(eco.PartUnlocked(p.Kind));
+            foreach (var p in Parts.All) Assert.AreEqual(!ExpeditionBoard.IsFind(p.Kind), eco.PartUnlocked(p.Kind), p.Name + ": all but what expeditions find");
             for (byte s = 0; s < SpeciesCatalog.Frogs.Length; s++) Assert.IsTrue(eco.SpeciesUnlocked(s));
         }
 

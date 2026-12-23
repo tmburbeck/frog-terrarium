@@ -662,7 +662,7 @@ namespace FrogTerrarium.Simulation
             Finished++;
             Stars += stars;
             Points += RankPoints[stars] + c.Size;
-            w.Goals.BonusPoints = Points + w.Culture.Points;
+            w.Goals.CountBonus(w);
             Past.Add(new PastCommission { Client = c.Client, Size = c.Size, Stars = (byte)stars });
             if (Past.Count > MaxPast) Past.RemoveAt(0);
             string text = c.Info.Name + " loves it: " + c.Info.Title + " is finished!";

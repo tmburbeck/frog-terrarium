@@ -397,6 +397,24 @@ namespace FrogTerrarium.Game
                     Add(_cylinder, c, root, new Vector3(0f, sy * 0.2f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.2f, sz));
                     Add(_sphere, dark, root, new Vector3(0f, sy * 0.6f, 0f), Quaternion.identity, new Vector3(sx * 0.3f, sy * 0.6f, sz * 0.4f));
                     break;
+                case PartKind.Bromeliad:
+                case PartKind.PitcherPlant:
+                case PartKind.BeachOrchid:
+                case PartKind.GlowFungus:
+                    Add(_cylinder, dark, root, new Vector3(0f, sy * 0.3f, 0f), Quaternion.identity, new Vector3(sx * 0.3f, sy * 0.3f, sz * 0.3f));
+                    Add(_sphere, c, root, new Vector3(0f, sy * 0.7f, 0f), Quaternion.identity, new Vector3(sx * 0.9f, sy * 0.6f, sz * 0.9f));
+                    break;
+                case PartKind.LivingStones:
+                    for (int k = 0; k < 6; k++)
+                        Add(_sphere, c, root, Quaternion.Euler(0f, k * 60f, 0f) * new Vector3(0f, sy * 0.4f, sz * 0.33f), Quaternion.identity, new Vector3(sx * 0.3f, sy * 0.8f, sz * 0.3f));
+                    break;
+                case PartKind.Amber:
+                case PartKind.DesertRose:
+                case PartKind.Ammonite:
+                case PartKind.ClamShell:
+                case PartKind.Geode:
+                    Add(_sphere, c, root, new Vector3(0f, sy * 0.5f, 0f), Quaternion.identity, new Vector3(sx, sy, sz));
+                    break;
                 case PartKind.FruitDish:
                     Add(_cylinder, c, root, new Vector3(0f, sy * 0.2f, 0f), Quaternion.identity, new Vector3(sx, sy * 0.2f, sz));
                     Add(_sphere, Color32.Lerp(new Color32(240, 170, 50, 255), new Color32(90, 60, 30, 255), 0.6f * Mathf.Clamp01(p.Growth)), root,

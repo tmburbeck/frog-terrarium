@@ -1127,3 +1127,21 @@ Spark. All its dice come from the "culture" stream.
 * **Game side**: `GameHud.Culture.cs` (a tab in the Goals panel, opened from the Era meter),
   `FrogArtShapes` for the pieces and `FrogOutfits` for the clothes, which `FrogRenderer` draws as a few balls
   on the body in its usual colour batches.
+
+## Expeditions (Phase 9, part 3)
+
+`ExpeditionBoard` (in `World.Expeditions`, saved from version 67) gives the player something to plan and gamble
+on. It moves once a second, only while the game runs, and never touches the tank unless the player unpacks
+a frog.
+
+* **A trip**: a place (`Places`: species, a colour gene, a mutation, a plant and a curio each), what to look
+  for, and how far (2, 3 or 4 stops). Between stops it walks for 40 s; at a stop it waits as long as the player
+  likes with an easy trail, a hard trail and the way home.
+* **Risk**: `Chance` shows the real odds: 92, 74 or 55% by rarity, 4 points less per stop, 3 points more per
+  earlier trip there (up to 4). A trail that goes wrong loses the newest find only.
+* **Unpacking**: frogs move in with the place's genes (`Keep`), a rare plant or curio joins the Build menu for
+  good (`Economy.LearnPart`), and anything can go to the museum (`Donate`). The museum always pays less than
+  the trip cost, so trips are for finds, not for income.
+* **Find-only parts**: kinds 133 to 142. `Economy.PartUnlocked` says no to them until they are found, in the
+  sandbox too, and `Economy.NeededFor` words the reason. Shapes are in `FindShapes`.
+* **Game side**: `GameHud.Expeditions.cs`, a tab in the Goals panel, plus a line in the goal list.
