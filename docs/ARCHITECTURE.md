@@ -1145,3 +1145,20 @@ a frog.
 * **Find-only parts**: kinds 133 to 142. `Economy.PartUnlocked` says no to them until they are found, in the
   sandbox too, and `Economy.NeededFor` words the reason. Shapes are in `FindShapes`.
 * **Game side**: `GameHud.Expeditions.cs`, a tab in the Goals panel, plus a line in the goal list.
+
+## Trouble to prepare for (Phase 9, part 4)
+
+`TroubleBoard` (in `World.Troubles`, saved from version 68) now and then sends a storm, a heatwave, a burst
+pipe, a rival's stunt or a night prowler. It runs once a second, and never during a scenario or early story.
+
+* **Course**: a warning (300 s, or until the player lets it come), then 120 s of it, then a score. The player
+  can sit it out for free, and `SetLevel` picks Off, Calm, Normal or Wild. The kind met least comes next.
+* **Being ready**: three `TroubleNeed`s counted live in the tank, with targets a little above what it has at the
+  warning, and one of three plans. A free plan is worth more the better the need it leans on is met; a paid one
+  is always worth full points. Three nodes in the right Mastery school add 10 points.
+* **What it does** is real, but only while it runs: `RoomHeat`, `RoomDamp` and `PowerOut` are read by
+  `EnvironmentSystem`, `VisitorTimes` by `EconomySystem`, `Dark` by `NightLights`. No setting of the tank is
+  changed, so there is nothing to put right afterwards.
+* **No lasting harm**: `CapStress` (called by `NeedsSystem`) keeps frogs below the point where they climb out
+  while it runs and for 240 s after.
+* **Game side**: `GameHud.Troubles.cs`, a tab in the Goals panel, plus a line in the goal list.

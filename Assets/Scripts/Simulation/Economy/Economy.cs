@@ -159,6 +159,14 @@ namespace FrogTerrarium.Simulation
             EarnedBonus += amount;
         }
 
+        /// <summary>Gives back all of what something cost, when it is called off before it was used.</summary>
+        public void Refund(double cost)
+        {
+            if (!Enabled || cost <= 0) return;
+            Money += cost;
+            SpentShop -= cost;
+        }
+
         /// <summary>Gives back half of what something cost, when it is taken out of the tank.</summary>
         public void RefundHalf(double cost)
         {

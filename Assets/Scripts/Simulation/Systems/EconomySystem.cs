@@ -70,7 +70,7 @@ namespace FrogTerrarium.Simulation
                 float marketing = eco.Has(Research.Marketing) ? 1.25f : 1f;
                 float crowd = build.Times(BuildStat.Visitors) + (build.StarId != 0 ? TankBuild.StarVisitors : 0f)
                               + world.Moments.ShowCrowd(world) + (world.Moments.FavouriteHere(world) ? MomentBoard.FavouriteVisitors : 0f);
-                eco.VisitorsPerMinute = eco.Appeal * VisitorsPerAppeal * (0.5f + eco.Reputation / 100f) * marketing * crowd;
+                eco.VisitorsPerMinute = eco.Appeal * VisitorsPerAppeal * (0.5f + eco.Reputation / 100f) * marketing * crowd * world.Troubles.VisitorTimes;
                 // Reputation slowly follows how good the tank is (faster with Showroom nodes).
                 float target = Math.Min(100f, eco.Appeal) * wellbeing;
                 float follow = Math.Min(1f, 0.02f * build.Times(BuildStat.Reputation));

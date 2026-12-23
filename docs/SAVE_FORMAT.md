@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **67**. |
+| 4 | Format version (int32, little-endian). Currently **68**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -471,6 +471,15 @@ then kind and rarity bytes). Finds are a count byte, then five bytes each: kind 
 rarity (0 to 2), place, species and sex. See `ExpeditionBoard`. Parts 133 to 142 (bromeliad, amber, living
 stones, desert rose, pitcher plant, ammonite, beach orchid, giant clam shell, glow fungus, geode) and goals
 26 and 27 are allowed from this version; an older save with one is refused.
+
+**Version 68 body:** version 67, then trouble to prepare for: a flag (bool, false for a tank that still has the
+starting settings), and if it is set the level (byte: 0 off, 1 calm, 2 normal, 3 wild), seconds to the next
+warning and seconds of settling left (floats), the number of kinds (byte, 5) and how often each was met
+(int32), how many were handled, stars and rank points (int32), the last kind (byte) and its score (sbyte, -1
+for none). Then whether one is here (bool), and if so its kind (byte), whether it is running (bool), seconds
+left (float), the plan (byte), whether that was paid for (bool) and its price (float), three needs (check
+byte, target int32), and points for being ready, comfort added up and seconds counted (floats). See
+`TroubleBoard`. Goal 28 is allowed from this version; an older save with it is refused.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

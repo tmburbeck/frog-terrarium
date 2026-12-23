@@ -487,6 +487,29 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Trouble_PanelGoesThroughAWarningAndAStorm()
+        {
+            // Phase 9 part 4: the warning, the storm itself (with the lights going down) and the result, through the real game loop.
+            var boot = Boot(6, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Trouble);
+            for (int k = 0; k < 3; k++) yield return null;
+            world.Troubles.Warn(world, TroubleKind.Storm);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Troubles.PickPlan(world, 1, out string why), why);
+            world.Troubles.Begin(world);
+            for (int k = 0; k < 3; k++) yield return null;
+            Assert.IsTrue(world.Troubles.PowerOut);
+            Assert.Greater(world.Troubles.Dark, 0f);
+            world.Troubles.Update(world, TroubleBoard.LastsSeconds);
+            Assert.IsFalse(world.Troubles.Here);
+            Assert.GreaterOrEqual(world.Troubles.LastScore, 0);
+            for (int k = 0; k < 3; k++) yield return null;
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
         public IEnumerator Culture_DrawsFrogArtAndOutfits()
         {
             // Alternative reality stage 2: dressed frogs, a frog-made piece and the Culture tab go through
