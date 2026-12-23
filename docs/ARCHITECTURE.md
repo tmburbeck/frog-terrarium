@@ -542,7 +542,10 @@ format (see `docs/SAVE_FORMAT.md`).
   two-bone front legs whose directions are slerped between folded, stretched and kicking poses,
   feet, teeth, claws, the throat sac and the tongue. The hop phase advances by distance covered,
   so faster frogs hop more often. Drawn with GPU instancing in batches of one shape and one colour.
-* `Game/FrogAudio` turns the sounds into clips once, plays them from a pool of 12 positional
+* `Game/FrogAudio` turns the sounds into clips once (a species' calls are worked out on a helper
+  thread by `PrepareVoice` as soon as one of its frogs, or a new hybrid or mutant, is first seen, and
+  a frog whose calls aren't ready yet just keeps quiet that once, so making them never stalls a
+  frame), plays them from a pool of 12 positional
   sources, starts calls for settled adult males (at most 4 at a time; others of the same species
   answer more readily for 5 s, a chorus), lets any nearby awake grown or juvenile frog give a single
   short croak or chuckle now and then, sometimes trills when answering a rival, squeaks when

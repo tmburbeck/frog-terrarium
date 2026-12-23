@@ -80,6 +80,13 @@ namespace FrogTerrarium.Game
         public string ResultPath => Path.Combine(Application.persistentDataPath, "benchmark.txt");
 
         private float _elapsed, _worstMs;
+        private double _worstSimMs, _lastSimMs;
+        private bool _worstGc;
+        private int _worstVoices, _lastGc;
+        /// <summary>For the last result: the game simulation's ms around the worst frame, whether a garbage cleanup ran, and how many sets of frog calls were made into sound.</summary>
+        public double WorstSimMs => _worstSimMs;
+        public bool WorstHadCleanup => _worstGc;
+        public int WorstVoicesMade => _worstVoices;
         private int _frames, _slowFrames;
         private double _simMs;
         private long _brainTicksAtStart;
@@ -115,7 +122,19 @@ namespace FrogTerrarium.Game
             _elapsed += dt;
             _frames++;
             float ms = dt * 1000f;
-            if (ms > _worstMs) _worstMs = ms;
+            // What else happened around the worst frame, so its cause can be told apart: the game's
+            // own simulation, the .NET garbage cleanup, or new frog calls being made into sound.
+            int gc = System.GC.CollectionCount(0);
+            double sim = System.Math.Max(runner.Sim.LastAdvanceMs, _lastSimMs);
+            if (ms > _worstMs)
+            {
+                _worstMs = ms;
+                _worstSimMs = sim;
+                _worstGc = gc != _lastGc;
+                _worstVoices = FrogAudio.VoicesMadeIn(Time.frameCount) + FrogAudio.VoicesMadeIn(Time.frameCount - 1);
+            }
+            _lastGc = gc;
+            _lastSimMs = runner.Sim.LastAdvanceMs;
             if (ms > 1000f / 30f) _slowFrames++;
             _simMs += runner.Sim.LastAdvanceMs;
             if (parts != null) { _partsMs += parts.LastBuildMs; _shapes += parts.ShapesDrawn; }
@@ -165,7 +184,7 @@ namespace FrogTerrarium.Game
             _savedTargetFps = Application.targetFrameRate;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
-            _elapsed = 0f; _worstMs = 0f; _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0; _partsMs = 0; _shapes = 0;
+            _elapsed = 0f; _worstMs = 0f; _worstSimMs = 0; _worstGc = false; _worstVoices = 0; _lastSimMs = 0; _lastGc = System.GC.CollectionCount(0); _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0; _partsMs = 0; _shapes = 0;
             _mainDone = false; Phase = -1; _warming = 0f;
             for (int k = 0; k < PhaseMs.Length; k++) { PhaseMs[k] = 0; PhaseBaseMs[k] = 0; }
             _brainTicksAtStart = BrainTicks();
@@ -381,6 +400,8 @@ namespace FrogTerrarium.Game
             sb.AppendFormat("\nHigh detail {0}, lens {1}, focus blur {2}. Pieces: {3:0.00} ms a frame of game work placing {4} shapes (the rest of their cost is the graphics chip).",
                 TankVisuals.UseRichLooks ? "on" : "off", MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField ? "on" : "off",
                 _partsMsPerFrame, _shapesPerFrame);
+            sb.AppendFormat("\nWorst frame: game simulation {0:0.0} ms, garbage cleanup {1}, {2} new frog calls made.",
+                _worstSimMs, _worstGc ? "yes" : "no", _worstVoices);
             int biggest = -1;
             for (int k = 0; k < 7; k++) // the switches, not the smaller pictures
                 if (PhaseMs[k] > 0 && (biggest < 0 || Saves(k) > Saves(biggest))) biggest = k;
