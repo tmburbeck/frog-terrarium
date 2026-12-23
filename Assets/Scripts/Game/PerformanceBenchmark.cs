@@ -82,7 +82,27 @@ namespace FrogTerrarium.Game
         private float _elapsed, _worstMs;
         private double _worstSimMs, _lastSimMs;
         private bool _worstGc;
-        private int _worstVoices, _lastGc;
+        private int _worstVoices, _lastGc, _stutters;
+        private float _worstAt;
+        private double _worstCodeMs, _worstRebuildMs;
+        /// <summary>The slowest few frames of the test: how long, how far into it, and how much of each was the game's own code (-1 if not timed).</summary>
+        private const int SlowestKept = 5;
+        private readonly float[] _slowMs = new float[SlowestKept], _slowAt = new float[SlowestKept];
+        private readonly double[] _slowCode = new double[SlowestKept];
+        /// <summary>For the last result: seconds into the test of the worst frame, and frames over 50 ms (a stutter you can see).</summary>
+        public float WorstAt => _worstAt;
+        public int Stutters => _stutters;
+
+        private void NoteSlowest(float ms, float at, double code)
+        {
+            int k = SlowestKept - 1;
+            if (ms <= _slowMs[k]) return;
+            for (; k > 0 && _slowMs[k - 1] < ms; k--)
+            {
+                _slowMs[k] = _slowMs[k - 1]; _slowAt[k] = _slowAt[k - 1]; _slowCode[k] = _slowCode[k - 1];
+            }
+            _slowMs[k] = ms; _slowAt[k] = at; _slowCode[k] = code;
+        }
         /// <summary>For the last result: the game simulation's ms around the worst frame, whether a garbage cleanup ran, and how many sets of frog calls were made into sound.</summary>
         public double WorstSimMs => _worstSimMs;
         public bool WorstHadCleanup => _worstGc;
@@ -110,6 +130,7 @@ namespace FrogTerrarium.Game
             if (GameSettings.Pressed(GameAction.SpeedTest) && !Running) Begin();
 #endif
             if (!Running) return;
+            if (GetComponent<FrameClock>() == null) { gameObject.AddComponent<FrameClock>(); gameObject.AddComponent<FrameClockEnd>(); }
             float dt = Time.unscaledDeltaTime;
             if (_mainDone) { StepBreakdown(dt); return; }
             if (_warming < WarmUp)
@@ -126,9 +147,16 @@ namespace FrogTerrarium.Game
             // own simulation, the .NET garbage cleanup, or new frog calls being made into sound.
             int gc = System.GC.CollectionCount(0);
             double sim = System.Math.Max(runner.Sim.LastAdvanceMs, _lastSimMs);
+            // The frame that just ended is the previous one: how much of it was the game's own code?
+            double code = FrameClock.ScriptMsOf(Time.frameCount - 1);
+            NoteSlowest(ms, _elapsed, code);
+            if (ms > 50f) _stutters++;
             if (ms > _worstMs)
             {
                 _worstMs = ms;
+                _worstAt = _elapsed;
+                _worstCodeMs = code;
+                _worstRebuildMs = parts != null && parts.RebuiltFrame >= Time.frameCount - 1 ? parts.RebuildMs : 0;
                 _worstSimMs = sim;
                 _worstGc = gc != _lastGc;
                 _worstVoices = FrogAudio.VoicesMadeIn(Time.frameCount) + FrogAudio.VoicesMadeIn(Time.frameCount - 1);
@@ -184,7 +212,9 @@ namespace FrogTerrarium.Game
             _savedTargetFps = Application.targetFrameRate;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
-            _elapsed = 0f; _worstMs = 0f; _worstSimMs = 0; _worstGc = false; _worstVoices = 0; _lastSimMs = 0; _lastGc = System.GC.CollectionCount(0); _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0; _partsMs = 0; _shapes = 0;
+            _elapsed = 0f; _worstMs = 0f; _worstAt = 0f; _worstCodeMs = -1; _worstRebuildMs = 0; _stutters = 0;
+            for (int k = 0; k < SlowestKept; k++) { _slowMs[k] = 0f; _slowAt[k] = 0f; _slowCode[k] = -1; }
+            _worstSimMs = 0; _worstGc = false; _worstVoices = 0; _lastSimMs = 0; _lastGc = System.GC.CollectionCount(0); _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0; _partsMs = 0; _shapes = 0;
             _mainDone = false; Phase = -1; _warming = 0f;
             for (int k = 0; k < PhaseMs.Length; k++) { PhaseMs[k] = 0; PhaseBaseMs[k] = 0; }
             _brainTicksAtStart = BrainTicks();
@@ -400,8 +430,14 @@ namespace FrogTerrarium.Game
             sb.AppendFormat("\nHigh detail {0}, lens {1}, focus blur {2}. Pieces: {3:0.00} ms a frame of game work placing {4} shapes (the rest of their cost is the graphics chip).",
                 TankVisuals.UseRichLooks ? "on" : "off", MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField ? "on" : "off",
                 _partsMsPerFrame, _shapesPerFrame);
-            sb.AppendFormat("\nWorst frame: game simulation {0:0.0} ms, garbage cleanup {1}, {2} new frog calls made.",
-                _worstSimMs, _worstGc ? "yes" : "no", _worstVoices);
+            sb.AppendFormat("\nWorst frame: {0:0.0} s into the test, game code {1} of it (the rest is drawing and the engine), game simulation {2:0.0} ms, pieces laid out afresh {5}, garbage cleanup {3}, {4} new frog calls made.",
+                _worstAt, _worstCodeMs >= 0 ? _worstCodeMs.ToString("0.0") + " ms" : "not timed", _worstSimMs, _worstGc ? "yes" : "no", _worstVoices,
+                _worstRebuildMs > 0 ? _worstRebuildMs.ToString("0.0") + " ms" : "no");
+            sb.AppendFormat("\nSlowest frames: ");
+            for (int k = 0; k < SlowestKept && _slowMs[k] > 0f; k++)
+                sb.AppendFormat(k == 0 ? "{0:0} ms at {1:0.0} s (code {2})" : ", {0:0} ms at {1:0.0} s (code {2})",
+                    _slowMs[k], _slowAt[k], _slowCode[k] >= 0 ? _slowCode[k].ToString("0") : "?");
+            sb.AppendFormat(". {0} frames over 50 ms.", _stutters);
             int biggest = -1;
             for (int k = 0; k < 7; k++) // the switches, not the smaller pictures
                 if (PhaseMs[k] > 0 && (biggest < 0 || Saves(k) > Saves(biggest))) biggest = k;

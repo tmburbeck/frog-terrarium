@@ -119,6 +119,7 @@ namespace FrogTerrarium.Tests
             StringAssert.Contains("Benchmark running", boot.Benchmark.Status);
             StringAssert.Contains("Benchmark running", boot.Overlay.BuildText());
             Assert.IsTrue(PerformanceBenchmark.AnyRunning, "playtest stats skip these minutes");
+            Assert.GreaterOrEqual(FrameClock.ScriptMsOf(Time.frameCount - 1), 0.0, "the frame clock times the game's own code each frame");
 
             boot.Benchmark.EndNow();
             Assert.IsFalse(boot.Benchmark.Running);
@@ -133,7 +134,8 @@ namespace FrogTerrarium.Tests
             Assert.IsFalse(orbit.inputLocked);
             StringAssert.Contains("back as it was", boot.Benchmark.Status);
             StringAssert.Contains("High detail", boot.Benchmark.Status, "the result says which costlier looks were on");
-            StringAssert.Contains("Worst frame: game simulation", boot.Benchmark.Status, "the result says what happened around the worst frame");
+            StringAssert.Contains("Worst frame: ", boot.Benchmark.Status, "the result says what happened around the worst frame");
+            StringAssert.Contains("Slowest frames: ", boot.Benchmark.Status, "and when the slowest frames came");
         }
 
         [UnityTest]
