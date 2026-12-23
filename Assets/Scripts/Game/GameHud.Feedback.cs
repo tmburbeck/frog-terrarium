@@ -52,6 +52,7 @@ namespace FrogTerrarium.Game
         private void CollectToasts()
         {
             float now = Time.unscaledTime;
+            if (runner.TakeNote(out string note)) tools.LastAction = note;
             if (tools.LastActionTime != _seenActionTime)
             {
                 _seenActionTime = tools.LastActionTime;

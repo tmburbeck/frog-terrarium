@@ -38,6 +38,7 @@ namespace FrogTerrarium.Game
     /// simulation, and it only does so between simulation ticks, on the main thread.
     ///
     /// Left mouse uses the current tool. Right and middle mouse stay with the camera.
+    /// With the Select tool, a double-click centres the camera on a frog or spot.
     /// Ctrl+Z undo, Ctrl+Y redo, [ and ] change brush size, Esc goes back to Select.
     /// Building (see ToolController.Build.cs): R turns the part (Shift+R the other way), G switches
     /// grid placement, Delete removes the selected part.
@@ -120,7 +121,11 @@ namespace FrogTerrarium.Game
 
             bool looking = FirstPersonCamera.Looking;
             bool overUi = !looking && hud != null && hud.IsPointerOverUi(Input.mousePosition);
-            if (Input.GetMouseButtonDown(0) && !overUi && HasCursor) Press(world);
+            if (Input.GetMouseButtonDown(0))
+            {
+                if (IsDoubleClick(overUi)) CentreCamera(world);
+                else if (!overUi && HasCursor) Press(world);
+            }
             if (looking) FirstPersonClicks(world);
             if (_stroking)
             {
@@ -148,7 +153,55 @@ namespace FrogTerrarium.Game
             }
         }
 
+        private readonly DoubleClick _clicks = new DoubleClick();
+        private int _firstClickFrame = -1, _doubleClickFrame = -1;
+        /// <summary>How far the mouse may move between the two clicks, in pixels.</summary>
+        private static float DoubleClickReach => Mathf.Max(6f, Screen.height * 0.008f);
+
+        /// <summary>
+        /// True if a press now is the second half of a double-click in the tank. The first click can open
+        /// a frog's card right under the mouse; the menus leave that second press alone, so it never lands
+        /// on a button such as Sell.
+        /// </summary>
+        public bool OwnsClick(Vector3 mouse) => _doubleClickFrame == Time.frameCount
+            || (_firstClickFrame < Time.frameCount && CurrentTool == Tool.Select
+                && _clicks.WouldComplete(Time.unscaledTime, mouse.x, mouse.y, DoubleClickReach));
+
+        /// <summary>
+        /// Centres the camera on the frog just clicked (and follows it until the camera is moved), or on
+        /// the spot under the mouse. Outside the tank, it goes back to the view of the whole tank.
+        /// </summary>
+        public void CentreCamera(World world)
+        {
+            var cam = Camera.main;
+            var orbit = cam != null ? cam.GetComponent<OrbitCamera>() : null;
+            if (orbit == null) return;
+            float close = Mathf.Min(orbit.distance, OrbitCamera.CloseUp);
+            // Outside the tank (no cursor) the selected frog is from some earlier click.
+            int frog = HasCursor && SelectedAgentId != 0 ? world.Agents.IndexOf(SelectedAgentId) : -1;
+            orbit.following = frog >= 0;
+            if (frog >= 0)
+            {
+                orbit.followPoint = RenderClock.PositionOf(world.Agents, frog);
+                orbit.GlideTo(orbit.followPoint, close);
+            }
 #if ENABLE_LEGACY_INPUT_MANAGER
+            else if (orbit.PointAlong(cam.ScreenPointToRay(Input.mousePosition), out var p)) orbit.GlideTo(p, close);
+#endif
+            else orbit.GlideToWholeTank();
+        }
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        private bool IsDoubleClick(bool overUi)
+        {
+            Vector3 m = Input.mousePosition;
+            // Only while selecting: quick clicks with other tools place and sculpt.
+            if (CurrentTool != Tool.Select || FirstPersonCamera.Active || (overUi && !OwnsClick(m))) { _clicks.Forget(); return false; }
+            if (_clicks.Press(Time.unscaledTime, m.x, m.y, DoubleClickReach)) { _doubleClickFrame = Time.frameCount; return true; }
+            _firstClickFrame = Time.frameCount;
+            return false;
+        }
+
         private void HandleKeys()
         {
             if (GameSettings.Capturing) return; // the Settings window is waiting for a key

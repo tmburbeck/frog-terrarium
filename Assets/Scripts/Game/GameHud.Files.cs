@@ -8,7 +8,7 @@ namespace FrogTerrarium.Game
     /// <summary>
     /// The Files window: share this tank's map or a registered species as a file, paste something a
     /// friend sent, and browse every shared file on this computer (maps, species and blueprints)
-    /// to use, copy or delete them.
+    /// to use, copy or delete them. At the top are your own saves: the quick save and the autosaves.
     /// </summary>
     public sealed partial class GameHud
     {
@@ -20,6 +20,58 @@ namespace FrogTerrarium.Game
         private string _authorName;
         private string _filesMessage = "";
         private string _deleteArmed = "";
+
+        /// <summary>What the New game window says about the tank on screen.</summary>
+        private static string KeepHint => GameSettings.AutosaveMinutes > 0
+            ? "It is autosaved first; open it again from Files." : "Save first if you want to keep it.";
+
+        private static readonly string[] AutosaveNames = { "Off", "2 min", "5 min", "10 min" };
+        private struct SaveRow { public string Name, Path, When; }
+        private readonly List<SaveRow> _saveRows = new List<SaveRow>();
+
+        /// <summary>The quick save and the autosaves, with when each was made and a button to open it.</summary>
+        private void DrawSaves()
+        {
+            // Looked up once per frame, in the layout pass, so both passes draw the same rows.
+            if (Event.current.type == EventType.Layout)
+            {
+                _saveRows.Clear();
+                AddSaveRow("Quick save", runner.QuickSavePath);
+                for (int k = 0; k < Autosaves.Kept; k++)
+                    AddSaveRow(k == 0 ? "Autosave" : k == 1 ? "Autosave, the tank before" : "Autosave, two tanks before", runner.Autosaves.PathOf(k));
+            }
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Your saves", _labelStyle, GUILayout.Width(150f));
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("Autosave every", _smallStyle, GUILayout.Width(100f));
+            int was = System.Array.IndexOf(GameSettings.AutosaveChoices, GameSettings.AutosaveMinutes);
+            int now = GUILayout.Toolbar(was, AutosaveNames, GUILayout.Width(260f));
+            if (now != was) { GameSettings.AutosaveMinutes = GameSettings.AutosaveChoices[now]; GameSettings.Save(); }
+            GUILayout.EndHorizontal();
+            string open = null;
+            foreach (var row in _saveRows)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(row.Name, _smallStyle, GUILayout.Width(200f));
+                GUILayout.Label(row.When, _smallStyle, GUILayout.Width(200f));
+                if (GUILayout.Button("Open", GUILayout.Width(70f))) open = row.Path;
+                GUILayout.EndHorizontal();
+            }
+            if (_saveRows.Count == 0) GUILayout.Label("None yet.", _smallStyle);
+            GUILayout.Label(GameSettings.AutosaveMinutes > 0
+                ? "The game also autosaves when you quit or start another tank. Autosaves never replace your quick save."
+                : "Autosave is off: only the Save button keeps your tank.", _smallStyle);
+            GUILayout.Space(6f);
+            if (open == null) return;
+            runner.OpenSave(open);
+            tools.LastAction = runner.LastMessage;
+            ShowFiles = false;
+        }
+
+        private void AddSaveRow(string name, string path)
+        {
+            if (File.Exists(path)) _saveRows.Add(new SaveRow { Name = name, Path = path, When = SavedAgo(File.GetLastWriteTime(path)) });
+        }
 
         public void OpenFiles(bool open)
         {
@@ -36,10 +88,11 @@ namespace FrogTerrarium.Game
         private void DrawFiles(World world, float w, float h)
         {
             const float pw = 780f;
-            float ph = Mathf.Min(680f, h - 140f);
+            float ph = Mathf.Min(800f, h - 140f);
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             if (TitleRow("Files")) ShowFiles = false;
+            DrawSaves();
             GUILayout.Label("Share maps, species and blueprints as small text files. Send one to a friend, or paste theirs here.", _smallStyle);
 
             GUILayout.BeginHorizontal();

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using FrogTerrarium.Simulation;
 using UnityEngine;
 
@@ -10,6 +11,9 @@ namespace FrogTerrarium.Game
     /// Bridges Unity and the simulation. Each frame it advances the fixed-tick
     /// simulation, then draws every agent with GPU instancing. It only reads
     /// simulation data for drawing; it never changes it.
+    ///
+    /// It also saves the tank by itself every few minutes, when another tank replaces it and on
+    /// quitting (see KeepTank and Autosaves).
     ///
     /// Keys (changeable in the Settings window): F5 quick-save, F9 quick-load, P pause, 1/2/3 speed.
     /// </summary>
@@ -35,12 +39,14 @@ namespace FrogTerrarium.Game
 
         private void Awake()
         {
+            AutosaveOn = !Application.isBatchMode;
             CreateVisuals();
             NewWorld(seed);
         }
 
         public void NewWorld(ulong worldSeed)
         {
+            LeaveTank();
             var world = World.CreateStarterTank(worldSeed, startingFrogs, startingInsects);
             world.Economy.StartMoneyMode(); // new games keep track of money; the Money menu can switch to the sandbox
             Sim = SimulationFactory.CreateDefault(world);
@@ -53,6 +59,7 @@ namespace FrogTerrarium.Game
         public void NewWorld(MapSettings map, bool moneyMode, int frogs, SandboxRules rules)
         {
             var world = World.CreateTank(map, frogs, startingInsects);
+            LeaveTank();
             if (moneyMode) world.Economy.StartMoneyMode();
             world.Rules = rules;
             float scale = Sim != null ? Sim.TimeScale : 1f;
@@ -66,6 +73,7 @@ namespace FrogTerrarium.Game
         {
             var world = map.CreateWorld(startingFrogs, startingInsects);
             if (moneyMode) world.Economy.StartMoneyMode();
+            LeaveTank();
             map.ApplyBuild(world); // sandbox games get the map's build; in money mode it is earned
             float scale = Sim != null ? Sim.TimeScale : 1f;
             Sim = SimulationFactory.CreateDefault(world);
@@ -77,6 +85,7 @@ namespace FrogTerrarium.Game
         public void StartScenario(ScenarioInfo info)
         {
             var world = Scenarios.Start(info);
+            LeaveTank();
             Sim = SimulationFactory.CreateDefault(world);
             Sim.TimeScale = 1f;
             LastMessage = "Scenario: " + info.Name;
@@ -86,6 +95,7 @@ namespace FrogTerrarium.Game
         public void StartStory(ulong storySeed)
         {
             var world = Story.Start(storySeed);
+            LeaveTank();
             Sim = SimulationFactory.CreateDefault(world);
             Sim.TimeScale = 1f;
             LastMessage = "Story: chapter 1, " + Story.Chapters[0].Title;
@@ -117,10 +127,8 @@ namespace FrogTerrarium.Game
         {
             try
             {
-                var world = SaveSystem.ReadFile(ShopSavePath);
-                float scale = Sim != null ? Sim.TimeScale : 1f;
-                Sim = SimulationFactory.CreateDefault(world);
-                Sim.TimeScale = scale == 0f ? 1f : scale;
+                Open(ShopSavePath);
+                if (Sim.TimeScale == 0f) Sim.TimeScale = 1f;
                 LastMessage = "Opened the tank as it was before awakening";
             }
             catch (Exception e)
@@ -153,15 +161,15 @@ namespace FrogTerrarium.Game
             Sim.TimeScale = timeScale;
         }
 
-        public void QuickLoad()
+        public void QuickLoad() => OpenSave(QuickSavePath);
+
+        /// <summary>Opens a save file (the quick save or an autosave), replacing the tank on screen.</summary>
+        public void OpenSave(string path)
         {
             try
             {
-                var world = SaveSystem.ReadFile(QuickSavePath);
-                float scale = Sim != null ? Sim.TimeScale : 1f;
-                Sim = SimulationFactory.CreateDefault(world);
-                Sim.TimeScale = scale;
-                LastMessage = "Loaded " + world.Agents.Count + " agents";
+                Open(path);
+                LastMessage = "Loaded " + Sim.World.Agents.Count + " agents";
             }
             catch (Exception e)
             {
@@ -170,10 +178,131 @@ namespace FrogTerrarium.Game
             }
         }
 
+        private void Open(string path)
+        {
+            FinishWriting(); // it may be the very file being written
+            var world = SaveSystem.ReadFile(path); // read first: if this fails, the tank on screen stays
+            bool kept = LeaveTank();
+            float scale = Sim != null ? Sim.TimeScale : 1f;
+            Sim = SimulationFactory.CreateDefault(world);
+            Sim.TimeScale = scale;
+            _loaded = true;
+            // Carrying on from the newest autosave writes over it, rather than using up a second file for the same tank.
+            _autosaveIsThisTank = !kept && path == Autosaves.PathOf(0);
+        }
+
+        // ---------------------------------------------------------------- saving by itself
+
+        private Autosaves _autosaves;
+        /// <summary>The automatic save files, next to the quick save.</summary>
+        public Autosaves Autosaves
+        {
+            get => _autosaves ?? (_autosaves = new Autosaves(Path.GetDirectoryName(QuickSavePath)));
+            set => _autosaves = value;
+        }
+        /// <summary>The newest save of any kind (what Continue opens), or null.</summary>
+        public string NewestSavePath => Autosaves.Newest(QuickSavePath);
+        /// <summary>Whether the game saves by itself at all. Off in automated test runs, which must not touch real saves.</summary>
+        public bool AutosaveOn { get; set; }
+        /// <summary>True while the title screen is up: the tank behind it isn't being played.</summary>
+        public bool AtTitle { get; set; }
+
+        /// <summary>A tank played for less than this since its last autosave isn't worth saving again when it is replaced.</summary>
+        private const float WorthKeeping = 10f;
+        /// <summary>Seconds of play (real time, also while paused) since the last autosave.</summary>
+        private float _sinceAutosave;
+        /// <summary>The newest autosave file holds this same tank, so it can be written over.</summary>
+        private bool _autosaveIsThisTank;
+        private bool _loaded;
+        private Task _writing;
+        private string _note;
+
+        /// <summary>Hands over the note about the last autosave, once (the menus pop it up).</summary>
+        public bool TakeNote(out string note)
+        {
+            note = _note;
+            _note = null;
+            return note != null;
+        }
+
+        private void UpdateAutosave(float dt)
+        {
+            if (_writing != null && _writing.IsCompleted) FinishWriting();
+            if (AtTitle || PerformanceBenchmark.AnyRunning) return; // the speed test's tank isn't the player's
+            _sinceAutosave += Mathf.Min(dt, 1f);
+            if (_sinceAutosave >= GameSettings.AutosaveMinutes * 60f && KeepTank(WorthKeeping)) _note = "Autosaved";
+        }
+
+        /// <summary>
+        /// Saves the tank to the autosave file, if autosave is on and the tank has been played for
+        /// <paramref name="atLeast"/> seconds since last time. The tank is copied to memory at once and
+        /// written to disk in the background, so play doesn't stall on a slow disk.
+        /// </summary>
+        public bool KeepTank(float atLeast = 0f)
+        {
+            if (!AutosaveOn || GameSettings.AutosaveMinutes == 0 || Sim == null || AtTitle || PerformanceBenchmark.AnyRunning
+                || _sinceAutosave < atLeast) return false;
+            FinishWriting();
+            _sinceAutosave = 0f; // also after a failure, so it tries again later and not every frame
+            try
+            {
+                byte[] save = SaveSystem.ToBytes(Sim.World);
+                bool newTank = !_autosaveIsThisTank;
+                var files = Autosaves;
+                _writing = Task.Run(() => files.Write(save, newTank));
+                _autosaveIsThisTank = true;
+                return true;
+            }
+            catch (Exception e)
+            {
+                AutosaveFailed(e);
+                return false;
+            }
+        }
+
+        /// <summary>Waits for an autosave still being written, and reports it if it failed.</summary>
+        public void FinishWriting()
+        {
+            if (_writing == null) return;
+            var writing = _writing;
+            _writing = null;
+            try { writing.Wait(); }
+            catch (AggregateException e)
+            {
+                _autosaveIsThisTank = false;
+                AutosaveFailed(e.InnerException ?? e);
+            }
+        }
+
+        private void AutosaveFailed(Exception e)
+        {
+            _note = "Autosave failed: " + e.Message;
+            Debug.LogWarning(_note);
+        }
+
+        /// <summary>Another tank is about to take this one's place: autosaves this one first. True if it did.</summary>
+        private bool LeaveTank()
+        {
+            bool kept = KeepTank(WorthKeeping);
+            _autosaveIsThisTank = false;
+            _loaded = false;
+            _sinceAutosave = 0f;
+            return kept;
+        }
+
+        private void OnApplicationQuit()
+        {
+            // A tank that was opened or autosaved is always kept, so Continue carries on right here. A
+            // brand new one is only kept once it has been played a little.
+            KeepTank(_loaded || _autosaveIsThisTank ? 0f : WorthKeeping);
+            FinishWriting();
+        }
+
         private void Update()
         {
             HandleKeys();
             UpdateFocus();
+            UpdateAutosave(Time.unscaledDeltaTime);
             // Daily requests follow real days on this computer; the simulation never reads the clock itself.
             Sim.World.Requests.Today = RequestBoard.DayNumber(System.DateTime.Now);
             Sim.Advance(Time.deltaTime);

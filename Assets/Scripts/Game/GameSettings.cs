@@ -267,8 +267,8 @@ namespace FrogTerrarium.Game
         private static bool _loaded;
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience, _music = DefaultMusic;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f, DefaultMusic = 0.5f;
-        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true, _altReality, _labMenus = true, _frogHours = true;
-        private static int _tankNight, _menuStyle = (int)DefaultMenuStyle, _lens, _highDetail = -1;
+        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true, _altReality, _labMenus = true, _frogHours = true, _zoomToPointer = true;
+        private static int _autosaveMinutes = DefaultAutosaveMinutes, _tankNight, _menuStyle = (int)DefaultMenuStyle, _lens, _highDetail = -1;
         /// <summary>The menu look a new player gets: the cosy paper and wood one Tim picked.</summary>
         public const UiTheme DefaultMenuStyle = UiTheme.FieldJournal;
 
@@ -288,6 +288,14 @@ namespace FrogTerrarium.Game
         public static float PanSpeed { get { Load(); return _panSpeed; } set { _panSpeed = Mathf.Clamp(value, MinSpeed, MaxSpeed); } }
         /// <summary>Dragging the mouse up tilts the camera down instead of up.</summary>
         public static bool InvertY { get { Load(); return _invertY; } set => _invertY = value; }
+        /// <summary>The scroll wheel zooms toward what is under the mouse pointer, instead of the middle of the screen.</summary>
+        public static bool ZoomToPointer { get { Load(); return _zoomToPointer; } set => _zoomToPointer = value; }
+
+        /// <summary>Minutes between automatic saves; 0 switches them off (also when leaving a tank or the game).</summary>
+        public static int AutosaveMinutes { get { Load(); return _autosaveMinutes; } set => _autosaveMinutes = Array.IndexOf(AutosaveChoices, value) >= 0 ? value : DefaultAutosaveMinutes; }
+        public static readonly int[] AutosaveChoices = { 0, 2, 5, 10 };
+        public const int DefaultAutosaveMinutes = 5;
+
         /// <summary>Uses blue and orange instead of green and red for good and bad, so they are easy to tell apart with colour blindness.</summary>
         public static bool ColourBlind { get { Load(); return _colourBlind; } set => _colourBlind = value; }
         /// <summary>Solid dark menus with bright text, easier to read over a busy tank.</summary>
@@ -373,6 +381,8 @@ namespace FrogTerrarium.Game
             _zoomSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "ZoomSpeed", 1f), MinSpeed, MaxSpeed);
             _panSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "PanSpeed", 1f), MinSpeed, MaxSpeed);
             _invertY = PlayerPrefs.GetInt(Prefix + "InvertY", 0) != 0;
+            _zoomToPointer = PlayerPrefs.GetInt(Prefix + "ZoomToPointer", 1) != 0;
+            AutosaveMinutes = PlayerPrefs.GetInt(Prefix + "AutosaveMinutes", DefaultAutosaveMinutes);
             _colourBlind = PlayerPrefs.GetInt(Prefix + "ColourBlind", 0) != 0;
             _highContrast = PlayerPrefs.GetInt(Prefix + "HighContrast", 0) != 0;
             _menuStyle = Math.Max(0, Math.Min(UiPalette.Count - 1, PlayerPrefs.GetInt(Prefix + "MenuStyle", (int)DefaultMenuStyle)));
@@ -405,6 +415,8 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetFloat(Prefix + "ZoomSpeed", _zoomSpeed);
             PlayerPrefs.SetFloat(Prefix + "PanSpeed", _panSpeed);
             PlayerPrefs.SetInt(Prefix + "InvertY", _invertY ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "ZoomToPointer", _zoomToPointer ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "AutosaveMinutes", _autosaveMinutes);
             PlayerPrefs.SetInt(Prefix + "ColourBlind", _colourBlind ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "HighContrast", _highContrast ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "MenuStyle", _menuStyle);
@@ -434,7 +446,7 @@ namespace FrogTerrarium.Game
             Load();
             _uiScale = _orbitSpeed = _zoomSpeed = _panSpeed = 1f;
             _invertY = _colourBlind = _highContrast = false;
-            _depthOfField = true;
+            _depthOfField = _zoomToPointer = true;
             _lens = 0;
             _highDetail = -1;
             _tips = true;

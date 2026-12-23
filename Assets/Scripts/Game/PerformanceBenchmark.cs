@@ -120,6 +120,7 @@ namespace FrogTerrarium.Game
         public void Begin()
         {
             if (runner == null || runner.Sim == null) return;
+            runner.KeepTank(10f); // autosave pauses during the test
             var world = runner.Sim.World;
             try { _tankBefore = SaveSystem.ToBytes(world); }
             catch (System.Exception e) { _tankBefore = null; Debug.LogWarning("Speed test could not remember the tank: " + e.Message); }

@@ -61,7 +61,7 @@ namespace FrogTerrarium.Game
                 int runs = PlayerPrefs.GetInt(TitleRunsKey, 0);
                 _tagline = TitleArt.Tagline(runs);
                 PlayerPrefs.SetInt(TitleRunsKey, runs + 1);
-                _titleFocus = runner != null && File.Exists(runner.QuickSavePath) ? 0 : 1;
+                _titleFocus = runner != null && runner.NewestSavePath != null ? 0 : 1;
                 if (orbit != null)
                 {
                     _homeYaw = orbit.yaw;
@@ -86,6 +86,7 @@ namespace FrogTerrarium.Game
                 _titleLeaving = false;
             }
             ShowTitle = open;
+            if (runner != null) runner.AtTitle = open;
         }
 
         /// <summary>Flies the camera into the tank and closes the title, then does <paramref name="then"/>.</summary>
@@ -349,8 +350,9 @@ namespace FrogTerrarium.Game
         /// <summary>The text menu: a lime bar and a soft band mark the chosen line, which nudges right.</summary>
         private void DrawTitleMenu(float x, float y, float alpha)
         {
-            bool canContinue = runner != null && File.Exists(runner.QuickSavePath);
-            string saved = canContinue ? SavedAgo(File.GetLastWriteTime(runner.QuickSavePath)) : "No saved tank yet";
+            string newest = runner != null ? runner.NewestSavePath : null;
+            bool canContinue = newest != null;
+            string saved = canContinue ? SavedAgo(File.GetLastWriteTime(newest)) : "No saved tank yet";
             var items = new (string label, string sub, bool on)[]
             {
                 ("Continue", saved, canContinue),
@@ -434,8 +436,9 @@ namespace FrogTerrarium.Game
             switch (item)
             {
                 case 0:
-                    if (runner == null || !File.Exists(runner.QuickSavePath)) return;
-                    runner.QuickLoad();
+                    string newest = runner != null ? runner.NewestSavePath : null; // the quick save or an autosave
+                    if (newest == null) return;
+                    runner.OpenSave(newest);
                     tools.LastAction = runner.LastMessage;
                     LeaveTitle();
                     break;

@@ -1,11 +1,13 @@
+using FrogTerrarium.Simulation;
 using UnityEngine;
 
 namespace FrogTerrarium.Game
 {
     /// <summary>
     /// Free 3D orbit camera. Right mouse drag to orbit, middle drag or WASD to pan,
-    /// scroll to zoom from a whole-tank view down to a single frog. Speeds, the vertical
-    /// direction and the pan keys come from the player's settings.
+    /// scroll to zoom from a whole-tank view down to a single frog, toward whatever is under the
+    /// mouse pointer. Double-clicking (see ToolController) glides the camera to a new centre.
+    /// Speeds, the vertical direction and the pan keys come from the player's settings.
     /// </summary>
     public sealed class OrbitCamera : MonoBehaviour
     {
@@ -26,13 +28,62 @@ namespace FrogTerrarium.Game
         /// <summary>Slides the camera right and up, in distances, without turning it, so the target sits off centre (the title screen puts the tank up to the right).</summary>
         public Vector2 frameShift;
         public Vector3 followPoint;
+        /// <summary>For finding what is under the pointer, and which part of the screen is menus (both optional).</summary>
+        public SimulationRunner runner;
+        public GameHud hud;
+
+        /// <summary>As close as Focus and a double-click come when the camera is far out.</summary>
+        public const float CloseUp = 7f;
+        private const float GlideRate = 7f;
+        private bool _gliding;
+        private Vector3 _glideTarget;
+        private float _glideDistance;
 
         /// <summary>Moves the camera to look at a point, zooming in if it is far out.</summary>
         public void Focus(Vector3 point)
         {
+            _gliding = false;
             target = point;
-            distance = Mathf.Min(distance, 7f);
+            distance = Mathf.Min(distance, CloseUp);
         }
+
+        /// <summary>Glides to a new centre and distance (or jumps there, if the player switched menu motion off).</summary>
+        public void GlideTo(Vector3 point, float toDistance)
+        {
+            _glideTarget = point;
+            _glideDistance = Mathf.Clamp(toDistance, minDistance, maxDistance);
+            _gliding = GameSettings.MenuMotion;
+            if (_gliding) return;
+            target = _glideTarget;
+            distance = _glideDistance;
+        }
+
+        /// <summary>Glides out to see the whole tank.</summary>
+        public void GlideToWholeTank()
+        {
+            float halfX = runner != null && runner.Sim != null ? runner.Sim.World.HalfSizeX : 10f;
+            GlideTo(new Vector3(0f, 1f, 0f), CameraMoves.WholeTankDistance(halfX));
+        }
+
+        /// <summary>The spot in the tank a ray from the camera meets first: a building part, the ground or the back wall.</summary>
+        public bool PointAlong(Ray ray, out Vector3 point)
+        {
+            point = default;
+            if (runner == null || runner.Sim == null) return false;
+            var world = runner.Sim.World;
+            Vector3 o = ray.origin, d = ray.direction;
+            float reach = 200f;
+            bool hit = world.Terrain.Raycast(o.x, o.y, o.z, d.x, d.y, d.z, reach, out float x, out float y, out float z);
+            if (hit) { point = new Vector3(x, y, z); reach = Vector3.Distance(o, point); }
+            if (Walker.RayPart(world.Parts, world.Terrain, o.x, o.y, o.z, d.x, d.y, d.z, reach, out float along) != null)
+            {
+                point = o + d * along;
+                return true;
+            }
+            return hit || (!world.BackWallHidden && ToolController.WallPoint(world, o, d, out point));
+        }
+
+        private void OnDisable() => _gliding = false;
 
         private void LateUpdate()
         {
@@ -40,6 +91,20 @@ namespace FrogTerrarium.Game
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (!inputLocked) HandleInput();
 #endif
+            if (inputLocked) _gliding = false;
+            if (_gliding) Glide(1f - Mathf.Exp(-GlideRate * Time.unscaledDeltaTime));
+            Place();
+        }
+
+        private void Glide(float share)
+        {
+            if (!following) target = Vector3.Lerp(target, _glideTarget, share); // following already moves the target
+            distance = Mathf.Lerp(distance, _glideDistance, share);
+            _gliding = Mathf.Abs(distance - _glideDistance) > 0.01f || (!following && (target - _glideTarget).sqrMagnitude > 1e-4f);
+        }
+
+        private void Place()
+        {
             var rot = Quaternion.Euler(pitch, yaw, 0f);
             var shift = (rot * Vector3.right * frameShift.x + rot * Vector3.up * frameShift.y) * distance;
             transform.SetPositionAndRotation(target - rot * Vector3.forward * distance + shift, rot);
@@ -64,13 +129,38 @@ namespace FrogTerrarium.Game
             var keys = new Vector3(
                 (GameSettings.Held(GameAction.PanRight) ? 1f : 0f) - (GameSettings.Held(GameAction.PanLeft) ? 1f : 0f), 0f,
                 (GameSettings.Held(GameAction.PanForward) ? 1f : 0f) - (GameSettings.Held(GameAction.PanBack) ? 1f : 0f));
-            if (Input.GetMouseButton(2) || keys.sqrMagnitude > 0f) following = false; // panning takes over
+            if (Input.GetMouseButton(2) || keys.sqrMagnitude > 0f) { following = false; _gliding = false; } // panning takes over
             target += (flatRight * keys.x + flatForward * keys.z) * panScale * 10f * Time.unscaledDeltaTime;
 
             float scroll = Input.mouseScrollDelta.y;
-            float zoom = Mathf.Clamp(scroll * zoomSpeed * GameSettings.ZoomSpeed, -0.9f, 0.9f);
-            distance = Mathf.Clamp(distance * (1f - zoom), minDistance, maxDistance);
+            // Over a menu the wheel scrolls the menu, not the camera.
+            if (scroll != 0f && (hud == null || !hud.IsPointerOverMenu(Input.mousePosition)))
+                Zoom(1f - Mathf.Clamp(scroll * zoomSpeed * GameSettings.ZoomSpeed, -0.9f, 0.9f), Input.mousePosition);
         }
 #endif
+
+        /// <summary>
+        /// Zooms by a factor (under 1 = closer), keeping what is at a screen position where it is on
+        /// screen. While following a frog, or with the setting off, it zooms on the middle instead.
+        /// </summary>
+        public void Zoom(float factor, Vector3 screenPosition)
+        {
+            _gliding = false;
+            var cam = GetComponent<Camera>();
+            if (following || !GameSettings.ZoomToPointer || cam == null || runner == null || runner.Sim == null
+                || !cam.pixelRect.Contains(new Vector2(screenPosition.x, screenPosition.y)))
+            {
+                distance = Mathf.Clamp(distance * factor, minDistance, maxDistance);
+                return;
+            }
+            Place(); // the camera may have turned or moved this frame
+            var ray = cam.ScreenPointToRay(screenPosition);
+            var forward = transform.forward;
+            // Nothing there (the room behind the tank): use the spot as deep as what the camera looks at.
+            if (!PointAlong(ray, out var p)) p = ray.GetPoint(distance / Mathf.Max(0.1f, Vector3.Dot(ray.direction, forward)));
+            var world = runner.Sim.World;
+            CameraMoves.ZoomToward(ref target.x, ref target.y, ref target.z, ref distance, forward.x, forward.y, forward.z,
+                p.x, p.y, p.z, factor, minDistance, maxDistance, world.HalfSizeX, world.HalfSizeZ, TankVisuals.WallHeight);
+        }
     }
 }

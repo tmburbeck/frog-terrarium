@@ -966,6 +966,97 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Autosave_KeepsTheTankBeforeAnotherOneReplacesIt_AndLeavesTheQuickSaveAlone()
+        {
+            string folder = Path.Combine(Application.temporaryCachePath, "autosave-test");
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            int minutes = GameSettings.AutosaveMinutes;
+            try
+            {
+                var boot = Boot();
+                var runner = boot.Runner;
+                Assert.IsFalse(runner.AutosaveOn, "automated runs never touch the player's autosaves");
+                runner.Autosaves = new Autosaves(folder);
+                runner.AutosaveOn = true;
+                GameSettings.AutosaveMinutes = 5;
+                for (int i = 0; i < 5; i++) yield return null;
+
+                // At the title nothing is saved; in play the same tank is written over.
+                runner.AtTitle = true;
+                Assert.IsFalse(runner.KeepTank());
+                runner.AtTitle = false;
+                ulong firstSeed = runner.Sim.World.Seed;
+                Assert.IsTrue(runner.KeepTank());
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.IsTrue(runner.KeepTank());
+                runner.FinishWriting();
+                Assert.IsTrue(File.Exists(runner.Autosaves.PathOf(0)));
+                Assert.IsFalse(File.Exists(runner.Autosaves.PathOf(1)));
+
+                // A new tank: the first one moves down, and can be opened again.
+                runner.NewWorld(firstSeed + 1);
+                Assert.IsTrue(runner.KeepTank());
+                runner.FinishWriting();
+                Assert.AreEqual(firstSeed + 1, SaveSystem.ReadFile(runner.Autosaves.PathOf(0)).Seed);
+                Assert.AreEqual(firstSeed, SaveSystem.ReadFile(runner.Autosaves.PathOf(1)).Seed);
+                boot.Hud.OpenFiles(true);
+                for (int i = 0; i < 5; i++) yield return null;
+                boot.Hud.ShowFiles = false;
+                runner.OpenSave(runner.Autosaves.PathOf(1));
+                Assert.AreEqual(firstSeed, runner.Sim.World.Seed);
+
+                // A broken file leaves the tank on screen alone.
+                var world = runner.Sim.World;
+                string broken = Path.Combine(folder, "broken.ftsv");
+                File.WriteAllBytes(broken, new byte[] { 1, 2, 3 });
+                runner.OpenSave(broken);
+                Assert.AreSame(world, runner.Sim.World);
+
+                GameSettings.AutosaveMinutes = 0;
+                Assert.IsFalse(runner.KeepTank(), "off means off");
+                runner.AutosaveOn = false;
+            }
+            finally
+            {
+                GameSettings.AutosaveMinutes = minutes;
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Camera_ZoomsTowardThePointer_AndGlidesBackToTheWholeTank()
+        {
+            var boot = Boot();
+            for (int i = 0; i < 3; i++) yield return null;
+            var cam = Camera.main;
+            var orbit = cam.GetComponent<OrbitCamera>();
+            bool was = GameSettings.ZoomToPointer;
+            try
+            {
+                GameSettings.ZoomToPointer = true;
+                var pointer = new Vector3(cam.pixelWidth * 0.6f, cam.pixelHeight * 0.45f, 0f);
+                Assert.IsTrue(orbit.PointAlong(cam.ScreenPointToRay(pointer), out var spot));
+                float before = orbit.distance;
+                for (int k = 0; k < 4; k++) { orbit.Zoom(0.85f, pointer); yield return null; }
+                Assert.Less(orbit.distance, before);
+                var at = cam.WorldToScreenPoint(spot);
+                Assert.AreEqual(pointer.x, at.x, cam.pixelWidth * 0.02f, "the spot stays under the pointer");
+                Assert.AreEqual(pointer.y, at.y, cam.pixelHeight * 0.02f);
+
+                GameSettings.ZoomToPointer = false;
+                var target = orbit.target;
+                orbit.Zoom(0.85f, pointer);
+                Assert.AreEqual(target, orbit.target, "with the setting off it zooms on the middle");
+
+                orbit.GlideToWholeTank();
+                yield return new WaitForSecondsRealtime(2f);
+                Assert.AreEqual(18f, orbit.distance, 0.2f);
+                Assert.AreEqual(0f, orbit.target.x, 0.1f);
+            }
+            finally { GameSettings.ZoomToPointer = was; }
+        }
+
+        [UnityTest]
         public IEnumerator NewGame_OnAGeneratedMap_RunsAndDrawsTheNewGround()
         {
             var boot = Boot();

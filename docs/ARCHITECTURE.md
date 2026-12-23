@@ -1001,10 +1001,25 @@ once per run when the game starts (not in batch-mode test runs). The camera (`Or
 and `frameShift`) stands back in the room with the tank up to the right and sways slowly; on the left,
 over a dark fade, the logo (ribbon, outlined Lilita One letters, lily pad clock "O", a blinking frog),
 a funny line (`TitleArt.Taglines`, the first on the first run; PlayerPrefs `TitleRuns`), and a text menu
-(mouse or arrow keys + Enter): Continue (the quick save, if there is one), New game and Settings (both
+(mouse or arrow keys + Enter): Continue (the newest save, quick or automatic, if there is one), New game and Settings (both
 open over the title), Play this tank, Quit. Dust drifts in the light and `TitleArt.FrogFacts` take turns
 in the corner. Play, Continue, Esc or starting a new game calls `LeaveTitle`, which flies the camera back
 to where it was before the title over `TitleArt.FlyInSeconds`. Nothing else is saved.
+
+Camera (`OrbitCamera`, sums in `Simulation/Looks/CameraMoves.cs`): the wheel zooms toward the pointer.
+The target first slides along the line of sight to the depth of what is under the mouse (nothing moves on
+screen), then camera and target both scale about that point, so zooming in always arrives there. The
+target stays inside the tank. Over a menu the wheel only scrolls the menu. A double-click with the Select
+tool (`DoubleClick`, `ToolController.CentreCamera`) glides to the clicked frog (and follows it), to the
+spot, or outside the tank to the whole-tank view. The first click may open a card under the mouse, so
+`GameHud.OnGUI` swallows the second press (`ToolController.OwnsClick`).
+
+Autosave (`SimulationRunner.KeepTank`, files in `Simulation/Save/Autosaves.cs`): every
+`GameSettings.AutosaveMinutes` of play, on quitting, before the speed test, and before another tank takes
+this one's place (`LeaveTank`). The files are ordinary saves: `autosave.ftsv` is the current tank,
+`autosave-2` and `autosave-3` the tanks before it; the quick save is never touched. The world is copied to
+memory on the main thread and written in the background. Nothing is saved from the title screen's tank, or
+in batch-mode test runs (`AutosaveOn`). The Files window lists and opens every save.
 
 Room furniture (`Simulation/Looks/RoomProps.cs`, drawn by `RoomView`): a rug, a big leafy plant, a floor
 lamp, a cabinet of books, a stool and supplies on the room's floor round the table, in the homely rooms
