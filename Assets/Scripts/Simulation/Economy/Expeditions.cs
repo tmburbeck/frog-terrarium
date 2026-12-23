@@ -188,7 +188,7 @@ namespace FrogTerrarium.Simulation
         // ------------------------------------------------------------------ leaving
 
         /// <summary>The money the prices are built on: a minute of visitors, or $30 in a quiet shop.</summary>
-        private static float UnitNow(World w) => Math.Max(30f, w.Economy.VisitorsPerMinute * EconomySystem.VisitorPays(w));
+        public static float UnitNow(World w) => Math.Max(30f, w.Economy.VisitorsPerMinute * EconomySystem.VisitorPays(w));
 
         public static float Price(World w, int range) => (float)(5.0 * Math.Round(UnitNow(w) * PriceOf[range] / 5.0));
 

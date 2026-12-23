@@ -184,6 +184,8 @@ namespace FrogTerrarium.Simulation
         public CommissionBoard Commissions { get; } = new CommissionBoard();
         /// <summary>The expedition that is out, and what the last one brought home.</summary>
         public ExpeditionBoard Expeditions { get; } = new ExpeditionBoard();
+        /// <summary>Storms, heatwaves and other trouble to prepare for.</summary>
+        public TroubleBoard Troubles { get; } = new TroubleBoard();
         /// <summary>Alternative reality (Phase 7): frogs waking up. Off in a normal tank. Saved from version 54.</summary>
         public AwakeningState Awakening { get; } = new AwakeningState();
         /// <summary>What the sparked frogs make and wear (stage 2 of Alternative reality; see <see cref="CultureState"/>).</summary>

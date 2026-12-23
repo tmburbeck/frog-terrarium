@@ -32,6 +32,7 @@ namespace FrogTerrarium.Simulation
             sim.AddSystem(new AwakeningSystem());
             sim.AddSystem(new CultureSystem());
             sim.AddSystem(new ExpeditionSystem());
+            sim.AddSystem(new TroubleSystem());
             return sim;
         }
     }

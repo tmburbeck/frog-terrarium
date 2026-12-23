@@ -105,6 +105,16 @@ namespace FrogTerrarium.Simulation
             },
             new Guide
             {
+                Id = "trouble", Title = "Trouble",
+                When = w => GoalBoard.Available(w) && w.Troubles.Warned,
+                Steps = new[]
+                {
+                    S("requests", "Trouble is on its way, and you have a few minutes. Open Goals to see what."),
+                    S("panel:requests", "The Trouble tab lists what helps. Build some of it, pick a plan, and let it come. You can also sit it out, or choose how often trouble comes."),
+                },
+            },
+            new Guide
+            {
                 Id = "playground", Title = "The playground",
                 When = w => w.Economy.Enabled ? w.Economy.Has(Research.Playground) : w.Parts.PlayPieces.Count > 0,
                 Steps = new[]

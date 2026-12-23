@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 67;
+        public const int CurrentVersion = 68;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -510,6 +510,9 @@ namespace FrogTerrarium.Simulation
 
                 // Version 67: expeditions (a flag, then the trip, the finds and what has been discovered).
                 WriteExpeditions(w, world);
+
+                // Version 68: trouble (a flag, then its setting, what is coming or happening, and how the last ones went).
+                WriteTroubles(w, world.Troubles);
             }
         }
 
@@ -559,7 +562,8 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstAwakeningVersion) NoSpark(world);
                     if (version < FirstGoalsVersion) NoNewCardsOrOrders(world);
                     if (version < FirstAwakenedTiesVersion) NoAwakenedTies(world);
-                    if (version < FirstExpeditionsVersion) NoExpeditionGoals(world);
+                    if (version < FirstExpeditionsVersion) NoGoalsFrom(world, TankGoalKind.BringHome);
+                    if (version < FirstTroublesVersion) NoGoalsFrom(world, TankGoalKind.Trouble);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -583,12 +587,15 @@ namespace FrogTerrarium.Simulation
         /// <summary>The version that brought expeditions, and the goals about them.</summary>
         private const int FirstExpeditionsVersion = 67;
 
-        /// <summary>No game before version 67 could write these, so an older save that has them is damaged.</summary>
-        private static void NoExpeditionGoals(World world)
+        /// <summary>The version that brought trouble to prepare for.</summary>
+        private const int FirstTroublesVersion = 68;
+
+        /// <summary>Older games could not write goals from this kind on, so an older save that has them is damaged.</summary>
+        private static void NoGoalsFrom(World world, TankGoalKind first)
         {
             bool bad = false;
-            foreach (var g in world.Goals.Active) bad |= g != null && g.Kind >= TankGoalKind.BringHome;
-            foreach (var offers in world.Goals.Offers) bad |= offers.Exists(g => g.Kind >= TankGoalKind.BringHome);
+            foreach (var g in world.Goals.Active) bad |= g != null && g.Kind >= first;
+            foreach (var offers in world.Goals.Offers) bad |= offers.Exists(g => g.Kind >= first);
             if (bad) throw new SaveFormatException("Damaged save: something from a newer version.");
         }
 
@@ -685,6 +692,7 @@ namespace FrogTerrarium.Simulation
                 case 65:
                 case 66: return OnlyPartsBefore(ReadV65(r), PartKind.Bromeliad); // the same layout; see NoAwakenedTies
                 case 67: return ReadV67(r);
+                case 68: return ReadV68(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1186,6 +1194,55 @@ namespace FrogTerrarium.Simulation
         /// <summary>Tameness (0 to 1) as a byte.</summary>
         private static byte TameByte(float tame) => (byte)Math.Round(TerrainGrid.Clamp(tame, 0f, 1f) * 255f);
 
+        private static void WriteTroubles(BinaryWriter w, TroubleBoard b)
+        {
+            w.Write(!b.Blank);
+            if (b.Blank) return;
+            w.Write((byte)b.Level); w.Write(b.Timer); w.Write(b.Settling);
+            w.Write((byte)b.Met.Length);
+            foreach (int m in b.Met) w.Write(m);
+            w.Write(b.Handled); w.Write(b.Stars); w.Write(b.Points);
+            w.Write((byte)b.LastKind); w.Write((sbyte)b.LastScore);
+            w.Write(b.Here);
+            if (!b.Here) return;
+            w.Write((byte)b.Kind); w.Write(b.Running); w.Write(b.Left); w.Write(b.Plan); w.Write(b.Paid); w.Write(b.PricePaid);
+            foreach (var n in b.Needs) { w.Write((byte)n.Check); w.Write(n.Target); }
+            w.Write(b.Ready); w.Write(b.ComfortSum); w.Write(b.Seconds);
+        }
+
+        private static SaveFormatException BadTrouble() => new SaveFormatException("Damaged save: bad trouble.");
+
+        /// <summary>Version 68: everything in version 67, then trouble (see <see cref="TroubleBoard"/>).</summary>
+        private static World ReadV68(BinaryReader r)
+        {
+            var world = ReadV67(r);
+            if (!r.ReadBoolean()) return world;
+            var b = world.Troubles;
+            byte level = r.ReadByte();
+            if (level > (byte)TroubleLevel.Wild) throw BadTrouble();
+            b.Restore((TroubleLevel)level);
+            b.Timer = ReadFinite(r); b.Settling = ReadFinite(r);
+            if (r.ReadByte() != TroubleBoard.Kinds) throw BadTrouble();
+            for (int k = 0; k < TroubleBoard.Kinds; k++) if ((b.Met[k] = r.ReadInt32()) < 0) throw BadTrouble();
+            b.Handled = r.ReadInt32(); b.Stars = r.ReadInt32(); b.Points = r.ReadInt32();
+            b.LastKind = (TroubleKind)r.ReadByte(); b.LastScore = r.ReadSByte();
+            if (b.Handled < 0 || b.Stars < 0 || b.Points < 0 || (int)b.LastKind >= TroubleBoard.Kinds || b.LastScore < -1 || b.LastScore > 100) throw BadTrouble();
+            world.Goals.CountBonus(world);
+            b.Here = r.ReadBoolean();
+            if (!b.Here) return world;
+            b.Kind = (TroubleKind)r.ReadByte(); b.Running = r.ReadBoolean(); b.Left = ReadFinite(r);
+            b.Plan = r.ReadByte(); b.Paid = r.ReadBoolean(); b.PricePaid = ReadFinite(r);
+            if ((int)b.Kind >= TroubleBoard.Kinds || b.Plan >= TroubleBoard.PlansEach || b.PricePaid < 0f || level == 0) throw BadTrouble();
+            for (int k = 0; k < TroubleBoard.NeedsEach; k++)
+            {
+                b.Needs[k] = new TroubleNeed { Check = (TroubleCheck)r.ReadByte(), Target = r.ReadInt32() };
+                if ((int)b.Needs[k].Check >= TroubleBoard.Checks || b.Needs[k].Target < 1) throw BadTrouble();
+            }
+            b.Ready = ReadFinite(r); b.ComfortSum = ReadFinite(r); b.Seconds = ReadFinite(r);
+            if (b.Seconds < 0f) throw BadTrouble();
+            return world;
+        }
+
         private static void WriteExpeditions(BinaryWriter w, World world)
         {
             var b = world.Expeditions;
@@ -1522,7 +1579,7 @@ namespace FrogTerrarium.Simulation
                 Kind = (TankGoalKind)kind, A = r.ReadByte(), B = r.ReadByte(),
                 Type = r.ReadInt32(), Target = r.ReadInt32(), SinceId = r.ReadInt32(), Progress = ReadFinite(r),
             };
-            if (kind > (byte)TankGoalKind.Explorer || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
+            if (kind > (byte)TankGoalKind.Trouble || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
                 throw new SaveFormatException("Damaged save: bad goals.");
             return g;
         }

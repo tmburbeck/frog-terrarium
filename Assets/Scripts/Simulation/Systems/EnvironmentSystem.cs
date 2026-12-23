@@ -34,7 +34,9 @@ namespace FrogTerrarium.Simulation
 
             var T = env.Temperature;
             var H = env.Humidity;
-            float ambT = env.AmbientTemperature, ambH = env.AmbientHumidity;
+            // Trouble (a storm, a heatwave) changes the room for a while.
+            float ambT = env.AmbientTemperature + world.Troubles.RoomHeat;
+            float ambH = TerrainGrid.Clamp(env.AmbientHumidity + world.Troubles.RoomDamp, 0f, 100f);
             for (int i = 0; i < T.Length; i++)
             {
                 float water = env.Water[i];
@@ -62,9 +64,10 @@ namespace FrogTerrarium.Simulation
         private static void UpdateDevices(World world, float dt)
         {
             var env = world.Environment;
+            bool powerOut = world.Troubles.PowerOut; // they come back on by themselves
             foreach (var d in world.Devices.All)
             {
-                if (!d.Enabled) { d.Active = false; continue; }
+                if (!d.Enabled || (powerOut && (d.Kind == DeviceKind.Heater || d.Kind == DeviceKind.Mister))) { d.Active = false; continue; }
                 switch (d.Kind)
                 {
                     case DeviceKind.Heater:
@@ -174,7 +177,7 @@ namespace FrogTerrarium.Simulation
             var env = world.Environment;
             var T = env.Temperature;
             var H = env.Humidity;
-            float cool = env.AmbientTemperature - 1.5f;
+            float cool = env.AmbientTemperature + world.Troubles.RoomHeat - 1.5f;
             foreach (var p in parts.All)
             {
                 var info = p.Info;
@@ -190,7 +193,7 @@ namespace FrogTerrarium.Simulation
                 if (c1z >= env.CellsZ) c1z = env.CellsZ - 1;
                 float shade = info.Shade * ShadePull * dt;
                 float damp = info.Damp * dt;
-                float warm = env.AmbientTemperature + info.Warmth * p.Scale, heat = info.Warmth > 0f ? WarmPull * dt : 0f;
+                float warm = env.AmbientTemperature + world.Troubles.RoomHeat + info.Warmth * p.Scale, heat = info.Warmth > 0f ? WarmPull * dt : 0f;
                 for (int cz = c0z; cz <= c1z; cz++)
                     for (int cx = c0x; cx <= c1x; cx++)
                     {

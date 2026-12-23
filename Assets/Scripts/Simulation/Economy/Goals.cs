@@ -75,6 +75,8 @@ namespace FrogTerrarium.Simulation
         BringHome = 26,
         /// <summary>Long: find this many of the plants and curios only expeditions find.</summary>
         Explorer = 27,
+        /// <summary>Session: come through a piece of trouble with this many stars (from save version 68).</summary>
+        Trouble = 28,
     }
 
     /// <summary>One goal: on offer, or picked. Saved from version 63.</summary>
@@ -120,7 +122,7 @@ namespace FrogTerrarium.Simulation
 
         public static GoalSize SizeOf(TankGoalKind kind)
         {
-            if (kind >= TankGoalKind.BringHome) return kind == TankGoalKind.BringHome ? GoalSize.Session : GoalSize.Long;
+            if (kind >= TankGoalKind.BringHome) return kind == TankGoalKind.Explorer ? GoalSize.Long : GoalSize.Session;
             if (kind >= TankGoalKind.KeepForms)
                 return kind <= TankGoalKind.AwakePhoto ? GoalSize.Quick : kind <= TankGoalKind.SparkedFamily ? GoalSize.Session : GoalSize.Long;
             return kind <= TankGoalKind.Crowd ? GoalSize.Quick : kind <= TankGoalKind.Family ? GoalSize.Session : GoalSize.Long;
@@ -161,6 +163,7 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.Gallery: return "Build a gallery: " + Target + " frog-made pieces you keep, all within " + CultureState.GalleryRadius + " m of the middle one";
                 case TankGoalKind.SparkedKinds: return "Have grown frogs with the Spark in " + Target + " different species";
                 case TankGoalKind.BringHome: return "Bring home " + Target + " finds from expeditions";
+                case TankGoalKind.Trouble: return "Come through a storm or other trouble with " + Target + " stars or more";
                 case TankGoalKind.Explorer: return "Discover " + Target + " of the plants and curios only expeditions find";
                 default: return "Have " + Target + (Target == 1 ? " whole landmark set" : " whole landmark sets") + " in the tank at once";
             }
@@ -188,6 +191,7 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.SparkedFamily: return "Only one parent needs the Spark, but two make it likelier.";
                 case TankGoalKind.Gallery: return "Look at a spot and order pieces there, in Culture.";
                 case TankGoalKind.BringHome: return "Turning back early keeps what is in the pack.";
+                case TankGoalKind.Trouble: return "When a warning comes, build what helps and pick a plan in Trouble.";
                 case TankGoalKind.Explorer: return "Look for plants or curios, and take the hard trail.";
                 case TankGoalKind.SparkedKinds: return "Leaps strike any species. A hybrid can carry the Spark across.";
                 default: return "";
@@ -256,11 +260,11 @@ namespace FrogTerrarium.Simulation
 
         public int FinishedTotal => Finished[0] + Finished[1] + Finished[2];
         public int Points => Finished[0] * RankPoints[0] + Finished[1] * RankPoints[1] + Finished[2] * RankPoints[2] + BonusPoints;
-        /// <summary>Rank points won elsewhere: commissions, fashion shows and expedition finds, which save them.</summary>
+        /// <summary>Rank points won elsewhere: commissions, fashion shows, expedition finds and trouble, which save them.</summary>
         public int BonusPoints { get; private set; }
 
         /// <summary>Adds up the rank points won elsewhere again.</summary>
-        public void CountBonus(World w) => BonusPoints = w.Commissions.Points + w.Culture.Points + ExpeditionBoard.Points(w);
+        public void CountBonus(World w) => BonusPoints = w.Commissions.Points + w.Culture.Points + ExpeditionBoard.Points(w) + w.Troubles.Points;
 
         /// <summary>True when there is nothing on it to save.</summary>
         public bool Blank
@@ -336,13 +340,14 @@ namespace FrogTerrarium.Simulation
         {
             if (IsBreeding(g.Kind) && !CanBreed(w)) return false;
             if (g.Kind == TankGoalKind.Colony && !w.IsRegistered(g.Type)) return false;
+            if (g.Kind == TankGoalKind.Trouble && w.Troubles.Level == TroubleLevel.Off) return false;
             if (g.Kind == TankGoalKind.TeachStyle && !ColonyHere(w, g.A)) return false;
             return CountsFromPick(g.Kind) || Measure(w, g) < g.Target;
         }
 
         /// <summary>Kinds whose progress starts when the goal is picked; the others look at the tank as it is.</summary>
         private static bool CountsFromPick(TankGoalKind k) =>
-            k == TankGoalKind.BringHome || k == TankGoalKind.AwakePhoto || k == TankGoalKind.ShowStars || k == TankGoalKind.SparkedFamily
+            k == TankGoalKind.Trouble || k == TankGoalKind.BringHome || k == TankGoalKind.AwakePhoto || k == TankGoalKind.ShowStars || k == TankGoalKind.SparkedFamily
             || k == TankGoalKind.Photo || k == TankGoalKind.Crowd || k == TankGoalKind.HappyMix || k == TankGoalKind.Family
             || k == TankGoalKind.BreedMorph || k == TankGoalKind.BreedMutation || k == TankGoalKind.BreedHybrid || k == TankGoalKind.DoubleMorph;
 
@@ -449,6 +454,7 @@ namespace FrogTerrarium.Simulation
             if (size == GoalSize.Session)
             {
                 Add(TankGoalKind.BringHome, rng.Range(3, 6));
+                if (w.Troubles.Level != TroubleLevel.Off) Add(TankGoalKind.Trouble, 2);
                 if (breed)
                 {
                     // Only what the tank's own genes can show within a generation or so: one copy of a
@@ -578,7 +584,7 @@ namespace FrogTerrarium.Simulation
                     bool happy = RequestBoard.SpeciesPresent(w) >= g.A && TankHealth.Compute(w).Score >= HappyScore;
                     g.Progress = happy ? g.Progress + dt / 60f : 0f;
                 }
-                else if (g.Kind == TankGoalKind.Photo || g.Kind == TankGoalKind.AwakePhoto || g.Kind == TankGoalKind.ShowStars) { } // the camera and the judge tell the board
+                else if (g.Kind == TankGoalKind.Photo || g.Kind == TankGoalKind.AwakePhoto || g.Kind == TankGoalKind.ShowStars || g.Kind == TankGoalKind.Trouble) { } // the camera and the judge tell the board
                 else if (CountsFromPick(g.Kind)) g.Progress = Math.Max(g.Progress, Measure(w, g)); // a frog that moves on still counts
                 else g.Progress = Measure(w, g);
                 if (g.Done) Finish(w, g);
@@ -598,10 +604,15 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>A fashion show just ended.</summary>
-        public void NoteShow(World w, int stars)
+        public void NoteShow(World w, int stars) => NoteStars(w, TankGoalKind.ShowStars, stars);
+
+        /// <summary>A piece of trouble is over.</summary>
+        public void NoteTrouble(World w, int stars) => NoteStars(w, TankGoalKind.Trouble, stars);
+
+        private void NoteStars(World w, TankGoalKind kind, int stars)
         {
             var g = Active[(int)GoalSize.Session];
-            if (g == null || g.Kind != TankGoalKind.ShowStars || !Available(w)) return;
+            if (g == null || g.Kind != kind || !Available(w)) return;
             g.Progress = Math.Max(g.Progress, stars);
             if (g.Done) Finish(w, g);
         }
@@ -735,7 +746,7 @@ namespace FrogTerrarium.Simulation
             return kinds.Count;
         }
 
-        private static int PlayKindsUsed(World w)
+        internal static int PlayKindsUsed(World w)
         {
             var kinds = new HashSet<PartKind>();
             foreach (var p in w.Parts.All) if (Playground.IsPiece(p.Kind)) kinds.Add(p.Kind);

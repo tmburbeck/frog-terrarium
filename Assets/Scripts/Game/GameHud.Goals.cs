@@ -36,7 +36,7 @@ namespace FrogTerrarium.Game
         {
             if (LeftPanelOpen || ShowSpeciesBook || ShowMastery || ShowAlbum || ShowNewGame || ShowFiles || ShowSettings || ShowHelp) return false;
             if (!GoalBoard.Available(world) || (world.Scenario != null && world.Scenario.Info != null)) return false;
-            return !world.Goals.Blank || world.Commissions.Active != null || ExpeditionLine(world) != null;
+            return !world.Goals.Blank || world.Commissions.Active != null || ExpeditionLine(world) != null || world.Troubles.Here;
         }
 
         /// <summary>The goals part of the Goals panel.</summary>
@@ -145,6 +145,8 @@ namespace FrogTerrarium.Game
                 if (commission != null) lines.Add(commission);
                 string expedition = ExpeditionLine(world);
                 if (expedition != null) lines.Add(expedition);
+                string trouble = TroubleLine(world);
+                if (trouble != null) lines.Add(trouble);
                 foreach (string own in board.Own) lines.Add("• " + own);
                 if (board.NeedsPick) lines.Add(lines.Count == 0 ? "Pick something to aim for in Goals." : "There is room for another goal.");
                 foreach (string line in lines) height += _smallStyle.CalcHeight(new GUIContent(line), textWidth) + 4f;

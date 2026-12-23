@@ -38,13 +38,14 @@ namespace FrogTerrarium.Game
                 foreach (var goal in world.Goals.Active) if (goal != null) open++;
                 if (world.Commissions.Active != null) open++;
                 if (ExpeditionAsks(world)) open++;
+                if (world.Troubles.Here) open++;
             }
             if (open == 0) return "Goals";
             return (board.LiveWish != null ? "Goals! (" : "Goals (") + open + ")";
         }
 
         /// <summary>The Goals panel's tabs.</summary>
-        public enum GoalTab { Goals, Commissions, Requests, Culture, Expeditions }
+        public enum GoalTab { Goals, Commissions, Requests, Culture, Expeditions, Trouble }
 
         private GoalTab _goalTab;
 
@@ -66,6 +67,7 @@ namespace FrogTerrarium.Game
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             TabButton(GoalTab.Expeditions, GoalBoard.Available(world) && ExpeditionAsks(world) ? "Expeditions (!)" : "Expeditions");
+            TabButton(GoalTab.Trouble, GoalBoard.Available(world) && world.Troubles.Here ? "Trouble (!)" : "Trouble");
             if (CultureState.Active(world)) TabButton(GoalTab.Culture, "Culture");
             else if (_goalTab == GoalTab.Culture) _goalTab = GoalTab.Goals; // another tank was opened
             GUILayout.EndHorizontal();
@@ -95,6 +97,7 @@ namespace FrogTerrarium.Game
             else if (_goalTab == GoalTab.Commissions) DrawCommissions(world);
             else if (_goalTab == GoalTab.Culture) DrawCulture(world);
             else if (_goalTab == GoalTab.Expeditions) DrawExpeditions(world);
+            else if (_goalTab == GoalTab.Trouble) DrawTroubles(world);
             else if (!world.Economy.Enabled)
                 GUILayout.Label("Requests come in money mode: small jobs from regulars, visitors and buyers that pay a bonus.", _smallStyle);
             else
