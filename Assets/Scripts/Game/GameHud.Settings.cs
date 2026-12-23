@@ -127,8 +127,10 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Camera lens (" + GameSettings.KeyFor(GameAction.MacroLens) + ")", _smallStyle);
             GameSettings.Lens = (LensMode)GUILayout.Toolbar((int)GameSettings.Lens, LensNames);
             GUILayout.Label("Macro keeps only a thin slice sharp, like a close-up photo of a real frog. Tilt-shift makes the tank look like a tiny model. Both need Camera focus blur.", _smallStyle);
-            GameSettings.HighDetail = GUILayout.Toggle(GameSettings.HighDetail, " High detail");
-            GUILayout.Label("The glass gently bends what is behind it at its edges, light ripples on the ground under water, and the focus blur is rounder. "
+            bool rich = GUILayout.Toggle(GameSettings.HighDetail, " High detail");
+            if (rich != GameSettings.HighDetail) { GameSettings.HighDetail = rich; GraphicsSafety.Apply(Camera.main); }
+            GUILayout.Label("The glass gently bends what is behind it at its edges, light ripples on the ground under water, the focus blur is rounder, "
+                + "edges are smoother (4x instead of 2x) and far shadows sharper. "
                 + "Off by default on Snapdragon (ARM) laptops, where it costs smoothness.", _smallStyle);
             GameSettings.AutoSharpness = GUILayout.Toggle(GameSettings.AutoSharpness, " Stay smooth on slower computers");
             GUILayout.Label("When frames get slow, the picture is drawn a little smaller and the soft corner shading and focus blur pause, "

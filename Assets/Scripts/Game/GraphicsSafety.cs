@@ -109,7 +109,13 @@ namespace FrogTerrarium.Game
             Shader.SetGlobalFloat(SimpleDetailId, level >= Simple ? 1f : 0f);
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
-                urp.msaaSampleCount = level >= NoMsaa ? 1 : 4;
+                // Without High detail (the default on Snapdragon laptops): 2x edge smoothing instead
+                // of 4x, and two shadow steps instead of four, so every piece is drawn into the
+                // shadow map twice rather than four times. Edges are a touch more jagged and far
+                // shadows a little softer; both cost the graphics chip much less.
+                bool light = !GameSettings.HighDetail;
+                urp.msaaSampleCount = level >= NoMsaa ? 1 : light ? 2 : 4;
+                urp.shadowCascadeCount = light ? 2 : 4;
                 urp.supportsHDR = level < NoHdr;
                 urp.supportsCameraOpaqueTexture = level < Simple;
                 urp.supportsCameraDepthTexture = level < Simple;
