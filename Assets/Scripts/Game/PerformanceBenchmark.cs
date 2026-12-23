@@ -363,8 +363,9 @@ namespace FrogTerrarium.Game
             sb.AppendFormat("Benchmark {0}: {1:0} FPS average ({2:0.0} ms a frame), worst frame {3:0.0} ms, {4} slow frames, sim {5:0.00} ms per tick, {6} animals, {7} pieces ({8} lamps). Your tank is back as it was.",
                 pass ? "PASSED" : "FAILED", _fps, _mainMs, _worstMs, _slowFrames, _msPerTick, _agentsAverage, _partsCount, _lightsCount);
             // Which of the costlier looks were on, so two results can be compared fairly.
-            sb.AppendFormat("\nHigh detail {0}, lens {1}, focus blur {2}.", TankVisuals.UseRichLooks ? "on" : "off",
-                MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField ? "on" : "off");
+            sb.AppendFormat("\nHigh detail {0}, lens {1}, focus blur {2}. Pieces: {3:0.00} ms a frame of game work placing {4} shapes (the rest of their cost is the graphics chip).",
+                TankVisuals.UseRichLooks ? "on" : "off", MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField ? "on" : "off",
+                _partsMsPerFrame, _shapesPerFrame);
             int biggest = -1;
             for (int k = 0; k < 7; k++) // the switches, not the smaller pictures
                 if (PhaseMs[k] > 0 && (biggest < 0 || PhaseMs[k] < PhaseMs[biggest])) biggest = k;
