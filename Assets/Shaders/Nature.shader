@@ -38,6 +38,10 @@ Shader "FrogTerrarium/Nature"
 
     // Set to 1 by the game's Simple graphics (GraphicsSafety): skip the fine detail.
     float _FrogSimple;
+    // Set to 1 by the game when High detail is off (TankVisuals): the stone grain, moss cushions
+    // and weathering use one layer of noise instead of three, which roughly halves the work for
+    // each pixel of a rock or wall on slower graphics chips. The look is a little plainer close up.
+    float _FrogCheapPieces;
     // How dark the room is (0 day, 1 night), set by the game's NightLights. Lamps glow brighter at night.
     float _FrogNight;
 
@@ -62,6 +66,8 @@ Shader "FrogTerrarium/Nature"
 
     float NatureFbm(float3 p)
     {
+        // One layer, nudged towards the middle so patches cover about as much as with three.
+        if (_FrogCheapPieces > 0.5) return lerp(0.5, NatureNoise(p), 0.75);
         return NatureNoise(p) * 0.5 + NatureNoise(p * 2.03 + 3.1) * 0.3 + NatureNoise(p * 4.1 + 7.7) * 0.2;
     }
 

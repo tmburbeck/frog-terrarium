@@ -58,6 +58,7 @@ namespace FrogTerrarium.Game
         private const float BaseContrast = 8f, BaseSaturation = 6f;
         private static readonly int GlassBendId = Shader.PropertyToID("_FrogGlassBend");
         private static readonly int CausticsId = Shader.PropertyToID("_FrogCaustics");
+        private static readonly int CheapPiecesId = Shader.PropertyToID("_FrogCheapPieces");
         private Cubemap _room;
         private Mesh _cube;
 
@@ -362,6 +363,7 @@ namespace FrogTerrarium.Game
             float on = UseRichLooks ? 1f : 0f;
             Shader.SetGlobalFloat(GlassBendId, on);
             Shader.SetGlobalFloat(CausticsId, on);
+            Shader.SetGlobalFloat(CheapPiecesId, 1f - on);
         }
 
         // ---------------------------------------------------------------- glass, frame and stand

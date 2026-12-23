@@ -36,9 +36,16 @@ namespace FrogTerrarium.Game
             "lamp lights off", "frogs and crickets hidden", "pieces hidden", "drawn at 3/4 size", "drawn at 1/2 size",
             "shadows, effects, occlusion and smoothing all off",
         };
-        public const float PhaseSettle = 0.5f, PhaseSeconds = 3f;
+        public const float PhaseSettle = 1f, PhaseSeconds = 3f, BaselineSeconds = 2f;
         /// <summary>Average milliseconds per frame in each breakdown step (0 = not measured).</summary>
         public double[] PhaseMs { get; } = new double[PhaseNames.Length];
+        /// <summary>
+        /// Milliseconds per frame with everything on, measured just before each step. A laptop's speed
+        /// drifts (it warms up, the power plan changes its mind), so each step is compared with a
+        /// measurement taken seconds before it, not with the main run a minute earlier.
+        /// </summary>
+        public double[] PhaseBaseMs { get; } = new double[PhaseNames.Length];
+        private bool _phaseBaseline;
         /// <summary>The breakdown step running now, or -1.</summary>
         public int Phase { get; private set; } = -1;
 
@@ -160,7 +167,7 @@ namespace FrogTerrarium.Game
             Application.targetFrameRate = -1;
             _elapsed = 0f; _worstMs = 0f; _frames = 0; _slowFrames = 0; _simMs = 0; _agentSum = 0; _partsMs = 0; _shapes = 0;
             _mainDone = false; Phase = -1; _warming = 0f;
-            for (int k = 0; k < PhaseMs.Length; k++) PhaseMs[k] = 0;
+            for (int k = 0; k < PhaseMs.Length; k++) { PhaseMs[k] = 0; PhaseBaseMs[k] = 0; }
             _brainTicksAtStart = BrainTicks();
             Running = true;
             AnyRunning = true;
@@ -275,24 +282,31 @@ namespace FrogTerrarium.Game
             StartPhase(0);
         }
 
-        private void StartPhase(int k)
+        private void StartPhase(int k, bool baseline = true)
         {
             Phase = k;
+            _phaseBaseline = baseline;
             _phaseTime = 0f; _phaseMeasured = 0f; _phaseFrames = 0;
-            ApplyPhase(k);
-            Status = string.Format("Benchmark: measuring what costs most, step {0} of {1} ({2})...", k + 1, PhaseNames.Length, PhaseNames[k]);
+            if (!baseline) ApplyPhase(k);
+            Status = string.Format("Benchmark: measuring what costs most, step {0} of {1} ({2}{3})...", k + 1, PhaseNames.Length, PhaseNames[k],
+                baseline ? ": everything on first" : "");
         }
 
         private void StepBreakdown(float dt)
         {
             _phaseTime += dt;
             if (_phaseTime > PhaseSettle) { _phaseMeasured += dt; _phaseFrames++; }
-            if (_phaseTime < PhaseSettle + PhaseSeconds) return;
-            PhaseMs[Phase] = 1000.0 * _phaseMeasured / Mathf.Max(1, _phaseFrames);
+            if (_phaseTime < PhaseSettle + (_phaseBaseline ? BaselineSeconds : PhaseSeconds)) return;
+            double ms = 1000.0 * _phaseMeasured / Mathf.Max(1, _phaseFrames);
+            if (_phaseBaseline) { PhaseBaseMs[Phase] = ms; StartPhase(Phase, false); return; }
+            PhaseMs[Phase] = ms;
             RestoreGraphics();
             if (Phase + 1 < PhaseNames.Length) StartPhase(Phase + 1);
             else Finish();
         }
+
+        /// <summary>What breakdown step k saves: the everything-on measurement just before it, less the step itself.</summary>
+        public double Saves(int k) => (PhaseBaseMs[k] > 0 ? PhaseBaseMs[k] : _mainMs) - PhaseMs[k];
 
         private static UniversalRenderPipelineAsset Pipeline => GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
 
@@ -369,10 +383,10 @@ namespace FrogTerrarium.Game
                 _partsMsPerFrame, _shapesPerFrame);
             int biggest = -1;
             for (int k = 0; k < 7; k++) // the switches, not the smaller pictures
-                if (PhaseMs[k] > 0 && (biggest < 0 || PhaseMs[k] < PhaseMs[biggest])) biggest = k;
-            if (biggest >= 0) sb.AppendFormat("\nBiggest single cost: {0} saves {1:0.0} ms a frame.", PhaseNames[biggest], _mainMs - PhaseMs[biggest]);
+                if (PhaseMs[k] > 0 && (biggest < 0 || Saves(k) > Saves(biggest))) biggest = k;
+            if (biggest >= 0) sb.AppendFormat("\nBiggest single cost: {0} saves {1:0.0} ms a frame.", PhaseNames[biggest], Saves(biggest));
             for (int k = 0; k < PhaseNames.Length; k++)
-                if (PhaseMs[k] > 0) sb.AppendFormat("\n  {0}: {1:0.0} ms a frame ({2:0} FPS, saves {3:0.0} ms)", PhaseNames[k], PhaseMs[k], 1000.0 / PhaseMs[k], _mainMs - PhaseMs[k]);
+                if (PhaseMs[k] > 0) sb.AppendFormat("\n  {0}: {1:0.0} ms a frame ({2:0} FPS, saves {3:0.0} ms)", PhaseNames[k], PhaseMs[k], 1000.0 / PhaseMs[k], Saves(k));
             Status = sb.ToString();
             string details = Status + "\n"
                 + string.Format("Pieces: {0:0.00} ms per frame placing {1} shapes.\n", _partsMsPerFrame, _shapesPerFrame)

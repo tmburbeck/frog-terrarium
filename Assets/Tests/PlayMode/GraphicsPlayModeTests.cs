@@ -173,12 +173,14 @@ namespace FrogTerrarium.Tests
             Assert.Greater(focus.focalLength.value, normal, "a longer macro lens");
             Assert.Less(focus.aperture.value, TankVisuals.ApertureFor(2f), "opened up for a thinner sharp slice");
             Assert.AreEqual(1f, Shader.GetGlobalFloat("_FrogGlassBend"), "High detail glass");
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_FrogCheapPieces"), "full piece detail");
 
             GameSettings.HighDetail = false;
             yield return null;
             Assert.AreEqual(DepthOfFieldMode.Gaussian, focus.mode.value, "cheap blur without High detail");
             Assert.Greater(focus.gaussianStart.value, 2f, "what you look at stays sharp");
             Assert.AreEqual(0f, Shader.GetGlobalFloat("_FrogGlassBend"), "no glass bending without High detail");
+            Assert.AreEqual(1f, Shader.GetGlobalFloat("_FrogCheapPieces"), "cheaper piece shading without High detail");
             Assert.AreEqual(0f, Shader.GetGlobalFloat("_FrogCaustics"), "no light patterns under water without High detail");
         }
 
