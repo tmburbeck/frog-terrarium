@@ -151,9 +151,15 @@ namespace FrogTerrarium.Tests
             while (waited < PerformanceBenchmark.WarmUp + 0.6f) { yield return null; waited += Time.unscaledDeltaTime; }
             boot.Benchmark.SkipToBreakdown();
             Assert.AreEqual(0, boot.Benchmark.Phase, "the breakdown starts with the shadows");
-            Assert.IsFalse(data.renderShadows, "shadows are off while they are measured");
+            Assert.IsTrue(data.renderShadows, "each step first measures again with everything on");
+            Assert.AreEqual(shadowsBefore, data.renderShadows);
             StringAssert.Contains("measuring what costs most", boot.Benchmark.Status);
             for (int i = 0; i < 3; i++) yield return null;
+            waited = 0f;
+            while (waited < PerformanceBenchmark.PhaseSettle + PerformanceBenchmark.BaselineSeconds + 0.3f && data.renderShadows)
+            { yield return null; waited += Time.unscaledDeltaTime; }
+            Assert.IsFalse(data.renderShadows, "then shadows are off while they are measured");
+            Assert.Greater(boot.Benchmark.PhaseBaseMs[0], 0.0, "with its own everything-on measurement to compare against");
 
             boot.Benchmark.EndNow();
             Assert.IsFalse(boot.Benchmark.Running);
