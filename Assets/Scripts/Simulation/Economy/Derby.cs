@@ -114,7 +114,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>The most skill points one frog can learn, over all skills together.</summary>
         public const float MaxLearnt = 30f;
         public const float WalkLimit = 20f, CountdownSeconds = 3f, PushSeconds = 3f, WaitForRest = 15f, LongestRace = 240f;
-        private const float PushSpeed = 1.35f, PushCost = 0.16f, LaneWidth = 0.22f;
+        private const float PushSpeed = 1.35f, PushCost = 0.16f, LaneWidth = 0.32f;
 
         public static readonly string[] SkillNames = { "Sprint", "Swim", "Climb", "Nerve", "Stamina" };
         public static readonly string[] TacticNames = { "Fast start", "Steady", "Late sprint" };
