@@ -48,7 +48,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Wanted shots finished, all time.</summary>
         public int WantedFinished;
 
-        /// <summary>Every page, in the order the journal shows them: species, mutations, moments, then landmark postcards.</summary>
+        /// <summary>Every page, in the order the journal shows them: species, mutations, moments, landmark postcards, then the Awakening chapter.</summary>
         public static List<string> AllPages()
         {
             var pages = new List<string>();
@@ -56,6 +56,7 @@ namespace FrogTerrarium.Simulation
             for (int m = 0; m < Mutations.Count; m++) pages.Add(PhotoJudge.MutationPage(m));
             for (int m = 0; m < PhotoJudge.MomentCount; m++) pages.Add(PhotoJudge.MomentPage((ShotMoment)m));
             for (int t = 0; t < ThemeSets.Count; t++) pages.Add(PhotoJudge.LandmarkPage(t));
+            for (int k = 0; k < AwakeShots.Count; k++) pages.Add(AwakeShots.Page((AwakeShot)k));
             return pages;
         }
 

@@ -143,6 +143,8 @@ namespace FrogTerrarium.Simulation
     {
         public const int Forms = 5, Wearables = 4, Themes = 6;
         public const int MaxLoose = 8, MaxWorks = 48;
+        /// <summary>Loose pieces that stand at once with a Wild Habitat build.</summary>
+        public const int WildLoose = 14;
         public const float ArtSeconds = 20f, DressSeconds = 10f, GiveUpSeconds = 180f;
         /// <summary>Seconds between two things the frogs make by themselves.</summary>
         public const float GapMin = 100f, GapMax = 180f;
@@ -219,6 +221,9 @@ namespace FrogTerrarium.Simulation
         public static bool IsFrogMade(PartKind kind) => kind >= PartKind.PebbleStack && kind <= PartKind.InsectDish;
         public static PartKind KindOf(ArtForm f) => (PartKind)((int)PartKind.PebbleStack + (int)f);
 
+        /// <summary>"leaf fans", "insect dishes".</summary>
+        public static string Plural(ArtForm f) => FormNames[(int)f].ToLowerInvariant() + (f == ArtForm.InsectDish ? "es" : "s");
+
         /// <summary>The frogs' record of a piece, or null if frogs of this tank did not make it.</summary>
         public ArtWork WorkOf(int partId)
         {
@@ -261,7 +266,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Asks for a piece of art near a spot. In money mode it is paid for now.</summary>
         public bool OrderArt(World w, ArtForm form, int size, int colour, float x, float z, out string why)
         {
-            if (!CanOrder(w, SizeCost[size], "a " + FormNames[(int)form].ToLowerInvariant(), out why)) return false;
+            if (!CanOrder(w, PriceOf(w, SizeCost[size]), "a " + FormNames[(int)form].ToLowerInvariant(), out why)) return false;
             var t = w.Terrain;
             Order = new ArtOrder { Form = form, Size = (byte)size, Colour = (byte)colour, X = TerrainGrid.Clamp(x, -t.HalfSizeX, t.HalfSizeX), Z = TerrainGrid.Clamp(z, -t.HalfSizeZ, t.HalfSizeZ) };
             return true;
@@ -271,7 +276,7 @@ namespace FrogTerrarium.Simulation
         public bool OrderOutfit(World w, int frogId, Wearable wear, int colour, out string why)
         {
             if (wear == Wearable.None || !CanWear(w, frogId)) { why = "Only grown frogs with the Spark dress up."; return false; }
-            if (!CanOrder(w, OutfitCost, "an outfit", out why)) return false;
+            if (!CanOrder(w, PriceOf(w, OutfitCost), "an outfit", out why)) return false;
             Order = new ArtOrder { Frog = frogId, Wear = wear, Colour = (byte)colour };
             return true;
         }
@@ -288,10 +293,13 @@ namespace FrogTerrarium.Simulation
         public void CancelOrder(World w)
         {
             if (Order == null) return;
-            w.Economy.RefundHalf(2f * OrderCost(Order)); // all of it
+            w.Economy.RefundHalf(2f * PriceOf(w, OrderCost(Order))); // all of it
             if (Job != null && Job.Ordered) Job = null;
             Order = null;
         }
+
+        /// <summary>What an order costs in this tank: half with a Clockwork build.</summary>
+        public static float PriceOf(World w, float cost) => w.Build.Awakened(w, BuildSchool.Clockwork) ? 0.5f * cost : cost;
 
         private static float OrderCost(ArtOrder o) => o.Frog != 0 ? OutfitCost : SizeCost[o.Size];
 
@@ -318,7 +326,7 @@ namespace FrogTerrarium.Simulation
             if (Order != null) { StartOrder(w); return; }
             if (NextMake > 0f) return;
             var rng = w.Random.Get("culture");
-            NextMake = StartOwn(w, rng) ? rng.Range(GapMin, GapMax) : 15f;
+            NextMake = StartOwn(w, rng) ? rng.Range(GapMin, GapMax) * (w.Build.Awakened(w, BuildSchool.Funhouse) ? 0.6f : 1f) : 15f;
         }
 
         /// <summary>Forgets pieces the player removed, and the outfits of frogs that are gone.</summary>
@@ -360,8 +368,18 @@ namespace FrogTerrarium.Simulation
                 Job = new ArtJob { Frog = a.Id[i], Wear = (Wearable)(Choose(style.Dress, rng) + 1), StandX = a.PosX[i], StandZ = a.PosZ[i], X = a.PosX[i], Z = a.PosZ[i], Left = GiveUpSeconds };
                 return true;
             }
-            var form = (ArtForm)Choose(style.Taste, rng);
+            var form = (ArtForm)Choose(w.Build.Awakened(w, BuildSchool.WildHabitat) ? EarthyTaste(style.Taste) : style.Taste, rng);
             return StartArt(w, rng, i, form, rng.Range(0.75f, 1.1f), a.PosX[i], a.PosZ[i], 1.5f, false);
+        }
+
+        /// <summary>A colony's likings with pebbles and leaves counting double (Wild Habitat builds).</summary>
+        private static float[] EarthyTaste(float[] taste)
+        {
+            var t = (float[])taste.Clone();
+            t[(int)ArtForm.PebbleStack] *= 2f;
+            t[(int)ArtForm.PebbleSpiral] *= 2f;
+            t[(int)ArtForm.LeafFan] *= 2f;
+            return t;
         }
 
         private void StartOrder(World w)
@@ -426,7 +444,8 @@ namespace FrogTerrarium.Simulation
             Job.Left -= dt;
             if (i < 0 || Job.Left <= 0f) { Job = null; return; } // an order is simply started again
             float dx = a.PosX[i] - Job.StandX, dz = a.PosZ[i] - Job.StandZ;
-            if (a.Goal[i] == Goal.Wander && dx * dx + dz * dz < 0.09f) Job.Done += dt;
+            if (a.Goal[i] == Goal.Wander && dx * dx + dz * dz < 0.09f)
+                Job.Done += Job.Ordered && w.Build.Awakened(w, BuildSchool.Clockwork) ? 2f * dt : dt;
             if (Job.Done < Job.Needs) return;
             var job = Job;
             Job = null;
@@ -438,13 +457,14 @@ namespace FrogTerrarium.Simulation
         {
             var rng = w.Random.Get("culture");
             var style = StyleOf(w, w.Agents.Species[i], rng);
-            Drift(style, rng);
+            Drift(w, style, rng);
             float hue = Wrap((job.Colour > 0 ? ColourHues[job.Colour - 1] : style.Hue) + rng.Range(-0.05f, 0.05f));
             var o = new Outfit { Wear = job.Wear, Hue = hue };
             WearColour(job.Wear, hue, style.Richness, out o.R, out o.G, out o.B);
             Dressed[job.Frog] = o;
             style.Made++;
             if (job.Ordered) { Order = null; Lean(style.Dress, (int)job.Wear - 1, 0.5f * KeepPull); }
+            w.Requests.Note(w, RequestKind.FrogMade);
             string name = SpeciesCatalog.FrogName(job.Frog), what = WearNames[(int)job.Wear].ToLowerInvariant();
             if (First(Forms + (int)job.Wear - 1))
                 w.Moments.Ping(w, HighlightKind.FrogMade, name + " made the first " + what, w.Agents.PosX[i], w.Agents.PosZ[i], job.Frog);
@@ -457,7 +477,7 @@ namespace FrogTerrarium.Simulation
             if (!MakeRoom(w, job.Ordered)) { if (job.Ordered) { w.Announce("There is no room for more frog-made pieces. You get your money back."); CancelOrder(w); } return; }
             byte species = w.Agents.Species[i];
             var style = StyleOf(w, species, rng);
-            Drift(style, rng);
+            Drift(w, style, rng);
             float hue = Wrap((job.Colour > 0 ? ColourHues[job.Colour - 1] : style.Hue) + rng.Range(-0.05f, 0.05f));
             var p = new PlacedPart { Kind = KindOf(job.Form), Scale = job.Scale, Rotation = job.Rotation, X = job.X, Z = job.Z };
             ArtColour(job.Form, hue, style.Richness, out p.R, out p.G, out p.B);
@@ -467,6 +487,7 @@ namespace FrogTerrarium.Simulation
             style.Made++;
             if (job.Ordered) { Order = null; Lean(style.Taste, (int)job.Form, 0.5f * KeepPull); }
             if (job.Form == ArtForm.InsectDish) ShareDish(w, placed);
+            w.Requests.Note(w, RequestKind.FrogMade);
             string name = SpeciesCatalog.FrogName(job.Frog), what = FormNames[(int)job.Form].ToLowerInvariant();
             if (First((int)job.Form))
                 w.Moments.Ping(w, HighlightKind.FrogMade, name + " made the first " + what, placed.X, placed.Z, job.Frog);
@@ -476,15 +497,42 @@ namespace FrogTerrarium.Simulation
         /// <summary>Takes the oldest loose piece apart when there are enough. False when everything is kept and the list is full.</summary>
         private bool MakeRoom(World w, bool ordered)
         {
-            int loose = 0;
-            ArtWork oldest = null;
-            foreach (var a in Works) if (!a.Kept) { loose++; if (oldest == null) oldest = a; }
-            bool full = Works.Count >= MaxWorks || w.Parts.Count >= PartStore.MaxParts;
-            if (!full && (ordered || loose < MaxLoose)) return true;
-            if (oldest == null) return false;
-            Works.Remove(oldest);
-            w.Parts.Remove(oldest.PartId);
+            int most = w.Build.Awakened(w, BuildSchool.WildHabitat) ? WildLoose : MaxLoose;
+            while (true)
+            {
+                int loose = 0;
+                ArtWork oldest = null;
+                foreach (var a in Works) if (!a.Kept) { loose++; if (oldest == null) oldest = a; }
+                bool full = Works.Count >= MaxWorks || w.Parts.Count >= PartStore.MaxParts;
+                if (!full && (ordered || loose < most)) return true;
+                if (oldest == null) return false;
+                TakeApart(w, oldest);
+            }
+        }
+
+        private void TakeApart(World w, ArtWork a)
+        {
+            Works.Remove(a);
+            w.Parts.Remove(a.PartId);
+        }
+
+        /// <summary>The oldest piece nobody kept, or null.</summary>
+        public ArtWork OldestLoose => Works.Find(a => !a.Kept);
+
+        /// <summary>A collector takes a loose piece away. False if there is none.</summary>
+        public bool SellLoose(World w)
+        {
+            var a = OldestLoose;
+            if (a == null) return false;
+            TakeApart(w, a);
             return true;
+        }
+
+        /// <summary>The whole town copies a colony's favourite outfit, so the colony goes off it.</summary>
+        public void GoOffOutfit(byte species)
+        {
+            var s = Styles[species];
+            if (s.Known) s.Dress[(int)s.FavouriteDress - 1] *= 0.3f;
         }
 
         /// <summary>A meal laid out for everyone: up to four frogs nearby eat a little and relax.</summary>
@@ -528,13 +576,14 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>Every new piece copies the last ones with small mistakes, leaning towards what is encouraged.</summary>
-        private static void Drift(ColonyStyle s, SeededRandom rng)
+        private static void Drift(World w, ColonyStyle s, SeededRandom rng)
         {
+            float wild = w.Build.Awakened(w, BuildSchool.Chaos) ? 3f : 1f;
             if (s.WantForm > 0) Lean(s.Taste, s.WantForm - 1, EncouragePull);
             if (s.WantColour > 0) s.Hue = Toward(s.Hue, ColourHues[s.WantColour - 1], EncouragePull);
-            s.Hue = Wrap(s.Hue + rng.Range(-0.02f, 0.02f));
-            s.Richness = TerrainGrid.Clamp(s.Richness + rng.Range(-0.05f, 0.05f), 0.2f, 1f);
-            for (int k = 0; k < Forms; k++) s.Taste[k] = TerrainGrid.Clamp(s.Taste[k] + rng.Range(-0.04f, 0.04f), 0.02f, 1f);
+            s.Hue = Wrap(s.Hue + wild * rng.Range(-0.02f, 0.02f));
+            s.Richness = TerrainGrid.Clamp(s.Richness + wild * rng.Range(-0.05f, 0.05f), 0.2f, 1f);
+            for (int k = 0; k < Forms; k++) s.Taste[k] = TerrainGrid.Clamp(s.Taste[k] + wild * rng.Range(-0.04f, 0.04f), 0.02f, 1f);
         }
 
         /// <summary>Moves one liking up and the others down.</summary>
@@ -762,6 +811,8 @@ namespace FrogTerrarium.Simulation
             ShowStars += stars;
             Points += ShowPoints[stars];
             w.Goals.BonusPoints = w.Commissions.Points + Points;
+            w.Goals.NoteShow(w, stars);
+            if (stars >= RequestBoard.ShowStars) w.Requests.Note(w, RequestKind.FashionShow);
             // What wins is what everyone wants to wear next.
             if (stars > 0)
                 foreach (int id in Lineup)
@@ -772,7 +823,7 @@ namespace FrogTerrarium.Simulation
             string text = "The show is over: " + score.Total + " of 100, " + stars + (stars == 1 ? " star." : " stars.");
             if (stars > 0 && w.Economy.Enabled)
             {
-                float money = RequestBoard.DailyReward(w) * ShowPay[stars];
+                float money = RequestBoard.DailyReward(w) * ShowPay[stars] * (w.Build.Awakened(w, BuildSchool.Showroom) ? 1.5f : 1f);
                 w.Economy.Earn(money);
                 w.Economy.Reputation = Math.Min(100f, w.Economy.Reputation + stars);
                 w.Build.AddXp(w, ShowXp[stars]);
@@ -782,6 +833,11 @@ namespace FrogTerrarium.Simulation
             Lineup.Clear();
             ShowLeft = 0f;
             Cooldown = ShowCooldown;
+            if (w.Build.Awakened(w, BuildSchool.Funhouse))
+            {
+                Cooldown *= 0.5f;
+                for (int i = 0; i < w.Agents.Count; i++) if (w.Agents.IsLandFrog(i)) w.Agents.Play[i] = Math.Max(w.Agents.Play[i], 0.9f);
+            }
             NewThemes(w);
         }
 
@@ -834,7 +890,67 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>A little extra for visitors to look at (see <see cref="EconomySystem"/>).</summary>
-        public float Appeal => 0.75f * Math.Min(12, Dressed.Count) + (ShowOn ? 10f : 0f);
+        public float Appeal(World w)
+        {
+            float appeal = 0.75f * Math.Min(12, Dressed.Count) + (ShowOn ? 10f : 0f);
+            if (Works.Count > 0 && w.Build.Awakened(w, BuildSchool.Showroom)) appeal += 1.5f * Math.Min(12, KeptCount);
+            return appeal;
+        }
+
+        /// <summary>Pieces the player kept.</summary>
+        public int KeptCount
+        {
+            get { int n = 0; foreach (var a in Works) if (a.Kept) n++; return n; }
+        }
+
+        /// <summary>How many different forms there are among the kept pieces.</summary>
+        public int KeptForms(World w)
+        {
+            int bits = 0;
+            foreach (var a in Works)
+            {
+                var p = a.Kept ? w.Parts.Find(a.PartId) : null;
+                if (p != null && IsFrogMade(p.Kind)) bits |= 1 << ((int)p.Kind - (int)PartKind.PebbleStack);
+            }
+            return TankBuild.Bits((ulong)bits);
+        }
+
+        /// <summary>How close the pieces of a gallery stand to the one in the middle, in metres.</summary>
+        public const float GalleryRadius = 4f;
+
+        /// <summary>The most kept pieces standing together (within <see cref="GalleryRadius"/> of one of them).</summary>
+        public int BiggestGallery(World w)
+        {
+            var kept = new List<PlacedPart>();
+            foreach (var a in Works)
+            {
+                var p = a.Kept ? w.Parts.Find(a.PartId) : null;
+                if (p != null) kept.Add(p);
+            }
+            int best = 0;
+            foreach (var mid in kept)
+            {
+                int n = 0;
+                foreach (var p in kept)
+                    if ((p.X - mid.X) * (p.X - mid.X) + (p.Z - mid.Z) * (p.Z - mid.Z) <= GalleryRadius * GalleryRadius) n++;
+                best = Math.Max(best, n);
+            }
+            return best;
+        }
+
+        /// <summary>Whether a frog in the tank wears this.</summary>
+        public bool AnyoneWears(World w, Wearable wear)
+        {
+            foreach (var kv in Dressed) if (kv.Value.Wear == wear && w.Agents.IndexOf(kv.Key) >= 0) return true;
+            return false;
+        }
+
+        /// <summary>Whether a frog-made piece of this form stands in the tank.</summary>
+        public bool AnyPieceOf(World w, ArtForm form)
+        {
+            foreach (var a in Works) if (w.Parts.Find(a.PartId)?.Kind == KindOf(form)) return true;
+            return false;
+        }
     }
 
     /// <summary>Runs culture once a second (only does anything in stage 2 of an awakened tank).</summary>

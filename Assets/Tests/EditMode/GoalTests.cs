@@ -283,8 +283,8 @@ namespace FrogTerrarium.Tests
             var w = Tank(true);
             w.Economy.Money = 100000f;
             var seen = new HashSet<ChoiceKind>();
-            // The reporter only comes for a star, and the jar of eggs only if there is water.
-            int pack = MomentBoard.ChoiceKinds - 1 - (w.FindWater(new SeededRandom(1), out _, out _) ? 0 : 1);
+            // The awakened cards need an awakened tank, the reporter only comes for a star, and the jar of eggs only if there is water.
+            int pack = (int)ChoiceKind.FrogGift - 1 - (w.FindWater(new SeededRandom(1), out _, out _) ? 0 : 1);
             for (int k = 0; k < pack; k++)
             {
                 w.Moments.ChoiceTimer = 0f;

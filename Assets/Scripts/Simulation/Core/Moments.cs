@@ -59,6 +59,15 @@ namespace FrogTerrarium.Simulation
         SnackSpill = 15,
         Influencer = 16,
         Busker = 17,
+        // Alternative reality (from save version 66): only in an awakened tank.
+        /// <summary>A sparked frog offers you its best pebble.</summary>
+        FrogGift = 18,
+        /// <summary>A colony (A) wants more room.</summary>
+        MoreSpace = 19,
+        /// <summary>A collector wants to buy a frog-made piece.</summary>
+        ArtCollector = 20,
+        /// <summary>A designer wants to copy what a colony (A) wears.</summary>
+        FashionScout = 21,
     }
 
     /// <summary>A choice waiting for the player. Saved from version 18.</summary>
@@ -93,6 +102,10 @@ namespace FrogTerrarium.Simulation
                     case ChoiceKind.SnackSpill: return "Crisps in the tank";
                     case ChoiceKind.Influencer: return "A famous selfie";
                     case ChoiceKind.Busker: return "A busker at the door";
+                    case ChoiceKind.FrogGift: return "A pebble on the glass";
+                    case ChoiceKind.MoreSpace: return "A line of pebbles";
+                    case ChoiceKind.ArtCollector: return "A collector with a cheque book";
+                    case ChoiceKind.FashionScout: return "A designer with a sketchbook";
                     default: return "The local paper";
                 }
             }
@@ -121,6 +134,12 @@ namespace FrogTerrarium.Simulation
                     case ChoiceKind.SnackSpill: return "A visitor has dropped a whole bag of crisps into the tank, and is very sorry about it.";
                     case ChoiceKind.Influencer: return "Someone with two million followers wants a selfie with your frogs, flash and all.";
                     case ChoiceKind.Busker: return "A busker with a tiny ukulele offers to play for the frogs.";
+                    case ChoiceKind.FrogGift: return "One of the sparked frogs has pushed its very best pebble up against the glass. It is looking straight at you.";
+                    case ChoiceKind.MoreSpace:
+                        return "The " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + "s have laid a line of pebbles across the tank. Their side is this side, apparently, and they would like more of it.";
+                    case ChoiceKind.ArtCollector: return "A collector has been staring at one of the frog-made pieces for an hour, and wants to take it home.";
+                    case ChoiceKind.FashionScout:
+                        return "A designer wants to put what the " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + "s are wearing in every shop in town.";
                     default: return "A reporter wants a photo of your star frog for the front page.";
                 }
             }
@@ -148,6 +167,10 @@ namespace FrogTerrarium.Simulation
                 case ChoiceKind.SnackSpill: return which == 0 ? "Clean the tank (" + Economy.Format(MomentBoard.SpillCost) + ")" : "Laugh it off";
                 case ChoiceKind.Influencer: return which == 0 ? "Say cheese" : "No flash, please";
                 case ChoiceKind.Busker: return which == 0 ? "Tip them " + Economy.Format(MomentBoard.BuskerTip) : "Ask for a quick song outside";
+                case ChoiceKind.FrogGift: return which == 0 ? "Put it on the counter" : "Give one back";
+                case ChoiceKind.MoreSpace: return which == 0 ? "Give them a corner (" + Economy.Format(MomentBoard.CornerCost) + ")" : "Ask them to share";
+                case ChoiceKind.ArtCollector: return which == 0 ? "Sell it" : "Not for sale";
+                case ChoiceKind.FashionScout: return which == 0 ? "Let them copy it" : "Show them a real show";
                 default: return which == 0 ? "Pose the star" : "Not today";
             }
         }
@@ -174,6 +197,10 @@ namespace FrogTerrarium.Simulation
                 case ChoiceKind.SnackSpill: return which == 0 ? "The tank is spotless again." : "+2 reputation, but the tank gets dirtier.";
                 case ChoiceKind.Influencer: return which == 0 ? "+6 reputation, but the frogs get stressed." : "+2 reputation.";
                 case ChoiceKind.Busker: return which == 0 ? "The frogs calm down and feel like playing." : "+1 reputation.";
+                case ChoiceKind.FrogGift: return which == 0 ? "Everyone who comes in hears the story. +3 reputation." : "The frogs calm down and feel like playing.";
+                case ChoiceKind.MoreSpace: return which == 0 ? "The whole colony settles down. +2 reputation." : "Nobody is lonely for a while, but that colony gets a little stressed.";
+                case ChoiceKind.ArtCollector: return which == 0 ? "$45, and the oldest piece you haven't kept goes with them." : "You keep it, and the colony makes more like it.";
+                case ChoiceKind.FashionScout: return which == 0 ? "$35, but the colony goes off that look now that everyone has it." : "The frogs are ready for another fashion show right away.";
                 default: return which == 0 ? "+5 reputation, but the star gets stressed." : "Nothing happens.";
             }
         }
@@ -279,8 +306,8 @@ namespace FrogTerrarium.Simulation
         public const float ChoiceEveryMin = 540f, ChoiceEveryMax = 780f, ChoiceWaits = 180f;
         public const float BatteryCost = 40f, SpyPoster = 30f, KidTip = 15f;
         public const int DeliveryCrickets = 30;
-        public const float BreederCost = 60f, BasketCost = 20f, CrateCost = 50f, SpillCost = 10f, BuskerTip = 10f;
-        public const int ChoiceKinds = 18, JarEggs = 3;
+        public const float BreederCost = 60f, BasketCost = 20f, CrateCost = 50f, SpillCost = 10f, BuskerTip = 10f, CornerCost = 20f, ArtPrice = 45f, LookPrice = 35f;
+        public const int ChoiceKinds = 22, JarEggs = 3;
 
         public const int StarScore = 30;
         public const int MaxHallOfFame = 12;
@@ -498,6 +525,14 @@ namespace FrogTerrarium.Simulation
                 if (k == ChoiceKind.MysteryEggs && !world.FindWater(rng, out _, out _)) continue;
                 kinds.Add(k);
             }
+            int colony = world.Awakening.On ? AwakeningState.LeadingColony(world) : -1;
+            if (colony >= 0)
+            {
+                kinds.Add(ChoiceKind.FrogGift);
+                kinds.Add(ChoiceKind.MoreSpace);
+                if (world.Culture.OldestLoose != null) kinds.Add(ChoiceKind.ArtCollector);
+                if (CultureState.Active(world) && world.Culture.Styles[colony].Known && world.Culture.Dressed.Count > 0) kinds.Add(ChoiceKind.FashionScout);
+            }
             // Cards answered least come first, so the whole pack is seen before any card comes round again.
             int least = int.MaxValue;
             foreach (var k in kinds) least = Math.Min(least, Answered(k));
@@ -509,6 +544,7 @@ namespace FrogTerrarium.Simulation
                 for (int s = 0; s < SpeciesCatalog.Frogs.Length; s++) if (world.Economy.SpeciesUnlocked((byte)s)) open.Add((byte)s);
                 c.A = open[rng.Range(0, open.Count)];
             }
+            else if (c.Kind == ChoiceKind.MoreSpace || c.Kind == ChoiceKind.FashionScout) c.A = (byte)colony;
             Pending = c;
         }
 
@@ -652,6 +688,39 @@ namespace FrogTerrarium.Simulation
                     Rattle(world, -0.2f);
                     for (int i = 0; i < world.Agents.Count; i++) if (world.Agents.IsLandFrog(i)) world.Agents.Play[i] = Math.Max(world.Agents.Play[i], 0.9f);
                     return "Toes are tapping. Every last one of them.";
+                case ChoiceKind.FrogGift:
+                    if (option == 0) { Reputation(world, 3f); return "It has its own little cushion now. (+3 reputation)"; }
+                    Rattle(world, -0.2f);
+                    for (int i = 0; i < world.Agents.Count; i++) if (world.Agents.IsLandFrog(i)) world.Agents.Play[i] = Math.Max(world.Agents.Play[i], 0.9f);
+                    return "A nod. You are fairly sure that was a nod.";
+                case ChoiceKind.MoreSpace:
+                {
+                    if (option == 0 && !eco.Spend(CornerCost, "a corner of their own", out string noCorner)) { Unanswer(c, option); return noCorner; }
+                    var g = world.Agents;
+                    for (int i = 0; i < g.Count; i++)
+                    {
+                        if (!g.IsLandFrog(i)) continue;
+                        if (option == 1) g.Social[i] = 0f;
+                        if (g.Species[i] == c.A) g.Stress[i] = Math.Max(0f, Math.Min(1f, g.Stress[i] + (option == 0 ? -0.4f : 0.1f)));
+                    }
+                    if (option == 1) return "They have moved the line. By one pebble.";
+                    Reputation(world, 2f);
+                    return "They have moved in already, and put up a gate. (+2 reputation)";
+                }
+                case ChoiceKind.ArtCollector:
+                {
+                    var piece = world.Culture.OldestLoose;
+                    if (piece == null) return "The frogs had already taken it apart, so the collector went home.";
+                    if (option == 1) { world.Culture.Keep(world, piece.PartId); return "It stays. The frogs look very pleased with themselves."; }
+                    world.Culture.SellLoose(world);
+                    eco.Earn(ArtPrice * pay);
+                    return "It left in a velvet box. (+" + Economy.Format(ArtPrice * pay) + ")";
+                }
+                case ChoiceKind.FashionScout:
+                    if (option == 1) { world.Culture.Cooldown = 0f; return "The front row is taken. Hold a show whenever you like."; }
+                    world.Culture.GoOffOutfit(c.A);
+                    eco.Earn(LookPrice * pay);
+                    return "By Friday the whole street is wearing it. The frogs have moved on. (+" + Economy.Format(LookPrice * pay) + ")";
                 default:
                     if (option == 1) return "Maybe next time.";
                     var stars = Stars(world);

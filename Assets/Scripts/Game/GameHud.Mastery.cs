@@ -48,7 +48,7 @@ namespace FrogTerrarium.Game
             var build = world.Build;
             var eco = world.Economy;
             const float pw = 1120f;
-            float ph = Mathf.Min(700f, h - 120f);
+            float ph = Mathf.Min(world.Awakening.On ? 750f : 700f, h - 120f);
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 30f), pw, ph));
             AnchorRect("panel:mastery", r);
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
@@ -81,6 +81,9 @@ namespace FrogTerrarium.Game
             }
             GUILayout.Label("Click a node to see what it does. Points go into six schools; each school's keystone (★) changes a rule "
                 + "of the game and needs " + TankBuild.KeystoneNeeds + " other nodes of its school first. The badge is named from your top two schools.", _smallStyle);
+            if (world.Awakening.On)
+                GUILayout.Label("This tank is awake, so " + TankBuild.AwakenedNeeds + " nodes in a school also change how the frogs' culture grows. "
+                    + "Point at the line under a school's name to read what it does.", _smallStyle);
             GUILayout.Space(4f);
 
             // The six schools side by side.
@@ -90,6 +93,7 @@ namespace FrogTerrarium.Game
             GUILayout.Space(6f);
 
             DrawSelectedNode(world);
+            if (_masteryNode >= 0 && GUI.tooltip.Length > 0) _tip = GUI.tooltip; // the selected node has the usual place
             GUILayout.FlexibleSpace();
 
             // Build code, paste, reset.
@@ -133,6 +137,15 @@ namespace FrogTerrarium.Game
             GUILayout.BeginVertical(GUILayout.Width(176f));
             GUILayout.Label(info.Name + " (" + build.InSchool(school) + ")", _labelStyle);
             GUILayout.Label(info.PlaysLike, _smallStyle);
+            if (world.Awakening.On)
+            {
+                // Alternative reality: what the build does to the civilisation that is growing.
+                var was = GUI.color;
+                if (build.Awakened(world, school)) TintText(GameSettings.Good);
+                GUILayout.Label(new GUIContent(info.AwakeName + (build.Awakened(world, school) ? ": on" : ": " + build.InSchool(school) + " of " + TankBuild.AwakenedNeeds),
+                    info.AwakeName + ": " + info.AwakeText), _smallStyle);
+                EndTint(was);
+            }
             for (int k = 0; k < TankBuild.NodesPerSchool; k++)
             {
                 int index = (int)school * TankBuild.NodesPerSchool + k;

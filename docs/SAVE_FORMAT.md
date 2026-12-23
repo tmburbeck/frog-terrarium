@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **65**. |
+| 4 | Format version (int32, little-endian). Currently **66**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -455,6 +455,11 @@ points (int32), the rest left (float); and the models of a show that is on (a by
 ids (int32), then theme (byte), x, z, seconds left and seconds in place (floats)). See `CultureState`. The
 frog-made parts (kinds 128 pebble stack, 129 pebble spiral, 130 shell ring, 131 leaf fan and 132 insect
 dish) are allowed from this version; an older save with one is refused.
+
+**Version 66 body:** the same layout as version 65. Alternative reality's ties to the rest of the game are
+allowed: goals 19 to 25, requests 12 to 15, wishes for an outfit (A from 200) or a frog-made piece (A from
+210), brief needs 11 to 13, clients 10 to 12 and choice cards 18 to 21 (so there are eight more answer
+counts). An older save with one of these is refused.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

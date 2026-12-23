@@ -55,6 +55,21 @@ namespace FrogTerrarium.Simulation
         Colony = 17,
         /// <summary>Long: this many whole landmark sets in the tank at once.</summary>
         WholeThemes = 18,
+        // Alternative reality (from save version 66): only offered in an awakened tank.
+        /// <summary>Quick: keep frog-made pieces of this many different forms.</summary>
+        KeepForms = 19,
+        /// <summary>Quick: a photo with 2 stars or more of something only awakened frogs do (A is an <see cref="AwakeShot"/>).</summary>
+        AwakePhoto = 20,
+        /// <summary>Session: get a colony (species A) to like an art form (B) best.</summary>
+        TeachStyle = 21,
+        /// <summary>Session: a fashion show with this many stars.</summary>
+        ShowStars = 22,
+        /// <summary>Session: raise this many froglets with the Spark from new eggs.</summary>
+        SparkedFamily = 23,
+        /// <summary>Long: this many kept frog-made pieces standing together.</summary>
+        Gallery = 24,
+        /// <summary>Long: sparked grown frogs of this many species.</summary>
+        SparkedKinds = 25,
     }
 
     /// <summary>One goal: on offer, or picked. Saved from version 63.</summary>
@@ -82,6 +97,8 @@ namespace FrogTerrarium.Simulation
                 switch (Kind)
                 {
                     case TankGoalKind.Photo: return A <= (byte)ShotMoment.NightLights;
+                    case TankGoalKind.AwakePhoto: return A < AwakeShots.Count;
+                    case TankGoalKind.TeachStyle: return A < SpeciesCatalog.Frogs.Length && B < CultureState.Forms;
                     case TankGoalKind.ThemeCorner:
                     case TankGoalKind.WholeTheme: return A < ThemeSets.Count;
                     case TankGoalKind.BreedMorph: return A < Morphs.Count;
@@ -93,8 +110,15 @@ namespace FrogTerrarium.Simulation
             }
         }
 
-        public static GoalSize SizeOf(TankGoalKind kind) =>
-            kind <= TankGoalKind.Crowd ? GoalSize.Quick : kind <= TankGoalKind.Family ? GoalSize.Session : GoalSize.Long;
+        public static GoalSize SizeOf(TankGoalKind kind)
+        {
+            if (kind >= TankGoalKind.KeepForms)
+                return kind <= TankGoalKind.AwakePhoto ? GoalSize.Quick : kind <= TankGoalKind.SparkedFamily ? GoalSize.Session : GoalSize.Long;
+            return kind <= TankGoalKind.Crowd ? GoalSize.Quick : kind <= TankGoalKind.Family ? GoalSize.Session : GoalSize.Long;
+        }
+
+        /// <summary>True for goals only an awakened tank gets.</summary>
+        public bool NeedsAwakening => Kind >= TankGoalKind.KeepForms;
 
         /// <summary>What it asks, in plain words.</summary>
         public string Describe(World w)
@@ -119,6 +143,14 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.MutationsFound: return "Find " + Target + " different mutations in all";
                 case TankGoalKind.Register: return Target == 1 ? "Register a species of your own" : "Register " + Target + " species of your own";
                 case TankGoalKind.Colony: return "Grow a colony of " + Target + " " + ColonyName(w);
+                case TankGoalKind.KeepForms: return "Keep " + Target + " different kinds of frog-made piece";
+                case TankGoalKind.AwakePhoto: return "Take a 2-star photo of " + AwakeShots.Wanted((AwakeShot)A);
+                case TankGoalKind.TeachStyle:
+                    return "Teach your " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + "s to like " + CultureState.Plural((ArtForm)B) + " best";
+                case TankGoalKind.ShowStars: return "Win " + Target + (Target == 1 ? " star" : " stars") + " at one fashion show";
+                case TankGoalKind.SparkedFamily: return "Raise " + Target + (Target == 1 ? " froglet" : " froglets") + " with the Spark from new eggs";
+                case TankGoalKind.Gallery: return "Build a gallery: " + Target + " frog-made pieces you keep, all within " + CultureState.GalleryRadius + " m of the middle one";
+                case TankGoalKind.SparkedKinds: return "Have grown frogs with the Spark in " + Target + " different species";
                 default: return "Have " + Target + (Target == 1 ? " whole landmark set" : " whole landmark sets") + " in the tank at once";
             }
         }
@@ -138,6 +170,13 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.Stars: return "Frogs become stars by riding, performing, raising young and winning fights.";
                 case TankGoalKind.Lineage: return "Keep frogs of the same kind together, and give them room.";
                 case TankGoalKind.Register: return "A new kind must breed true for " + Simulation.Lineage.GenerationsToRegister + " generations.";
+                case TankGoalKind.KeepForms: return "Click a frog-made piece to keep it. What you order in Culture is kept too.";
+                case TankGoalKind.AwakePhoto: return AwakeShots.Hint((AwakeShot)A);
+                case TankGoalKind.TeachStyle: return "In Culture, encourage it and order it. Keep the ones you like, and send the others back.";
+                case TankGoalKind.ShowStars: return "Order outfits that fit the theme before you start.";
+                case TankGoalKind.SparkedFamily: return "Only one parent needs the Spark, but two make it likelier.";
+                case TankGoalKind.Gallery: return "Look at a spot and order pieces there, in Culture.";
+                case TankGoalKind.SparkedKinds: return "Leaps strike any species. A hybrid can carry the Spark across.";
                 default: return "";
             }
         }
@@ -281,16 +320,18 @@ namespace FrogTerrarium.Simulation
         {
             if (IsBreeding(g.Kind) && !CanBreed(w)) return false;
             if (g.Kind == TankGoalKind.Colony && !w.IsRegistered(g.Type)) return false;
+            if (g.Kind == TankGoalKind.TeachStyle && !ColonyHere(w, g.A)) return false;
             return CountsFromPick(g.Kind) || Measure(w, g) < g.Target;
         }
 
         /// <summary>Kinds whose progress starts when the goal is picked; the others look at the tank as it is.</summary>
         private static bool CountsFromPick(TankGoalKind k) =>
-            k == TankGoalKind.Photo || k == TankGoalKind.Crowd || k == TankGoalKind.HappyMix || k == TankGoalKind.Family
+            k == TankGoalKind.AwakePhoto || k == TankGoalKind.ShowStars || k == TankGoalKind.SparkedFamily
+            || k == TankGoalKind.Photo || k == TankGoalKind.Crowd || k == TankGoalKind.HappyMix || k == TankGoalKind.Family
             || k == TankGoalKind.BreedMorph || k == TankGoalKind.BreedMutation || k == TankGoalKind.BreedHybrid || k == TankGoalKind.DoubleMorph;
 
         private static bool IsBreeding(TankGoalKind k) =>
-            (k >= TankGoalKind.BreedMorph && k <= TankGoalKind.BreedHybrid) || (k >= TankGoalKind.Family && k <= TankGoalKind.Colony);
+            k == TankGoalKind.SparkedFamily || (k >= TankGoalKind.BreedMorph && k <= TankGoalKind.BreedHybrid) || (k >= TankGoalKind.Family && k <= TankGoalKind.Colony);
 
         private static bool CanBreed(World w) => w.BreedingEnabled && w.FrogCount() >= 2;
 
@@ -302,6 +343,14 @@ namespace FrogTerrarium.Simulation
             Offers[(int)size].Clear();
             var rng = w.Random.Get("Goals");
             var pool = Possible(w, size, rng);
+            // In an awakened tank one of the three is always about that, if there is one.
+            var awake = pool.FindAll(g => g.NeedsAwakening && !had.Contains(g.Kind));
+            if (awake.Count > 0)
+            {
+                var first = awake[rng.Range(0, awake.Count)];
+                Offers[(int)size].Add(first);
+                pool.Remove(first);
+            }
             // Something new first: kinds that were just on offer only come back when there is nothing else.
             for (int pass = 0; pass < 2; pass++)
             {
@@ -348,6 +397,7 @@ namespace FrogTerrarium.Simulation
                 list.Add(new TankGoal { Kind = kind, Target = target, A = (byte)a, B = (byte)b, Type = type });
             bool room = w.Parts.Count + 6 <= PartStore.MaxParts;
             bool breed = CanBreed(w);
+            if (w.Awakening.On) AddAwakened(w, size, rng, Add);
             var sets = ThemeSets.Unlocked(w);
             int pieces = w.Parts.PlayPieces.Count;
 
@@ -441,6 +491,58 @@ namespace FrogTerrarium.Simulation
             return list;
         }
 
+        private delegate void AddGoal(TankGoalKind kind, int target, int a = 0, int b = 0, int type = 0);
+
+        /// <summary>The goals about what awakened frogs do (Alternative reality).</summary>
+        private static void AddAwakened(World w, GoalSize size, SeededRandom rng, AddGoal add)
+        {
+            var c = w.Culture;
+            bool culture = CultureState.Active(w);
+            AwakeningState.CountSparked(w, out _, out int sparked);
+            if (size == GoalSize.Quick)
+            {
+                if (!culture) return;
+                int forms = c.KeptForms(w);
+                if (forms < CultureState.Forms) add(TankGoalKind.KeepForms, Math.Min(CultureState.Forms, forms + 2));
+                add(TankGoalKind.AwakePhoto, 1, rng.Range(0, AwakeShots.Count));
+            }
+            else if (size == GoalSize.Session)
+            {
+                if (sparked > 0 && CanBreed(w)) add(TankGoalKind.SparkedFamily, rng.Range(3, 6));
+                if (!culture) return;
+                if (c.Dressed.Count >= CultureState.Models) add(TankGoalKind.ShowStars, c.ShowStars >= 3 ? 3 : 2);
+                var colonies = new List<int>();
+                for (int s = 0; s < c.Styles.Length; s++) if (c.Styles[s].Known && ColonyHere(w, s)) colonies.Add(s);
+                if (colonies.Count == 0) return;
+                int species = colonies[rng.Range(0, colonies.Count)];
+                int form = ((int)c.Styles[species].Favourite + rng.Range(1, CultureState.Forms)) % CultureState.Forms;
+                add(TankGoalKind.TeachStyle, 1, species, form);
+            }
+            else
+            {
+                int gallery = c.BiggestGallery(w);
+                if (culture && gallery + 4 <= CultureState.MaxWorks) add(TankGoalKind.Gallery, Math.Max(8, gallery + 4));
+                int kinds = SparkedSpecies(w), most = RequestBoard.UnlockedSpecies(w);
+                if (sparked > 0 && kinds < most) add(TankGoalKind.SparkedKinds, Math.Min(most, kinds + 2));
+            }
+        }
+
+        /// <summary>Whether a species has a grown frog with the Spark, to learn from its patron.</summary>
+        private static bool ColonyHere(World w, int species)
+        {
+            var a = w.Agents;
+            for (int i = 0; i < a.Count; i++)
+                if (a.Kind[i] == AgentKind.Frog && a.Species[i] == species && a.Stage[i] >= LifeStage.Juvenile && AwakeningState.HasSpark(a, i)) return true;
+            return false;
+        }
+
+        private static int SparkedSpecies(World w)
+        {
+            int n = 0;
+            for (int s = 0; s < SpeciesCatalog.Frogs.Length; s++) if (ColonyHere(w, s)) n++;
+            return n;
+        }
+
         // ------------------------------------------------------------------ progress
 
         /// <summary>Checks the picked goals (once a second) and pays the ones that are done.</summary>
@@ -457,7 +559,7 @@ namespace FrogTerrarium.Simulation
                     bool happy = RequestBoard.SpeciesPresent(w) >= g.A && TankHealth.Compute(w).Score >= HappyScore;
                     g.Progress = happy ? g.Progress + dt / 60f : 0f;
                 }
-                else if (g.Kind == TankGoalKind.Photo) { } // the camera tells the board
+                else if (g.Kind == TankGoalKind.Photo || g.Kind == TankGoalKind.AwakePhoto || g.Kind == TankGoalKind.ShowStars) { } // the camera and the judge tell the board
                 else if (CountsFromPick(g.Kind)) g.Progress = Math.Max(g.Progress, Measure(w, g)); // a frog that moves on still counts
                 else g.Progress = Measure(w, g);
                 if (g.Done) Finish(w, g);
@@ -465,12 +567,24 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>The game took a photo: counts if it is good enough and shows what a goal asks for.</summary>
-        public void NotePhoto(World w, ShotMoment doing, int stars)
+        /// <param name="awake">What the frog did that only awakened frogs do (one bit per <see cref="AwakeShot"/>).</param>
+        public void NotePhoto(World w, ShotMoment doing, int stars, byte awake = 0)
         {
             var g = Active[(int)GoalSize.Quick];
-            if (g == null || g.Kind != TankGoalKind.Photo || stars < PhotoStars || (ShotMoment)g.A != doing || !Available(w)) return;
+            if (g == null || stars < PhotoStars || !Available(w)) return;
+            bool wanted = g.Kind == TankGoalKind.Photo ? (ShotMoment)g.A == doing : g.Kind == TankGoalKind.AwakePhoto && (awake & (1 << g.A)) != 0;
+            if (!wanted) return;
             g.Progress = g.Target;
             Finish(w, g);
+        }
+
+        /// <summary>A fashion show just ended.</summary>
+        public void NoteShow(World w, int stars)
+        {
+            var g = Active[(int)GoalSize.Session];
+            if (g == null || g.Kind != TankGoalKind.ShowStars || !Available(w)) return;
+            g.Progress = Math.Max(g.Progress, stars);
+            if (g.Done) Finish(w, g);
         }
 
         private void Finish(World w, TankGoal g)
@@ -518,6 +632,11 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.Register: return w.Registered.Count;
                 case TankGoalKind.Colony: return w.CountOfType(g.Type);
                 case TankGoalKind.WholeThemes: return WholeSets(w);
+                case TankGoalKind.KeepForms: return w.Culture.KeptForms(w);
+                case TankGoalKind.TeachStyle: return w.Culture.Styles[g.A].Known && (byte)w.Culture.Styles[g.A].Favourite == g.B ? 1f : 0f;
+                case TankGoalKind.SparkedFamily: return NewlyBred(w, g, i => AwakeningState.HasSpark(w.Agents, i));
+                case TankGoalKind.Gallery: return w.Culture.BiggestGallery(w);
+                case TankGoalKind.SparkedKinds: return SparkedSpecies(w);
                 default: return g.Progress;
             }
         }

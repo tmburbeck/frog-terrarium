@@ -25,6 +25,13 @@ namespace FrogTerrarium.Simulation
         RaisedFrogs = 9,
         /// <summary>Frogs that hatched in this tank and show a colour morph (A).</summary>
         MorphFrogs = 10,
+        // Alternative reality (from save version 66): only asked in the culture stage.
+        /// <summary>Pieces the frogs made and the player keeps.</summary>
+        FrogArt = 11,
+        /// <summary>Frogs with the Spark that hatched in this tank.</summary>
+        SparkFrogs = 12,
+        /// <summary>Frogs wearing something they made.</summary>
+        DressedFrogs = 13,
     }
 
     /// <summary>The colours clients ask for. Never reorder: saves store the number.</summary>
@@ -62,6 +69,9 @@ namespace FrogTerrarium.Simulation
                 case BriefNeed.Colour: return n + ColourName() + " pieces";
                 case BriefNeed.Hides: return n + "pieces frogs can hide under";
                 case BriefNeed.Water: return "Water in the exhibit";
+                case BriefNeed.FrogArt: return n + "frog-made pieces that you keep";
+                case BriefNeed.SparkFrogs: return n + (Target == 1 ? "frog" : "frogs") + " with the Spark, raised in your tank";
+                case BriefNeed.DressedFrogs: return n + "dressed-up " + (Target == 1 ? "frog" : "frogs");
                 case BriefNeed.RaisedFrogs:
                     return n + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + (Target == 1 ? "" : "s") + " raised in your tank";
                 default: return n + Morphs.Info((Morph)A).Name.ToLowerInvariant() + (Target == 1 ? " frog" : " frogs") + " raised in your tank";
@@ -71,7 +81,7 @@ namespace FrogTerrarium.Simulation
         private string ColourName() => ((BriefColour)A).ToString().ToLowerInvariant();
 
         /// <summary>Frogs count wherever they are in the tank; everything else has to be in the exhibit.</summary>
-        public bool IsFrogs => Need >= BriefNeed.RaisedFrogs;
+        public bool IsFrogs => Need >= BriefNeed.RaisedFrogs && Need != BriefNeed.FrogArt;
 
         /// <summary>Whether A names something that exists (for reading saves).</summary>
         public bool Fits
@@ -86,7 +96,7 @@ namespace FrogTerrarium.Simulation
                     case BriefNeed.Colour: return A <= (byte)BriefColour.White;
                     case BriefNeed.RaisedFrogs: return A < SpeciesCatalog.Frogs.Length;
                     case BriefNeed.MorphFrogs: return A < Morphs.Count;
-                    default: return Need <= BriefNeed.MorphFrogs;
+                    default: return Need <= BriefNeed.DressedFrogs;
                 }
             }
         }
@@ -97,6 +107,8 @@ namespace FrogTerrarium.Simulation
     {
         public string Name, Title, Text;
         public OpeningAct Likes;
+        /// <summary>Only comes to a tank whose frogs have a culture (Alternative reality).</summary>
+        public bool Awake;
         /// <summary>What they ask for at the smallest size, with the numbers for a first commission.</summary>
         public BriefNeed[] Needs;
         public int[] Counts;
@@ -219,6 +231,15 @@ namespace FrogTerrarium.Simulation
             new ClientInfo { Name = "A nature documentary", Title = "Life at the water's edge", Likes = OpeningAct.Feeding,
                 Text = "Three years of filming and not one good catch. Please make something happen near some water.",
                 Needs = new[] { BriefNeed.Water, BriefNeed.Plants, BriefNeed.RaisedFrogs }, Counts = new[] { 1, 6, 3 } },
+            new ClientInfo { Name = "Ms. Vell", Title = "The first gallery", Likes = OpeningAct.QuietEvening, Awake = true,
+                Text = "I have collected rare things all my life, and not one of them ever made something. Hang the lights low. Let them speak.",
+                Needs = new[] { BriefNeed.FrogArt, BriefNeed.Lights, BriefNeed.SparkFrogs }, Counts = new[] { 3, 3, 2 } },
+            new ClientInfo { Name = "A fashion house", Title = "A runway in the leaves", Likes = OpeningAct.Show, Awake = true,
+                Text = "Leaf hats are everywhere this season and nobody knows who started it. We do. Build them a proper runway.",
+                Needs = new[] { BriefNeed.DressedFrogs, BriefNeed.Paths, BriefNeed.Colour }, Counts = new[] { 3, 4, 4 } },
+            new ClientInfo { Name = "The university", Title = "A window on the Spark", Likes = OpeningAct.Feeding, Awake = true,
+                Text = "Forty professors, one question: what are they thinking? Give them something to hide behind, so they don't notice us.",
+                Needs = new[] { BriefNeed.SparkFrogs, BriefNeed.Hides, BriefNeed.FrogArt }, Counts = new[] { 3, 3, 2 } },
         };
 
         public readonly List<Commission> Offers = new List<Commission>();
@@ -264,7 +285,7 @@ namespace FrogTerrarium.Simulation
             if (Past.Count > 0) had.Add(Past[Past.Count - 1].Client);
             Offers.Clear();
             var pool = new List<byte>();
-            for (byte c = 0; c < Clients.Length; c++) if (!had.Contains(c)) pool.Add(c);
+            for (byte c = 0; c < Clients.Length; c++) if (!had.Contains(c) && (!Clients[c].Awake || CultureState.Active(w))) pool.Add(c);
             while (pool.Count > 0 && Offers.Count < OffersAtOnce)
             {
                 int k = rng.Range(0, pool.Count);
@@ -301,7 +322,12 @@ namespace FrogTerrarium.Simulation
                     case BriefNeed.MorphFrogs:
                         if (!PickFrogs(w, ref line, rng)) continue; // the exhibit alone will do
                         break;
-                    case BriefNeed.Water: break;
+                    case BriefNeed.SparkFrogs:
+                        if (!w.BreedingEnabled) continue;
+                        break;
+                    case BriefNeed.Water:
+                    case BriefNeed.FrogArt:
+                    case BriefNeed.DressedFrogs: break;
                     default:
                         if (!CanBuild(w, line.Need)) return null;
                         break;
@@ -357,6 +383,7 @@ namespace FrogTerrarium.Simulation
                 case BriefNeed.Play: return Playground.IsPiece(kind);
                 case BriefNeed.Paths: return Parts.Info(kind).Path;
                 case BriefNeed.Hides: return Parts.Info(kind).Cover;
+                case BriefNeed.FrogArt: return CultureState.IsFrogMade(kind);
                 default: return false;
             }
         }
@@ -511,7 +538,10 @@ namespace FrogTerrarium.Simulation
             int n = 0;
             for (int i = 0; i < a.Count; i++)
             {
-                if (!a.IsLandFrog(i) || a.MotherId[i] == 0) continue;
+                if (!a.IsLandFrog(i)) continue;
+                if (line.Need == BriefNeed.DressedFrogs) { if (w.Culture.Dressed.ContainsKey(a.Id[i])) n++; continue; }
+                if (a.MotherId[i] == 0) continue;
+                if (line.Need == BriefNeed.SparkFrogs) { if (AwakeningState.HasSpark(a, i)) n++; continue; }
                 if (line.Need == BriefNeed.MorphFrogs ? Morphs.Strength(a.Genes[i].Morphs, (Morph)line.A) >= 1f
                                                       : a.Species[i] == line.A && a.Stage[i] != LifeStage.Froglet) n++;
             }

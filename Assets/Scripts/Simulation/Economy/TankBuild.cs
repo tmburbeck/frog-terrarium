@@ -107,6 +107,8 @@ namespace FrogTerrarium.Simulation
         public string Adjective;
         /// <summary>The badge word when this is the second school ("Funhouse").</summary>
         public string Noun;
+        /// <summary>What this school does in an awakened tank (see <see cref="TankBuild.Awakened"/>), and its name.</summary>
+        public string AwakeName, AwakeText;
     }
 
     /// <summary>
@@ -127,6 +129,8 @@ namespace FrogTerrarium.Simulation
         public const int NodeCount = NodesPerSchool * SchoolCount;
         /// <summary>A keystone needs this many other nodes of its school first.</summary>
         public const int KeystoneNeeds = 5;
+        /// <summary>A school with this many nodes has its extra effect in an awakened tank (Alternative reality).</summary>
+        public const int AwakenedNeeds = 3;
         /// <summary>The highest Mastery level.</summary>
         public const int MaxLevel = NodeCount;
         /// <summary>Money to take back one node in money mode.</summary>
@@ -160,12 +164,18 @@ namespace FrogTerrarium.Simulation
 
         public static readonly BuildSchoolInfo[] Schools =
         {
-            new BuildSchoolInfo { Id = BuildSchool.Showroom, Name = "Showroom", PlaysLike = "Visitors and looks", Adjective = "Showy", Noun = "Showroom" },
-            new BuildSchoolInfo { Id = BuildSchool.BreedersLab, Name = "Breeder's Lab", PlaysLike = "Genetics", Adjective = "Mutant", Noun = "Lab" },
-            new BuildSchoolInfo { Id = BuildSchool.WildHabitat, Name = "Wild Habitat", PlaysLike = "A living ecosystem", Adjective = "Wild", Noun = "Jungle" },
-            new BuildSchoolInfo { Id = BuildSchool.Funhouse, Name = "Funhouse", PlaysLike = "Playground, band and rec room", Adjective = "Funky", Noun = "Funhouse" },
-            new BuildSchoolInfo { Id = BuildSchool.Clockwork, Name = "Clockwork", PlaysLike = "Automation", Adjective = "Clockwork", Noun = "Machine" },
-            new BuildSchoolInfo { Id = BuildSchool.Chaos, Name = "Chaos", PlaysLike = "Escapes and surprises", Adjective = "Chaotic", Noun = "Madhouse" },
+            new BuildSchoolInfo { Id = BuildSchool.Showroom, Name = "Showroom", PlaysLike = "Visitors and looks", Adjective = "Showy", Noun = "Showroom",
+                AwakeName = "Pilgrims", AwakeText = "People travel to see frog-made pieces you keep, and fashion shows pay half as much again." },
+            new BuildSchoolInfo { Id = BuildSchool.BreedersLab, Name = "Breeder's Lab", PlaysLike = "Genetics", Adjective = "Mutant", Noun = "Lab",
+                AwakeName = "Bright families", AwakeText = "Leaps come half as often again." },
+            new BuildSchoolInfo { Id = BuildSchool.WildHabitat, Name = "Wild Habitat", PlaysLike = "A living ecosystem", Adjective = "Wild", Noun = "Jungle",
+                AwakeName = "Land art", AwakeText = "The frogs love working with pebbles and leaves, and leave up to 14 pieces standing instead of 8." },
+            new BuildSchoolInfo { Id = BuildSchool.Funhouse, Name = "Funhouse", PlaysLike = "Playground, band and rec room", Adjective = "Funky", Noun = "Funhouse",
+                AwakeName = "Festival", AwakeText = "The frogs make things much more often, need half the rest between fashion shows, and party after each one." },
+            new BuildSchoolInfo { Id = BuildSchool.Clockwork, Name = "Clockwork", PlaysLike = "Automation", Adjective = "Clockwork", Noun = "Machine",
+                AwakeName = "Workshop", AwakeText = "Whatever you order from the frogs costs half as much and is made twice as fast." },
+            new BuildSchoolInfo { Id = BuildSchool.Chaos, Name = "Chaos", PlaysLike = "Escapes and surprises", Adjective = "Chaotic", Noun = "Madhouse",
+                AwakeName = "Wild ideas", AwakeText = "Leaps strike two frogs at once, and what each colony likes changes three times as fast." },
         };
 
         // Keystones, by node number.
@@ -310,6 +320,12 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>Nodes taken in a school.</summary>
         public int InSchool(BuildSchool s) => CountInSchool(Nodes, s);
+
+        /// <summary>
+        /// Whether a school's Alternative reality effect is on: the tank is awake and has enough of its
+        /// nodes. The build decides what kind of civilisation grows (see <see cref="BuildSchoolInfo.AwakeText"/>).
+        /// </summary>
+        public bool Awakened(World world, BuildSchool s) => world.Awakening.On && InSchool(s) >= AwakenedNeeds;
 
         private static int CountInSchool(ulong nodes, BuildSchool s)
         {

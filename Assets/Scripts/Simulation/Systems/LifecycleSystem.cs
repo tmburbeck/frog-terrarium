@@ -164,6 +164,7 @@ namespace FrogTerrarium.Simulation
                 {
                     world.NoteDiscoveries(i);
                     world.Requests.Note(world, RequestKind.Froglets);
+                    if (world.Awakening.On && AwakeningState.HasSpark(a, i)) world.Requests.Note(world, RequestKind.SparkedFroglet);
                     world.Moments.NoteFroglet(world, i);
                 }
                 if (next == LifeStage.Adult) world.Requests.NoteGrownUp(world, i);

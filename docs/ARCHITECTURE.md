@@ -1113,6 +1113,17 @@ Spark. All its dice come from the "culture" stream.
   winning a show pull it one way.
 * **Fashion shows.** Four dressed frogs, one of three themes, 75 s: 60 points for the theme, 20 for looks and
   20 for being in place. Rank points add to `GoalBoard.BonusPoints` along with the commissions'.
+* **Ties to the rest of the game** (save version 66). All of it needs `Awakening.On`, so ordinary tanks play
+  and roll their dice as before.
+  * *Tank builds*: `TankBuild.Awakened(world, school)` is true with 3 nodes in a school. The effects sit where
+    they act: `LeapRate` and `Step` in `AwakeningState`, the rest in `CultureState`. Their names and texts are
+    in `TankBuild.Schools`, which the Mastery window and the Culture tab show.
+  * *Requests, goals, commissions, choice cards*: new kinds at the end of the usual enums, with a
+    `NeedsAwakening` or `Awake` flag. The goal board always makes one of its three offers an awakened one.
+  * *Photos*: `AwakeShots.Of` says what a frog does that only awakened frogs do, for the journal's Awakening
+    chapter and the photo goal. These pages are never on the wanted list.
+  * *Riding on purpose*: a hungry sparked frog that sees no crickets rides an elevator as a lookout
+    (`BrainSystem.LookOut`), then heads for the nearest one within 14 m.
 * **Game side**: `GameHud.Culture.cs` (a tab in the Goals panel, opened from the Era meter),
   `FrogArtShapes` for the pieces and `FrogOutfits` for the clothes, which `FrogRenderer` draws as a few balls
   on the body in its usual colour batches.

@@ -107,6 +107,8 @@ namespace FrogTerrarium.Game
                     TintText(GameSettings.Warn);
                     GUILayout.Label(live.Giver + " " + live.Describe() + "!", _labelStyle);
                     EndTint(old);
+                    if (live.A >= RequestBoard.WishOutfit && CultureState.Active(world))
+                        GUILayout.Label("Nobody has one right now. You can order it in Culture.", _smallStyle);
                     GUILayout.Label(string.Format("{0}:{1:00} left. Pays {2}.", (int)(left / 60f), (int)(left % 60f), live.RewardText()), _smallStyle);
                     GUILayout.Space(6f);
                 }

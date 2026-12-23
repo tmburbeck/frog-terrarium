@@ -24,6 +24,100 @@ namespace FrogTerrarium.Simulation
         Chase = 9,
     }
 
+    /// <summary>What only awakened frogs do in a photo (Alternative reality). Each is a page in the journal's Awakening chapter.</summary>
+    public enum AwakeShot : byte
+    {
+        /// <summary>Wearing something it made.</summary>
+        DressedUp = 0,
+        /// <summary>Making something.</summary>
+        AtWork = 1,
+        /// <summary>In its place at a fashion show.</summary>
+        Catwalk = 2,
+        /// <summary>Beside a frog-made piece.</summary>
+        ByArt = 3,
+        /// <summary>Sitting with other sparked frogs at night.</summary>
+        NightCircle = 4,
+    }
+
+    /// <summary>Spots and names what awakened frogs do in a photo.</summary>
+    public static class AwakeShots
+    {
+        public const int Count = 5;
+        private const float Beside = 0.6f, CircleWidth = 1.5f, InPlace = 0.3f;
+
+        /// <summary>Everything this frog is doing that only awakened frogs do, one bit per <see cref="AwakeShot"/>.</summary>
+        public static byte Of(World w, int i)
+        {
+            var a = w.Agents;
+            if (!w.Awakening.On || !a.IsLandFrog(i)) return 0;
+            int bits = 0;
+            var c = w.Culture;
+            int id = a.Id[i];
+            if (c.Dressed.ContainsKey(id)) bits |= 1 << (int)AwakeShot.DressedUp;
+            if (c.PlaceFor(id, out float x, out float z, out _, out _) && Near(a.PosX[i] - x, a.PosZ[i] - z, InPlace))
+                bits |= 1 << (int)(c.ShowOn ? AwakeShot.Catwalk : AwakeShot.AtWork);
+            foreach (var art in c.Works)
+            {
+                var p = w.Parts.Find(art.PartId);
+                if (p == null || !Near(a.PosX[i] - p.X, a.PosZ[i] - p.Z, Beside + 0.5f * p.SizeX)) continue;
+                bits |= 1 << (int)AwakeShot.ByArt;
+                break;
+            }
+            if (w.Night > 0.5f && Sitting(a, i))
+            {
+                int others = 0;
+                for (int j = 0; j < a.Count; j++)
+                    if (j != i && Sitting(a, j) && Near(a.PosX[i] - a.PosX[j], a.PosZ[i] - a.PosZ[j], CircleWidth)) others++;
+                if (others + 1 >= BrainSystem.CircleMin) bits |= 1 << (int)AwakeShot.NightCircle;
+            }
+            return (byte)bits;
+        }
+
+        private static bool Near(float dx, float dz, float d) => dx * dx + dz * dz <= d * d;
+
+        private static bool Sitting(AgentStore a, int i) =>
+            a.IsLandFrog(i) && a.Goal[i] == Goal.Wander && a.RidePart[i] == 0 && a.Stage[i] >= LifeStage.Juvenile && AwakeningState.HasSpark(a, i);
+
+        public static string Page(AwakeShot s) => "awakening:" + (int)s;
+
+        public static string Name(AwakeShot s)
+        {
+            switch (s)
+            {
+                case AwakeShot.DressedUp: return "Dressed up";
+                case AwakeShot.AtWork: return "The artist at work";
+                case AwakeShot.Catwalk: return "On the catwalk";
+                case AwakeShot.ByArt: return "Art lover";
+                default: return "The night circle";
+            }
+        }
+
+        /// <summary>The end of "Take a photo of".</summary>
+        public static string Wanted(AwakeShot s)
+        {
+            switch (s)
+            {
+                case AwakeShot.DressedUp: return "a dressed-up frog";
+                case AwakeShot.AtWork: return "a frog making something";
+                case AwakeShot.Catwalk: return "a model at a fashion show";
+                case AwakeShot.ByArt: return "a frog beside a frog-made piece";
+                default: return "the night circle";
+            }
+        }
+
+        public static string Hint(AwakeShot s)
+        {
+            switch (s)
+            {
+                case AwakeShot.DressedUp: return "A frog wearing something. You can order an outfit in Culture.";
+                case AwakeShot.AtWork: return "Order something in Culture, then watch who sets to work.";
+                case AwakeShot.Catwalk: return "Hold a fashion show, and wait for the models to take their places.";
+                case AwakeShot.ByArt: return "Any frog close to a frog-made piece.";
+                default: return "At night, three or more frogs with the Spark sit in a circle.";
+            }
+        }
+    }
+
     /// <summary>One frog (or tadpole) in a photo, as the camera saw it.</summary>
     public struct PhotoSubject
     {
@@ -41,6 +135,8 @@ namespace FrogTerrarium.Simulation
         public bool ByLight;
         /// <summary>The landmark theme set of a landmark it is on or beside, plus one (see <see cref="ThemeSets.SetAt"/>); 0 = none.</summary>
         public byte Landmark;
+        /// <summary>What it does that only awakened frogs do, one bit per <see cref="AwakeShot"/>.</summary>
+        public byte Awake;
     }
 
     /// <summary>What the judge thought of a photo.</summary>
@@ -77,6 +173,8 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The extra for a frog posing at a landmark: a postcard shot.</summary>
         public const float LandmarkBonus = 0.15f;
+        /// <summary>The extra for a frog doing something only awakened frogs do.</summary>
+        public const float AwakeBonus = 0.15f;
 
         public static PhotoResult Judge(IList<PhotoSubject> subjects)
         {
@@ -102,6 +200,8 @@ namespace FrogTerrarium.Simulation
             if (main.Doing != ShotMoment.Together && HasCompany(subjects, result.Main)) result.Pages.Add(MomentPage(ShotMoment.Together));
             if (main.ByLight && main.Doing != ShotMoment.NightLights) result.Pages.Add(MomentPage(ShotMoment.NightLights));
             if (main.Landmark > 0 && main.Landmark <= ThemeSets.Count) result.Pages.Add(LandmarkPage(main.Landmark - 1));
+            for (int k = 0; k < AwakeShots.Count; k++)
+                if ((main.Awake & (1 << k)) != 0) result.Pages.Add(AwakeShots.Page((AwakeShot)k));
             result.Caption = Caption(main, HasCompany(subjects, result.Main));
             return result;
         }
@@ -120,6 +220,7 @@ namespace FrogTerrarium.Simulation
             if (s.Hybrid) points += 0.05f;
             if (s.ByLight) points += 0.1f;
             if (s.Landmark > 0) points += LandmarkBonus;
+            if (s.Awake != 0) points += AwakeBonus;
             if (HasCompany(subjects, k)) points += 0.15f;
             return points;
         }
@@ -167,6 +268,7 @@ namespace FrogTerrarium.Simulation
             if (kind == "mutation" && int.TryParse(what, out int m) && m >= 0 && m < Mutations.Count) return Mutations.All[m].Name;
             if (kind == "moment" && Enum.TryParse(what, out ShotMoment moment)) return MomentName(moment);
             if (kind == "landmark" && int.TryParse(what, out int set) && set >= 0 && set < ThemeSets.Count) return "Postcard: " + ThemeSets.All[set].Name;
+            if (kind == "awakening" && int.TryParse(what, out int shot) && shot >= 0 && shot < AwakeShots.Count) return AwakeShots.Name((AwakeShot)shot);
             return what;
         }
 
@@ -221,7 +323,12 @@ namespace FrogTerrarium.Simulation
                 case ShotMoment.Playing: doing = " having fun on the playground"; break;
                 case ShotMoment.Chase: doing = " chasing off a rival"; break;
                 case ShotMoment.NightLights: doing = " under the lights"; break;
-                default: doing = ""; break;
+                default:
+                    doing = (s.Awake & (1 << (int)AwakeShot.Catwalk)) != 0 ? " on the catwalk"
+                        : (s.Awake & (1 << (int)AwakeShot.AtWork)) != 0 ? " making something"
+                        : (s.Awake & (1 << (int)AwakeShot.NightCircle)) != 0 ? " in the night circle"
+                        : (s.Awake & (1 << (int)AwakeShot.DressedUp)) != 0 ? ", dressed up" : "";
+                    break;
             }
             string with = company && s.Doing != ShotMoment.Together ? ", with a friend" : "";
             string where = s.Landmark > 0 && s.Landmark <= ThemeSets.Count ? " " + ThemeSets.All[s.Landmark - 1].Place : "";

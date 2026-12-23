@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 65;
+        public const int CurrentVersion = 66;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -505,6 +505,8 @@ namespace FrogTerrarium.Simulation
 
                 // Version 65: culture (a flag, then what the frogs made, wear and like if there is any).
                 WriteCulture(w, world.Culture);
+
+                // Version 66: nothing new is written; the awakened goals, requests, clients and choice cards are allowed.
             }
         }
 
@@ -553,6 +555,7 @@ namespace FrogTerrarium.Simulation
                     var world = ReadVersion(r, version);
                     if (version < FirstAwakeningVersion) NoSpark(world);
                     if (version < FirstGoalsVersion) NoNewCardsOrOrders(world);
+                    if (version < FirstAwakenedTiesVersion) NoAwakenedTies(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -569,6 +572,22 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The version that brought the goal board, 12 more choice cards and orders that need breeding.</summary>
         private const int FirstGoalsVersion = 63;
+
+        /// <summary>The version that brought Alternative reality's goals, requests, clients and choice cards.</summary>
+        private const int FirstAwakenedTiesVersion = 66;
+
+        /// <summary>No game before version 66 could write these, so an older save that has them is damaged.</summary>
+        private static void NoAwakenedTies(World world)
+        {
+            bool bad = world.Moments.Pending != null && world.Moments.Pending.Kind >= ChoiceKind.FrogGift;
+            foreach (var q in world.Requests.Open) bad |= q.NeedsAwakening;
+            foreach (var g in world.Goals.Active) bad |= g != null && g.NeedsAwakening;
+            foreach (var offers in world.Goals.Offers) bad |= offers.Exists(g => g.NeedsAwakening);
+            bad |= world.Commissions.Active != null && world.Commissions.Active.Info.Awake;
+            bad |= world.Commissions.Offers.Exists(c => c.Info.Awake);
+            foreach (var p in world.Commissions.Past) bad |= CommissionBoard.Clients[p.Client].Awake;
+            if (bad) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
 
         /// <summary>No game before version 63 could write these, so a save that has them is damaged.</summary>
         private static void NoNewCardsOrOrders(World world)
@@ -647,7 +666,8 @@ namespace FrogTerrarium.Simulation
                 case 62: return ReadV62(r);
                 case 63: return ReadV63(r);
                 case 64: return OnlyPartsBefore(ReadV64(r), PartKind.PebbleStack);
-                case 65: return ReadV65(r);
+                case 65:
+                case 66: return ReadV65(r); // the same layout; see NoAwakenedTies
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -867,7 +887,7 @@ namespace FrogTerrarium.Simulation
             {
                 var q = new Request { Id = r.ReadInt32() };
                 byte kind = r.ReadByte();
-                if (kind > (byte)RequestKind.Landmarks) throw new SaveFormatException("Damaged save: unknown request.");
+                if (kind > (byte)RequestKind.FashionShow) throw new SaveFormatException("Damaged save: unknown request.");
                 q.Kind = (RequestKind)kind;
                 q.A = r.ReadByte();
                 q.Target = r.ReadInt32();
@@ -881,10 +901,7 @@ namespace FrogTerrarium.Simulation
                 q.Xp = r.ReadInt32();
                 q.Research = r.ReadByte();
                 q.Giver = r.ReadString();
-                bool badDetail = q.Kind == RequestKind.Mutant ? q.A >= Mutations.Count
-                               : q.Kind == RequestKind.Landmarks ? q.A >= ThemeSets.Count
-                               : q.Kind == RequestKind.Wish && (q.A >= 100 ? q.A - 100 >= Mutations.Count : q.A >= SpeciesCatalog.Frogs.Length);
-                if (badDetail || float.IsNaN(q.Progress) || float.IsNaN(q.Reward) || double.IsNaN(q.Deadline) || q.Target < 0 || q.Xp < 0)
+                if (!q.DetailsFit || float.IsNaN(q.Progress) || float.IsNaN(q.Reward) || double.IsNaN(q.Deadline) || q.Target < 0 || q.Xp < 0)
                     throw new SaveFormatException("Damaged save: bad request.");
                 board.Open.Add(q);
             }
@@ -1412,7 +1429,7 @@ namespace FrogTerrarium.Simulation
                 Kind = (TankGoalKind)kind, A = r.ReadByte(), B = r.ReadByte(),
                 Type = r.ReadInt32(), Target = r.ReadInt32(), SinceId = r.ReadInt32(), Progress = ReadFinite(r),
             };
-            if (kind > (byte)TankGoalKind.WholeThemes || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
+            if (kind > (byte)TankGoalKind.SparkedKinds || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
                 throw new SaveFormatException("Damaged save: bad goals.");
             return g;
         }
