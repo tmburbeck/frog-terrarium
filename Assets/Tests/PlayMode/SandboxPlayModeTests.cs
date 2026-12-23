@@ -98,7 +98,13 @@ namespace FrogTerrarium.Tests
             Assert.AreSame(boot.Benchmark, boot.Hud.benchmark);
             Assert.AreSame(boot.Overlay, boot.Hud.overlay);
             int partsBefore = before.Parts.Count, nightBefore = GameSettings.TankNight;
+            var orbit = Camera.main.GetComponent<OrbitCamera>();
+            orbit.distance = 5f;
+            orbit.yaw = 123f;
             boot.Benchmark.Begin();
+            Assert.AreNotSame(before, boot.Runner.Sim.World, "the test runs in its own standard tank");
+            Assert.AreEqual(0f, orbit.yaw, "seen from the test's fixed spot");
+            Assert.IsTrue(orbit.inputLocked);
             Assert.IsTrue(boot.Benchmark.Running);
             Assert.Greater(boot.Runner.Sim.World.Parts.Count, partsBefore + 50, "the speed test builds plenty of pieces");
             Assert.Greater(boot.Runner.Sim.World.Parts.Lights.Count, 0, "and lamps, lit at night");
@@ -122,6 +128,9 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(moneyBefore, after.Economy.Money, 0.01, "and cost nothing");
             Assert.AreEqual(partsBefore, after.Parts.Count, "its pieces go away too");
             Assert.AreEqual(nightBefore, GameSettings.TankNight, "and the night setting is back as it was");
+            Assert.AreEqual(5f, orbit.distance, 1e-4f, "the camera goes back where it was");
+            Assert.AreEqual(123f, orbit.yaw, 1e-4f);
+            Assert.IsFalse(orbit.inputLocked);
             StringAssert.Contains("back as it was", boot.Benchmark.Status);
             StringAssert.Contains("High detail", boot.Benchmark.Status, "the result says which costlier looks were on");
         }

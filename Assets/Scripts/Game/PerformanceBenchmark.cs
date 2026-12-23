@@ -124,8 +124,17 @@ namespace FrogTerrarium.Game
             var world = runner.Sim.World;
             try { _tankBefore = SaveSystem.ToBytes(world); }
             catch (System.Exception e) { _tankBefore = null; Debug.LogWarning("Speed test could not remember the tank: " + e.Message); }
-            _testWorld = world;
             _scaleBefore = runner.Sim.TimeScale;
+            // Always the same test tank, seen from the same spot, whatever tank you are playing and
+            // wherever the camera is: otherwise results from different days can't be compared. (Your
+            // own tank is only swapped out once it is safely remembered, and comes back afterwards.)
+            if (_tankBefore != null)
+            {
+                runner.Restore(World.CreateTank(MapSettings.Classic(TestSeed), runner.startingFrogs, runner.startingInsects), 1f);
+                world = runner.Sim.World;
+            }
+            _testWorld = world;
+            HoldCamera(world);
             var rng = world.Random.Get("benchmark");
             int frogs = world.Agents.CountOf(AgentKind.Frog), insects = world.Agents.CountOf(AgentKind.Insect);
             for (; frogs < TargetFrogs; frogs++)
@@ -183,6 +192,38 @@ namespace FrogTerrarium.Game
         /// Puts the tank back as it was before the test. If the player started a new game or loaded
         /// one meanwhile, that game is left alone.
         /// </summary>
+        /// <summary>The seed of the test tank: a classic tank, the same one every time.</summary>
+        public const ulong TestSeed = 12345;
+
+        private OrbitCamera _heldCamera;
+        private Vector3 _camTarget;
+        private float _camDistance, _camYaw, _camPitch;
+        private bool _camFollowing, _camLocked;
+
+        /// <summary>Puts the camera at the test's fixed spot (looking down over the whole tank) and keeps it there.</summary>
+        private void HoldCamera(World world)
+        {
+            var cam = Camera.main;
+            _heldCamera = cam != null ? cam.GetComponent<OrbitCamera>() : null;
+            if (_heldCamera == null) return;
+            _camTarget = _heldCamera.target; _camDistance = _heldCamera.distance; _camYaw = _heldCamera.yaw; _camPitch = _heldCamera.pitch;
+            _camFollowing = _heldCamera.following; _camLocked = _heldCamera.inputLocked;
+            _heldCamera.following = false;
+            _heldCamera.inputLocked = true;
+            _heldCamera.target = Vector3.zero;
+            _heldCamera.distance = Mathf.Max(18f, world.HalfSizeX * 1.8f);
+            _heldCamera.yaw = 0f;
+            _heldCamera.pitch = 45f;
+        }
+
+        private void ReleaseCamera()
+        {
+            if (_heldCamera == null) return;
+            _heldCamera.target = _camTarget; _heldCamera.distance = _camDistance; _heldCamera.yaw = _camYaw; _heldCamera.pitch = _camPitch;
+            _heldCamera.following = _camFollowing; _heldCamera.inputLocked = _camLocked;
+            _heldCamera = null;
+        }
+
         private void PutTankBack()
         {
             if (_tankBefore == null || runner.Sim.World != _testWorld) { _tankBefore = null; _testWorld = null; return; }
@@ -313,6 +354,7 @@ namespace FrogTerrarium.Game
             Running = false;
             AnyRunning = false;
             PutTankBack();
+            ReleaseCamera();
             if (_nightBefore >= 0) { GameSettings.TankNight = _nightBefore; _nightBefore = -1; }
             QualitySettings.vSyncCount = _savedVSync;
             Application.targetFrameRate = _savedTargetFps;
@@ -322,8 +364,9 @@ namespace FrogTerrarium.Game
             sb.AppendFormat("Benchmark {0}: {1:0} FPS average ({2:0.0} ms a frame), worst frame {3:0.0} ms, {4} slow frames, sim {5:0.00} ms per tick, {6} animals, {7} pieces ({8} lamps). Your tank is back as it was.",
                 pass ? "PASSED" : "FAILED", _fps, _mainMs, _worstMs, _slowFrames, _msPerTick, _agentsAverage, _partsCount, _lightsCount);
             // Which of the costlier looks were on, so two results can be compared fairly.
-            sb.AppendFormat("\nHigh detail {0}, lens {1}, focus blur {2}.", TankVisuals.UseRichLooks ? "on" : "off",
-                MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField ? "on" : "off");
+            sb.AppendFormat("\nHigh detail {0}, lens {1}, focus blur {2}. Pieces: {3:0.00} ms a frame of game work placing {4} shapes (the rest of their cost is the graphics chip).",
+                TankVisuals.UseRichLooks ? "on" : "off", MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField ? "on" : "off",
+                _partsMsPerFrame, _shapesPerFrame);
             int biggest = -1;
             for (int k = 0; k < 7; k++) // the switches, not the smaller pictures
                 if (PhaseMs[k] > 0 && (biggest < 0 || PhaseMs[k] < PhaseMs[biggest])) biggest = k;
