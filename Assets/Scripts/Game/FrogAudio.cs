@@ -62,7 +62,10 @@ namespace FrogTerrarium.Game
         {
             public AudioClip[][] Clips = new AudioClip[SoundSynth.CallKindCount][];
             public float[][] Rates = new float[SoundSynth.CallKindCount][];
+            /// <summary>The takes being worked out on a helper thread, per kind, until they become clips.</summary>
+            public Task<CallTake[]>[] Making = new Task<CallTake[]>[SoundSynth.CallKindCount];
         }
+        private static int _voicesFrame = -1, _voicesMade;
         private readonly Dictionary<FrogSpecies, Voice> _voices = new Dictionary<FrogSpecies, Voice>();
         private readonly float[] _chorusUntil = new float[256];
         private float _nextSqueak;
@@ -135,25 +138,85 @@ namespace FrogTerrarium.Game
         public AudioClip CallOf(FrogSpecies sp, CallKind kind = CallKind.Song) => CallTakesOf(sp, kind)[Random.Range(0, SoundSynth.CallTakes)];
 
         /// <summary>Every take of one kind of a species' call, made the first time it is needed and then reused.</summary>
-        public AudioClip[] CallTakesOf(FrogSpecies sp, CallKind kind = CallKind.Song) => VoiceOf(sp, kind).Clips[(int)kind];
+        public AudioClip[] CallTakesOf(FrogSpecies sp, CallKind kind = CallKind.Song) => VoiceOf(sp, kind, true).Clips[(int)kind];
 
-        private Voice VoiceOf(FrogSpecies sp, CallKind kind)
+        /// <summary>
+        /// Starts working out every kind of call for a species on a helper thread, if that isn't
+        /// done or under way yet. Making a species' calls takes tens of milliseconds, which used to
+        /// happen the first time one of its frogs called and showed as a stutter; now it is done
+        /// in the background as soon as a frog of that kind (or a new hybrid) is in the tank.
+        /// </summary>
+        public void PrepareVoice(FrogSpecies sp)
         {
-            if (!_voices.TryGetValue(sp, out var voice)) { voice = new Voice(); _voices[sp] = voice; }
-            int k = (int)kind;
-            if (voice.Clips[k] == null)
+            if (_voices.ContainsKey(sp)) return;
+            var voice = new Voice();
+            _voices[sp] = voice;
+            for (int k = 0; k < SoundSynth.CallKindCount; k++) StartMaking(voice, sp, (CallKind)k);
+        }
+
+        /// <summary>Whether this species' calls have been started (or finished) being worked out.</summary>
+        public bool VoiceStarted(FrogSpecies sp) => _voices.ContainsKey(sp);
+
+        /// <summary>Whether the helper thread has finished every kind of call for this species, so none of them will make a frame wait.</summary>
+        public bool VoiceWorkedOut(FrogSpecies sp)
+        {
+            if (!_voices.TryGetValue(sp, out var voice)) return false;
+            foreach (var job in voice.Making) if (job != null && !job.IsCompleted) return false;
+            return true;
+        }
+
+        private static void StartMaking(Voice voice, FrogSpecies sp, CallKind kind)
+        {
+            voice.Making[(int)kind] = Task.Run(() =>
             {
-                voice.Clips[k] = new AudioClip[SoundSynth.CallTakes];
-                voice.Rates[k] = new float[SoundSynth.CallTakes];
-                for (int t = 0; t < SoundSynth.CallTakes; t++)
-                {
-                    var take = SoundSynth.Call(sp, kind, (uint)(t + 1));
-                    voice.Clips[k][t] = ToClip(take.Samples, sp.Name + " " + kind + " " + (t + 1));
-                    voice.Rates[k][t] = take.Rate;
-                }
+                var takes = new CallTake[SoundSynth.CallTakes];
+                for (int t = 0; t < takes.Length; t++) takes[t] = SoundSynth.Call(sp, kind, (uint)(t + 1));
+                return takes;
+            });
+        }
+
+        /// <summary>
+        /// A species' voice with this kind of call ready to play, or null if it is still being
+        /// worked out and <paramref name="wait"/> is false (the frog then just keeps quiet this once).
+        /// </summary>
+        private Voice VoiceOf(FrogSpecies sp, CallKind kind, bool wait)
+        {
+            PrepareVoice(sp);
+            var voice = _voices[sp];
+            int k = (int)kind;
+            if (voice.Clips[k] != null) return voice;
+            var job = voice.Making[k];
+            if (job == null) { StartMaking(voice, sp, kind); job = voice.Making[k]; }
+            if (!job.IsCompleted && !wait) return null;
+            CallTake[] takes;
+            if (job.Status == TaskStatus.RanToCompletion || (wait && WaitFor(job))) takes = job.Result;
+            else
+            {
+                // The helper thread failed (or isn't allowed here): make them right now instead.
+                takes = new CallTake[SoundSynth.CallTakes];
+                for (int t = 0; t < takes.Length; t++) takes[t] = SoundSynth.Call(sp, kind, (uint)(t + 1));
             }
+            voice.Making[k] = null;
+            voice.Clips[k] = new AudioClip[takes.Length];
+            voice.Rates[k] = new float[takes.Length];
+            for (int t = 0; t < takes.Length; t++)
+            {
+                voice.Clips[k][t] = ToClip(takes[t].Samples, sp.Name + " " + kind + " " + (t + 1));
+                voice.Rates[k][t] = takes[t].Rate;
+            }
+            if (_voicesFrame != Time.frameCount) { _voicesFrame = Time.frameCount; _voicesMade = 0; }
+            _voicesMade++;
             return voice;
         }
+
+        private static bool WaitFor(Task<CallTake[]> job)
+        {
+            try { job.Wait(); return job.Status == TaskStatus.RanToCompletion; }
+            catch (System.AggregateException) { return false; }
+        }
+
+        /// <summary>How many sets of call clips were turned into sound in the given frame (the speed test reports it for its worst frame).</summary>
+        public static int VoicesMadeIn(int frame) => _voicesFrame == frame ? _voicesMade : 0;
 
         /// <summary>How full this frog's throat sac is right now (0 to 1): it swells with each note of a call.</summary>
         public float ThroatOf(int id) =>
@@ -214,6 +277,7 @@ namespace FrogTerrarium.Game
                 if (fresh) { heard = new Heard(); _frogs[id] = heard; }
                 heard.SeenFrame = _frame;
                 var sp = SpeciesCatalog.FrogOf(a, i);
+                if (fresh) PrepareVoice(sp); // its calls are ready by the time it first calls
                 float size = sp.AdultSize * sp.SizeFraction(a.Growth[i]) * a.Genes[i].Size;
                 bool water = a.RidePart[i] == 0 && world.Terrain.WaterDepthAt(pos.x, pos.z) > size * 0.3f;
                 int ride = a.RidePart[i];
@@ -528,16 +592,16 @@ namespace FrogTerrarium.Game
             var a = runner.Sim.World.Agents;
             int id = a.Id[index];
             if (!_frogs.TryGetValue(id, out var heard)) { heard = new Heard { SeenFrame = _frame }; _frogs[id] = heard; }
-            StartCall(a, index, heard, SpeciesCatalog.FrogOf(a, index), true);
+            StartCall(a, index, heard, SpeciesCatalog.FrogOf(a, index), true, CallKind.Song, true);
         }
 
-        private void StartCall(AgentStore a, int i, Heard heard, FrogSpecies sp, bool audible, CallKind kind = CallKind.Song)
+        private void StartCall(AgentStore a, int i, Heard heard, FrogSpecies sp, bool audible, CallKind kind = CallKind.Song, bool wait = false)
         {
             bool loud = Mutations.Shows(a.Genes[i].Visible, Mutation.LoudCall);
             _chorusUntil[a.Species[i]] = _clock + 5f;
             CallsStarted++;
             if (audible) AudibleCalls++;
-            Speak(a, i, heard, sp, kind, loud ? 1f : 0.85f, loud ? 4f : 3f, 1f, audible);
+            Speak(a, i, heard, sp, kind, loud ? 1f : 0.85f, loud ? 4f : 3f, 1f, audible, wait);
         }
 
         /// <summary>
@@ -545,9 +609,10 @@ namespace FrogTerrarium.Game
         /// (each frog is a little higher or lower than others of its kind, and bigger ones deeper),
         /// with the throat swelling in time with its notes.
         /// </summary>
-        private void Speak(AgentStore a, int i, Heard heard, FrogSpecies sp, CallKind kind, float volume, float minDistance, float pitch = 1f, bool audible = true)
+        private void Speak(AgentStore a, int i, Heard heard, FrogSpecies sp, CallKind kind, float volume, float minDistance, float pitch = 1f, bool audible = true, bool wait = false)
         {
-            var voice = VoiceOf(sp, kind);
+            var voice = VoiceOf(sp, kind, wait);
+            if (voice == null) return; // still being worked out in the background: he keeps quiet this once
             int take = Random.Range(0, SoundSynth.CallTakes);
             var clip = voice.Clips[(int)kind][take];
             // A warm frog's voice is a little higher, a cool one's lower (see TankSounds.ChorusPitch).

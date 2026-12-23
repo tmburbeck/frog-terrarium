@@ -133,6 +133,7 @@ namespace FrogTerrarium.Tests
             Assert.IsFalse(orbit.inputLocked);
             StringAssert.Contains("back as it was", boot.Benchmark.Status);
             StringAssert.Contains("High detail", boot.Benchmark.Status, "the result says which costlier looks were on");
+            StringAssert.Contains("Worst frame: game simulation", boot.Benchmark.Status, "the result says what happened around the worst frame");
         }
 
         [UnityTest]
@@ -1154,6 +1155,31 @@ namespace FrogTerrarium.Tests
             }
             Assert.Greater(most, 0.3f, "the throat swells while he calls");
             Assert.Greater(boot.Audio.CallsStarted, 0);
+        }
+
+        [UnityTest]
+        public IEnumerator FrogCalls_AreWorkedOutInTheBackground_BeforeTheFrogsCall()
+        {
+            var boot = Boot();
+            for (int i = 0; i < 3; i++) yield return null;
+            var a = boot.Runner.Sim.World.Agents;
+            var kinds = new System.Collections.Generic.HashSet<FrogSpecies>();
+            for (int i = 0; i < a.Count; i++)
+                if (a.Kind[i] != AgentKind.Insect && a.Stage[i] != LifeStage.Egg && a.Stage[i] != LifeStage.Tadpole) kinds.Add(SpeciesCatalog.FrogOf(a, i));
+            Assert.Greater(kinds.Count, 0, "the starter tank has frogs");
+            float until = Time.realtimeSinceStartup + 10f;
+            bool done = false;
+            while (!done && Time.realtimeSinceStartup < until)
+            {
+                done = true;
+                foreach (var sp in kinds) done &= boot.Audio.VoiceWorkedOut(sp);
+                if (!done) yield return null;
+            }
+            foreach (var sp in kinds) Assert.IsTrue(boot.Audio.VoiceStarted(sp), sp.Name + "'s calls are started once he is in the tank, before he calls");
+            Assert.IsTrue(done, "the helper thread finishes every kind of call");
+            foreach (var sp in kinds)
+                foreach (CallKind kind in System.Enum.GetValues(typeof(CallKind)))
+                    Assert.Greater(boot.Audio.CallOf(sp, kind).length, 0.1f, sp.Name + " has a " + kind);
         }
 
         [UnityTest]
