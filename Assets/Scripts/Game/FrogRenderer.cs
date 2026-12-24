@@ -21,13 +21,13 @@ namespace FrogTerrarium.Game
     /// </summary>
     public sealed class FrogRenderer
     {
-        private enum Part { Body, Ball, Limb, FootTree, FootToad, Tail, FarBody, FarBall, Count }
+        private enum Part { Body, Ball, Limb, FootTree, FootToad, Tail, FarBody, FarBall, Beam, Count }
 
         // What the skin shader paints on each piece (its _SkinMark.a).
         private const float SkinBody = 0f, SkinLeg = 1f, SkinFoot = 2f, SkinTadpole = 3f;
 
         private readonly Mesh[] _meshes = new Mesh[(int)Part.Count];
-        private readonly Material _material, _skinMaterial, _eyeMaterial;
+        private readonly Material _material, _skinMaterial, _eyeMaterial, _lightMaterial, _haloMaterial;
         private readonly Matrix4x4[] _batch = new Matrix4x4[1023];
         private readonly Dictionary<int, ColourBatch> _batches = new Dictionary<int, ColourBatch>();
         private readonly SkinBatch[] _skin = new SkinBatch[(int)Part.Count];
@@ -131,11 +131,15 @@ namespace FrogTerrarium.Game
         /// <param name="material">Plain coloured pieces (URP Lit).</param>
         /// <param name="skin">The FrogSkin material; without it the frogs fall back to plain colours.</param>
         /// <param name="eye">The FrogEye material.</param>
-        public FrogRenderer(Material material, Material skin = null, Material eye = null)
+        /// <param name="light">The Light material, for the orbs frogs turn into; without it they use plain balls.</param>
+        /// <param name="halo">The Halo material, the glow round an orb; without it there is none.</param>
+        public FrogRenderer(Material material, Material skin = null, Material eye = null, Material light = null, Material halo = null)
         {
             _material = material;
             _skinMaterial = skin;
             _eyeMaterial = eye;
+            _lightMaterial = light != null ? light : material;
+            _haloMaterial = halo;
             _linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             // More rings and segments than before, so the outline stays smooth up close.
             var body = FrogShapes.Body(26, 40);
@@ -148,6 +152,7 @@ namespace FrogTerrarium.Game
             // Fewer corners for frogs far away, where the extra smoothness is smaller than a pixel.
             _meshes[(int)Part.FarBody] = ToMesh(FrogShapes.Body(10, 14), "Frog body (far)");
             _meshes[(int)Part.FarBall] = ToMesh(FrogShapes.Ball(5, 8), "Ball (far)");
+            _meshes[(int)Part.Beam] = ToMesh(FrogShapes.Limb(1f, 6, 4), "Beam");
             for (int k = 0; k < (int)Part.Count; k++) _skin[k] = new SkinBatch { Mesh = _meshes[k] };
             _eyes = new EyeBatch { Mesh = _meshes[(int)Part.Ball] };
         }
@@ -188,24 +193,21 @@ namespace FrogTerrarium.Game
             foreach (var b in _batches.Values) b.Items.Clear();
             foreach (var b in _skin) { b.Items.Clear(); b.Looks.Clear(); }
             _eyes.Items.Clear(); _eyes.Iris.Clear(); _eyes.Skin.Clear();
+            foreach (var b in _glows) if (b != null) b.Items.Clear();
             Skipped = 0;
             Simpler = 0;
             AddFrogs(world, a, simSeconds, simDelta);
             if (GameSettings.FactionBorders && FactionState.Active(world)) AddBorders(world);
             if (world.Tech.Project != null) AddSite(world, world.Tech.Project);
             if (GameSettings.ShowHush && world.Future.Hush.Count > 1 && FutureState.Active(world)) AddHush(world, simSeconds);
+            if (BeyondState.Active(world)) AddBeyond(world, simSeconds);
             if (world.Derby.On) AddFrogs(world, world.Derby.Rivals, simSeconds, simDelta); // Sheen Pets' racers are only visiting
-            foreach (var b in _batches.Values)
+            foreach (var b in _batches.Values) DrawBatch(b, _material);
+            for (int kind = 0; kind < (int)Glow.Count; kind++)
             {
-                if (b.Items.Count == 0) continue;
-                var rp = new RenderParams(_material) { matProps = b.Colour };
-                int n = 0;
-                foreach (var m in b.Items)
-                {
-                    _batch[n++] = m;
-                    if (n == _batch.Length) { Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n); n = 0; }
-                }
-                if (n > 0) Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n);
+                var material = kind >= (int)Glow.Halo ? _haloMaterial : _lightMaterial;
+                if (material == null) continue;
+                for (int c = 0; c < LightColours.Length; c++) if (_glows[kind, c] != null) DrawBatch(_glows[kind, c], material);
             }
             if (Detailed)
             {
@@ -219,6 +221,19 @@ namespace FrogTerrarium.Game
                 foreach (var kv in _anims) if (_frame - kv.Value.SeenFrame > 60) gone.Add(kv.Key);
                 foreach (int id in gone) _anims.Remove(id);
             }
+        }
+
+        private void DrawBatch(ColourBatch b, Material material)
+        {
+            if (b.Items.Count == 0) return;
+            var rp = new RenderParams(material) { matProps = b.Colour };
+            int n = 0;
+            foreach (var m in b.Items)
+            {
+                _batch[n++] = m;
+                if (n == _batch.Length) { Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n); n = 0; }
+            }
+            if (n > 0) Graphics.RenderMeshInstanced(rp, b.Mesh, 0, _batch, n);
         }
 
         /// <summary>Adds every frog, egg and tadpole of a store to this frame's batches.</summary>
@@ -248,8 +263,240 @@ namespace FrogTerrarium.Game
                     DrawTadpole(a, i, pos, size, simSeconds, simDelta);
                     continue;
                 }
+                if (a == world.Agents && world.Beyond.IsLight(a.Id[i]))
+                {
+                    float since = world.Beyond.SinceLight(world, a.Id[i]);
+                    if (since < TurnSeconds) DrawFrog(world, a, i, sp, pos, size * Mathf.Max(0.05f, 1f - since / TurnSeconds), simSeconds, simDelta);
+                    AddOrb(world, a.Id[i], pos, size, simSeconds);
+                    continue;
+                }
                 DrawFrog(world, a, i, sp, pos, size, simSeconds, simDelta);
             }
+        }
+
+        // ---------------------------------------------------------------- orbs: what the frogs turn into (Alternative reality, stage 7)
+
+        /// <summary>How long a frog takes to turn from a body into light.</summary>
+        private const float TurnSeconds = 2f;
+        /// <summary>Strong, clean colours, in rainbow order: cyan, blue, violet, magenta, red-orange, gold, lime and sea green.</summary>
+        private static readonly Color[] LightColours =
+        {
+            new Color(0f, 0.9f, 1f), new Color(0.1f, 0.4f, 1f), new Color(0.55f, 0.15f, 1f), new Color(1f, 0.1f, 0.75f),
+            new Color(1f, 0.25f, 0.1f), new Color(1f, 0.75f, 0f), new Color(0.6f, 1f, 0.05f), new Color(0f, 1f, 0.5f),
+        };
+        /// <summary>The glowing pieces. The ones from Halo on are see-through light round something solid.</summary>
+        private enum Glow { Spark, Orb, Beam, Halo, BeamHalo, Count }
+        private readonly ColourBatch[,] _glows = new ColourBatch[(int)Glow.Count, LightColours.Length];
+        /// <summary>The frog the player is looking at. An orb is in two places at once, until it is looked at.</summary>
+        public int WatchedId;
+        /// <summary>Lights drawn last frame.</summary>
+        public int Lights
+        {
+            get
+            {
+                int n = 0;
+                foreach (var b in _glows) if (b != null) n += b.Items.Count;
+                return n;
+            }
+        }
+
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+
+        private void AddLightBall(int colour, Vector3 at, float size) => AddGlow(Glow.Spark, colour, Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * size));
+
+        private void AddGlow(Glow kind, int colour, Matrix4x4 shape)
+        {
+            colour %= LightColours.Length;
+            var b = _glows[(int)kind, colour];
+            if (b == null)
+            {
+                var c = LightColours[colour];
+                var part = kind == Glow.Beam || kind == Glow.BeamHalo ? Part.Beam : kind == Glow.Spark ? Part.FarBall : Part.Ball;
+                b = _glows[(int)kind, colour] = new ColourBatch { Colour = new MaterialPropertyBlock(), Mesh = _meshes[(int)part] };
+                // An orb is lit from inside: hardly any room light on it, so the colour stays strong by day too.
+                b.Colour.SetColor(GameMaterials.ColourProperty, kind >= Glow.Halo ? c : c * 0.3f);
+                b.Colour.SetColor(EmissionId, c * 1.25f);
+            }
+            b.Items.Add(shape);
+        }
+
+        private static int OrbColour(int id) => (int)((uint)id * 3u % (uint)LightColours.Length); // neighbours look different
+
+        private static float SizeOf(AgentStore a, int i)
+        {
+            var sp = SpeciesCatalog.FrogOf(a, i);
+            return sp.AdultSize * sp.SizeFraction(a.Growth[i]) * a.Genes[i].Size;
+        }
+
+        /// <summary>
+        /// One of the two places an orb is in (<paramref name="side"/> 0 or 1; only 0 while it is looked at),
+        /// and how big it looks there right now.
+        /// </summary>
+        private Vector3 OrbPlace(World world, int id, Vector3 pos, float size, float grown, float t, int side, out float s)
+        {
+            float own = id * 1.37f;
+            bool watched = id == WatchedId;
+            float share = watched ? 1f : 0.5f + 0.5f * Mathf.Sin(t * 1.9f + own);
+            s = size * grown * (0.35f + 0.65f * (side == 0 ? share : 1f - share));
+            pos.y = MovementSystem.SurfaceHeight(world, pos.x, pos.z) + size * (0.5f + 0.7f * grown) + 0.06f * Mathf.Sin(t * 1.1f + own) * grown;
+            if (watched) return pos;
+            var apart = new Vector3(Mathf.Cos(t * 0.35f + own), 0f, Mathf.Sin(t * 0.35f + own)) * (0.18f + size);
+            var at = pos + (side == 0 ? apart : -apart);
+            at.x = Mathf.Clamp(at.x, -world.HalfSizeX + 0.1f, world.HalfSizeX - 0.1f);
+            at.z = Mathf.Clamp(at.z, -world.HalfSizeZ + 0.1f, world.HalfSizeZ - 0.1f);
+            return at;
+        }
+
+        /// <summary>How far a frog has turned into an orb, 0 to 1.</summary>
+        private static float Grown(World world, int id) => Mathf.SmoothStep(0f, 1f, world.Beyond.SinceLight(world, id) / TurnSeconds);
+
+        /// <summary>
+        /// What a frog turns into: a round, glowing orb with a halo and two crossed rings of sparks in other
+        /// colours. It hovers in two places at once and flickers between them; picking it makes it settle in one.
+        /// </summary>
+        private void AddOrb(World world, int id, Vector3 pos, float size, float t)
+        {
+            float grown = Grown(world, id);
+            if (grown <= 0f) return;
+            float own = id * 1.37f;
+            int colour = OrbColour(id);
+            for (int side = 0; side < (id == WatchedId ? 1 : 2); side++)
+            {
+                var at = OrbPlace(world, id, pos, size, grown, t, side, out float s);
+                float pulse = 1f + 0.08f * Mathf.Sin(t * 3.1f + own + 2f * side);
+                AddGlow(Glow.Orb, colour, Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * (0.5f * s * pulse)));
+                AddGlow(Glow.Halo, colour, Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * (1.5f * s * pulse)));
+                for (int m = 0; m < 8; m++)
+                {
+                    // Two rings of four, each tipped its own way and turning against the other.
+                    int ring = m / 4;
+                    float ang = (ring == 0 ? 1.4f : -1.1f) * t + own + m * 1.571f;
+                    var off = Quaternion.Euler(ring == 0 ? 25f : -55f, own * 57f, ring == 0 ? 20f : -30f) * new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    AddLightBall(colour + (ring == 0 ? 2 : 5), at + off * ((ring == 0 ? 0.48f : 0.62f) * s), 0.07f * s);
+                }
+            }
+        }
+
+        // The beams between the orbs, so that all of them are joined (see Constellation).
+        private sealed class Link
+        {
+            public int A, B;
+            public float Strength;
+            public bool Wanted;
+        }
+
+        private const float LinkEvery = 0.5f, LinkFade = 1.2f;
+        private readonly Dictionary<long, Link> _links = new Dictionary<long, Link>();
+        private readonly List<int> _orbIds = new List<int>();
+        private readonly List<float> _orbX = new List<float>(), _orbZ = new List<float>();
+        private readonly List<KeyValuePair<int, int>> _pairs = new List<KeyValuePair<int, int>>();
+        private readonly List<long> _oldLinks = new List<long>();
+        private World _linkWorld;
+        private float _linkedAt, _linkClock;
+        private int _linkedCount;
+
+        /// <summary>Beams between orbs right now.</summary>
+        public int Beams => _links.Count;
+
+        /// <summary>Works out twice a second who is joined to whom, and lets beams fade in and out as the orbs drift.</summary>
+        private void UpdateLinks(World world, float t)
+        {
+            if (_linkWorld != world) { _links.Clear(); _linkWorld = world; _linkedAt = float.NegativeInfinity; _linkClock = t; }
+            float dt = Mathf.Clamp(t - _linkClock, 0f, 0.1f);
+            _linkClock = t;
+            if (t - _linkedAt >= LinkEvery || world.Beyond.Light.Count != _linkedCount)
+            {
+                _linkedAt = t;
+                _linkedCount = world.Beyond.Light.Count;
+                var a = world.Agents;
+                _orbIds.Clear(); _orbX.Clear(); _orbZ.Clear();
+                foreach (int id in world.Beyond.Light)
+                {
+                    int i = a.IndexOf(id);
+                    if (i < 0) continue;
+                    _orbIds.Add(id); _orbX.Add(a.PosX[i]); _orbZ.Add(a.PosZ[i]);
+                }
+                Constellation.Links(_orbX, _orbZ, _pairs);
+                foreach (var l in _links.Values) l.Wanted = false;
+                foreach (var p in _pairs)
+                {
+                    int from = _orbIds[p.Key], to = _orbIds[p.Value]; // the ids come in rising order
+                    long key = ((long)from << 32) | (uint)to;
+                    if (!_links.TryGetValue(key, out var l)) _links[key] = l = new Link { A = from, B = to };
+                    l.Wanted = true;
+                }
+            }
+            _oldLinks.Clear();
+            foreach (var kv in _links)
+            {
+                kv.Value.Strength = Mathf.MoveTowards(kv.Value.Strength, kv.Value.Wanted ? 1f : 0f, dt / LinkFade);
+                if (!kv.Value.Wanted && kv.Value.Strength <= 0f) _oldLinks.Add(kv.Key);
+            }
+            foreach (long key in _oldLinks) _links.Remove(key);
+        }
+
+        /// <summary>
+        /// The constellation: a beam for every link, half in each orb's colour, with a spark running along it.
+        /// Every few seconds they all light up together. An orb's own two places are joined by a finer one.
+        /// </summary>
+        private void AddConstellation(World world, float t)
+        {
+            UpdateLinks(world, t);
+            var a = world.Agents;
+            float together = 1f + 0.8f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 0.8f)), 8f);
+            foreach (var l in _links.Values)
+            {
+                int i = a.IndexOf(l.A), j = a.IndexOf(l.B);
+                if (i < 0 || j < 0) continue;
+                float ga = Grown(world, l.A), gb = Grown(world, l.B), wide = l.Strength * Mathf.Min(ga, gb) * together;
+                if (wide <= 0.01f) continue;
+                Vector3 from = OrbPlace(world, l.A, RenderClock.PositionOf(a, i), SizeOf(a, i), ga, t, 0, out _);
+                Vector3 to = OrbPlace(world, l.B, RenderClock.PositionOf(a, j), SizeOf(a, j), gb, t, 0, out _);
+                var middle = 0.5f * (from + to);
+                AddBeam(OrbColour(l.A), from, middle, wide);
+                AddBeam(OrbColour(l.B), to, middle, wide);
+                float along = Mathf.Repeat(t * 0.3f + (l.A * 7 + l.B) * 0.137f, 1f);
+                var at = Vector3.Lerp(from, to, along);
+                if (ViewCulling.Visible(at, 0.05f)) AddLightBall(OrbColour(along < 0.5f ? l.B : l.A), at, 0.045f * l.Strength);
+            }
+            foreach (int id in world.Beyond.Light)
+            {
+                int i = a.IndexOf(id);
+                if (i < 0 || id == WatchedId) continue;
+                float grown = Grown(world, id), size = SizeOf(a, i);
+                var pos = RenderClock.PositionOf(a, i);
+                AddBeam(OrbColour(id), OrbPlace(world, id, pos, size, grown, t, 0, out _), OrbPlace(world, id, pos, size, grown, t, 1, out _), 0.5f * grown);
+            }
+        }
+
+        private void AddBeam(int colour, Vector3 from, Vector3 to, float wide)
+        {
+            var way = to - from;
+            float length = way.magnitude;
+            if (length < 0.01f || !ViewCulling.Visible(0.5f * (from + to), 0.5f * length + 0.05f)) return;
+            var turn = Quaternion.LookRotation(way);
+            AddGlow(Glow.Beam, colour, Matrix4x4.TRS(from, turn, new Vector3(0.012f * wide, 0.012f * wide, length)));
+            AddGlow(Glow.BeamHalo, colour, Matrix4x4.TRS(from, turn, new Vector3(0.05f * wide, 0.05f * wide, length)));
+        }
+
+        /// <summary>What is left hanging in the air where something was let go of, and the beams that join the orbs.</summary>
+        private void AddBeyond(World world, float t)
+        {
+            var s = world.Beyond;
+            for (int k = 0; k < s.Fades.Count; k++)
+            {
+                var f = s.Fades[k];
+                float age = (float)(world.SimTime - f.Time) / (float)BeyondState.FadeSeconds;
+                if (age < 0f || age >= 1f) continue;
+                float ground = world.Terrain.HeightAt(f.X, f.Z);
+                for (int m = 0; m < 16; m++)
+                {
+                    float ang = m * 2.4f + age * 3f, wide = 0.08f + 0.02f * m + 0.25f * age;
+                    var at = new Vector3(f.X + Mathf.Cos(ang) * wide, ground + 0.05f + age * (0.5f + 0.06f * m), f.Z + Mathf.Sin(ang) * wide);
+                    if (ViewCulling.Visible(at, 0.1f)) AddLightBall(m, at, 0.05f * (1f - age));
+                }
+            }
+            if (GameSettings.ShowHush) AddConstellation(world, t);
         }
 
         /// <summary>Alternative reality: painted stones round each faction's ground, and a little cairn in the middle.</summary>

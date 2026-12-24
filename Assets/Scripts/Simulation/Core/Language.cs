@@ -148,7 +148,7 @@ namespace FrogTerrarium.Simulation
         private readonly List<int> _gather = new List<int>();
         private float _gatherX, _gatherZ, _gatherLeft;
 
-        public static bool Active(World w) => w.Awakening.On && w.Awakening.Stage >= 4;
+        public static bool Active(World w) => w.Awakening.Doing(4);
         public bool Blank => Tongues.Count == 0 && Learned == 0;
 
         /// <summary>How close stage 4 is, 0 to 1.</summary>
@@ -231,6 +231,14 @@ namespace FrogTerrarium.Simulation
             }
             Tongues.Add(t);
             return t;
+        }
+
+        /// <summary>Everyone stops talking, and nobody is asked anything (the last stage begins).</summary>
+        public void FallSilent()
+        {
+            Speaking.Clear();
+            Puzzle = null;
+            _gather.Clear();
         }
 
         // ------------------------------------------------------------------ once a second

@@ -25,8 +25,16 @@ namespace FrogTerrarium.Simulation
         ModernAge = 9,
         /// <summary>The thinking machine is built: the far future.</summary>
         FutureReady = 10,
-        /// <summary>Three visions brought about and a Line finished. The tank goes on.</summary>
+        /// <summary>Three visions brought about and a Line finished. A little later, the last stage begins.</summary>
         Epilogue = 11,
+        /// <summary>The last stage: they let go of their machines first.</summary>
+        MachinesGo = 12,
+        /// <summary>Then of their bodies.</summary>
+        BodiesGo = 13,
+        /// <summary>Then of everything that is known about them.</summary>
+        DataGoes = 14,
+        /// <summary>Nothing left to let go of. The player can stay, or begin again.</summary>
+        Free = 15,
     }
 
     /// <summary>A card's words. {pip} is the first frog to wake (Pip in a story tank).</summary>
@@ -53,8 +61,9 @@ namespace FrogTerrarium.Simulation
     ///   quarter of the grown frogs (and at least <see cref="CultureMinSparked"/>) to carry the Spark.
     ///   Stage 3 "Identity and factions" needs two big families of sparked frogs (see <see cref="FactionState"/>),
     ///   stage 4 "Language" factions that have met often (<see cref="LanguageState"/>), stage 5 "Technology ages"
-    ///   words learned and things made (<see cref="TechState"/>), and stage 6 "Far future" the thinking
-    ///   machine (<see cref="FutureState"/>).
+    ///   words learned and things made (<see cref="TechState"/>), stage 6 "Far future" the thinking
+    ///   machine (<see cref="FutureState"/>), and stage 7 "Letting go", the end, the last far future card
+    ///   (<see cref="BeyondState"/>).
     /// * Short story cards (<see cref="Cards"/>) mark each step.
     ///
     /// All randomness comes from the "awakening" stream. Saved from version 54.
@@ -62,9 +71,11 @@ namespace FrogTerrarium.Simulation
     public sealed class AwakeningState
     {
         /// <summary>The stage names, by stage number (0 = waiting for the first leap).</summary>
-        public static readonly string[] StageNames = { "Stirring", "Sudden leaps", "Culture", "Identity and factions", "Language", "Technology ages", "Far future" };
+        public static readonly string[] StageNames = { "Stirring", "Sudden leaps", "Culture", "Identity and factions", "Language", "Technology ages", "Far future", "Letting go" };
         /// <summary>The stages that can be played.</summary>
-        public const int BuiltStages = 6;
+        public const int BuiltStages = 7;
+        /// <summary>The end: the frogs let go of everything, and the stages before it are over.</summary>
+        public const int LastStage = 7;
 
         /// <summary>Leap progress needed for the first leap: a few minutes of a decent tank.</summary>
         public const float FirstLeapMin = 240f, FirstLeapMax = 420f;
@@ -79,7 +90,7 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The mode is on for this tank.</summary>
         public bool On;
-        /// <summary>0 waiting for the first leap, 1 sudden leaps, 2 culture, 3 factions, 4 language, 5 technology ages, 6 far future.</summary>
+        /// <summary>0 waiting for the first leap, 1 sudden leaps, 2 culture, 3 factions, 4 language, 5 technology ages, 6 far future, 7 letting go.</summary>
         public byte Stage;
         /// <summary>Leaps so far.</summary>
         public int Leaps;
@@ -94,6 +105,8 @@ namespace FrogTerrarium.Simulation
         /// <summary>Tank health score (0 to 100) last looked at, and seconds until the next look.</summary>
         public byte Health = 50;
         public float HealthTimer;
+        /// <summary>The name of this tank's own copy from before it was awakened (0 for tanks awakened before copies had names). Saved from version 72.</summary>
+        public ulong KeptAs;
         /// <summary>Cards seen, one bit each (see <see cref="AwakeningCard"/>).</summary>
         public ushort CardsSeen;
         /// <summary>The card waiting to be read: its number + 1, or 0 for none.</summary>
@@ -184,7 +197,35 @@ namespace FrogTerrarium.Simulation
                 Id = AwakeningCard.Epilogue, Title = "The Long Pool", Speaker = "Ms. Vell",
                 Text = "There's an old Keepers' story about a pool so long that nobody ever saw the other side. Every family swims a little of it, and hands on what it learned.\n\n"
                     + "Three futures you've brought about, and a Line that will outlast us both. {pip} started all this with a wink.\n\n"
-                    + "They asked me to tell you something, in their words, and I had to look one of them up. It means \"friend\", but bigger. Keep the lid on loosely. They aren't going anywhere. They just like to look.",
+                    + "They asked me to tell you something, in their words, and I had to look one of them up. It means \"friend\", but bigger. They also say they're nearly finished with things. I asked which things. They said: \"Things.\"",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.MachinesGo, Title = "Finished with things", Speaker = "Mo",
+                Text = "The thinking machine gave them the answer to everything this morning. They read it, nodded, and used the paper to level a wobbly table.\n\n"
+                    + "Now they're taking it all apart. The lamps, the computers, the lot. No fuss. One of them patted the forge. When something's gone, it's gone, and there's a bit of light left hanging about where it was.\n\n"
+                    + "They don't seem sad. I offered them a box. They said they were giving up boxes too. The Beyond button is at the top.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.BodiesGo, Title = "Finished with legs", Speaker = "Ms. Vell",
+                Text = "The Keepers had one last page, and nobody ever read it aloud, because it sounded silly. It says: \"And then they took off the frogs.\"\n\n"
+                    + "They're going to stop being matter. One at a time, politely, like people leaving a party. What's left is a glowing orb, and thinking, and enough energy to run the street. It won't hurt. They've checked, in several universes.\n\n"
+                    + "{pip} says it'll go last.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.DataGoes, Title = "Finished with facts", Speaker = "Mo",
+                Text = "I tried to count them. I got eleven, then one, then a feeling.\n\n"
+                    + "They've no legs, no lamps and no lunch, and they've noticed there's still something left: everything we've written down about them. How old, how big, what they're called. They'd like that to stop now, please.\n\n"
+                    + "So if a frog's card looks a bit empty, it isn't broken. It's a frog getting out of the last box.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.Free, Title = "Everything, and also frogs", Speaker = "",
+                Text = "There is nobody to say this card. It is being thought at you, quite gently, by the tank.\n\n"
+                    + "\"We are done. No bodies, no machines, no names. It's roomy. We are every frog that ever was, and one that wasn't. Thank you for the crickets.\n\n"
+                    + "Stay as long as you like. Or open the lid, and we'll all be small and green and know nothing again, and you can laugh at us falling off things. We liked that part best.\"",
             },
         };
 
@@ -194,6 +235,12 @@ namespace FrogTerrarium.Simulation
         public bool Seen(AwakeningCard c) => (CardsSeen & (1 << (int)c)) != 0;
         /// <summary>The card waiting to be read, or null.</summary>
         public AwakeningCardInfo PendingCard => Pending > 0 && Pending <= Cards.Length ? Cards[Pending - 1] : null;
+
+        /// <summary>
+        /// Whether what a stage brought is going on: from that stage on, until the last one, when the frogs
+        /// are finished with it all.
+        /// </summary>
+        public bool Doing(int stage) => On && Stage >= stage && Stage < LastStage;
 
         /// <summary>Shows a card (once ever per tank).</summary>
         public void Queue(AwakeningCard c)
@@ -315,6 +362,7 @@ namespace FrogTerrarium.Simulation
                 Health = (byte)(score < 0 ? 0 : (score > 100 ? 100 : score));
             }
 
+            if (Stage >= LastStage) return; // nobody is left to wake
             Charge += LeapRate(world) * dt;
             if (Charge >= NextLeap && Leap(world))
             {
@@ -355,6 +403,13 @@ namespace FrogTerrarium.Simulation
                 Stage = 6;
                 Queue(AwakeningCard.FutureReady);
                 world.Announce("A new stage: the far future. The frogs have gone very quiet.");
+            }
+            else if (Stage == 6 && world.Beyond.Ready(world, dt))
+            {
+                Stage = LastStage;
+                world.Beyond.Begin(world);
+                Queue(AwakeningCard.MachinesGo);
+                world.Announce("The last stage. The frogs are letting go.");
             }
         }
 

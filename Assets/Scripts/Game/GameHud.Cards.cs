@@ -53,6 +53,7 @@ namespace FrogTerrarium.Game
         {
             EnsureCardStyles();
             var a = world.Agents;
+            if (world.Beyond.IsLight(a.Id[i])) { DrawLightInspector(world, i, w); return; }
             var sp = SpeciesCatalog.FrogOf(a, i);
             var genes = a.Genes[i];
             var stage = a.Stage[i];

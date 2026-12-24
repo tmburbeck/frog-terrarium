@@ -1201,10 +1201,32 @@ second, its dice come from the "language" stream, and nothing in an ordinary tan
   minutes. Letting it fade costs nothing.
 * **The Line.** A breeding plan for one faction and one mutation: eggs of parents that carry it get an extra copy
   half the time (`Guide`), until five of the faction show it.
-* Three visions and one Line bring the last story card. The tank then simply goes on.
+* Three visions and one Line bring the last story card of the stage. After a quiet minute and a half it leads into the end.
 
 **Game side** of all three: `GameHud.Language.cs`, `GameHud.Tech.cs` and `GameHud.Future.cs` (tabs in the Goals
 panel). The Era meter has a button for the newest stage and the one before it.
+
+## Letting go (Alternative reality, stage 7, the end)
+
+`BeyondState` (in `World.Beyond`, saved from version 72) is the final state. It takes about ten minutes, in order:
+
+* **Machines.** What the frogs built comes apart, one piece at a time.
+* **Bodies.** One by one they turn into orbs of light, the first frog to wake last. A frog of light is still an agent, so
+  picking and saving it work as ever, but `NeedsSystem`, `LifecycleSystem` and `BrainSystem` pass over it: it needs
+  nothing, never ages, has no young and only drifts. `PowerShare` takes its energy off the power bill.
+* **Data.** Six kinds of facts go. `Blur` rubs the letters out of what a frog's card says.
+
+`AwakeningState.Doing(stage)` is true from a stage on until this one, so stages 2 to 6 are simply over: their systems
+stop and their tabs go. The player can hold it (`Hold`), hurry it (`GoOn`) or ask the frogs something (`Ask`).
+
+**Beginning again.** `SimulationRunner.AwakenThisTank` keeps a copy of the tank in a file of its own, named by
+`AwakeningState.KeptAs`. `BeginAgain` opens it. Tanks awakened before version 72 shared one file, which is only used if its
+seed and time show it is this tank. With no copy, `World.EndAwakening` turns the tank ordinary where it stands.
+
+**Game side**: `GameHud.Beyond.cs` (the tab, a frog of light's card, the question before beginning again) and
+`FrogRenderer.AddOrb` (a glowing core, a halo from `Halo.shader` and two rings of sparks). An orb is drawn in two
+places at once until it is picked. `Constellation` works out twice a second which orbs to join with beams, so that
+every one can be reached from every other.
 
 ## Expeditions (Phase 9, part 3)
 

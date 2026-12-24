@@ -35,6 +35,7 @@ namespace FrogTerrarium.Simulation
             sim.AddSystem(new LanguageSystem());
             sim.AddSystem(new TechSystem());
             sim.AddSystem(new FutureSystem());
+            sim.AddSystem(new BeyondSystem());
             sim.AddSystem(new ExpeditionSystem());
             sim.AddSystem(new TroubleSystem());
             sim.AddSystem(new DerbySystem());

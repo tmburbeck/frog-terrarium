@@ -862,10 +862,11 @@ namespace FrogTerrarium.Tests
                 else Story.Finish(world);
             }
             Assert.IsTrue(world.Story.Ended);
-            string kept = boot.Runner.ShopSavePath;
+            string kept = null;
             try
             {
                 Assert.IsTrue(boot.Runner.AwakenThisTank());
+                kept = boot.Runner.ShopSavePath;
                 Assert.IsTrue(File.Exists(kept), "the shop is kept in its own save");
                 Assert.IsTrue(world.Awakening.On);
                 Assert.AreEqual(AwakeningCard.Prologue, world.Awakening.PendingCard.Id);
@@ -885,8 +886,91 @@ namespace FrogTerrarium.Tests
             }
             finally
             {
-                if (File.Exists(kept)) File.Delete(kept);
+                if (kept != null && File.Exists(kept)) File.Delete(kept);
             }
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
+        public IEnumerator EachAwakenedTank_GoesBackToItsOwnCopy()
+        {
+            // Two tanks awakened one after the other: beginning again in the first opens the first one's copy.
+            var boot = Boot(4, 10);
+            yield return null;
+            var runner = boot.Runner;
+            string first = null, second = null;
+            try
+            {
+                runner.NewWorld(501);
+                Assert.IsTrue(runner.AwakenThisTank());
+                Assert.IsFalse(runner.AwakenThisTank(), "only once");
+                first = runner.ShopSavePath;
+                byte[] awake = SaveSystem.ToBytes(runner.Sim.World);
+
+                runner.NewWorld(502);
+                Assert.IsTrue(runner.AwakenThisTank());
+                second = runner.ShopSavePath;
+                Assert.AreNotEqual(first, second);
+
+                runner.Restore(SaveSystem.FromBytes(awake), 1f);
+                Assert.IsTrue(runner.HasShopSave);
+                runner.BeginAgain();
+                Assert.AreEqual(501UL, runner.Sim.World.Seed);
+                Assert.IsFalse(runner.Sim.World.Awakening.On);
+                yield return null;
+            }
+            finally
+            {
+                if (first != null && File.Exists(first)) File.Delete(first);
+                if (second != null && File.Exists(second)) File.Delete(second);
+            }
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
+        public IEnumerator TheLastStage_DrawsFrogsOfLight_AndBeginsAgain()
+        {
+            // Alternative reality stage 7: the last card, the Beyond tab, a frog of light's card and
+            // the light itself go through the real game loop; without a kept copy the tank turns ordinary.
+            var boot = Boot(12, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            AwakeningState.Start(world);
+            world.Awakening.KeptAs = 1; // a copy that is not there
+            world.Awakening.Dismiss();
+            world.Awakening.Leaps = 1;
+            world.Awakening.Stage = 7;
+            world.Beyond.Begin(world);
+            boot.Hud.OpenGoals(GameHud.GoalTab.Beyond);
+            for (int k = 0; k < 3; k++) yield return null;
+            for (int k = 0; k < 2000 && world.Beyond.Light.Count < 3; k++) world.Beyond.Step(world, 1f);
+            Assert.GreaterOrEqual(world.Beyond.Light.Count, 3);
+            world.Awakening.Dismiss();
+            foreach (int id in world.Beyond.Light) { boot.Tools.SelectedAgentId = id; break; }
+            world.Beyond.Ask(world);
+            for (int k = 0; k < 5; k++) yield return null;
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                Assert.Greater(boot.Runner.Frogs.Lights, 0, "the orbs are drawn");
+                Assert.GreaterOrEqual(boot.Runner.Frogs.Beams, world.Beyond.Light.Count - 1, "and joined by beams");
+            }
+            for (int k = 0; k < 2000 && !world.Beyond.Free; k++) world.Beyond.Step(world, 1f);
+            Assert.AreEqual(AwakeningCard.Free, world.Awakening.PendingCard.Id);
+            for (int k = 0; k < 5; k++) yield return null;
+            world.Awakening.Dismiss();
+            boot.Hud.OpenMoneyMenu(true);
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Hud.OpenMoneyMenu(false);
+
+            Assert.IsFalse(boot.Runner.HasShopSave);
+            int frogs = world.FrogCount();
+            boot.Runner.BeginAgain();
+            Assert.AreSame(world, boot.Runner.Sim.World);
+            Assert.IsFalse(world.Awakening.On);
+            Assert.AreEqual(frogs, world.FrogCount());
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.AreEqual(0, boot.Runner.Frogs.Lights);
+            boot.Hud.OpenRequests(false);
             LogAssert.NoUnexpectedReceived();
         }
 

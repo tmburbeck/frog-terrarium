@@ -273,6 +273,18 @@ namespace FrogTerrarium.Game
                     continue;
                 }
                 if (stage == LifeStage.Tadpole) continue;
+                if (world.Beyond.IsLight(id))
+                {
+                    // Light doesn't croak or splash. It chimes: once as it turns, and now and then after that.
+                    bool turned = world.Beyond.SinceLight(world, id) < 1.5f && _lastTurned != id;
+                    if (turned) _lastTurned = id;
+                    if (near && (turned || (_clock > _nextGlow && Random.value < 0.4f * dt)))
+                    {
+                        Play(SoundKind.Glow, pos, turned ? 0.5f : 0.22f, Random.Range(0.98f, 1.02f) * (turned ? 1f : 1.5f));
+                        _nextGlow = _clock + 2.5f;
+                    }
+                    continue;
+                }
 
                 bool fresh = !_frogs.TryGetValue(id, out var heard);
                 if (fresh) { heard = new Heard(); _frogs[id] = heard; }
@@ -582,6 +594,10 @@ namespace FrogTerrarium.Game
             for (int k = 0; k < gig.Parts.Length; k++)
                 if (gig.Parts[k] != null) { Destroy(gig.Parts[k].gameObject); gig.Parts[k] = null; }
         }
+
+        /// <summary>Frogs of light (Alternative reality, stage 7): when the next may chime, and the last one heard turning.</summary>
+        private float _nextGlow;
+        private int _lastTurned;
 
         /// <summary>The last thing a frog said that was given a croak.</summary>
         private int _saidUpTo;

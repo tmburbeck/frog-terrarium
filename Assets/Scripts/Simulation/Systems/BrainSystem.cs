@@ -229,7 +229,8 @@ namespace FrogTerrarium.Simulation
                     continue;
                 }
                 var picker = PickerFor(a, i);
-                var goal = picker.Pick(_ctx);
+                bool light = a.Kind[i] == AgentKind.Frog && world.Beyond.IsLight(a.Id[i]);
+                var goal = light ? Goal.Wander : picker.Pick(_ctx); // a frog of light only drifts about
                 if (goal != a.Goal[i])
                 {
                     a.Goal[i] = goal;

@@ -14,7 +14,7 @@ namespace FrogTerrarium.Game
     public static class GameMaterials
     {
         public const string Folder = "FrogTerrarium/";
-        public static readonly string[] Names = { "Frog", "Insect", "Terrain", "Water", "Heater", "HeaterOn", "Mister", "Feeder", "Brush", "Glass", "Frame", "Stand", "Mist", "Backdrop", "FrogSkin", "FrogEye", "Nature", "Leaves" };
+        public static readonly string[] Names = { "Frog", "Insect", "Terrain", "Water", "Heater", "HeaterOn", "Mister", "Feeder", "Brush", "Glass", "Frame", "Stand", "Mist", "Backdrop", "FrogSkin", "FrogEye", "Nature", "Leaves", "Light", "Halo" };
 
         /// <summary>URP's standard lit shader: real light, shadows and reflections. Colour is <see cref="ColourProperty"/>.</summary>
         public const string LitShader = "Universal Render Pipeline/Lit";
@@ -31,6 +31,7 @@ namespace FrogTerrarium.Game
                 case "Water": return "FrogTerrarium/Water";
                 case "Glass": return "FrogTerrarium/Glass";
                 case "Mist": return "FrogTerrarium/Mist";
+                case "Halo": return "FrogTerrarium/Halo";
                 case "Backdrop": return "FrogTerrarium/Backdrop";
                 case "FrogSkin": return "FrogTerrarium/FrogSkin";
                 case "FrogEye": return "FrogTerrarium/FrogEye";
@@ -41,7 +42,7 @@ namespace FrogTerrarium.Game
 
         /// <summary>Materials drawn many at once with GPU instancing need that switched on.</summary>
         public static bool NeedsInstancing(string name) => name == "Frog" || name == "Insect" || name == "Brush" || name == "FrogSkin" || name == "FrogEye"
-            || name == "Nature" || name == "Leaves";
+            || name == "Nature" || name == "Leaves" || name == "Light" || name == "Halo";
 
         public static Material Load(string name)
         {

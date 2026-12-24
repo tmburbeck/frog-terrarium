@@ -165,7 +165,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>How the last meeting went, in words (not saved).</summary>
         public string LastMeeting { get; private set; } = "";
 
-        public static bool Active(World w) => w.Awakening.On && w.Awakening.Stage >= 3;
+        public static bool Active(World w) => w.Awakening.Doing(3);
         /// <summary>True when there is nothing to save.</summary>
         public bool Blank => All.Count == 0 && NextId == 1;
 

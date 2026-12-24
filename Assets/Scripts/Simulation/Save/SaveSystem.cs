@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 71;
+        public const int CurrentVersion = 72;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -524,6 +524,9 @@ namespace FrogTerrarium.Simulation
                 WriteLanguage(w, world.Language);
                 WriteTech(w, world.Tech);
                 WriteFuture(w, world.Future);
+
+                // Version 72: the copy kept from before awakening, and the last stage (each a flag, then its state if there is any).
+                WriteBeyond(w, world);
             }
         }
 
@@ -577,6 +580,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstTroublesVersion) NoGoalsFrom(world, TankGoalKind.Trouble);
                     if (version < FirstDerbyVersion) { NoGoalsFrom(world, TankGoalKind.DerbyWin); NoRaceFlags(world); }
                     if (version < FirstLaterStagesVersion) NoLaterStages(world);
+                    if (version < FirstBeyondVersion) NoBeyond(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -618,6 +622,16 @@ namespace FrogTerrarium.Simulation
             var a = world.Agents;
             for (int i = 0; i < a.Count; i++) bad |= a.Kind[i] == AgentKind.Frog && Mutations.Copies(a.Genes[i].Alleles, Mutation.Upright) > 0;
             if (bad) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
+
+        /// <summary>The version that brought the last stage of Alternative reality.</summary>
+        private const int FirstBeyondVersion = 72;
+
+        /// <summary>No game before version 72 could write these, so an older save that has them is damaged.</summary>
+        private static void NoBeyond(World world)
+        {
+            if (world.Awakening.Stage > 6 || world.Awakening.Pending > (int)AwakeningCard.Epilogue + 1 || world.Awakening.CardsSeen >> ((int)AwakeningCard.Epilogue + 1) != 0)
+                throw new SaveFormatException("Damaged save: something from a newer version.");
         }
 
         private static void NoRaceFlags(World world)
@@ -732,6 +746,7 @@ namespace FrogTerrarium.Simulation
                 case 69: return ReadV69(r);
                 case 70: return ReadV70(r);
                 case 71: return ReadV71(r);
+                case 72: return ReadV72(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1564,6 +1579,40 @@ namespace FrogTerrarium.Simulation
             ReadTech(r, world);
             ReadFuture(r, world);
             world.Goals.CountBonus(world);
+            return world;
+        }
+
+        private static void WriteBeyond(BinaryWriter w, World world)
+        {
+            var s = world.Beyond;
+            byte flags = (byte)((world.Awakening.KeptAs != 0 ? 1 : 0) | (s.Blank ? 0 : 2));
+            w.Write(flags);
+            if (world.Awakening.KeptAs != 0) w.Write(world.Awakening.KeptAs);
+            if (s.Blank) return;
+            w.Write((byte)s.Now); w.Write(s.Quiet); w.Write(s.Timer); w.Write(s.Hold);
+            w.Write(s.Machines); w.Write(s.Forgotten);
+            w.Write(s.Light.Count);
+            foreach (int id in s.Light) w.Write(id);
+        }
+
+        /// <summary>
+        /// Version 72: everything in version 71, then the name of the copy kept from before awakening and
+        /// the last stage of Alternative reality (see <see cref="BeyondState"/>).
+        /// </summary>
+        private static World ReadV72(BinaryReader r)
+        {
+            var world = ReadV71(r);
+            byte flags = r.ReadByte();
+            if (flags > 3 || (flags != 0 && !world.Awakening.On)) throw BadLater("last stage");
+            if ((flags & 1) != 0 && (world.Awakening.KeptAs = r.ReadUInt64()) == 0) throw BadLater("last stage");
+            if ((flags & 2) == 0) return world;
+            var s = world.Beyond;
+            s.Now = (LettingGo)r.ReadByte(); s.Quiet = ReadFinite(r); s.Timer = ReadFinite(r); s.Hold = r.ReadBoolean();
+            s.Machines = r.ReadInt32(); s.Forgotten = r.ReadByte();
+            int light = r.ReadInt32();
+            if (s.Now > LettingGo.Nothing || s.Machines < 0 || s.Forgotten > BeyondState.Sheds || light < 0 || light > World.MaxAgents
+                || (light > 0 && s.Now == LettingGo.Machines) || (world.Awakening.Stage < AwakeningState.LastStage && s.Now != LettingGo.Machines)) throw BadLater("last stage");
+            for (int k = 0; k < light; k++) if (!s.Light.Add(r.ReadInt32())) throw BadLater("last stage");
             return world;
         }
 

@@ -95,6 +95,7 @@ namespace FrogTerrarium.Simulation
             for (int i = 0; i < a.Count; i++)
             {
                 if (!a.IsLandFrog(i)) continue;
+                if (world.Beyond.IsLight(a.Id[i])) { BeyondState.Ease(a, i); continue; }
                 var sp = SpeciesCatalog.FrogOf(a, i);
                 // A frog still hopping over to its favourite spot is not asleep yet.
                 bool asleep = a.Goal[i] == Goal.Sleep && a.VelX[i] * a.VelX[i] + a.VelZ[i] * a.VelZ[i] < 1e-4f;

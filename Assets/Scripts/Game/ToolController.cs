@@ -145,6 +145,7 @@ namespace FrogTerrarium.Game
             var selPart = _world.Parts.Find(SelectedPartId);
             if (selPart != null && CurrentTool != Tool.MovePart)
                 deviceView.DrawRing(_world.Terrain, selPart.X, selPart.Z, 0.5f * Mathf.Max(selPart.SizeX, selPart.SizeZ) + 0.15f);
+            if (runner != null && runner.Frogs != null) runner.Frogs.WatchedId = SelectedAgentId;
             int sel = SelectedAgentId != 0 ? _world.Agents.IndexOf(SelectedAgentId) : -1;
             if (sel >= 0)
             {
