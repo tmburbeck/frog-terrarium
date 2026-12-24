@@ -195,9 +195,17 @@ namespace FrogTerrarium.Simulation
         /// <summary>The sparked frogs' families and factions (stage 3 of Alternative reality; see <see cref="FactionState"/>). Saved from version 70.</summary>
         public FactionState Factions { get; } = new FactionState();
 
-        /// <summary>Where a frog is wanted (making something, in a show or at a faction meeting) and where it should look. False for everyone else.</summary>
+        /// <summary>The factions' languages (stage 4 of Alternative reality; see <see cref="LanguageState"/>). Saved from version 71.</summary>
+        public LanguageState Language { get; } = new LanguageState();
+        /// <summary>What the frogs invent and build (stage 5 of Alternative reality; see <see cref="TechState"/>). Saved from version 71.</summary>
+        public TechState Tech { get; } = new TechState();
+        /// <summary>The Hush, visions and Lines (stage 6 of Alternative reality; see <see cref="FutureState"/>). Saved from version 71.</summary>
+        public FutureState Future { get; } = new FutureState();
+
+        /// <summary>Where a frog is wanted (making or building something, in a show, at a faction meeting or because the player called it) and where it should look. False for everyone else.</summary>
         public bool CalledTo(int frogId, out float x, out float z, out float lookX, out float lookZ) =>
-            Culture.PlaceFor(frogId, out x, out z, out lookX, out lookZ) || Factions.PlaceFor(frogId, out x, out z, out lookX, out lookZ);
+            Culture.PlaceFor(frogId, out x, out z, out lookX, out lookZ) || Factions.PlaceFor(frogId, out x, out z, out lookX, out lookZ)
+            || Tech.PlaceFor(frogId, out x, out z, out lookX, out lookZ) || Language.PlaceFor(frogId, out x, out z, out lookX, out lookZ);
 
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>
         public System.Collections.Generic.List<EscapedFrog> Escaped { get; } = new System.Collections.Generic.List<EscapedFrog>();

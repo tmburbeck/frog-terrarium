@@ -185,6 +185,16 @@ namespace FrogTerrarium.Simulation
         Geode = 142,
         // Frog derby (from save version 69).
         RaceFlag = 143,
+        // Alternative reality, technology ages: built by frogs only (see TechState), in the order of Invention.
+        FrogToolStone = 144,
+        FrogHut = 145,
+        FrogForge = 146,
+        FrogWell = 147,
+        FrogDynamo = 148,
+        FrogLamp = 149,
+        FrogComputer = 150,
+        FrogThinker = 151,
+        DreamStone = 152,
     }
 
     /// <summary>
@@ -620,7 +630,28 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.36f, SizeY = 0.32f, SizeZ = 0.36f, R = 150, G = 88, B = 196, Perch = true, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.RaceFlag, Cost = 4f, Name = "Race flag", Description = "Marks out a course for the frog derby. Racers go from flag to flag in the order you put them down, so the first is the start and the last is the finish.",
                 SizeX = 0.12f, SizeY = 0.7f, SizeZ = 0.12f, R = 214, G = 60, B = 52, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogToolStone, Cost = 20f, Name = "Tool stone", Description = "Frog-built. A flat stone with a hammer, an axe and a row of chips sorted by size. They made the tools to make the tools.",
+                SizeX = 0.42f, SizeY = 0.2f, SizeZ = 0.32f, R = 150, G = 144, B = 134, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogHut, Cost = 40f, Name = "Frog hut", Description = "Frog-built. Mud and pebble walls, a round door and a roof of leaves. The first thing any frog has called home on purpose.",
+                SizeX = 0.8f, SizeY = 0.72f, SizeZ = 0.8f, R = 178, G = 142, B = 98, Shade = 0.7f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogForge, Cost = 60f, Name = "Frog forge", Description = "Frog-built. A clay oven with a chimney, an anvil and a very small hammer. It smells of hot pebbles.",
+                SizeX = 0.62f, SizeY = 0.62f, SizeZ = 0.5f, R = 156, G = 96, B = 74, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogWell, Cost = 60f, Name = "Frog well", Description = "Frog-built. A ring of stones with an iron bucket on a crank. They dug it themselves and are very proud of the hole.",
+                SizeX = 0.46f, SizeY = 0.56f, SizeZ = 0.46f, R = 150, G = 150, B = 146, Damp = 0.5f, Drink = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogDynamo, Cost = 90f, Name = "Frog dynamo", Description = "Frog-built. Copper wire, a flywheel and two bulbs that flicker. It hums in B flat, which is where the band came in.",
+                SizeX = 0.6f, SizeY = 0.46f, SizeZ = 0.42f, R = 196, G = 122, B = 66, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogLamp, Cost = 50f, Name = "Frog lamp", Description = "Frog-built. A bulb in an iron cage on a bent pole. Moths, dinner and conversation all come to it.",
+                SizeX = 0.2f, SizeY = 0.68f, SizeZ = 0.2f, R = 74, G = 78, B = 84, LightRange = 1.3f, LightY = 0.6f, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogComputer, Cost = 120f, Name = "Frog computer", Description = "Frog-built. A bright green screen, a keyboard with four big keys and a mouse, which is a snail. It prints what they say, so you can read along.",
+                SizeX = 0.42f, SizeY = 0.42f, SizeZ = 0.4f, R = 214, G = 204, B = 178, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.FrogThinker, Cost = 160f, Name = "Thinking machine", Description = "Frog-built. A dark cabinet with rows of lights that blink in no order anyone can find. They ask it things. It asks them things back.",
+                SizeX = 0.62f, SizeY = 0.95f, SizeZ = 0.46f, R = 52, G = 60, B = 72, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.DreamStone, Cost = 200f, Name = "Dream stone", Description = "Frog-built. A tall dark stone in a ring of small ones, with a line of light that moves when nobody looks. It shows what could be.",
+                SizeX = 0.62f, SizeY = 0.95f, SizeZ = 0.62f, R = 70, G = 66, B = 96, Sockets = new Socket[0] },
         };
+
+        /// <summary>True for the parts only frogs can make: their art, and what they build in the technology ages.</summary>
+        public static bool FrogsOnly(PartKind kind) => CultureState.IsFrogMade(kind) || TechState.IsFrogBuilt(kind);
 
         private static Socket[] FenceEnds2 => new[] { new Socket(1f, 0f, 0f, 1f, 0f), new Socket(-1f, 0f, 0f, -1f, 0f) };
 

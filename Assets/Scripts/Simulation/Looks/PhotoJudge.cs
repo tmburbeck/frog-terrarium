@@ -37,12 +37,22 @@ namespace FrogTerrarium.Simulation
         ByArt = 3,
         /// <summary>Sitting with other sparked frogs at night.</summary>
         NightCircle = 4,
+        /// <summary>Saying something (stage 4).</summary>
+        Talking = 5,
+        /// <summary>Walking on its back legs (stage 5).</summary>
+        Upright = 6,
+        /// <summary>Beside something frogs built (stage 5).</summary>
+        Inventor = 7,
     }
 
     /// <summary>Spots and names what awakened frogs do in a photo.</summary>
     public static class AwakeShots
     {
-        public const int Count = 5;
+        public const int Count = 8;
+
+        /// <summary>How many of them can be seen in a tank at its stage (they are listed in the order they turn up).</summary>
+        public static int CountIn(World w) => TechState.Active(w) && w.Tech.Age >= TechAge.Iron ? Count : LanguageState.Active(w) ? 6 : 5;
+
         private const float Beside = 0.6f, CircleWidth = 1.5f, InPlace = 0.3f;
 
         /// <summary>Everything this frog is doing that only awakened frogs do, one bit per <see cref="AwakeShot"/>.</summary>
@@ -70,6 +80,15 @@ namespace FrogTerrarium.Simulation
                     if (j != i && Sitting(a, j) && Near(a.PosX[i] - a.PosX[j], a.PosZ[i] - a.PosZ[j], CircleWidth)) others++;
                 if (others + 1 >= BrainSystem.CircleMin) bits |= 1 << (int)AwakeShot.NightCircle;
             }
+            if (w.Language.SaidBy(id) != null) bits |= 1 << (int)AwakeShot.Talking;
+            if (FrogMoves.StandsUp(w, i)) bits |= 1 << (int)AwakeShot.Upright;
+            foreach (var b in w.Tech.Built)
+            {
+                var p = w.Parts.Find(b.PartId);
+                if (p == null || !Near(a.PosX[i] - p.X, a.PosZ[i] - p.Z, Beside + 0.5f * p.SizeX)) continue;
+                bits |= 1 << (int)AwakeShot.Inventor;
+                break;
+            }
             return (byte)bits;
         }
 
@@ -88,6 +107,9 @@ namespace FrogTerrarium.Simulation
                 case AwakeShot.AtWork: return "The artist at work";
                 case AwakeShot.Catwalk: return "On the catwalk";
                 case AwakeShot.ByArt: return "Art lover";
+                case AwakeShot.Talking: return "In its own words";
+                case AwakeShot.Upright: return "On two legs";
+                case AwakeShot.Inventor: return "The inventor";
                 default: return "The night circle";
             }
         }
@@ -101,6 +123,9 @@ namespace FrogTerrarium.Simulation
                 case AwakeShot.AtWork: return "a frog making something";
                 case AwakeShot.Catwalk: return "a model at a fashion show";
                 case AwakeShot.ByArt: return "a frog beside a frog-made piece";
+                case AwakeShot.Talking: return "a frog that is talking";
+                case AwakeShot.Upright: return "a frog walking upright";
+                case AwakeShot.Inventor: return "a frog beside something frogs built";
                 default: return "the night circle";
             }
         }
@@ -113,6 +138,9 @@ namespace FrogTerrarium.Simulation
                 case AwakeShot.AtWork: return "Order something in Culture, then watch who sets to work.";
                 case AwakeShot.Catwalk: return "Hold a fashion show, and wait for the models to take their places.";
                 case AwakeShot.ByArt: return "Any frog close to a frog-made piece.";
+                case AwakeShot.Talking: return "Snap a frog while its subtitle is showing (the language stage).";
+                case AwakeShot.Upright: return "From the Iron age on, some frogs walk on their back legs.";
+                case AwakeShot.Inventor: return "Any frog close to a hut, a forge or anything else frogs built.";
                 default: return "At night, three or more frogs with the Spark sit in a circle.";
             }
         }
@@ -327,6 +355,8 @@ namespace FrogTerrarium.Simulation
                     doing = (s.Awake & (1 << (int)AwakeShot.Catwalk)) != 0 ? " on the catwalk"
                         : (s.Awake & (1 << (int)AwakeShot.AtWork)) != 0 ? " making something"
                         : (s.Awake & (1 << (int)AwakeShot.NightCircle)) != 0 ? " in the night circle"
+                        : (s.Awake & (1 << (int)AwakeShot.Talking)) != 0 ? " having a word"
+                        : (s.Awake & (1 << (int)AwakeShot.Upright)) != 0 ? " on two legs"
                         : (s.Awake & (1 << (int)AwakeShot.DressedUp)) != 0 ? ", dressed up" : "";
                     break;
             }

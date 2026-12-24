@@ -128,6 +128,9 @@ namespace FrogTerrarium.Game
                 case "album": return ShowAlbum;
                 case "culture": return ShowRequests && _goalTab == GoalTab.Culture;
                 case "factions": return ShowRequests && _goalTab == GoalTab.Factions;
+                case "language": return ShowRequests && _goalTab == GoalTab.Language;
+                case "tech": return ShowRequests && _goalTab == GoalTab.Inventions;
+                case "future": return ShowRequests && _goalTab == GoalTab.Future;
                 default: return false;
             }
         }

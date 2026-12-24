@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **70**. |
+| 4 | Format version (int32, little-endian). Currently **71**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -500,6 +500,25 @@ to 100 (float), a byte of bits: 1 feuding, 2 allied, 4 were allies before, and m
 whether a meeting is on (bool), and if so its kind and talk (bytes), what was paid (float), the two family ids,
 each side's delegates (a byte count of at most 3, then frog ids), x, z, seconds done and seconds left (floats).
 See `FactionState`.
+
+**Version 71 body:** version 70, then the last three stages of Alternative reality, each a flag (bool) and, if it is
+set, its state.
+*Language* (`LanguageState`): words learned, worked out and rank points (int32), seconds to the next question, the
+next saying and until the player can speak again (floats). Then the languages (a byte count, at most 8): faction id
+(int32), known words (uint32, one bit each) and 24 times a word (string) and how often it was heard (byte, 0 to
+24). Then whether a question is open (bool), and if so its faction id (int32), word, topic and three answers (bytes).
+*Technology* (`TechState`): what is invented (uint16, one bit each), 9 times the work done (float) and the inventor's
+frog id (int32), what frogs built (a uint16 count, then part id and faction id), what the player wants next (byte: 0
+for nothing, else the invention + 1), whether copies are allowed and a spot was picked (bools), the spot (x, z),
+seconds to the next project, until the player can help and until the next frog stands up (floats) and rank points
+(int32). Then whether something is being built (bool), and if so what (byte), the faction id, x, z, rotation, seconds
+left (floats) and the builders (a byte count of 1 to 3, then frog ids).
+*Far future* (`FutureState`): the visions on offer (a byte count of at most 3, then bytes), the chosen one (byte: 0 for
+none, else the vision + 1), what was counted when it began (int32), calm seconds, seconds left and seconds to the
+next offer (floats), visions fulfilled and rank points (int32), the Line's faction id (int32, 0 for none) and
+mutation (byte), whether the Hush was found (bool), and the finished Lines (a byte count of at most 24, then strings).
+Parts 144 to 152, mutation 10 (upright), requests 16 to 18 and stages 4 to 6 are allowed from this version; an older
+save with one is refused.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

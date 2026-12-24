@@ -39,6 +39,13 @@ namespace FrogTerrarium.Simulation
         FrogMade = 14,
         /// <summary>Hold a fashion show that wins <see cref="RequestBoard.ShowStars"/> stars.</summary>
         FashionShow = 15,
+        // From save version 71: the later stages of Alternative reality.
+        /// <summary>Settle a feud between two factions.</summary>
+        SettleFeud = 16,
+        /// <summary>Learn this many words of the frogs' languages.</summary>
+        LearnWords = 17,
+        /// <summary>The frogs finish this many buildings.</summary>
+        FrogBuilt = 18,
     }
 
     /// <summary>One request: what is asked, how far along it is, and what it pays. Saved from version 17.</summary>
@@ -108,6 +115,9 @@ namespace FrogTerrarium.Simulation
                 case RequestKind.SparkedFroglet: return "Raise " + (Target == 1 ? "a froglet" : Target + " froglets") + " with the Spark";
                 case RequestKind.FrogMade: return "Have your frogs make " + Target + " things, art or clothes";
                 case RequestKind.FashionShow: return "Hold a frog fashion show that wins " + RequestBoard.ShowStars + " stars";
+                case RequestKind.SettleFeud: return "Settle a feud between two frog factions";
+                case RequestKind.LearnWords: return "Learn " + Target + " words of frog";
+                case RequestKind.FrogBuilt: return "Have your frogs finish " + (Target == 1 ? "a building of their own" : Target + " buildings of their own");
                 default: return "Something odd";
             }
         }
@@ -249,6 +259,9 @@ namespace FrogTerrarium.Simulation
                 if (sparked > 0 && world.BreedingEnabled && world.FrogCount() >= 2) list.Add(RequestKind.SparkedFroglet);
                 if (CultureState.Active(world)) list.Add(RequestKind.FrogMade);
                 if (CultureState.Active(world) && world.Culture.Dressed.Count >= CultureState.Models) list.Add(RequestKind.FashionShow);
+                if (FactionState.Active(world) && world.Factions.Bonds.Exists(b => b.Feud)) list.Add(RequestKind.SettleFeud);
+                if (LanguageState.Active(world) && world.Language.UnknownWords >= 8) list.Add(RequestKind.LearnWords);
+                if (TechState.Active(world) && world.Tech.CanBuildMore(world)) list.Add(RequestKind.FrogBuilt);
             }
             if (pieces.Count >= 2) list.Add(RequestKind.Crowd);
             if (world.DiscoveredMutations != 0) list.Add(RequestKind.Mutant);
@@ -261,11 +274,11 @@ namespace FrogTerrarium.Simulation
         /// <summary>The kinds each school likes to be asked for: requests lean toward the tank's build.</summary>
         private static readonly RequestKind[][] SchoolKinds =
         {
-            new[] { RequestKind.Visitors, RequestKind.Decorate, RequestKind.Variety, RequestKind.Landmarks, RequestKind.FashionShow }, // Showroom
+            new[] { RequestKind.Visitors, RequestKind.Decorate, RequestKind.Variety, RequestKind.Landmarks, RequestKind.FashionShow, RequestKind.SettleFeud }, // Showroom
             new[] { RequestKind.Mutant, RequestKind.Froglets, RequestKind.Variety, RequestKind.SparkedFroglet }, // Breeder's Lab
-            new[] { RequestKind.Healthy, RequestKind.Froglets, RequestKind.FrogMade },       // Wild Habitat
+            new[] { RequestKind.Healthy, RequestKind.Froglets, RequestKind.FrogMade, RequestKind.LearnWords }, // Wild Habitat
             new[] { RequestKind.Rides, RequestKind.Crowd, RequestKind.Shows, RequestKind.FashionShow, RequestKind.FrogMade }, // Funhouse
-            new[] { RequestKind.Healthy, RequestKind.Orders, RequestKind.FrogMade },         // Clockwork
+            new[] { RequestKind.Healthy, RequestKind.Orders, RequestKind.FrogMade, RequestKind.FrogBuilt }, // Clockwork
             new[] { RequestKind.Mutant, RequestKind.Orders, RequestKind.Visitors, RequestKind.Leap }, // Chaos
         };
 
@@ -345,6 +358,9 @@ namespace FrogTerrarium.Simulation
                 }
                 case RequestKind.SparkedFroglet: r.Target = rng.Range(1, 4); break;
                 case RequestKind.FrogMade: r.Target = rng.Range(3, 7); break;
+                case RequestKind.LearnWords: r.Target = rng.Range(3, 6); break;
+                case RequestKind.FrogBuilt:
+                case RequestKind.SettleFeud:
                 case RequestKind.Leap:
                 case RequestKind.FashionShow: r.Target = 1; break;
             }
@@ -352,7 +368,8 @@ namespace FrogTerrarium.Simulation
             r.Reward = weekly ? 5f * money : money;
             r.Xp = weekly ? XpPerWeekly : XpPerRequest;
             r.Research = (byte)(weekly ? 2 : kind == RequestKind.Mutant || kind == RequestKind.Froglets || kind == RequestKind.Variety
-                || kind == RequestKind.Leap || kind == RequestKind.SparkedFroglet ? 1 : 0);
+                || kind == RequestKind.Leap || kind == RequestKind.SparkedFroglet
+                || kind == RequestKind.LearnWords || kind == RequestKind.SettleFeud ? 1 : 0);
             return r;
         }
 

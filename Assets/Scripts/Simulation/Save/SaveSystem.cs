@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 70;
+        public const int CurrentVersion = 71;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -519,6 +519,11 @@ namespace FrogTerrarium.Simulation
 
                 // Version 70: factions (a flag, then the families, how they get on and the meeting that is on).
                 WriteFactions(w, world.Factions);
+
+                // Version 71: language, inventions and the far future (each a flag, then its state if there is any).
+                WriteLanguage(w, world.Language);
+                WriteTech(w, world.Tech);
+                WriteFuture(w, world.Future);
             }
         }
 
@@ -571,6 +576,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstExpeditionsVersion) NoGoalsFrom(world, TankGoalKind.BringHome);
                     if (version < FirstTroublesVersion) NoGoalsFrom(world, TankGoalKind.Trouble);
                     if (version < FirstDerbyVersion) { NoGoalsFrom(world, TankGoalKind.DerbyWin); NoRaceFlags(world); }
+                    if (version < FirstLaterStagesVersion) NoLaterStages(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -599,6 +605,20 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The version that brought the frog derby and its race flags.</summary>
         private const int FirstDerbyVersion = 69;
+
+        /// <summary>The version that brought stages 4 to 6 of Alternative reality.</summary>
+        private const int FirstLaterStagesVersion = 71;
+
+        /// <summary>No game before version 71 could write these, so an older save that has them is damaged.</summary>
+        private static void NoLaterStages(World world)
+        {
+            OnlyPartsBefore(world, PartKind.FrogToolStone);
+            bool bad = world.Awakening.Stage > 3 || world.Awakening.Pending > (int)AwakeningCard.FactionsReady + 1;
+            foreach (var q in world.Requests.Open) bad |= q.Kind >= RequestKind.SettleFeud;
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++) bad |= a.Kind[i] == AgentKind.Frog && Mutations.Copies(a.Genes[i].Alleles, Mutation.Upright) > 0;
+            if (bad) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
 
         private static void NoRaceFlags(World world)
         {
@@ -711,6 +731,7 @@ namespace FrogTerrarium.Simulation
                 case 68: return ReadV68(r);
                 case 69: return ReadV69(r);
                 case 70: return ReadV70(r);
+                case 71: return ReadV71(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -930,7 +951,7 @@ namespace FrogTerrarium.Simulation
             {
                 var q = new Request { Id = r.ReadInt32() };
                 byte kind = r.ReadByte();
-                if (kind > (byte)RequestKind.FashionShow) throw new SaveFormatException("Damaged save: unknown request.");
+                if (kind > (byte)RequestKind.FrogBuilt) throw new SaveFormatException("Damaged save: unknown request.");
                 q.Kind = (RequestKind)kind;
                 q.A = r.ReadByte();
                 q.Target = r.ReadInt32();
@@ -1390,6 +1411,158 @@ namespace FrogTerrarium.Simulation
                 s.Meeting = m;
             }
             s.Recount(world);
+            world.Goals.CountBonus(world);
+            return world;
+        }
+
+        private static void WriteLanguage(BinaryWriter w, LanguageState s)
+        {
+            w.Write(!s.Blank);
+            if (s.Blank) return;
+            w.Write(s.Learned); w.Write(s.WorkedOut); w.Write(s.Points);
+            w.Write(s.PuzzleTimer); w.Write(s.SpeakTimer); w.Write(s.SayTimer);
+            w.Write((byte)s.Tongues.Count);
+            foreach (var t in s.Tongues)
+            {
+                w.Write(t.Faction);
+                w.Write(t.Known);
+                for (int m = 0; m < LanguageState.Meanings; m++) { w.Write(t.Words[m]); w.Write(t.Heard[m]); }
+            }
+            var p = s.Puzzle;
+            w.Write(p != null);
+            if (p == null) return;
+            w.Write(p.Faction); w.Write((byte)p.Word); w.Write((byte)p.Topic);
+            foreach (var o in p.Options) w.Write((byte)o);
+        }
+
+        private static void ReadLanguage(BinaryReader r, World world)
+        {
+            if (!r.ReadBoolean()) return;
+            var s = world.Language;
+            s.Learned = r.ReadInt32(); s.WorkedOut = r.ReadInt32(); s.Points = r.ReadInt32();
+            s.PuzzleTimer = ReadFinite(r); s.SpeakTimer = ReadFinite(r); s.SayTimer = ReadFinite(r);
+            int tongues = r.ReadByte();
+            if (s.Learned < 0 || s.WorkedOut < 0 || s.Points < 0 || tongues > FactionState.MaxFactions) throw BadLater("language");
+            for (int k = 0; k < tongues; k++)
+            {
+                var t = new Tongue { Faction = r.ReadInt32(), Known = r.ReadUInt32() };
+                if (s.Of(t.Faction) != null || t.Known >> LanguageState.Meanings != 0) throw BadLater("language");
+                for (int m = 0; m < LanguageState.Meanings; m++)
+                {
+                    t.Words[m] = r.ReadString();
+                    t.Heard[m] = r.ReadByte();
+                    if (t.Words[m].Length == 0 || t.Words[m].Length > 40 || t.Heard[m] > LanguageState.HearsToLearn) throw BadLater("language");
+                }
+                s.Tongues.Add(t);
+            }
+            if (!r.ReadBoolean()) return;
+            var p = new WordPuzzle { Faction = r.ReadInt32(), Word = (Meaning)r.ReadByte(), Topic = (Topic)r.ReadByte() };
+            bool answer = false;
+            for (int k = 0; k < p.Options.Length; k++)
+            {
+                p.Options[k] = (Meaning)r.ReadByte();
+                answer |= p.Options[k] == p.Word;
+                if (p.Options[k] > Meaning.Fear) throw BadLater("language");
+            }
+            if (!answer || p.Topic > Topic.Family || s.Of(p.Faction) == null) throw BadLater("language");
+            s.Puzzle = p;
+        }
+
+        private static void WriteTech(BinaryWriter w, TechState s)
+        {
+            w.Write(!s.Blank);
+            if (s.Blank) return;
+            w.Write(s.Invented);
+            for (int k = 0; k < TechState.Inventions; k++) { w.Write(s.Done[k]); w.Write(s.Inventor[k]); }
+            w.Write((ushort)s.Built.Count);
+            foreach (var b in s.Built) { w.Write(b.PartId); w.Write(b.Faction); }
+            w.Write(s.Want); w.Write(s.Copies); w.Write(s.SpotSet); w.Write(s.SpotX); w.Write(s.SpotZ);
+            w.Write(s.NextProject); w.Write(s.HandTimer); w.Write(s.UprightTimer); w.Write(s.Points);
+            var p = s.Project;
+            w.Write(p != null);
+            if (p == null) return;
+            w.Write((byte)p.What); w.Write(p.Faction); w.Write(p.X); w.Write(p.Z); w.Write(p.Rotation); w.Write(p.Left);
+            w.Write((byte)p.Builders.Count);
+            foreach (int id in p.Builders) w.Write(id);
+        }
+
+        private static void ReadTech(BinaryReader r, World world)
+        {
+            if (!r.ReadBoolean()) return;
+            var s = world.Tech;
+            s.Invented = r.ReadUInt16();
+            if (s.Invented >> TechState.Inventions != 0) throw BadLater("inventions");
+            for (int k = 0; k < TechState.Inventions; k++)
+            {
+                s.Done[k] = ReadFinite(r);
+                s.Inventor[k] = r.ReadInt32();
+                if (s.Done[k] < 0f) throw BadLater("inventions");
+            }
+            int built = r.ReadUInt16();
+            for (int k = 0; k < built; k++)
+            {
+                var b = new FrogBuilding { PartId = r.ReadInt32(), Faction = r.ReadInt32() };
+                var part = world.Parts.Find(b.PartId);
+                if (part != null && !TechState.IsFrogBuilt(part.Kind)) throw BadLater("inventions");
+                s.Built.Add(b);
+            }
+            s.Want = r.ReadByte(); s.Copies = r.ReadBoolean(); s.SpotSet = r.ReadBoolean(); s.SpotX = ReadFinite(r); s.SpotZ = ReadFinite(r);
+            s.NextProject = ReadFinite(r); s.HandTimer = ReadFinite(r); s.UprightTimer = ReadFinite(r); s.Points = r.ReadInt32();
+            if (s.Want > TechState.Inventions || s.Points < 0 || Math.Abs(s.SpotX) > world.HalfSizeX || Math.Abs(s.SpotZ) > world.HalfSizeZ) throw BadLater("inventions");
+            if (!r.ReadBoolean()) return;
+            var p = new TechProject { What = (Invention)r.ReadByte(), Faction = r.ReadInt32(), X = ReadFinite(r), Z = ReadFinite(r), Rotation = ReadFinite(r), Left = ReadFinite(r) };
+            int builders = r.ReadByte();
+            if (p.What > Invention.DreamStone || builders == 0 || builders > TechState.BuildersMost || Math.Abs(p.X) > world.HalfSizeX || Math.Abs(p.Z) > world.HalfSizeZ) throw BadLater("inventions");
+            for (int k = 0; k < builders; k++) p.Builders.Add(r.ReadInt32());
+            s.Project = p;
+        }
+
+        private static void WriteFuture(BinaryWriter w, FutureState s)
+        {
+            w.Write(!s.Blank);
+            if (s.Blank) return;
+            w.Write((byte)s.Offers.Count);
+            foreach (var v in s.Offers) w.Write((byte)v);
+            w.Write(s.Chosen); w.Write(s.StartCount); w.Write(s.Calm); w.Write(s.Left); w.Write(s.NextOffer);
+            w.Write(s.Fulfilled); w.Write(s.Points);
+            w.Write(s.LineFaction); w.Write((byte)s.LineMutation); w.Write(s.HushFound);
+            w.Write((byte)s.Lines.Count);
+            foreach (string line in s.Lines) w.Write(line);
+        }
+
+        private static void ReadFuture(BinaryReader r, World world)
+        {
+            if (!r.ReadBoolean()) return;
+            var s = world.Future;
+            int offers = r.ReadByte();
+            if (offers > FutureState.OfferCount) throw BadLater("future");
+            for (int k = 0; k < offers; k++)
+            {
+                var v = (Vision)r.ReadByte();
+                if ((int)v >= FutureState.Visions || s.Offers.Contains(v)) throw BadLater("future");
+                s.Offers.Add(v);
+            }
+            s.Chosen = r.ReadByte(); s.StartCount = r.ReadInt32(); s.Calm = ReadFinite(r); s.Left = ReadFinite(r); s.NextOffer = ReadFinite(r);
+            s.Fulfilled = r.ReadInt32(); s.Points = r.ReadInt32();
+            s.LineFaction = r.ReadInt32(); s.LineMutation = (Mutation)r.ReadByte(); s.HushFound = r.ReadBoolean();
+            int lines = r.ReadByte();
+            if (s.Chosen > FutureState.Visions || s.StartCount < 0 || s.Calm < 0f || s.Fulfilled < 0 || s.Points < 0 || s.LineFaction < 0
+                || (int)s.LineMutation >= Mutations.Count || lines > FutureState.MaxLines) throw BadLater("future");
+            for (int k = 0; k < lines; k++) s.Lines.Add(r.ReadString());
+        }
+
+        private static SaveFormatException BadLater(string what) => new SaveFormatException("Damaged save: bad " + what + ".");
+
+        /// <summary>
+        /// Version 71: everything in version 70, then the last three stages of Alternative reality
+        /// (see <see cref="LanguageState"/>, <see cref="TechState"/> and <see cref="FutureState"/>).
+        /// </summary>
+        private static World ReadV71(BinaryReader r)
+        {
+            var world = ReadV70(r);
+            ReadLanguage(r, world);
+            ReadTech(r, world);
+            ReadFuture(r, world);
             world.Goals.CountBonus(world);
             return world;
         }

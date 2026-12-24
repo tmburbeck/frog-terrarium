@@ -267,7 +267,7 @@ namespace FrogTerrarium.Game
         private static bool _loaded;
         private static float _uiScale = 1f, _orbitSpeed = 1f, _zoomSpeed = 1f, _panSpeed = 1f, _volume = DefaultVolume, _ambience = DefaultAmbience, _music = DefaultMusic;
         public const float DefaultVolume = 0.8f, DefaultAmbience = 0.6f, DefaultMusic = 0.5f;
-        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true, _altReality, _labMenus = true, _factionBorders = true, _frogHours = true, _zoomToPointer = true;
+        private static bool _invertY, _colourBlind, _highContrast, _shareStats, _depthOfField = true, _decorations = true, _tips = true, _nightDims = true, _menuSounds = true, _menuMotion = true, _autoSharpness = true, _altReality, _labMenus = true, _factionBorders = true, _frogSubtitles = true, _showHush = true, _frogHours = true, _zoomToPointer = true;
         private static int _autosaveMinutes = DefaultAutosaveMinutes, _tankNight, _menuStyle = (int)DefaultMenuStyle, _lens, _highDetail = -1;
         /// <summary>The menu look a new player gets: the cosy paper and wood one Tim picked.</summary>
         public const UiTheme DefaultMenuStyle = UiTheme.FieldJournal;
@@ -351,6 +351,30 @@ namespace FrogTerrarium.Game
             }
         }
 
+        /// <summary>What frogs are saying, over their heads (Alternative reality, stage 4).</summary>
+        public static bool FrogSubtitles
+        {
+            get { Load(); return _frogSubtitles; }
+            set
+            {
+                if (FrogSubtitles == value) return;
+                _frogSubtitles = value;
+                Save();
+            }
+        }
+
+        /// <summary>A soft glow between frogs that share the Hush (Alternative reality, stage 6).</summary>
+        public static bool ShowHush
+        {
+            get { Load(); return _showHush; }
+            set
+            {
+                if (ShowHush == value) return;
+                _showHush = value;
+                Save();
+            }
+        }
+
         /// <summary>Show the mini tutorials (spotlight tips) when something new unlocks.</summary>
         public static bool Tips { get { Load(); return _tips; } set => _tips = value; }
 
@@ -415,6 +439,8 @@ namespace FrogTerrarium.Game
             _altReality = PlayerPrefs.GetInt(Prefix + "AltReality", 0) != 0;
             _labMenus = PlayerPrefs.GetInt(Prefix + "LabMenusWhenAwake", 1) != 0;
             _factionBorders = PlayerPrefs.GetInt(Prefix + "FactionBorders", 1) != 0;
+            _frogSubtitles = PlayerPrefs.GetInt(Prefix + "FrogSubtitles", 1) != 0;
+            _showHush = PlayerPrefs.GetInt(Prefix + "ShowHush", 1) != 0;
         }
 
         /// <summary>Remembers the settings on this computer.</summary>
@@ -450,6 +476,8 @@ namespace FrogTerrarium.Game
             PlayerPrefs.SetInt(Prefix + "AltReality", _altReality ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "LabMenusWhenAwake", _labMenus ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "FactionBorders", _factionBorders ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "FrogSubtitles", _frogSubtitles ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "ShowHush", _showHush ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -466,6 +494,8 @@ namespace FrogTerrarium.Game
             _decorations = _nightDims = _menuSounds = _menuMotion = _autoSharpness = _frogHours = true;
             _labMenus = true;
             _factionBorders = true;
+            _frogSubtitles = true;
+            _showHush = true;
             _tankNight = 0;
             _menuStyle = (int)DefaultMenuStyle;
             _volume = DefaultVolume;

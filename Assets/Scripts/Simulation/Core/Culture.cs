@@ -345,7 +345,7 @@ namespace FrogTerrarium.Simulation
             int n = 0, pick = -1;
             for (int i = 0; i < a.Count; i++)
             {
-                if (!Skilled(a, i) || !Free(a, i) || (undressed && c.Dressed.ContainsKey(a.Id[i])) || w.Factions.PlaceFor(a.Id[i], out _, out _, out _, out _)) continue;
+                if (!Skilled(a, i) || !Free(a, i) || (undressed && c.Dressed.ContainsKey(a.Id[i])) || w.CalledTo(a.Id[i], out _, out _, out _, out _)) continue;
                 n++;
                 if (rng.Range(0, n) == 0) pick = i;
             }
@@ -427,7 +427,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>Dry ground inside the tank, not on a path, a device or another part.</summary>
-        private static bool SpotIsGood(World w, PlacedPart p)
+        internal static bool SpotIsGood(World w, PlacedPart p)
         {
             float half = 0.5f * p.SizeX;
             for (int k = 0; k < 4; k++)
@@ -445,7 +445,7 @@ namespace FrogTerrarium.Simulation
             if (i < 0 || Job.Left <= 0f) { Job = null; return; } // an order is simply started again
             float dx = a.PosX[i] - Job.StandX, dz = a.PosZ[i] - Job.StandZ;
             if (a.Goal[i] == Goal.Wander && dx * dx + dz * dz < 0.09f)
-                Job.Done += Job.Ordered && w.Build.Awakened(w, BuildSchool.Clockwork) ? 2f * dt : dt;
+                Job.Done += (Job.Ordered && w.Build.Awakened(w, BuildSchool.Clockwork) ? 2f * dt : dt) * (w.Tech.Has(Invention.StoneTools) ? 1.5f : 1f);
             if (Job.Done < Job.Needs) return;
             var job = Job;
             Job = null;

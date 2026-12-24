@@ -369,7 +369,7 @@ namespace FrogTerrarium.Simulation
         private static bool CanBuild(World w, BriefNeed need)
         {
             foreach (var info in Parts.All)
-                if (Fits(need, info.Kind) && w.Economy.PartUnlocked(info.Kind)) return true;
+                if (Fits(need, info.Kind) && !TechState.IsFrogBuilt(info.Kind) && w.Economy.PartUnlocked(info.Kind)) return true;
             return false;
         }
 
@@ -449,7 +449,7 @@ namespace FrogTerrarium.Simulation
         {
             var fresh = new List<PlacedPart>();
             foreach (var p in w.Parts.All)
-                if (p.Id >= c.SincePart && !w.Culture.IsLoose(p.Id)) fresh.Add(p); // frog-made pieces count once the player keeps them
+                if (p.Id >= c.SincePart && !w.Culture.IsLoose(p.Id) && !TechState.IsFrogBuilt(p.Kind)) fresh.Add(p); // frog-made pieces count once the player keeps them
             var near = new List<PlacedPart>();
             var report = new ExhibitReport { Have = new int[c.Brief.Count] };
 

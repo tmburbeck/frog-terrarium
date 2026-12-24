@@ -11,7 +11,7 @@ namespace FrogTerrarium.Simulation
         Drums = 3,
     }
 
-    /// <summary>The kind of music a frog band plays. (Techno and drum and bass are kept for the sci-fi "Alternative reality" mode.)</summary>
+    /// <summary>The kind of music a frog band plays. (Techno and drum and bass need electricity: only awakened frogs who have invented the dynamo play them.)</summary>
     public enum BandGenre : byte
     {
         /// <summary>Crunchy power chords, a steady rock beat, a verse and a chorus.</summary>
@@ -24,6 +24,10 @@ namespace FrogTerrarium.Simulation
         Reggae = 3,
         /// <summary>Soft picked guitar and brushes, for a sleepy tank.</summary>
         Lullaby = 4,
+        /// <summary>A kick drum on every beat, off-beat hats, a pumping bass and glassy stabs.</summary>
+        Techno = 5,
+        /// <summary>Very fast broken drums over a slow, deep bass and wide soft chords.</summary>
+        DrumAndBass = 6,
     }
 
     /// <summary>A short song: tempo, key, chords and the patterns each instrument plays. Made by <see cref="MusicSynth.Compose"/>.</summary>
@@ -77,11 +81,15 @@ namespace FrogTerrarium.Simulation
 
         private static readonly int[] BluesChords = { 0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4 };
 
-        /// <summary>Makes up a song from a seed. The same seed always gives the same song.</summary>
-        public static Song Compose(uint seed)
+        /// <summary>
+        /// Makes up a song from a seed. The same seed always gives the same song. With
+        /// <paramref name="electric"/> (the frogs have invented the dynamo), techno and drum and
+        /// bass can turn up too; without it, every seed's song is what it always was.
+        /// </summary>
+        public static Song Compose(uint seed, bool electric = false)
         {
             var r = new Rng(seed ^ 0x9E3779B9u);
-            var genre = (BandGenre)r.Int(5);
+            var genre = (BandGenre)r.Int(electric ? 7 : 5);
             var verse = Progressions[r.Int(Progressions.Length)];
             var chorus = Progressions[r.Int(Progressions.Length)];
             var song = new Song
@@ -102,6 +110,8 @@ namespace FrogTerrarium.Simulation
                 case BandGenre.SwampBlues: song.Bpm = 88f + r.Int(4) * 4f; song.Bars = 12; song.Swing = 1f / 3f; break;
                 case BandGenre.SurfRock: song.Bpm = 135f + r.Int(4) * 5f; song.Bars = 16; break;
                 case BandGenre.Reggae: song.Bpm = 72f + r.Int(4) * 3f; song.Bars = 8; break;
+                case BandGenre.Techno: song.Bpm = 124f + r.Int(3) * 4f; song.Bars = 16; break;
+                case BandGenre.DrumAndBass: song.Bpm = 168f + r.Int(3) * 3f; song.Bars = 16; break;
                 default: song.Bpm = 90f + r.Int(3) * 4f; song.Bars = 8; break;
             }
             song.Chords = new int[song.Bars];
@@ -127,6 +137,8 @@ namespace FrogTerrarium.Simulation
                 case BandGenre.SurfRock: return "surf rock";
                 case BandGenre.Reggae: return "reggae";
                 case BandGenre.Lullaby: return "lullaby";
+                case BandGenre.Techno: return "techno";
+                case BandGenre.DrumAndBass: return "drum and bass";
                 default: return "rock";
             }
         }
@@ -277,6 +289,28 @@ namespace FrogTerrarium.Simulation
                     for (int k = 0; k < 16; k += 2) N(At(bar, k), hit, chorus ? GmRide : GmClosedHat, 0.45f, D, 0.3f);
                     if (fill) for (int k = 12; k < 16; k++) N(At(bar, k), hit, k < 14 ? GmTomMid : GmTomLow, 0.6f, D, -0.2f);
                     break;
+                case BandGenre.Techno:
+                    // Four on the floor; the kick drops out for the last beat before a change.
+                    for (int k = 0; k < 16; k += 4)
+                    {
+                        if (!(fill && k == 12)) N(At(bar, k), hit, GmKick, 0.9f, D);
+                        N(At(bar, k + 2), hit, GmOpenHat, 0.42f, D, 0.25f);
+                    }
+                    N(At(bar, 4), hit, GmSnare, 0.6f, D);
+                    N(At(bar, 12), hit, GmSnare, 0.62f, D);
+                    if (chorus) for (int k = 0; k < 16; k++) if (k % 4 != 2) N(At(bar, k), hit * 0.6f, GmClosedHat, k % 2 == 0 ? 0.32f : 0.22f, D, -0.25f);
+                    if (fill) for (int k = 12; k < 16; k++) N(At(bar, k), hit * 0.8f, GmSnare, 0.35f + 0.1f * (k - 12), D);
+                    break;
+                case BandGenre.DrumAndBass:
+                {
+                    // The broken beat: snares on two and four, kicks tripping round them, soft ghost notes between.
+                    foreach (int k in song.KickPattern % 2 == 0 ? new[] { 0, 10 } : new[] { 0, 7, 10 }) N(At(bar, k), hit, GmKick, 0.88f, D);
+                    N(At(bar, 4), hit, GmSnare, 0.85f, D);
+                    N(At(bar, 12), hit, GmSnare, 0.88f, D);
+                    foreach (int k in fill ? new[] { 7, 9, 14, 15 } : new[] { 7, 15 }) N(At(bar, k), hit * 0.7f, GmSnare, 0.24f + 0.08f * r.Next(), D);
+                    for (int k = 0; k < 16; k += 2) N(At(bar, k), hit, chorus ? GmRide : GmClosedHat, k % 4 == 0 ? 0.42f : 0.3f, D, 0.3f);
+                    break;
+                }
                 default: // rock
                 {
                     int[][] kicks = { new[] { 0, 8 }, new[] { 0, 8, 10 }, new[] { 0, 6, 8 }, new[] { 0, 3, 8, 11 } };
@@ -318,6 +352,20 @@ namespace FrogTerrarium.Simulation
                     break;
                 case BandGenre.SurfRock:
                     for (int k = 0; k < 16; k += 2) N(At(bar, k), b * 0.45f, root + (k == 6 || k == 14 ? 7 : k == 10 ? 12 : 0), 0.7f, MusicInstrument.FingerBass);
+                    break;
+                case BandGenre.Techno:
+                    // Always between the kicks, so the two seem to push each other along.
+                    for (int k = 0; k < 16; k += 4)
+                    {
+                        N(At(bar, k + 2), b * 0.4f, root, 0.8f, MusicInstrument.FingerBass);
+                        if (chorus || song.BassPattern % 2 == 1) N(At(bar, k + 3), b * 0.2f, root + (k == 12 ? 7 : 12), 0.55f, MusicInstrument.FingerBass);
+                    }
+                    break;
+                case BandGenre.DrumAndBass:
+                    // Half as fast as the drums: long, deep notes with a little slide up at the end.
+                    N(At(bar, 0), b * 1.7f, root, 0.85f, MusicInstrument.FingerBass);
+                    N(At(bar, 10), b * 0.9f, root + (song.BassPattern % 2 == 0 ? 7 : 12), 0.7f, MusicInstrument.FingerBass);
+                    if (chorus) N(At(bar, 14), b * 0.4f, root + third, 0.6f, MusicInstrument.FingerBass);
                     break;
                 default:
                 {
@@ -378,6 +426,24 @@ namespace FrogTerrarium.Simulation
                             foreach (int n in new[] { 0, 7, 12, 12 + third })
                                 N(At(bar, k) + 0.006f * n, b * 1.2f, g + n, 0.6f, MusicInstrument.CleanGuitar, 0.3f);
                     break;
+                case BandGenre.Techno:
+                {
+                    // Glassy stabs in a rhythm of threes over the straight beat, on a bed of pad.
+                    foreach (int k in chorus ? new[] { 0, 3, 6, 9, 12, 14 } : new[] { 3, 6, 11 })
+                        foreach (int n in new[] { 0, third, 7 })
+                            N(At(bar, k), b * 0.22f, g + 12 + n, 0.5f, MusicInstrument.Marimba, 0.3f);
+                    foreach (int n in new[] { 0, 7, 12 }) N(At(bar, 0), song.BarSeconds * 0.98f, g + n, chorus ? 0.42f : 0.32f, MusicInstrument.Pad, -0.2f);
+                    break;
+                }
+                case BandGenre.DrumAndBass:
+                {
+                    // Wide soft chords, and a sparkle of notes that skips about on top.
+                    foreach (int n in new[] { 0, third, 7, 12 }) N(At(bar, 0), song.BarSeconds * 0.98f, g + n, 0.42f, MusicInstrument.Pad, 0.2f);
+                    int[] sparkle = { 24, 19, 12 + third, 19 };
+                    if (chorus || bar % 2 == 1)
+                        for (int k = 0; k < 4; k++) N(At(bar, k * 3 + (song.StrumPattern % 2)), b * 0.8f, g + sparkle[k], 0.42f, MusicInstrument.Celesta, 0.35f);
+                    break;
+                }
                 default:
                 {
                     // Power chords (root, fifth, octave) through a turned-up amp.

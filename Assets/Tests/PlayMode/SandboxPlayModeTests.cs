@@ -634,6 +634,54 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator LaterStages_DrawTheirTabsSubtitlesAndUprightFrogs()
+        {
+            // Alternative reality stages 4 to 6: subtitles, a building site, upright frogs, the Hush and the
+            // three new tabs go through the real game loop without errors.
+            var boot = Boot(14, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            AwakeningState.Start(world);
+            world.Awakening.Dismiss();
+            world.Awakening.Leaps = 1;
+            world.Awakening.Stage = 6;
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog) continue;
+                var g = a.Genes[i];
+                g.Alleles = Mutations.WithCopies(Mutations.WithCopies(g.Alleles, Mutation.Spark, 2), Mutation.Upright, i % 2);
+                a.Genes[i] = g;
+                a.Stage[i] = LifeStage.Adult;
+                a.Hunger[i] = a.Thirst[i] = a.Stress[i] = 0f;
+            }
+            world.Factions.Step(world, 1f);
+            for (int k = 0; k < 600 && (world.Language.Speaking.Count == 0 || world.Language.Puzzle == null); k++) world.Language.Step(world, 1f);
+            Assert.Greater(world.Language.Speaking.Count, 0);
+            for (int k = 0; k < 300 && world.Tech.Project == null; k++) world.Tech.Step(world, 1f);
+            Assert.IsNotNull(world.Tech.Project);
+            world.Tech.Done[(int)world.Tech.Project.What] = 40f;
+            var faction = world.Factions.Known[0];
+
+            boot.Hud.OpenGoals(GameHud.GoalTab.Language);
+            boot.Hud.OpenDictionary(faction);
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Hud.OpenGoals(GameHud.GoalTab.Inventions);
+            for (int k = 0; k < 5; k++) yield return null;
+            for (int k = 0; k < TechState.Inventions; k++) world.Tech.Invented |= (ushort)(1 << k);
+            boot.Hud.OpenGoals(GameHud.GoalTab.Future);
+            for (int k = 0; k < 60 && world.Future.Offers.Count == 0; k++) world.Future.Step(world, 1f);
+            Assert.Greater(world.Future.Offers.Count, 0);
+            Assert.Greater(world.Future.Hush.Count, 1);
+            for (int k = 0; k < 5; k++) yield return null;
+            world.Future.Choose(world, world.Future.Offers[0]);
+            boot.Tools.SelectedAgentId = faction.Leader;
+            for (int k = 0; k < 5; k++) yield return null;
+            LogAssert.NoUnexpectedReceived();
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
         public IEnumerator RequestsPanel_ShowsTodaysRequests()
         {
             // Phase 6 part 2: the game tells the board today's date, requests arrive in money mode,

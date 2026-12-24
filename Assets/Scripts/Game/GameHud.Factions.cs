@@ -61,11 +61,7 @@ namespace FrogTerrarium.Game
         private void DrawFaction(World world, FactionState s, Faction f)
         {
             GUILayout.BeginHorizontal();
-            var dot = GUILayoutUtility.GetRect(14f, 14f, GUILayout.Width(14f), GUILayout.Height(18f));
-            var old = GUI.color;
-            GUI.color = FactionColour(f);
-            GUI.DrawTexture(new Rect(dot.x, dot.y + 5f, 12f, 12f), Texture2D.whiteTexture);
-            GUI.color = old;
+            FactionDot(f);
             if (_renaming == f.Id)
             {
                 _factionName = GUILayout.TextField(_factionName, FactionState.MaxNameLength, GUILayout.Width(230f));

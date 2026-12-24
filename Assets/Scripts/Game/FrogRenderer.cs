@@ -65,6 +65,8 @@ namespace FrogTerrarium.Game
             public bool HasTongueTarget;
             /// <summary>Sitting tilt to lie along the slope, eased (degrees).</summary>
             public float TiltPitch, TiltRoll;
+            /// <summary>Alternative reality: how far up on its back legs it is, and how much it is walking (0 to 1, eased).</summary>
+            public float Upright, Walk;
         }
 
         /// <summary>
@@ -190,6 +192,8 @@ namespace FrogTerrarium.Game
             Simpler = 0;
             AddFrogs(world, a, simSeconds, simDelta);
             if (GameSettings.FactionBorders && FactionState.Active(world)) AddBorders(world);
+            if (world.Tech.Project != null) AddSite(world, world.Tech.Project);
+            if (GameSettings.ShowHush && world.Future.Hush.Count > 1 && FutureState.Active(world)) AddHush(world, simSeconds);
             if (world.Derby.On) AddFrogs(world, world.Derby.Rivals, simSeconds, simDelta); // Sheen Pets' racers are only visiting
             foreach (var b in _batches.Values)
             {
@@ -266,6 +270,51 @@ namespace FrogTerrarium.Game
             }
         }
 
+        /// <summary>A heap of stones that grows where frogs are building something.</summary>
+        private void AddSite(World world, TechProject p)
+        {
+            const int most = 12;
+            float share = world.Tech.ShareDone(p.What);
+            var info = Parts.Info(TechState.KindOf(p.What));
+            float wide = 0.4f * Mathf.Max(info.SizeX, info.SizeZ);
+            for (int k = 0; k < most && k <= share * most; k++)
+            {
+                // A ring first, then a smaller ring on top, then the last few in the middle.
+                int layer = k < 7 ? 0 : k < 11 ? 1 : 2;
+                float ang = k * 2f * Mathf.PI / (layer == 0 ? 7 : 4), r = wide * (layer == 0 ? 1f : layer == 1 ? 0.5f : 0f);
+                float grey = 0.42f + 0.05f * (k % 4);
+                Stone(world, p.X + Mathf.Cos(ang) * r, p.Z + Mathf.Sin(ang) * r, 0.07f * layer, 0.15f, k * 53f, new Color(grey, grey * 0.96f, grey * 0.9f));
+            }
+        }
+
+        /// <summary>
+        /// Small lights that drift from one frog of the Hush to the next. At most eight frogs and five
+        /// lights each, all in one draw call, so it costs next to nothing.
+        /// </summary>
+        private void AddHush(World world, float t)
+        {
+            var hush = world.Future.Hush;
+            var a = world.Agents;
+            var glow = new Color(0.62f, 0.95f, 1f);
+            int n = Mathf.Min(8, hush.Count);
+            for (int k = 0; k < (n == 2 ? 1 : n); k++)
+            {
+                int i = a.IndexOf(hush[k]), j = a.IndexOf(hush[(k + 1) % n]);
+                if (i < 0 || j < 0) continue;
+                Vector3 from = RenderClock.PositionOf(a, i), to = RenderClock.PositionOf(a, j);
+                from.y += 0.25f;
+                to.y += 0.25f;
+                float high = 0.25f + 0.12f * Vector3.Distance(from, to);
+                for (int m = 0; m < 5; m++)
+                {
+                    float along = Mathf.Repeat(t * 0.08f + m / 5f, 1f), arc = Mathf.Sin(along * Mathf.PI);
+                    var at = Vector3.Lerp(from, to, along) + Vector3.up * (high * arc + 0.03f * Mathf.Sin(t * 1.7f + m * 2f + k));
+                    if (!ViewCulling.Visible(at, 0.05f)) continue;
+                    Add(Part.FarBall, glow, Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * (0.012f + 0.022f * arc)));
+                }
+            }
+        }
+
         private void Stone(World world, float x, float z, float up, float size, float turn, Color colour)
         {
             if (Mathf.Abs(x) > world.HalfSizeX - 0.05f || Mathf.Abs(z) > world.HalfSizeZ - 0.05f || world.Terrain.IsWater(x, z)) return;
@@ -312,8 +361,13 @@ namespace FrogTerrarium.Game
             float depth = world.Terrain.WaterDepthAt(pos.x, pos.z);
             anim.Swimming = !riding && depth > size * 0.3f;
 
+            // Alternative reality: some frogs walk on their back legs (see TechState). Getting up and down is eased.
+            bool upright = a == world.Agents && !anim.Swimming && FrogMoves.StandsUp(world, i);
+            anim.Upright = Mathf.MoveTowards(anim.Upright, upright ? 1f : 0f, dt * 3f);
+            float up = Mathf.SmoothStep(0f, 1f, anim.Upright);
+
             // Move through the hop (or kick) by the distance covered; a frog that stops finishes its hop first.
-            float hopLength = size * FrogMoves.HopLength * (anim.Swimming ? 0.5f : legScale);
+            float hopLength = size * FrogMoves.HopLength * (anim.Swimming ? 0.5f : legScale) * (upright ? FrogMoves.StrideLength / FrogMoves.HopLength : 1f);
             if (speed > 0.03f) anim.Phase += speed * dt / Mathf.Max(0.01f, hopLength);
             else if (anim.Phase > 0f) anim.Phase += dt * 2.5f;
             if (anim.Phase >= 1f) anim.Phase = speed > 0.03f ? anim.Phase - Mathf.Floor(anim.Phase) : 0f;
@@ -326,10 +380,18 @@ namespace FrogTerrarium.Game
             else if (dozing) pose = FrogMoves.Sleeping;
             else if (goal == Goal.Hide && a.Alarm[i] > 0f) pose = Alarm.Unken(a, i) ? FrogMoves.Unken : FrogMoves.Frozen;
             else if (goal == Goal.Escape && speed < 0.01f) pose = new FrogPose { Pitch = -70f, Reach = 1f, Stretch = 0.3f, Lift = 0.25f + 0.1f * Mathf.Abs(Mathf.Sin(t * 5f + id)) };
-            else pose = FrogMoves.Hop(anim.Phase);
-            bool hopping = !riding && !anim.Swimming && !dozing && !(goal == Goal.Escape && speed < 0.01f);
+            else pose = upright ? FrogMoves.Sitting : FrogMoves.Hop(anim.Phase);
+            bool hopping = !riding && !anim.Swimming && !dozing && !upright && !(goal == Goal.Escape && speed < 0.01f);
             anim.Hopping = hopping && speed > 0.03f;
             if (hopping) pose.Lift *= legScale; // long legs fly further, so they fly higher too
+
+            anim.Walk = SmoothMotion.Ease(anim.Walk, speed > 0.03f ? 1f : 0f, dt, 8f);
+            if (up > 0f)
+            {
+                // Tipped back over its hips, which are as high as its legs are long.
+                pose.Pitch = Mathf.Lerp(pose.Pitch, FrogMoves.UprightPitch, up);
+                pose.Lift = Mathf.Lerp(pose.Lift, (FrogMoves.UprightHips(anim.Phase, anim.Walk, legScale) - HipRise) / 1.3f, up);
+            }
 
             // Hops travel through the air: the frog surges ahead while airborne and waits in the
             // crouch, while the simulation moves it at a steady speed. The two meet between hops.
@@ -381,7 +443,7 @@ namespace FrogTerrarium.Game
             if (riding && speed > 2.2f) facing *= Quaternion.Euler(t * 720f + id * 37f, 0f, 0f);
 
             // Phase 8 part 6: a frog sitting on a slope (or a sloping part) leans to lie along it.
-            float planted = hopping ? Mathf.Clamp01(1f - pose.Lift * 8f) : (riding || anim.Swimming ? 0f : 1f);
+            float planted = hopping ? Mathf.Clamp01(1f - pose.Lift * 8f) : (riding || anim.Swimming || up > 0f ? 0f : 1f);
             bool near = ViewCulling.PixelsAcross(new Vector3(pos.x, pos.y, pos.z), size * 1.3f) >= SimplerBelowPixels;
             float wantPitch = 0f, wantRoll = 0f;
             if (near && planted > 0f)
@@ -534,6 +596,13 @@ namespace FrogTerrarium.Game
                 var d1 = LegDirection(ThighFolded, ThighOut, ThighKick, pose, side);
                 var d2 = LegDirection(ShinFolded, ShinOut, ShinKick, pose, side);
                 var d3 = LegDirection(FootFolded, FootOut, FootKick, pose, side);
+                if (up > 0f)
+                {
+                    FrogMoves.UprightLeg(anim.Phase, side, anim.Walk, out var thigh, out var shin, out var foot);
+                    d1 = Vector3.Slerp(d1, Standing(thigh, side, pose.Pitch), up);
+                    d2 = Vector3.Slerp(d2, Standing(shin, side, pose.Pitch), up);
+                    d3 = Vector3.Slerp(d3, Standing(foot, side, pose.Pitch), up);
+                }
                 var knee = Leg(root, hip, d1, 0.42f * legScale, 0.2f * legThick, legSkin);
                 var ankle = Leg(root, knee, d2, 0.42f * legScale, 0.14f * legThick, legSkin);
                 if (!full) continue;
@@ -542,6 +611,7 @@ namespace FrogTerrarium.Game
             }
             // Front legs: prop the body up when sitting, reach forward to land.
             float reach = pose.Reach;
+            bool behind = anim.Walk < 0.5f && id % 3 == 0; // some stand with their hands behind their backs
             for (int side = -1; side <= 1; side += 2)
             {
                 var shoulder = OnBody(0.3f * side, -0.18f, 0.3f);
@@ -549,18 +619,30 @@ namespace FrogTerrarium.Game
                 {
                     // One straight prop from shoulder to the ground (or reaching forward to land).
                     var prop = Mirror(Vector3.Slerp(Vector3.Slerp(ArmProp, ForearmProp, 0.5f), ArmReach, reach), side);
-                    Leg(root, shoulder, prop, 0.22f * legScale, 0.1f * legThick, legSkin);
+                    if (up > 0f)
+                    {
+                        FrogMoves.UprightArm(anim.Phase, side, anim.Walk, behind, out var arm, out _);
+                        prop = Vector3.Slerp(prop, Standing(arm, side, pose.Pitch), up);
+                    }
+                    Leg(root, shoulder, prop, (0.22f + 0.12f * up) * legScale, 0.1f * legThick, legSkin);
                     continue;
                 }
                 var d1 = Mirror(Vector3.Slerp(ArmProp, ArmReach, reach), side);
                 var d2 = Mirror(Vector3.Slerp(ForearmProp, ForearmReach, reach), side);
                 var d3 = Mirror(Vector3.Slerp(HandProp, HandReach, reach), side);
-                float upperArm = 0.12f * legScale, forearm = 0.1f * legScale;
+                float upperArm = (0.12f + 0.07f * up) * legScale, forearm = (0.1f + 0.07f * up) * legScale;
                 if (planted > 0.5f && reach < 0.3f && PlantHand(world, root, shoulder, shoulder + d1 * upperArm + d2 * forearm, upperArm, forearm, side, out var ikElbow, out var ikWrist))
                 {
                     // Phase 8 part 6: the hand reaches down (or folds up) to rest on what is under it.
                     d1 = (ikElbow - shoulder).normalized;
                     d2 = (ikWrist - ikElbow).normalized;
+                }
+                if (up > 0f)
+                {
+                    FrogMoves.UprightArm(anim.Phase, side, anim.Walk, behind, out var arm, out var lower);
+                    d1 = Vector3.Slerp(d1, Standing(arm, side, pose.Pitch), up);
+                    d2 = Vector3.Slerp(d2, Standing(lower, side, pose.Pitch), up);
+                    d3 = Vector3.Slerp(d3, d2, up);
                 }
                 var elbow = Leg(root, shoulder, d1, upperArm, 0.11f * legThick, legSkin);
                 var wrist = Leg(root, elbow, d2, forearm, 0.09f * legThick, legSkin);
@@ -656,6 +738,13 @@ namespace FrogTerrarium.Game
                 }
             return m;
         }
+
+        /// <summary>How far above the root the hips of an upright frog are, in body lengths (see <see cref="FrogMoves.UprightPitch"/>).</summary>
+        private const float HipRise = 0.03f;
+
+        /// <summary>A direction given for an upright frog (+Y straight up), in the space of its tipped-back body.</summary>
+        private static Vector3 Standing(V3 v, int side, float pitch) =>
+            Quaternion.Euler(-pitch, 0f, 0f) * new Vector3(v.X * side, v.Y, v.Z);
 
         private static Vector3 Mirror(Vector3 v, int side) => new Vector3(v.x * side, v.y, v.z).normalized;
 

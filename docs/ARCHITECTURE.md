@@ -1166,6 +1166,46 @@ from the "factions" stream, and `BrainSystem` only asks them in a tank that has 
 * **Game side**: `GameHud.Factions.cs` (a tab in the Goals panel, opened from the Era meter). `FrogRenderer` draws
   the stripes (`FactionMarks`) and the border stones, which a switch in the tab hides.
 
+## Language (Alternative reality, stage 4)
+
+`LanguageState` (in `World.Language`, saved from version 71) opens once factions have met 10 times. It runs once a
+second, its dice come from the "language" stream, and nothing in an ordinary tank asks it anything.
+
+* **Words.** Each faction has a made-up word for each of 24 meanings, built from a few croaky sounds of its own. A
+  faction that starts beside one of its own species speaks a dialect: about two words in three are the same.
+* **Talking.** Every 5 to 10 s a frog says two words about what it is really doing (`TopicOf`). The subtitle shows
+  known words in English and the rest in frog.
+* **Learning.** Hearing a word 24 times teaches it. The tab also asks what a word means: the clue is what the frog
+  was doing, and the wrong answers are always ones the clue rules out.
+* **Borrowing.** After a friendly meeting one side picks up a word, and shared words are a reason to get on.
+* **Talking back.** Four sayings, each needing two words. "Come here" uses `World.CalledTo`, like culture does.
+
+## Technology ages (Alternative reality, stage 5)
+
+`TechState` (in `World.Tech`, saved from version 71) opens with 12 words learned and 15 frog-made things.
+
+* **Projects.** Up to three frogs of one faction walk to a clear, dry spot and work on an invention. What they
+  finish is an ordinary part (kinds 144 to 152) that only frogs can build. Work is never lost if they give up.
+* **Ages.** Two inventions make an age: stone, iron, electricity, modern. Each invention does something small
+  (`Effects`). The dynamo lets `MusicSynth.Compose` pick techno and drum and bass for the frog band.
+* **The player** can pick what is next and where, and lend a hand. If there is no room, the tab says so.
+* **Upright frogs.** The Iron age brings the `Upright` mutation. It is inherited, never random. `FrogMoves` has the
+  walk, and `FrogRenderer` tips the ordinary body back and eases between the two poses.
+
+## The far future (Alternative reality, stage 6)
+
+`FutureState` (in `World.Future`, saved from version 71) opens with the thinking machine. The lore is our own.
+
+* **The Hush.** Grown frogs with a Spark from both parents share calm: stress only ever goes down, and none is lonely.
+* **Visions.** The dream stone offers up to three goals that are possible in this tank. One can be chosen for 20
+  minutes. Letting it fade costs nothing.
+* **The Line.** A breeding plan for one faction and one mutation: eggs of parents that carry it get an extra copy
+  half the time (`Guide`), until five of the faction show it.
+* Three visions and one Line bring the last story card. The tank then simply goes on.
+
+**Game side** of all three: `GameHud.Language.cs`, `GameHud.Tech.cs` and `GameHud.Future.cs` (tabs in the Goals
+panel). The Era meter has a button for the newest stage and the one before it.
+
 ## Expeditions (Phase 9, part 3)
 
 `ExpeditionBoard` (in `World.Expeditions`, saved from version 67) gives the player something to plan and gamble

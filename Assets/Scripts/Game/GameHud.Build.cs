@@ -74,7 +74,7 @@ namespace FrogTerrarium.Game
         public int BuildTab { get => _buildTab; set => _buildTab = value; }
 
         /// <summary>Every part the player can build (not the frog-made ones).</summary>
-        private static readonly PartInfo[] Buildable = System.Array.FindAll(Parts.All, p => !CultureState.IsFrogMade(p.Kind));
+        private static readonly PartInfo[] Buildable = System.Array.FindAll(Parts.All, p => !Parts.FrogsOnly(p.Kind));
 
         /// <summary>The parts to build, and how the next one is placed, sized, made and coloured.</summary>
         private void DrawPartsTab(World world)
@@ -718,7 +718,7 @@ namespace FrogTerrarium.Game
         private void DrawPartInspector(World world, PlacedPart p, float w)
         {
             const float pw = PartInspectorWidth;
-            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f) + (PlantLife.IsPlant(p.Kind) || FruitFlies.IsFruit(p.Kind) ? 52f : 0f) + (CultureState.IsFrogMade(p.Kind) ? 72f : 0f);
+            float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f) + (PlantLife.IsPlant(p.Kind) || FruitFlies.IsFruit(p.Kind) ? 52f : 0f) + (CultureState.IsFrogMade(p.Kind) ? 72f : 0f) + (TechState.IsFrogBuilt(p.Kind) ? 22f : 0f);
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
@@ -756,6 +756,7 @@ namespace FrogTerrarium.Game
             if (PlantLife.IsPlant(p.Kind)) DrawPlantHealth(world, p);
             if (FruitFlies.IsFruit(p.Kind)) DrawFruitDish(world, p);
             if (CultureState.IsFrogMade(p.Kind)) DrawFrogArt(world, p);
+            if (TechState.IsFrogBuilt(p.Kind)) GUILayout.Label(BuiltBy(world, p.Id), _smallStyle);
             if (!string.IsNullOrEmpty(_partMessage)) GUILayout.Label(_partMessage, _smallStyle);
 
             GUILayout.FlexibleSpace();
@@ -786,7 +787,7 @@ namespace FrogTerrarium.Game
         {
             _partMessage = "";
             tools.CopySelectedPart();
-            if (CultureState.IsFrogMade(p.Kind)) _partMessage = tools.LastAction;
+            if (Parts.FrogsOnly(p.Kind)) _partMessage = tools.LastAction;
             else OpenBuildMenu(true);
         }
 
