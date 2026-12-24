@@ -7,7 +7,7 @@ namespace FrogTerrarium.Game
     /// The tool bar along the bottom: big picture buttons in labelled groups (Pick, Shape ground,
     /// Paint, Devices, Life, Tools), then sliders, views and the game's menus, then a line of help.
     /// Hovering a button shows a tip with what it does and its key. Rarely used things (New game,
-    /// Files, Settings, Stats, Speed test) sit in the Menu button's pop-up list.
+    /// Files, Settings, Stats, Speed test) sit in the Menu button's pop-up list, with Quit beside it.
     /// </summary>
     public sealed partial class GameHud
     {
@@ -232,13 +232,14 @@ namespace FrogTerrarium.Game
             ShowSpeciesBook = SmallToggle(ShowSpeciesBook, UiIcon.Species, "Species", Tip("Species book", "Every species, hybrid and mutation you have found."), 86f);
             Anchor("species");
             GUILayout.Space(8f);
-            bool menu = SmallToggle(ShowGameMenu, UiIcon.Menu, "Menu", Tip("Menu", "New game, files, settings, stats and the speed test."), 74f);
+            bool menu = SmallToggle(ShowGameMenu, UiIcon.Menu, "Menu", Tip("Menu", "New game, files, settings, stats, the speed test and quit."), 74f);
             if (Event.current.type == EventType.Repaint)
             {
                 var last = GUILayoutUtility.GetLastRect();
                 _gameMenuButton = new Rect(last.x + _anchorOrigin.x, last.y + _anchorOrigin.y, last.width, last.height);
             }
             if (menu != ShowGameMenu) ShowGameMenu = menu;
+            if (SmallButton(UiIcon.Quit, "Quit", Tip("Quit", "Close the game. It asks first."), 66f)) OpenQuit(true);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
 
@@ -276,7 +277,7 @@ namespace FrogTerrarium.Game
         {
             if (!ShowGameMenu) return;
             const float pw = 190f, row = 28f;
-            int rows = 4 + (overlay != null ? 1 : 0) + (benchmark != null ? 1 : 0);
+            int rows = 5 + (overlay != null ? 1 : 0) + (benchmark != null ? 1 : 0);
             float ph = 16f + rows * row;
             // Above the tool bar (not over its buttons), lined up with the Menu button.
             float top = _buildBarTop - ph - 8f;
@@ -297,6 +298,7 @@ namespace FrogTerrarium.Game
                 if (MenuItem(UiIcon.SpeedTest, "Speed test (" + GameSettings.KeyFor(GameAction.SpeedTest) + ")", Tip("Speed test", "Checks how many frogs this computer can run smoothly."))) { ShowGameMenu = false; benchmark.Begin(); }
                 GUI.enabled = true;
             }
+            if (MenuItem(UiIcon.Quit, "Quit", Tip("Quit", "Close the game. It asks first."))) OpenQuit(true);
             if (GUI.tooltip.Length > 0) _tip = GUI.tooltip;
             GUILayout.EndArea();
         }

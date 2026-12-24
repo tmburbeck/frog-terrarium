@@ -18,6 +18,7 @@ Controls
   F5 / F9                 quick save / quick load (the game also autosaves:
                           see Menu, Files)
   H                       tank health
+  Quit button             close the game (end of the bar at the bottom; asks first)
   F1                      settings (every key can be changed there)
 
 Your saves, settings, crash reports and (if you switch them on) playtest
