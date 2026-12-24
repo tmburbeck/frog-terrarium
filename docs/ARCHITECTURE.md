@@ -1146,6 +1146,26 @@ Spark. All its dice come from the "culture" stream.
   `FrogArtShapes` for the pieces and `FrogOutfits` for the clothes, which `FrogRenderer` draws as a few balls
   on the body in its usual colour batches.
 
+## Factions (Alternative reality, stage 3)
+
+`FactionState` (in `World.Factions`, saved from version 70) runs once a second from stage 2 on. All its dice come
+from the "factions" stream, and `BrainSystem` only asks them in a tank that has reached stage 3.
+
+* **Families.** Every sparked frog belongs to one: its mother's, else its father's, else the biggest of its
+  species. They are counted from stage 2 so the Era meter can show how close stage 3 is: two families of 6 grown
+  frogs. A family with no other big one to deal with splits in two at 12, so one species is enough.
+* **Factions.** In stage 3 a family of 6 gets a name, colour, value, leader, elders and ground. A wandering frog
+  with no patch of its own stays on its faction's ground 70% of the time. A leader who is gone is replaced.
+* **Meetings.** Every 120 to 200 s up to three delegates from each of two factions walk to a spot between their
+  grounds (`World.CalledTo`, the same way culture calls frogs). Once both sides have been there for 20 s their
+  standing moves by the sum of `Reasons` and a little luck. The tab shows the same list, so nothing is hidden.
+  At -40 they feud (until -15), at 60 they are allies (until 40).
+* **Talks.** The player picks two factions and one of four kinds. `TalkGain` is the number on the button. If one
+  side never turns up, the money and the wait come back.
+* **No lasting harm.** A stand-off adds stress to the losing delegates up to 0.55 at most, well below escaping.
+* **Game side**: `GameHud.Factions.cs` (a tab in the Goals panel, opened from the Era meter). `FrogRenderer` draws
+  the stripes (`FactionMarks`) and the border stones, which a switch in the tab hides.
+
 ## Expeditions (Phase 9, part 3)
 
 `ExpeditionBoard` (in `World.Expeditions`, saved from version 67) gives the player something to plan and gamble

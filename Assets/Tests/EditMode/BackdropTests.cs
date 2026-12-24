@@ -10,7 +10,7 @@ namespace FrogTerrarium.Tests
         /// How many bytes come at the end of a save of this tank from version 36 on: the wall shaping
         /// (columns, every point, the bought flag), version 37's side walls (2 bytes) and version 40's front glass (2 bytes).
         /// </summary>
-        internal static int SculptBytes(World w) => 2 + w.WallSculpt.Values.Length + 1 + 2 + 2 + 1 + 1 + 1 + 16 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1; // version 69's no-derby flag, version 68's no-trouble flag, version 67's no-expeditions flag, version 65's no-culture flag, version 64's no-commissions flag, version 63's no-goals flag, shaping, its bought flag, side walls, front glass, version 54's Alternative reality flag, then version 57's dry-ground flag and four glass fogs, then version 59's empty-soil flag, version 60's no-morph-genes flag, version 61's no-flies flag and version 62's two no-dents flags (tanks with no animals or fruit dishes)
+        internal static int SculptBytes(World w) => 2 + w.WallSculpt.Values.Length + 1 + 2 + 2 + 1 + 1 + 1 + 16 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1; // version 70's no-factions flag, version 69's no-derby flag, version 68's no-trouble flag, version 67's no-expeditions flag, version 65's no-culture flag, version 64's no-commissions flag, version 63's no-goals flag, shaping, its bought flag, side walls, front glass, version 54's Alternative reality flag, then version 57's dry-ground flag and four glass fogs, then version 59's empty-soil flag, version 60's no-morph-genes flag, version 61's no-flies flag and version 62's two no-dents flags (tanks with no animals or fruit dishes)
 
         [Test]
         public void ANewTank_HasTheStylesOwnFullHeightBackWall_AndPicksItsRoom()

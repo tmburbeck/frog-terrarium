@@ -290,7 +290,7 @@ namespace FrogTerrarium.Simulation
             if (a.Hunger[i] > 0.75f) return "It is too hungry to race.";
             if (a.Thirst[i] > 0.75f) return "It is too thirsty to race.";
             if (a.Stress[i] > 0.7f) return "It is too stressed to race.";
-            if (w.Culture.PlaceFor(frogId, out _, out _, out _, out _)) return "It is busy with something it is making or a show.";
+            if (w.CalledTo(frogId, out _, out _, out _, out _)) return "It is busy with something it is making, a show or a meeting.";
             return "";
         }
 

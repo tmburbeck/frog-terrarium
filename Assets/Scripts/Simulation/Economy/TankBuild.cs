@@ -175,7 +175,7 @@ namespace FrogTerrarium.Simulation
             new BuildSchoolInfo { Id = BuildSchool.Clockwork, Name = "Clockwork", PlaysLike = "Automation", Adjective = "Clockwork", Noun = "Machine",
                 AwakeName = "Workshop", AwakeText = "Whatever you order from the frogs costs half as much and is made twice as fast." },
             new BuildSchoolInfo { Id = BuildSchool.Chaos, Name = "Chaos", PlaysLike = "Escapes and surprises", Adjective = "Chaotic", Noun = "Madhouse",
-                AwakeName = "Wild ideas", AwakeText = "Leaps strike two frogs at once, and what each colony likes changes three times as fast." },
+                AwakeName = "Wild ideas", AwakeText = "Leaps strike two frogs at once, what each colony likes changes three times as fast, and factions split, meet and fall out more." },
         };
 
         // Keystones, by node number.

@@ -86,7 +86,8 @@ namespace FrogTerrarium.Game
         /// <summary>The Era meter: the stage, the leaps so far, and what the next step needs.</summary>
         private void DrawEraMeter(World world, AwakeningState s, float w)
         {
-            string head = "Alternative reality · Stage " + s.Stage + ": " + s.StageName;
+            bool factions = FactionState.Active(world);
+            string head = (factions ? "" : "Alternative reality · ") + "Stage " + s.Stage + ": " + s.StageName;
             string line;
             float progress;
             if (s.Stage == 0)
@@ -99,7 +100,16 @@ namespace FrogTerrarium.Game
                 AwakeningState.CountSparked(world, out _, out int sparked);
                 var c = world.Culture;
                 line = "Leaps: " + s.Leaps + " · sparked grown frogs: " + sparked + " · frog-made pieces: " + c.Works.Count + " · dressed up: " + c.Dressed.Count;
-                progress = -1f; // the next stage is not playable yet
+                if (factions)
+                {
+                    line += " · faction meetings: " + world.Factions.Meetings;
+                    progress = -1f; // the next stage is not playable yet
+                }
+                else
+                {
+                    line += "\n" + FamiliesLine(world);
+                    progress = world.Factions.Progress();
+                }
             }
             else
             {
@@ -117,13 +127,19 @@ namespace FrogTerrarium.Game
             float lh = _smallStyle.CalcHeight(new GUIContent(line), inner);
             GUI.Label(new Rect(r.x + 12f, r.y + 26f, inner, lh), line, _smallStyle);
 
-            if (progress < 0f)
+            if (CultureState.Active(world))
             {
                 var button = new Rect(r.xMax - 92f, r.y + 5f, 80f, 22f);
+                if (factions)
+                {
+                    AnchorRect("factions", button);
+                    if (GUI.Button(button, "Factions")) OpenGoals(GoalTab.Factions);
+                    button.x -= 86f;
+                }
                 AnchorRect("culture", button);
                 if (GUI.Button(button, "Culture")) OpenGoals(GoalTab.Culture);
-                return;
             }
+            if (progress < 0f) return;
 
             // The bar: how far to the next step.
             var bar = new Rect(r.x + 12f, r.y + ph - 12f, inner, 5f);

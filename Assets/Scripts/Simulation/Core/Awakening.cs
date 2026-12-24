@@ -13,6 +13,8 @@ namespace FrogTerrarium.Simulation
         SecondLeap = 2,
         /// <summary>A quarter of grown frogs carry the Spark: culture is next.</summary>
         CultureReady = 3,
+        /// <summary>Two families of six: they are factions now.</summary>
+        FactionsReady = 4,
     }
 
     /// <summary>A card's words. {pip} is the first frog to wake (Pip in a story tank).</summary>
@@ -37,6 +39,7 @@ namespace FrogTerrarium.Simulation
     /// * The Era meter (<see cref="Stage"/>, <see cref="CultureProgress"/>) shows how far the tank
     ///   has come. Stage 1 "Sudden leaps" starts with the first leap; stage 2 "Culture" needs a
     ///   quarter of the grown frogs (and at least <see cref="CultureMinSparked"/>) to carry the Spark.
+    ///   Stage 3 "Identity and factions" needs two big families of sparked frogs (see <see cref="FactionState"/>).
     /// * Short story cards (<see cref="Cards"/>) mark each step.
     ///
     /// All randomness comes from the "awakening" stream. Saved from version 54.
@@ -46,7 +49,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>The stage names, by stage number (0 = waiting for the first leap).</summary>
         public static readonly string[] StageNames = { "Stirring", "Sudden leaps", "Culture", "Identity and factions", "Language", "Technology ages", "Far future" };
         /// <summary>The stages that can be played so far. Later ones come in updates.</summary>
-        public const int BuiltStages = 2;
+        public const int BuiltStages = 3;
 
         /// <summary>Leap progress needed for the first leap: a few minutes of a decent tank.</summary>
         public const float FirstLeapMin = 240f, FirstLeapMax = 420f;
@@ -61,7 +64,7 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The mode is on for this tank.</summary>
         public bool On;
-        /// <summary>0 waiting for the first leap, 1 sudden leaps, 2 culture (and later stages in updates).</summary>
+        /// <summary>0 waiting for the first leap, 1 sudden leaps, 2 culture, 3 factions (and later stages in updates).</summary>
         public byte Stage;
         /// <summary>Leaps so far.</summary>
         public int Leaps;
@@ -111,6 +114,13 @@ namespace FrogTerrarium.Simulation
                 Text = "They've started lining up pebbles. In patterns. And one of them is wearing a leaf. On purpose, I think.\n\n"
                     + "A quarter of your grown frogs have the Spark now. From here on they make their own art, clothes and even dinner parties, and every family has its own taste.\n\n"
                     + "They keep looking up at you, though. I think you're their patron. The Culture button is at the top.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.FactionsReady, Title = "Us and them", Speaker = "Ms. Vell",
+                Text = "Look closely. They've painted their backs. One colour on this side of the tank, another on that side. One of them sits, and the rest wait for it to speak.\n\n"
+                    + "They have families now, with names and leaders and ground of their own. They'll trade and share meals. They'll also fall out over a pebble.\n\n"
+                    + "Give them room, or a good fence. And when it goes wrong, sit them down together. The Factions button is at the top.",
             },
         };
 
@@ -256,6 +266,12 @@ namespace FrogTerrarium.Simulation
                 CardsSeen &= unchecked((ushort)~(1 << (int)AwakeningCard.CultureReady));
                 Queue(AwakeningCard.CultureReady);
                 world.Announce("A new stage: culture. The frogs are making things.");
+            }
+            else if (Stage == 2 && world.Factions.Progress() >= 1f)
+            {
+                Stage = 3;
+                Queue(AwakeningCard.FactionsReady);
+                world.Announce("A new stage: factions. The frogs are taking sides.");
             }
         }
 

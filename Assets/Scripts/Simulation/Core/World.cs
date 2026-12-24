@@ -192,6 +192,13 @@ namespace FrogTerrarium.Simulation
         public AwakeningState Awakening { get; } = new AwakeningState();
         /// <summary>What the sparked frogs make and wear (stage 2 of Alternative reality; see <see cref="CultureState"/>).</summary>
         public CultureState Culture { get; } = new CultureState();
+        /// <summary>The sparked frogs' families and factions (stage 3 of Alternative reality; see <see cref="FactionState"/>). Saved from version 70.</summary>
+        public FactionState Factions { get; } = new FactionState();
+
+        /// <summary>Where a frog is wanted (making something, in a show or at a faction meeting) and where it should look. False for everyone else.</summary>
+        public bool CalledTo(int frogId, out float x, out float z, out float lookX, out float lookZ) =>
+            Culture.PlaceFor(frogId, out x, out z, out lookX, out lookZ) || Factions.PlaceFor(frogId, out x, out z, out lookX, out lookZ);
+
         /// <summary>Frogs that climbed out of the tank. They can be brought back with <see cref="BringBackEscapedFrogs"/>.</summary>
         public System.Collections.Generic.List<EscapedFrog> Escaped { get; } = new System.Collections.Generic.List<EscapedFrog>();
 

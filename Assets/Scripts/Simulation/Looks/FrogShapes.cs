@@ -242,7 +242,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>1 at the centre, falling smoothly to about 0 at width away.</summary>
-        private static float Bump(float v, float centre, float width)
+        internal static float Bump(float v, float centre, float width)
         {
             float d = (v - centre) / width;
             return (float)Math.Exp(-d * d * 2.0);

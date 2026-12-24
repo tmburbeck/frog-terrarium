@@ -327,9 +327,9 @@ namespace FrogTerrarium.Simulation
             return s;
         }
 
-        /// <summary>Nothing better to do; a frog that is making something or in a fashion show wants to get on with it.</summary>
+        /// <summary>Nothing better to do; a frog that is making something, in a fashion show or at a faction meeting wants to get on with it.</summary>
         private static float ScoreWander(AgentContext c) =>
-            c.World.Culture.PlaceFor(c.Agents.Id[c.Index], out _, out _, out _, out _) ? CalledScore : 0.15f;
+            c.World.CalledTo(c.Agents.Id[c.Index], out _, out _, out _, out _) ? CalledScore : 0.15f;
 
         /// <summary>Beats play, company and a nap, but not real hunger, thirst or fright.</summary>
         public const float CalledScore = 0.62f;
@@ -864,9 +864,9 @@ namespace FrogTerrarium.Simulation
         private BtStatus WanderOrCircle(AgentContext c)
         {
             var a = c.Agents; int i = c.Index;
-            if (c.World.Culture.PlaceFor(a.Id[i], out float px, out float pz, out float lookX, out float lookZ))
+            if (c.World.CalledTo(a.Id[i], out float px, out float pz, out float lookX, out float lookZ))
             {
-                // Making something, or in a fashion show: go there and stand facing it.
+                // Making something, in a fashion show or at a faction meeting: go there and stand facing it.
                 a.TargetX[i] = px; a.TargetZ[i] = pz;
                 float ex = px - a.PosX[i], ez = pz - a.PosZ[i];
                 if (ex * ex + ez * ez < 0.0025f) { Stop(a, i); Face(a, i, lookX, lookZ); }
@@ -1697,6 +1697,15 @@ namespace FrogTerrarium.Simulation
                     bool home = stayHome && a.HasHome[i];
                     float cx = home ? a.HomeX[i] : a.PosX[i], cz = home ? a.HomeZ[i] : a.PosZ[i];
                     float minDist = home ? 0f : 0.8f, maxDist = home ? Sp(c).TerritoryRadius : 3f;
+                    // One without its own patch mostly keeps to its faction's ground (Alternative reality,
+                    // stage 3). Only asks the dice when it has a faction, so other tanks play as before.
+                    var faction = stayHome && !home && a.Kind[i] == AgentKind.Frog && FactionState.Active(c.World) ? c.World.Factions.Of(a.Id[i]) : null;
+                    if (faction != null && rng.Chance(FactionState.StaysHome))
+                    {
+                        home = true;
+                        cx = faction.X; cz = faction.Z;
+                        minDist = 0f; maxDist = FactionState.Radius(c.World, faction);
+                    }
                     // Exploring frogs like a path: often they head for one nearby and amble along it.
                     // Only asks the dice when there is a path in reach, so tanks without paths play as before.
                     // A frog with a territory will step a little outside it for a path.

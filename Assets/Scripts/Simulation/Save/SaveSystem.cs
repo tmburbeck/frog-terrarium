@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 69;
+        public const int CurrentVersion = 70;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -516,6 +516,9 @@ namespace FrogTerrarium.Simulation
 
                 // Version 69: the frog derby (a flag, then the cups won and the frogs trained; never a race that is on).
                 WriteDerby(w, world.Derby);
+
+                // Version 70: factions (a flag, then the families, how they get on and the meeting that is on).
+                WriteFactions(w, world.Factions);
             }
         }
 
@@ -707,6 +710,7 @@ namespace FrogTerrarium.Simulation
                 case 67: return ReadV67(r);
                 case 68: return ReadV68(r);
                 case 69: return ReadV69(r);
+                case 70: return ReadV70(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1289,6 +1293,103 @@ namespace FrogTerrarium.Simulation
                 if (f.Total > DerbyBoard.MaxLearnt + 0.01f) throw BadDerby();
                 b.Frogs.Add(f);
             }
+            world.Goals.CountBonus(world);
+            return world;
+        }
+
+        private static void WriteFactions(BinaryWriter w, FactionState s)
+        {
+            w.Write(!s.Blank);
+            if (s.Blank) return;
+            w.Write(s.NextId); w.Write(s.NextMeeting); w.Write(s.TalkTimer);
+            w.Write(s.Meetings); w.Write(s.Settled); w.Write(s.Points);
+            w.Write((byte)s.All.Count);
+            foreach (var f in s.All)
+            {
+                w.Write(f.Id); w.Write(f.Species); w.Write(f.Known);
+                if (!f.Known) continue;
+                w.Write(f.Name); w.Write(f.Hue); w.Write((byte)f.Value);
+                w.Write(f.X); w.Write(f.Z); w.Write(f.Reach); w.Write(f.Leader);
+            }
+            w.Write(s.FamilyOf.Count);
+            foreach (var kv in s.FamilyOf) { w.Write(kv.Key); w.Write(kv.Value); }
+            w.Write((byte)s.Bonds.Count);
+            foreach (var b in s.Bonds)
+            {
+                w.Write(b.A); w.Write(b.B); w.Write(b.Standing);
+                w.Write((byte)((b.Feud ? 1 : 0) | (b.Allied ? 2 : 0) | (b.WereAllies ? 4 : 0)));
+                w.Write(b.Met);
+            }
+            var m = s.Meeting;
+            w.Write(m != null);
+            if (m == null) return;
+            w.Write((byte)m.Kind); w.Write((byte)m.Talk); w.Write(m.Paid); w.Write(m.A); w.Write(m.B);
+            foreach (var side in new[] { m.FromA, m.FromB })
+            {
+                w.Write((byte)side.Count);
+                foreach (int id in side) w.Write(id);
+            }
+            w.Write(m.X); w.Write(m.Z); w.Write(m.Done); w.Write(m.Left);
+        }
+
+        private static SaveFormatException BadFactions() => new SaveFormatException("Damaged save: bad factions.");
+
+        /// <summary>Version 70: everything in version 69, then factions (see <see cref="FactionState"/>).</summary>
+        private static World ReadV70(BinaryReader r)
+        {
+            var world = ReadV69(r);
+            if (!r.ReadBoolean()) return world;
+            var s = world.Factions;
+            s.NextId = r.ReadInt32(); s.NextMeeting = ReadFinite(r); s.TalkTimer = ReadFinite(r);
+            s.Meetings = r.ReadInt32(); s.Settled = r.ReadInt32(); s.Points = r.ReadInt32();
+            int families = r.ReadByte();
+            if (s.NextId < 1 || s.Meetings < 0 || s.Settled < 0 || s.Points < 0 || families > FactionState.MaxFactions) throw BadFactions();
+            for (int k = 0; k < families; k++)
+            {
+                var f = new Faction { Id = r.ReadInt32(), Species = r.ReadByte(), Known = r.ReadBoolean() };
+                if (f.Id < 1 || f.Id >= s.NextId || s.Find(f.Id) != null || f.Species >= SpeciesCatalog.Frogs.Length) throw BadFactions();
+                if (f.Known)
+                {
+                    f.Name = r.ReadString(); f.Hue = ReadFinite(r); f.Value = (FactionValue)r.ReadByte();
+                    f.X = ReadFinite(r); f.Z = ReadFinite(r); f.Reach = ReadFinite(r); f.Leader = r.ReadInt32();
+                    if (f.Name.Length == 0 || f.Name.Length > FactionState.MaxNameLength || f.Hue < 0f || f.Hue > 1f || f.Value > FactionValue.Strength
+                        || f.Reach < 0.5f || f.Reach > 1.5f || Math.Abs(f.X) > world.HalfSizeX || Math.Abs(f.Z) > world.HalfSizeZ) throw BadFactions();
+                }
+                s.All.Add(f);
+            }
+            int members = r.ReadInt32();
+            if (members < 0 || members > 100000) throw BadFactions();
+            for (int k = 0; k < members; k++)
+            {
+                int frog = r.ReadInt32(), family = r.ReadInt32();
+                if (s.FamilyOf.ContainsKey(frog) || s.Find(family) == null) throw BadFactions();
+                s.FamilyOf[frog] = family;
+            }
+            int bonds = r.ReadByte();
+            for (int k = 0; k < bonds; k++)
+            {
+                var b = new FactionBond { A = r.ReadInt32(), B = r.ReadInt32(), Standing = ReadFinite(r) };
+                byte bits = r.ReadByte();
+                b.Feud = (bits & 1) != 0; b.Allied = (bits & 2) != 0; b.WereAllies = (bits & 4) != 0;
+                b.Met = r.ReadInt32();
+                if (bits > 7 || (b.Feud && b.Allied) || b.A >= b.B || s.Find(b.A) == null || s.Find(b.B) == null || Math.Abs(b.Standing) > 100f || b.Met < 0
+                    || s.Bonds.Exists(o => o.A == b.A && o.B == b.B)) throw BadFactions();
+                s.Bonds.Add(b);
+            }
+            if (r.ReadBoolean())
+            {
+                var m = new FactionMeeting { Kind = (MeetingKind)r.ReadByte(), Talk = (TalkKind)r.ReadByte(), Paid = ReadFinite(r), A = r.ReadInt32(), B = r.ReadInt32() };
+                foreach (var side in new[] { m.FromA, m.FromB })
+                {
+                    int n = r.ReadByte();
+                    if (n > FactionState.DelegatesEach) throw BadFactions();
+                    for (int k = 0; k < n; k++) side.Add(r.ReadInt32());
+                }
+                m.X = ReadFinite(r); m.Z = ReadFinite(r); m.Done = ReadFinite(r); m.Left = ReadFinite(r);
+                if (m.Kind > MeetingKind.Talks || m.Talk > TalkKind.Games || m.Paid < 0f || m.A == m.B || s.Find(m.A) == null || s.Find(m.B) == null) throw BadFactions();
+                s.Meeting = m;
+            }
+            s.Recount(world);
             world.Goals.CountBonus(world);
             return world;
         }

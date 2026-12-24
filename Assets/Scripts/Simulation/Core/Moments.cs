@@ -22,6 +22,14 @@ namespace FrogTerrarium.Simulation
         FrogMade,
         /// <summary>Alternative reality: a fashion show starts.</summary>
         FashionShow,
+        /// <summary>Alternative reality: a family of frogs becomes a faction.</summary>
+        NewFaction,
+        /// <summary>Alternative reality: a faction has a new leader.</summary>
+        NewLeader,
+        /// <summary>Alternative reality: two factions meet.</summary>
+        FactionMeeting,
+        /// <summary>Alternative reality: a feud or an alliance starts or ends.</summary>
+        FactionNews,
     }
 
     /// <summary>A rare moment worth flying the camera to. Lasts a minute; not saved.</summary>
@@ -295,6 +303,7 @@ namespace FrogTerrarium.Simulation
             switch (kind)
             {
                 case HighlightKind.Squabble:
+                case HighlightKind.FactionMeeting:
                 case HighlightKind.Show: return 600f;
                 case HighlightKind.FirstRide: return 240f;
                 case HighlightKind.Escape:
@@ -322,7 +331,15 @@ namespace FrogTerrarium.Simulation
 
         public readonly List<Highlight> Highlights = new List<Highlight>();
         private int _nextHighlight = 1;
-        private readonly double[] _lastOfKind = { -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9 };
+        private readonly double[] _lastOfKind = MakeLast();
+
+        private static double[] MakeLast()
+        {
+            var last = new double[Enum.GetValues(typeof(HighlightKind)).Length];
+            for (int k = 0; k < last.Length; k++) last[k] = -1e9;
+            return last;
+        }
+
         private readonly HashSet<int> _riddenPieces = new HashSet<int>();
         private int _showsBefore;
 
