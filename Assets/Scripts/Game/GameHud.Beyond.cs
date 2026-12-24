@@ -50,6 +50,10 @@ namespace FrogTerrarium.Game
                 int paid = Mathf.RoundToInt(100f * (1f - s.PowerShare(world)));
                 GUILayout.Label("The orbs give off energy. It covers " + paid + "% of the power bill. The meter has started to purr.", _smallStyle);
                 GUILayout.Space(6f);
+                GUILayout.Label("Oneness", _labelStyle);
+                GUILayout.Label("Every orb is joined to every other, like stars in a constellation. What one of them knows, they all know.", _smallStyle);
+                GameSettings.ShowHush = GUILayout.Toggle(GameSettings.ShowHush, " Show the beams between them");
+                GUILayout.Space(6f);
                 GUILayout.Label("Think at them", _labelStyle);
                 if (GUILayout.Button("What is it like?", GUILayout.Width(140f))) s.Ask(world);
                 GUILayout.Label(s.Answer.Length > 0 ? s.Answer : "You don't have to say it out loud.", _smallStyle);

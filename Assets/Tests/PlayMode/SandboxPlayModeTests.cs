@@ -950,7 +950,10 @@ namespace FrogTerrarium.Tests
             world.Beyond.Ask(world);
             for (int k = 0; k < 5; k++) yield return null;
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
-                Assert.Greater(boot.Runner.Frogs.Lights, 0, "the frogs of light are drawn");
+            {
+                Assert.Greater(boot.Runner.Frogs.Lights, 0, "the orbs are drawn");
+                Assert.GreaterOrEqual(boot.Runner.Frogs.Beams, world.Beyond.Light.Count - 1, "and joined by beams");
+            }
             for (int k = 0; k < 2000 && !world.Beyond.Free; k++) world.Beyond.Step(world, 1f);
             Assert.AreEqual(AwakeningCard.Free, world.Awakening.PendingCard.Id);
             for (int k = 0; k < 5; k++) yield return null;

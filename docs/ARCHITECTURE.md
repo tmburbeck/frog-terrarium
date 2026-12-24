@@ -1225,7 +1225,8 @@ seed and time show it is this tank. With no copy, `World.EndAwakening` turns the
 
 **Game side**: `GameHud.Beyond.cs` (the tab, a frog of light's card, the question before beginning again) and
 `FrogRenderer.AddOrb` (a glowing core, a halo from `Halo.shader` and two rings of sparks). An orb is drawn in two
-places at once until it is picked.
+places at once until it is picked. `Constellation` works out twice a second which orbs to join with beams, so that
+every one can be reached from every other.
 
 ## Expeditions (Phase 9, part 3)
 

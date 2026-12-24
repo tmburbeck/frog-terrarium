@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FrogTerrarium.Simulation;
 using NUnit.Framework;
 
@@ -185,6 +186,34 @@ namespace FrogTerrarium.Tests
                 Assert.AreNotEqual(last, now);
                 last = now;
             }
+        }
+
+        [Test]
+        public void TheConstellation_JoinsEveryOrb()
+        {
+            var links = new List<KeyValuePair<int, int>>();
+            var x = new List<float>();
+            var z = new List<float>();
+            Constellation.Links(x, z, links);
+            Assert.AreEqual(0, links.Count);
+            var rng = new SeededRandom(5);
+            // Three clumps far apart, so nearest neighbours alone would leave them separate.
+            for (int k = 0; k < 40; k++) { x.Add(rng.Range(0f, 1f) + 20f * (k % 3)); z.Add(rng.Range(0f, 1f)); }
+            Constellation.Links(x, z, links);
+            Assert.That(links.Count, Is.InRange(39, 40 * 3));
+            var group = new int[40];
+            for (int k = 0; k < 40; k++) group[k] = k;
+            var seen = new HashSet<KeyValuePair<int, int>>();
+            foreach (var l in links)
+            {
+                Assert.Less(l.Key, l.Value);
+                Assert.IsTrue(seen.Add(l), "each beam once");
+                int from = group[l.Key], to = group[l.Value];
+                for (int k = 0; k < 40; k++) if (group[k] == from) group[k] = to;
+            }
+            foreach (int g in group) Assert.AreEqual(group[0], g, "one can be reached from any other");
+            Constellation.Links(new[] { 1f, 1f }, new[] { 2f, 2f }, links);
+            Assert.AreEqual(1, links.Count, "also in the same spot");
         }
 
         [Test]
