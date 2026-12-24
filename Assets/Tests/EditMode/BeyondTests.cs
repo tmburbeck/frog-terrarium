@@ -41,7 +41,6 @@ namespace FrogTerrarium.Tests
             for (int s = 0; s < 2000; s++)
             {
                 if (w.Beyond.Now == to) return s;
-                w.SimTime += 1.0;
                 w.Beyond.Step(w, 1f);
             }
             Assert.Fail("never got to " + to);
