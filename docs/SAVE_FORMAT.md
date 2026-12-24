@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **71**. |
+| 4 | Format version (int32, little-endian). Currently **72**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -519,6 +519,14 @@ next offer (floats), visions fulfilled and rank points (int32), the Line's facti
 mutation (byte), whether the Hush was found (bool), and the finished Lines (a byte count of at most 24, then strings).
 Parts 144 to 152, mutation 10 (upright), requests 16 to 18 and stages 4 to 6 are allowed from this version; an older
 save with one is refused.
+
+**Version 72 body:** version 71, then one flag byte about Alternative reality: 1 if the tank knows the copy kept from
+before it was awakened, 2 if anything of the last stage is worth saving. With 1, the copy's name (uint64; its file is
+`before-awakening-<16 hex digits>.ftsv`). With 2, the *last stage* (`BeyondState`): what they are letting go of (byte: 0
+machines, 1 bodies, 2 data, 3 nothing left), quiet seconds before the stage and seconds to the next thing (floats),
+whether the player asked them to wait (bool), machines gone (int32), kinds of data let go of (byte, 0 to 6), and the
+frogs that are light (an int32 count, then ids).
+Stage 7 and story cards 12 to 15 are allowed from this version; an older save with one is refused.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

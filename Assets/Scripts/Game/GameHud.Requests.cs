@@ -45,7 +45,7 @@ namespace FrogTerrarium.Game
         }
 
         /// <summary>The Goals panel's tabs.</summary>
-        public enum GoalTab { Goals, Commissions, Requests, Culture, Expeditions, Trouble, Derby, Factions, Language, Inventions, Future }
+        public enum GoalTab { Goals, Commissions, Requests, Culture, Expeditions, Trouble, Derby, Factions, Language, Inventions, Future, Beyond }
 
         private GoalTab _goalTab;
 
@@ -92,6 +92,8 @@ namespace FrogTerrarium.Game
             else if (_goalTab == GoalTab.Inventions) _goalTab = GoalTab.Goals;
             if (future) TabButton(GoalTab.Future, world.Future.Offers.Count > 0 ? "Future (!)" : "Future");
             else if (_goalTab == GoalTab.Future) _goalTab = GoalTab.Goals;
+            if (BeyondState.Active(world)) TabButton(GoalTab.Beyond, "Beyond");
+            else if (_goalTab == GoalTab.Beyond) _goalTab = GoalTab.Goals;
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
         }
@@ -114,6 +116,7 @@ namespace FrogTerrarium.Game
                 case GoalTab.Language: return "panel:language";
                 case GoalTab.Inventions: return "panel:tech";
                 case GoalTab.Future: return "panel:future";
+                case GoalTab.Beyond: return "panel:beyond";
                 default: return "panel:requests";
             }
         }
@@ -136,6 +139,7 @@ namespace FrogTerrarium.Game
             else if (_goalTab == GoalTab.Language) DrawLanguage(world);
             else if (_goalTab == GoalTab.Inventions) DrawTech(world);
             else if (_goalTab == GoalTab.Future) DrawFuture(world);
+            else if (_goalTab == GoalTab.Beyond) DrawBeyond(world);
             else if (_goalTab == GoalTab.Expeditions) DrawExpeditions(world);
             else if (_goalTab == GoalTab.Trouble) DrawTroubles(world);
             else if (_goalTab == GoalTab.Derby) DrawDerby(world);

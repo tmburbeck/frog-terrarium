@@ -131,6 +131,7 @@ namespace FrogTerrarium.Game
                 case "language": return ShowRequests && _goalTab == GoalTab.Language;
                 case "tech": return ShowRequests && _goalTab == GoalTab.Inventions;
                 case "future": return ShowRequests && _goalTab == GoalTab.Future;
+                case "beyond": return ShowRequests && _goalTab == GoalTab.Beyond;
                 default: return false;
             }
         }

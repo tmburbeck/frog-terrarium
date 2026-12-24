@@ -55,6 +55,7 @@ namespace FrogTerrarium.Simulation
             var build = world.Build;
             power *= build.Times(BuildStat.Power);
             power += Playground.RidePower * PoweredRiders(world) * build.Times(BuildStat.RidePower);
+            power *= world.Beyond.PowerShare(world); // frogs of light give off energy
             int frogs = world.FrogCount();
             float upkeep = (BaseUpkeep + FrogUpkeep * frogs) * build.Times(BuildStat.Upkeep);
             eco.Money -= (power + upkeep) * dt;

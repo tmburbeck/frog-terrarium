@@ -189,18 +189,71 @@ namespace FrogTerrarium.Simulation
         /// <summary>The frog derby: the race that is on, the racers and the cups won. Saved from version 69.</summary>
         public DerbyBoard Derby { get; } = new DerbyBoard();
         /// <summary>Alternative reality (Phase 7): frogs waking up. Off in a normal tank. Saved from version 54.</summary>
-        public AwakeningState Awakening { get; } = new AwakeningState();
+        public AwakeningState Awakening { get; private set; } = new AwakeningState();
         /// <summary>What the sparked frogs make and wear (stage 2 of Alternative reality; see <see cref="CultureState"/>).</summary>
-        public CultureState Culture { get; } = new CultureState();
+        public CultureState Culture { get; private set; } = new CultureState();
         /// <summary>The sparked frogs' families and factions (stage 3 of Alternative reality; see <see cref="FactionState"/>). Saved from version 70.</summary>
-        public FactionState Factions { get; } = new FactionState();
+        public FactionState Factions { get; private set; } = new FactionState();
 
         /// <summary>The factions' languages (stage 4 of Alternative reality; see <see cref="LanguageState"/>). Saved from version 71.</summary>
-        public LanguageState Language { get; } = new LanguageState();
+        public LanguageState Language { get; private set; } = new LanguageState();
         /// <summary>What the frogs invent and build (stage 5 of Alternative reality; see <see cref="TechState"/>). Saved from version 71.</summary>
-        public TechState Tech { get; } = new TechState();
+        public TechState Tech { get; private set; } = new TechState();
         /// <summary>The Hush, visions and Lines (stage 6 of Alternative reality; see <see cref="FutureState"/>). Saved from version 71.</summary>
-        public FutureState Future { get; } = new FutureState();
+        public FutureState Future { get; private set; } = new FutureState();
+        /// <summary>The frogs letting go of everything (stage 7, the end of Alternative reality; see <see cref="BeyondState"/>). Saved from version 72.</summary>
+        public BeyondState Beyond { get; private set; } = new BeyondState();
+
+        /// <summary>
+        /// Turns an awakened tank back into an ordinary one, for when there is no copy of it from before:
+        /// the frogs stay, but without the Spark, and what they made and built is gone. Everything else in
+        /// the tank is as it is now.
+        /// </summary>
+        public void EndAwakening()
+        {
+            for (int k = Parts.Count - 1; k >= 0; k--)
+            {
+                var kind = Parts.All[k].Kind;
+                if (CultureState.IsFrogMade(kind) || TechState.IsFrogBuilt(kind)) Parts.Remove(Parts.All[k].Id);
+            }
+            for (int i = 0; i < Agents.Count; i++)
+            {
+                if (Agents.Kind[i] != AgentKind.Frog) continue;
+                Agents.Genes[i] = Ordinary(Agents.Genes[i]);
+                Agents.MateGenes[i] = Ordinary(Agents.MateGenes[i]);
+            }
+            foreach (var e in Escaped) e.Genes = Ordinary(e.Genes);
+            DiscoveredMutations &= unchecked((ushort)~((1 << (int)Mutation.Spark) | (1 << (int)Mutation.Upright)));
+            DropAwakeAsks();
+            Awakening = new AwakeningState();
+            Culture = new CultureState();
+            Factions = new FactionState();
+            Language = new LanguageState();
+            Tech = new TechState();
+            Future = new FutureState();
+            Beyond = new BeyondState();
+            Goals.CountBonus(this);
+        }
+
+        private static Genome Ordinary(Genome g)
+        {
+            g.Alleles = Mutations.WithCopies(Mutations.WithCopies(g.Alleles, Mutation.Spark, 0), Mutation.Upright, 0);
+            return g;
+        }
+
+        /// <summary>Takes down the goals, requests, commissions and choices only frogs with the Spark could meet.</summary>
+        public void DropAwakeAsks()
+        {
+            Requests.Open.RemoveAll(q => q.NeedsAwakening);
+            for (int s = 0; s < Goals.Active.Length; s++)
+            {
+                if (Goals.Active[s] != null && Goals.Active[s].NeedsAwakening) Goals.Active[s] = null;
+                Goals.Offers[s].RemoveAll(g => g.NeedsAwakening);
+            }
+            if (Commissions.Active != null && Commissions.Active.Info.Awake) Commissions.Active = null;
+            Commissions.Offers.RemoveAll(c => c.Info.Awake);
+            if (Moments.Pending != null && Moments.Pending.Kind >= ChoiceKind.FrogGift) Moments.Pending = null;
+        }
 
         /// <summary>Where a frog is wanted (making or building something, in a show, at a faction meeting or because the player called it) and where it should look. False for everyone else.</summary>
         public bool CalledTo(int frogId, out float x, out float z, out float lookX, out float lookZ) =>

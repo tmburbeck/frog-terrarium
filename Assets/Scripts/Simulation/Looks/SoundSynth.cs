@@ -24,6 +24,8 @@ namespace FrogTerrarium.Simulation
         Drip = 14,
         Rustle = 15,
         Room = 16,
+        /// <summary>A soft, glassy chord: a frog of light (the last stage of Alternative reality).</summary>
+        Glow = 17,
     }
 
     /// <summary>The kinds of call a frog makes (real frogs have several, each for its own moment).</summary>
@@ -505,6 +507,22 @@ namespace FrogTerrarium.Simulation
                         phase += 2 * Math.PI * start * (1f + 2.5f * t / 0.12f) / SampleRate;
                         float ring = (float)Math.Sin(phase) * (float)Math.Exp(-t * 45f) * Math.Min(1f, t * 2000f);
                         s[n] = tick + ring;
+                    }
+                    return Normalise(s, 0.4f);
+                }
+                case SoundKind.Glow:
+                {
+                    // Three pure notes a fifth and an octave apart that swell in, shimmer against each other and fade.
+                    float[] scale = { 1f, 1.125f, 1.25f, 1.5f, 1.6875f };
+                    var s = Buffer(1.6f);
+                    float low = 392f * scale[(int)(Unit(ref rng) * 4.99f)];
+                    for (int n = 0; n < s.Length; n++)
+                    {
+                        float t = n / (float)SampleRate;
+                        double w = 2 * Math.PI * low * t;
+                        float shimmer = 1f + 0.25f * (float)Math.Sin(2 * Math.PI * 5.5 * t);
+                        float swell = Math.Min(1f, t / 0.18f) * (float)Math.Exp(-t * 2.4f) * Math.Min(1f, (1.6f - t) / 0.2f);
+                        s[n] = ((float)Math.Sin(w) + 0.5f * (float)Math.Sin(w * 1.5) + 0.35f * shimmer * (float)Math.Sin(w * 2.003)) * swell;
                     }
                     return Normalise(s, 0.4f);
                 }

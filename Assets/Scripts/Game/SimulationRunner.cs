@@ -29,9 +29,41 @@ namespace FrogTerrarium.Game
         public int Saves { get; private set; }
         public string QuickSavePath => Path.Combine(Application.persistentDataPath, "saves", "quicksave.ftsv");
         public string LastMessage { get; private set; } = "";
-        /// <summary>The tank as it was just before it was awakened (Alternative reality), kept so the player can go back to it.</summary>
-        public string ShopSavePath => Path.Combine(Application.persistentDataPath, "saves", "before-awakening.ftsv");
-        public bool HasShopSave => File.Exists(ShopSavePath);
+        /// <summary>
+        /// This tank as it was just before it was awakened (Alternative reality), kept so the player can go
+        /// back to it. Each awakened tank has a file of its own, named by <see cref="AwakeningState.KeptAs"/>.
+        /// </summary>
+        public string ShopSavePath => KeptPath(Sim.World.Awakening.KeptAs);
+        /// <summary>Whether there is a copy of this very tank to go back to.</summary>
+        public bool HasShopSave => File.Exists(ShopSavePath) && (Sim.World.Awakening.KeptAs != 0 || OldCopyIsThisTank());
+
+        private static string KeptPath(ulong name) => Path.Combine(Application.persistentDataPath, "saves",
+            name == 0 ? "before-awakening.ftsv" : "before-awakening-" + name.ToString("x16") + ".ftsv");
+
+        private World _oldCopyOf;
+        private bool _oldCopyFits;
+
+        /// <summary>
+        /// Tanks awakened before copies had names all shared one file, and the last one awakened won. The
+        /// copy is this tank's if it was made from the same seed at the moment this one was awakened.
+        /// </summary>
+        private bool OldCopyIsThisTank()
+        {
+            var world = Sim.World;
+            if (_oldCopyOf == world) return _oldCopyFits; // looked at once for each tank that is opened
+            _oldCopyOf = world;
+            _oldCopyFits = false;
+            try
+            {
+                var copy = SaveSystem.ReadFile(KeptPath(0));
+                _oldCopyFits = !copy.Awakening.On && copy.Seed == world.Seed && Math.Abs(copy.SimTime - world.Awakening.StartTime) < 0.001;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Could not read the copy from before awakening: " + e.Message);
+            }
+            return _oldCopyFits;
+        }
 
         private Mesh _insectMesh;
         private Material _frogMaterial, _insectMaterial;
@@ -107,9 +139,12 @@ namespace FrogTerrarium.Game
         /// </summary>
         public bool AwakenThisTank()
         {
+            if (Sim.World.Awakening.On) return false;
+            ulong name;
+            do name = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0); while (name == 0 || File.Exists(KeptPath(name)));
             try
             {
-                SaveSystem.WriteFile(ShopSavePath, Sim.World);
+                SaveSystem.WriteFile(KeptPath(name), Sim.World);
             }
             catch (Exception e)
             {
@@ -118,8 +153,28 @@ namespace FrogTerrarium.Game
                 return false;
             }
             AwakeningState.Start(Sim.World);
+            Sim.World.Awakening.KeptAs = name;
             LastMessage = "The tank as it was is kept in " + ShopSavePath + ". This one is waking up.";
             return true;
+        }
+
+        /// <summary>
+        /// "Begin again": back to an ordinary tank. Opens this tank as it was before it was awakened, or,
+        /// if there is no copy of it, turns this one back (see <see cref="World.EndAwakening"/>). The tank
+        /// on screen is autosaved first either way, if autosave is on.
+        /// </summary>
+        public void BeginAgain()
+        {
+            if (!Sim.World.Awakening.On) return;
+            if (HasShopSave)
+            {
+                LoadShopSave();
+                return;
+            }
+            LeaveTank();
+            Sim.World.EndAwakening();
+            if (Sim.TimeScale == 0f) Sim.TimeScale = 1f;
+            LastMessage = "The tank is an ordinary tank again";
         }
 
         /// <summary>Opens the tank as it was before it was awakened (replacing the one on screen).</summary>
@@ -417,7 +472,7 @@ namespace FrogTerrarium.Game
             Destroy(cube);
             _frogMaterial = GameMaterials.Load("Frog");
             _insectMaterial = GameMaterials.Load("Insect");
-            Frogs = new FrogRenderer(_frogMaterial, GameMaterials.Load("FrogSkin"), GameMaterials.Load("FrogEye"));
+            Frogs = new FrogRenderer(_frogMaterial, GameMaterials.Load("FrogSkin"), GameMaterials.Load("FrogEye"), GameMaterials.Load("Light"));
             Insects = new InsectRenderer(GameMaterials.Load("Leaves"));
         }
 

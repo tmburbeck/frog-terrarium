@@ -78,7 +78,7 @@ namespace FrogTerrarium.Simulation
         public readonly List<int> Hush = new List<int>();
         private float _hushTimer;
 
-        public static bool Active(World w) => w.Awakening.On && w.Awakening.Stage >= 6;
+        public static bool Active(World w) => w.Awakening.Doing(6);
         public bool Blank => Offers.Count == 0 && Chosen == 0 && Fulfilled == 0 && Points == 0 && LineFaction == 0 && Lines.Count == 0 && !HushFound && NextOffer == FirstOffer;
 
         public Vision? Current => Chosen > 0 ? (Vision?)(Vision)(Chosen - 1) : null;

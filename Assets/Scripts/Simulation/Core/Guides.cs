@@ -125,6 +125,16 @@ namespace FrogTerrarium.Simulation
             },
             new Guide
             {
+                Id = "beyond", Title = "Letting go",
+                When = w => BeyondState.Active(w) && w.Beyond.Now == LettingGo.Machines,
+                Steps = new[]
+                {
+                    S("beyond", "This is the last stage. The frogs are letting go of everything: first their machines, then their bodies, then everything known about them. Open Beyond."),
+                    S("panel:beyond", "Ask them to wait if you want a last look round, or to go on without a pause. When you've had enough, Begin again gives you the ordinary tank back."),
+                },
+            },
+            new Guide
+            {
                 Id = "commissions", Title = "Commissions",
                 When = w => w.Commissions.Active == null && w.Commissions.Offers.Count > 0 && w.SimTime > 900.0,
                 Steps = new[]

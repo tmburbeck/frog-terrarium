@@ -201,7 +201,7 @@ namespace FrogTerrarium.Simulation
             return s;
         }
 
-        public static bool Active(World w) => w.Awakening.On && w.Awakening.Stage >= 2;
+        public static bool Active(World w) => w.Awakening.Doing(2);
         public bool ShowOn => Lineup.Count > 0;
 
         /// <summary>True when there is nothing to save.</summary>

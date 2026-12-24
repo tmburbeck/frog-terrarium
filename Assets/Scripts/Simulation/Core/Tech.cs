@@ -100,7 +100,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>The last time they looked, there was no clear dry spot to build on. Not saved.</summary>
         public bool NoRoom;
 
-        public static bool Active(World w) => w.Awakening.On && w.Awakening.Stage >= 5;
+        public static bool Active(World w) => w.Awakening.Doing(5);
         public bool Blank => Invented == 0 && Project == null && Want == 0 && !SpotSet && Copies && Points == 0 && Done[0] <= 0f && Done[1] <= 0f && NextProject == FirstProject;
 
         public bool Has(Invention v) => (Invented & (1 << (int)v)) != 0;

@@ -29,11 +29,7 @@ namespace FrogTerrarium.Game
             if (world.Awakening.On)
             {
                 GUILayout.Label("Alternative reality: this tank is awake (" + world.Awakening.StageName.ToLowerInvariant() + ").", _smallStyle);
-                if (runner.HasShopSave && GUILayout.Button("Open the tank as it was before awakening"))
-                {
-                    runner.LoadShopSave();
-                    tools.LastAction = runner.LastMessage;
-                }
+                if (runner.HasShopSave || BeyondState.Active(world)) DrawBeginAgain("Go back to before awakening");
                 return;
             }
             if (!GameSettings.AltRealityUnlocked || storyRunning || world.InScenario) return;
@@ -78,7 +74,14 @@ namespace FrogTerrarium.Game
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Continue", GUILayout.Width(120f))) s.Dismiss();
+            if (card.Id == AwakeningCard.Free && GUILayout.Button("Begin again...", GUILayout.Width(150f)))
+            {
+                s.Dismiss();
+                _askBeginAgain = true;
+                _askedIn = world;
+                OpenGoals(GoalTab.Beyond);
+            }
+            if (GUILayout.Button(card.Id == AwakeningCard.Free ? "Stay with them" : "Continue", GUILayout.Width(card.Id == AwakeningCard.Free ? 150f : 120f))) s.Dismiss();
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
@@ -163,6 +166,13 @@ namespace FrogTerrarium.Game
                     + " · culture " + Mathf.RoundToInt(progress * 100f) + "%";
             }
 
+            if (BeyondState.Active(world))
+            {
+                head = "Stage " + s.Stage + ": " + s.StageName;
+                line = BeyondLine(world);
+                progress = world.Beyond.Free ? -1f : world.Beyond.Progress(world);
+            }
+
             float inner = EraMeterWidth - 24f;
             float ph = 14f + 20f + _smallStyle.CalcHeight(new GUIContent(line), inner) + 16f;
             var r = Panel(new Rect((w - EraMeterWidth) * 0.5f, BelowTopBar, EraMeterWidth, ph));
@@ -181,6 +191,12 @@ namespace FrogTerrarium.Game
                     if (GUI.Button(button, EraButtons[k].ToString())) OpenGoals(EraButtons[k]);
                     button.x -= 86f;
                 }
+            }
+            if (BeyondState.Active(world))
+            {
+                var button = new Rect(r.xMax - 92f, r.y + 5f, 80f, 22f);
+                AnchorRect("beyond", button);
+                if (GUI.Button(button, "Beyond")) OpenGoals(GoalTab.Beyond);
             }
             if (progress < 0f) return;
 

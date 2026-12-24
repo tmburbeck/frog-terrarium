@@ -70,6 +70,7 @@ namespace FrogTerrarium.Simulation
         private readonly System.Func<AgentStore, int, bool> _readyMale;
         private byte _wantSpecies;
         private bool _acceptRelated;
+        private BeyondState _light;
 
         public LifecycleSystem()
         {
@@ -94,6 +95,7 @@ namespace FrogTerrarium.Simulation
 
             for (int i = a.Count - 1; i >= 0; i--)
             {
+                if (a.Kind[i] == AgentKind.Frog && world.Beyond.IsLight(a.Id[i])) continue; // no longer the kind of thing that ages
                 a.Age[i] += dt;
                 bool dies = a.Lifespan[i] > 0f && a.Age[i] >= a.Lifespan[i]
                             && !(a.Kind[i] == AgentKind.Frog && world.Has(SandboxRules.NoOldAge));
@@ -113,6 +115,7 @@ namespace FrogTerrarium.Simulation
                 }
             }
 
+            _light = world.Beyond;
             _hash.Build(a, world.HalfSizeX, world.HalfSizeZ);
             ClaimTerritories(world);
             BreedFrogs(world, dt, rng);
@@ -182,7 +185,7 @@ namespace FrogTerrarium.Simulation
             var a = world.Agents;
             for (int i = 0; i < a.Count; i++)
             {
-                if (a.Kind[i] != AgentKind.Frog || !a.HasHome[i] && (a.Sex[i] != Sex.Male || a.Stage[i] != LifeStage.Adult)) continue;
+                if (a.Kind[i] != AgentKind.Frog || world.Beyond.IsLight(a.Id[i]) || !a.HasHome[i] && (a.Sex[i] != Sex.Male || a.Stage[i] != LifeStage.Adult)) continue;
                 var sp = SpeciesCatalog.FrogOf(a, i);
                 if (a.HasHome[i])
                 {
@@ -227,7 +230,7 @@ namespace FrogTerrarium.Simulation
             int count = a.Count;
             for (int i = 0; i < count; i++)
             {
-                if (a.Kind[i] != AgentKind.Frog || a.Sex[i] != Sex.Female || a.Stage[i] != LifeStage.Adult) continue;
+                if (a.Kind[i] != AgentKind.Frog || a.Sex[i] != Sex.Female || a.Stage[i] != LifeStage.Adult || world.Beyond.IsLight(a.Id[i])) continue;
                 var sp = SpeciesCatalog.FrogOf(a, i);
 
                 if (a.MateId[i] != 0 && !world.BreedingEnabled)
@@ -300,7 +303,7 @@ namespace FrogTerrarium.Simulation
         }
 
         private bool IsReadyMale(AgentStore a, int i) =>
-            a.Sex[i] == Sex.Male && a.Stage[i] == LifeStage.Adult &&
+            a.Sex[i] == Sex.Male && a.Stage[i] == LifeStage.Adult && !_light.IsLight(a.Id[i]) &&
             (a.Species[i] == _wantSpecies || _acceptRelated && SpeciesCatalog.CanInterbreed(a.Species[i], _wantSpecies)) &&
             ReadyToBreed(a, i, 0.6f, 0.7f, 0.6f, 0.4f);
 
