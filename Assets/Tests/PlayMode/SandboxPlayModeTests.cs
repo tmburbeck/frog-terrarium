@@ -1210,6 +1210,20 @@ namespace FrogTerrarium.Tests
             Assert.Greater(boot.Audio.CallsStarted, 0);
         }
 
+        [Test]
+        public void SpeedTestBreakdown_LeavesOutOneOffHitches()
+        {
+            var steady = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < 90; i++) steady.Add(i % 2 == 0 ? 30f : 32f);
+            Assert.AreEqual(31.0, PerformanceBenchmark.SteadyMs(steady), 1e-6, "an even run is just its average");
+            var hitch = new System.Collections.Generic.List<float>(steady) { 300f, 120f };
+            Assert.AreEqual(31.0, PerformanceBenchmark.SteadyMs(hitch), 1e-6, "one-off hitches don't change a step's cost");
+            var slower = new System.Collections.Generic.List<float>(steady);
+            for (int i = 0; i < slower.Count; i++) slower[i] += 10f;
+            Assert.AreEqual(41.0, PerformanceBenchmark.SteadyMs(slower), 1e-6, "but a step that is slower all along still shows");
+            Assert.AreEqual(0.0, PerformanceBenchmark.SteadyMs(new System.Collections.Generic.List<float>()));
+        }
+
         [UnityTest]
         public IEnumerator FrogCalls_AreWorkedOutInTheBackground_BeforeTheFrogsCall()
         {
