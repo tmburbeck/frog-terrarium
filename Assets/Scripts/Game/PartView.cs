@@ -78,6 +78,9 @@ namespace FrogTerrarium.Game
 
         /// <summary>Milliseconds the last frame spent working out where every part's shapes go (for the speed test).</summary>
         public double LastBuildMs { get; private set; }
+        /// <summary>The last frame in which every still piece was laid out afresh (after a piece was added, a plant grew, wear moved on...), and how long that took.</summary>
+        public int RebuiltFrame { get; private set; } = -1;
+        public double RebuildMs { get; private set; }
         private readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
 
         // Made shapes, keyed by a number (see MadeMesh): a part's body by its kind, a moving bit by FirstBitId and up.
@@ -145,6 +148,7 @@ namespace FrogTerrarium.Game
             if (world != _stillWorld || world.Parts.Version != _stillPartsVersion || world.Terrain.Version != _stillTerrainVersion
                 || moving != _stillMoving || wear != _stillWear || nature != _stillNature)
             {
+                double rebuildFrom = _clock.Elapsed.TotalMilliseconds;
                 // Lots of colours tried with the sliders: start the batches afresh.
                 if (_batches.Count > 2000) _batches.Clear();
                 _stillEntries.Clear();
@@ -162,6 +166,8 @@ namespace FrogTerrarium.Game
                 _stillShapes = ShapesDrawn; _stillNatural = NaturalDrawn; _stillMade = MadeDrawn;
                 _stillWorld = world; _stillPartsVersion = world.Parts.Version; _stillTerrainVersion = world.Terrain.Version;
                 _stillMoving = moving; _stillWear = wear; _stillNature = nature;
+                RebuiltFrame = Time.frameCount;
+                RebuildMs = _clock.Elapsed.TotalMilliseconds - rebuildFrom;
             }
             ShapesDrawn = _stillShapes; NaturalDrawn = _stillNatural; MadeDrawn = _stillMade; MovingBitsDrawn = 0;
             foreach (var sp in _stillParts)
