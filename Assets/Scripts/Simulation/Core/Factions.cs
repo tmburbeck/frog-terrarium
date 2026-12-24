@@ -142,6 +142,8 @@ namespace FrogTerrarium.Simulation
         /// <summary>A stand-off never pushes a frog's stress past this.</summary>
         public const float StressCap = 0.55f;
         public const int SettlePoints = 2, AllyPoints = 3;
+        /// <summary>Every this many words two factions share, they get on a point better each time they meet.</summary>
+        public const int WordsForBond = 3;
         /// <summary>How often a frog out for a wander stays on its faction's ground.</summary>
         public const float StaysHome = 0.7f;
 
@@ -569,6 +571,8 @@ namespace FrogTerrarium.Simulation
                 if (i >= 0 && w.Agents.Genes[i].Boldness > 0.65f) Add(SpeciesCatalog.FrogName(f.Leader) + " is a hot-headed leader", -2f);
                 if (f.Stress > 0.45f) Add(f.Name + ": stressed frogs, short tempers", -3f);
             }
+            int words = w.Language.Shared(a.Id, b.Id);
+            if (words >= WordsForBond) Add("They share " + words + " words", Math.Min(4, words / WordsForBond));
             if (Math.Abs(bond.Standing) >= 10f) Add(bond.Standing > 0f ? "Good times fade" : "Old grudges fade", -0.05f * bond.Standing);
             return list;
         }
@@ -677,7 +681,7 @@ namespace FrogTerrarium.Simulation
         {
             var a = w.Agents;
             return a.RidePart[i] == 0 && a.Hunger[i] < 0.6f && a.Thirst[i] < 0.6f && a.Stress[i] < 0.6f && a.Id[i] != w.Derby.RacingId
-                && !w.Culture.PlaceFor(a.Id[i], out _, out _, out _, out _);
+                && !w.CalledTo(a.Id[i], out _, out _, out _, out _);
         }
 
         /// <summary>Where delegate <paramref name="k"/> of a side stands: two rows facing each other.</summary>
@@ -789,6 +793,7 @@ namespace FrogTerrarium.Simulation
                     if (Gift(w, m.FromA, b) || Gift(w, m.FromB, a)) extra = " Someone went home with a present.";
                 }
             }
+            if (m.Kind != MeetingKind.StandOff && bond.Standing >= FriendsAt) w.Language.Borrow(w, a.Id, b.Id);
             int shown = (int)Math.Round(change);
             LastMeeting = what + ", " + a.Name + " and " + b.Name + ": " + (shown > 0 ? "+" : "") + shown + "." + extra;
             Shift(w, bond, a, b, change, m);
@@ -809,6 +814,7 @@ namespace FrogTerrarium.Simulation
                 {
                     Settled++;
                     Points += SettlePoints;
+                    w.Requests.Note(w, RequestKind.SettleFeud);
                     news = "You settled the feud between " + pair + ".";
                     if (w.Economy.Enabled)
                     {
@@ -831,6 +837,10 @@ namespace FrogTerrarium.Simulation
             w.NewsAt(news, m.X, m.Z);
             w.Moments.Ping(w, HighlightKind.FactionNews, news.TrimEnd('.'), m.X, m.Z);
         }
+
+        /// <summary>The player talks one faction round about another (see <see cref="LanguageState.Say"/>). Settling a feud this way counts like talks.</summary>
+        public void Nudge(World w, Faction f, Faction other, float change) =>
+            Shift(w, Bond(f.Id, other.Id), f, other, change, new FactionMeeting { Kind = MeetingKind.Talks, X = f.X, Z = f.Z });
 
         /// <summary>Two rows of frogs puffing themselves up. The losers get a bit stressed and give up a little ground.</summary>
         private string StandOff(World w, FactionMeeting m, Faction a, Faction b, SeededRandom rng)

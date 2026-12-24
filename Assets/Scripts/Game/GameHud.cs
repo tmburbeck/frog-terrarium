@@ -114,6 +114,7 @@ namespace FrogTerrarium.Game
 
             HandleHealthKey();
             DrawCourseDots(world);
+            DrawSubtitles(world);
             DrawBuildBar(w, h);
             DrawCursorReadout(world, h);
             DrawLegend(w, h);
@@ -563,6 +564,9 @@ namespace FrogTerrarium.Game
                 return world.Factions.Meeting.Kind == MeetingKind.StandOff ? "Standing up to another faction" : "Meeting another faction";
             if (a.Goal[i] == Goal.Wander && world.Culture.PlaceFor(a.Id[i], out _, out _, out _, out _))
                 return world.Culture.ShowOn ? "In a fashion show" : world.Culture.Job.Wear != Wearable.None ? "Making something to wear" : "Making art";
+            if (a.Goal[i] == Goal.Wander && world.Tech.PlaceFor(a.Id[i], out _, out _, out _, out _))
+                return "Building: " + TechState.Names[(int)world.Tech.Project.What].ToLowerInvariant();
+            if (a.Goal[i] == Goal.Wander && world.Language.PlaceFor(a.Id[i], out _, out _, out _, out _)) return "Coming because you called";
             switch (a.Goal[i])
             {
                 case Goal.Eat:

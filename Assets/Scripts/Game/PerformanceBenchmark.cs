@@ -230,7 +230,7 @@ namespace FrogTerrarium.Game
         private static void AddParts(World world, SeededRandom rng)
         {
             var lamps = new System.Collections.Generic.List<PartKind>();
-            foreach (var info in Parts.All) if (info.LightRange > 0f) lamps.Add(info.Kind);
+            foreach (var info in Parts.All) if (info.LightRange > 0f && !Parts.FrogsOnly(info.Kind)) lamps.Add(info.Kind);
             int target = Mathf.Min(TargetParts, PartStore.MaxParts);
             int testedKinds = Mathf.Min(PieceKindsTested, Parts.All.Length);
             for (int tries = 0; world.Parts.Count < target && tries < target * 20; tries++)

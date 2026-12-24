@@ -24,8 +24,8 @@ namespace FrogTerrarium.Simulation
     /// matters, with a spotlight on the button they talk about. In story mode Mo says them.
     /// Which guides were seen is kept on the player's computer by the game, not in saves.
     ///
-    /// Anchors the game knows: money, build, health, frogs, species, mastery, requests, album, culture, speed, save,
-    /// and panel:money, panel:build, panel:mastery, panel:requests, panel:frogs, panel:species, panel:album, panel:culture.
+    /// Anchors the game knows: money, build, health, frogs, species, mastery, requests, album, culture, factions, language, tech, future, speed, save,
+    /// and panel:money, panel:build, panel:mastery, panel:requests, panel:frogs, panel:species, panel:album, panel:culture, panel:factions, panel:language, panel:tech, panel:future.
     /// </summary>
     public static class Guides
     {
@@ -91,6 +91,36 @@ namespace FrogTerrarium.Simulation
                 {
                     S("factions", "The frogs have taken sides. The stripes on their backs show whose they are: one for a member, two for an elder, three for the leader. Open Factions to meet them."),
                     S("panel:factions", "Press Why? to see what makes two of them friends or enemies. Give them room, put up a fence, or bring them together for talks."),
+                },
+            },
+            new Guide
+            {
+                Id = "language", Title = "Learning to croak",
+                When = w => LanguageState.Active(w) && w.Language.Puzzle != null,
+                Steps = new[]
+                {
+                    S("language", "The frogs are talking. What they say shows above them. Open Language to start learning it."),
+                    S("panel:language", "Look at what the frog was doing and pick what the word means. Words you know turn into English above the frogs, and some of them let you talk back."),
+                },
+            },
+            new Guide
+            {
+                Id = "tech", Title = "Small inventors",
+                When = w => TechState.Active(w) && w.Tech.Project != null,
+                Steps = new[]
+                {
+                    S("tech", "The frogs are building something. Open Inventions to see what."),
+                    S("panel:tech", "They manage by themselves, but you can pick what comes next, look at a spot and choose it for them, or lend a hand."),
+                },
+            },
+            new Guide
+            {
+                Id = "future", Title = "What could be",
+                When = w => FutureState.Active(w) && (w.Future.Offers.Count > 0 || w.Future.HushFound),
+                Steps = new[]
+                {
+                    S("future", "The frogs share one quiet mind now, and dream of what could be. Open Future."),
+                    S("panel:future", "Bring about a vision the dream stone shows, or start a Line: pick a faction and a trait, and it is bred into the family over time."),
                 },
             },
             new Guide

@@ -169,7 +169,7 @@ namespace FrogTerrarium.Simulation
             raw += (0.25f * Math.Min(parts.Count, 120) + 1.5f * Bits(kinds) + 0.75f * Math.Min(colours.Count, 20)) * build.Times(BuildStat.DecorAppeal);
             // Visitors love watching frogs play: each piece is a small draw, and frogs on rides a bigger one.
             raw += (1.5f * Math.Min(world.Parts.PlayPieces.Count, 10) + 3f * Math.Min(Riders(world), 8)) * build.Times(BuildStat.PlayAppeal);
-            raw += world.Culture.Appeal(world);
+            raw += world.Culture.Appeal(world) + Math.Min(12, world.Tech.Built.Count); // people come to see what the frogs built
             // Visitors like a clean tank: a filthy one loses 40% of its appeal.
             float appeal = raw * (0.4f + 0.6f * wellbeing) * (1f - 0.4f * world.Dirt / 100f);
             // Lights out keystone: a tank run by machines feels less alive.

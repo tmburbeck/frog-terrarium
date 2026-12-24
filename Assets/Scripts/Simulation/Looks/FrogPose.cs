@@ -92,6 +92,78 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         public static FrogPose Unken => new FrogPose { Pitch = -28f, Reach = 0.85f, Stretch = 0.45f, Splay = 0.7f, Lift = 0.05f, Squash = 0.1f };
 
+        // ------------------------------------------------------------------ on two legs
+
+        /// <summary>How far an upright frog's body is tipped back, in degrees (nose up).</summary>
+        public const float UprightPitch = -52f;
+        /// <summary>How far one pair of steps carries an upright frog, in body lengths.</summary>
+        public const float StrideLength = 1.1f;
+        /// <summary>The length of its thigh and of its shin, in body lengths (long legs are longer).</summary>
+        public const float LegBone = 0.42f;
+
+        /// <summary>
+        /// Whether a frog that walks upright is doing it now: on land, grown, and in no hurry. To hunt,
+        /// hide, flee or sleep it drops down on all fours like any other frog.
+        /// </summary>
+        public static bool StandsUp(World w, int i)
+        {
+            var a = w.Agents;
+            if (!Mutations.Shows(a.Genes[i].Visible, Mutation.Upright) || a.Stage[i] < LifeStage.Juvenile || a.RidePart[i] != 0) return false;
+            switch (a.Goal[i])
+            {
+                case Goal.Idle: case Goal.Wander: case Goal.SeekComfort: case Goal.Socialise: case Goal.Play: case Goal.Disperse: break;
+                default: return false;
+            }
+            return w.Terrain.WaterDepthAt(a.PosX[i], a.PosZ[i]) < 0.02f;
+        }
+
+        /// <summary>
+        /// One back leg of an upright frog, as directions with +Y straight up and +Z the way it walks (for
+        /// the right leg; the left one is mirrored). <paramref name="walk"/> is 0 standing still, 1 walking.
+        /// </summary>
+        public static void UprightLeg(float phase, int side, float walk, out V3 thigh, out V3 shin, out V3 foot)
+        {
+            double at = 2.0 * Math.PI * (phase + (side > 0 ? 0f : 0.5f));
+            float swing = 0.45f * walk * (float)Math.Sin(at);                       // forward and back
+            float lift = 0.5f * walk * Math.Max(0f, (float)Math.Cos(at));           // the knee bends while the leg comes forward
+            thigh = Tip(new V3(0.35f, -0.66f, 0.62f), -swing - 0.4f * lift).Normalised;
+            shin = Tip(new V3(-0.08f, -0.86f, -0.45f), -0.7f * swing + lift).Normalised;
+            foot = Tip(new V3(0.28f, -0.04f, 0.95f), 0.6f * lift).Normalised;
+        }
+
+        /// <summary>One arm of an upright frog, the same way: hanging and swinging against the legs, or folded behind its back.</summary>
+        public static void UprightArm(float phase, int side, float walk, bool behind, out V3 upper, out V3 lower)
+        {
+            if (behind)
+            {
+                upper = new V3(0.42f, -0.72f, -0.5f).Normalised;
+                lower = new V3(-0.75f, -0.35f, -0.55f).Normalised;
+                return;
+            }
+            float swing = -0.5f * walk * (float)Math.Sin(2.0 * Math.PI * (phase + (side > 0 ? 0f : 0.5f)));
+            upper = Tip(new V3(0.4f, -0.9f, 0.1f), -swing).Normalised;
+            lower = Tip(new V3(0.12f, -0.75f, 0.6f), -swing).Normalised;
+        }
+
+        /// <summary>How high the hips of an upright frog are so that the lower of its two feet is on the ground, in body lengths.</summary>
+        public static float UprightHips(float phase, float walk, float legScale)
+        {
+            float most = 0f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                UprightLeg(phase, side, walk, out var thigh, out var shin, out _);
+                most = Math.Max(most, -(thigh.Y + shin.Y) * LegBone * legScale);
+            }
+            return most + 0.03f;
+        }
+
+        /// <summary>Turns a direction about the side-to-side axis, in radians (positive brings something that hangs down backwards).</summary>
+        private static V3 Tip(V3 v, float angle)
+        {
+            float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
+            return new V3(v.X, v.Y * c - v.Z * s, v.Y * s + v.Z * c);
+        }
+
         /// <summary>Breathing: the body swells by about 2% and back, a bit under once a second.</summary>
         public static float Breath(float seconds, int id) => 1f + 0.02f * (float)Math.Sin(seconds * 5.2f + id * 1.7f);
 

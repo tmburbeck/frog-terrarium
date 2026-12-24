@@ -400,7 +400,7 @@ namespace FrogTerrarium.Simulation
         private static bool CanDo(World w, TroubleCheck check)
         {
             if (!IsPart(check) || Have(w, check) > 0) return true;
-            foreach (var p in Parts.All) if (Fits(check, p) && !CultureState.IsFrogMade(p.Kind) && w.Economy.PartUnlocked(p.Kind)) return true;
+            foreach (var p in Parts.All) if (Fits(check, p) && !Parts.FrogsOnly(p.Kind) && w.Economy.PartUnlocked(p.Kind)) return true;
             return false;
         }
 

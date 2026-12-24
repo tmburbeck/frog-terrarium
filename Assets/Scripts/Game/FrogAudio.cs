@@ -238,6 +238,7 @@ namespace FrogTerrarium.Game
                 _newestSeen = int.MaxValue;
                 StopAllGigs();
                 _matchEvents.Clear();
+                _saidUpTo = 0;
             }
             float dt = Time.deltaTime * runner.Sim.TimeScale;
             _clock += dt;
@@ -374,6 +375,7 @@ namespace FrogTerrarium.Game
                 _nextCricket = _clock + Mathf.Lerp(6f, 1.2f, Mathf.Clamp01(insects / 60f)) * Random.Range(0.6f, 1.4f) / Mathf.Max(0.2f, keen);
             }
 
+            HearTalk(world, ear, hear2);
             UpdateLivingSound(world, ear, hear2, insects);
             UpdateGatherings(world, ear, hear2);
 
@@ -433,7 +435,8 @@ namespace FrogTerrarium.Game
                 {
                     Playground.GroupCentre(world.Parts, p, out float gx, out float gz);
                     var at = new Vector3(gx, baseY + 0.3f, gz);
-                    if (!_gigs.TryGetValue(s.GroupId, out var gig) || gig.Seed != s.Seed)
+                    // (The same seed can turn into techno the moment the frogs switch on their dynamo.)
+                    if (!_gigs.TryGetValue(s.GroupId, out var gig) || gig.Seed != s.Seed || gig.Song.Genre != Gatherings.SongFor(s.Seed).Genre)
                     {
                         if (gig != null) StopGig(gig);
                         gig = new Gig { Seed = s.Seed, Song = Gatherings.SongFor(s.Seed) };
@@ -519,7 +522,7 @@ namespace FrogTerrarium.Game
                         break;
                     }
             }
-            long key = ((long)song.Seed << 20) ^ ((long)part << 16) ^ (long)(pitch / 50f) << 4 ^ (long)(purity * 8f);
+            long key = ((long)song.Genre << 56) ^ ((long)song.Seed << 20) ^ ((long)part << 16) ^ (long)(pitch / 50f) << 4 ^ (long)(purity * 8f);
             if (_stems.TryGetValue(key, out var clip) && clip != null) return clip;
             var bank = part == BandPart.Vocals ? null : GameMusic.Bank;
             float[] samples;
@@ -578,6 +581,25 @@ namespace FrogTerrarium.Game
         {
             for (int k = 0; k < gig.Parts.Length; k++)
                 if (gig.Parts[k] != null) { Destroy(gig.Parts[k].gameObject); gig.Parts[k] = null; }
+        }
+
+        /// <summary>The last thing a frog said that was given a croak.</summary>
+        private int _saidUpTo;
+
+        /// <summary>A soft croak with each subtitle (Alternative reality, stage 4). A word always comes at the same pitch.</summary>
+        private void HearTalk(World world, Vector3 ear, float hear2)
+        {
+            var a = world.Agents;
+            foreach (var u in world.Language.Speaking)
+            {
+                if (u.Id <= _saidUpTo) continue;
+                _saidUpTo = u.Id;
+                int i = a.IndexOf(u.Frog);
+                if (i < 0 || !_frogs.TryGetValue(u.Frog, out var heard) || _clock - heard.CallStart < heard.CallLength) continue;
+                var pos = new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]);
+                if ((pos - ear).sqrMagnitude < hear2)
+                    Speak(a, i, heard, SpeciesCatalog.FrogOf(a, i), CallKind.Croak, 0.45f, 2.5f, 0.9f + 0.05f * ((int)u.First * 5 % 7));
+            }
         }
 
         private void StopAllGigs()

@@ -18,6 +18,8 @@ namespace FrogTerrarium.Simulation
         StubbyLegs = 8,
         /// <summary>Alternative reality: the frog is waking up. Only comes from leaps (see <see cref="AwakeningState"/>), never as an ordinary mutation.</summary>
         Spark = 9,
+        /// <summary>Alternative reality: the frog walks on its back legs. First seen when the frogs reach the Iron age (see <see cref="TechState"/>), never as an ordinary mutation.</summary>
+        Upright = 10,
     }
 
     /// <summary>What a mutation is called, whether one copy is enough to show it, and what it does.</summary>
@@ -44,8 +46,8 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class Mutations
     {
-        public const int Count = 10;
-        /// <summary>The mutations an egg can get by chance (all but the Spark, which only comes from leaps).</summary>
+        public const int Count = 11;
+        /// <summary>The mutations an egg can get by chance (all but the Spark and walking upright, which only awakened frogs get).</summary>
         public const int RandomCount = 9;
 
         /// <summary>Chance that an egg from a calm, pure-bred mother gets a brand-new mutation.</summary>
@@ -75,6 +77,8 @@ namespace FrogTerrarium.Simulation
                 Effect = "slow and waddly, but needs less food" },
             new MutationInfo { Kind = Mutation.Spark, Name = "Spark", Dominant = true,
                 Effect = "waking up (Alternative reality): notices more and wastes less energy, and passes the Spark to its young" },
+            new MutationInfo { Kind = Mutation.Upright, Name = "Upright stance", Dominant = true,
+                Effect = "walks on its back legs (Alternative reality): sees further and has its hands free to build, but gets about a little slower" },
         };
 
         public static MutationInfo Info(Mutation m) => All[(int)m];
@@ -208,6 +212,7 @@ namespace FrogTerrarium.Simulation
                 sp.HungerPerSecond *= 0.85f;
             }
             if (Shows(visible, Mutation.Spark)) { sp.SenseRadius *= 1.15f; sp.HungerPerSecond *= 0.95f; }
+            if (Shows(visible, Mutation.Upright)) { sp.SenseRadius *= 1.1f; sp.WanderSpeed *= 0.9f; }
         }
 
         private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);

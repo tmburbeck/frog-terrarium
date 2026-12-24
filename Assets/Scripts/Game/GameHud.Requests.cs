@@ -45,7 +45,7 @@ namespace FrogTerrarium.Game
         }
 
         /// <summary>The Goals panel's tabs.</summary>
-        public enum GoalTab { Goals, Commissions, Requests, Culture, Expeditions, Trouble, Derby, Factions }
+        public enum GoalTab { Goals, Commissions, Requests, Culture, Expeditions, Trouble, Derby, Factions, Language, Inventions, Future }
 
         private GoalTab _goalTab;
 
@@ -80,6 +80,18 @@ namespace FrogTerrarium.Game
             else if (_goalTab == GoalTab.Culture) _goalTab = GoalTab.Goals; // another tank was opened
             if (factions) TabButton(GoalTab.Factions, "Factions");
             else if (_goalTab == GoalTab.Factions) _goalTab = GoalTab.Goals;
+            if (LanguageState.Active(world)) TabButton(GoalTab.Language, world.Language.Puzzle != null ? "Language (?)" : "Language");
+            else if (_goalTab == GoalTab.Language) _goalTab = GoalTab.Goals;
+            bool tech = TechState.Active(world), future = FutureState.Active(world);
+            if (tech)
+            {
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                TabButton(GoalTab.Inventions, "Inventions");
+            }
+            else if (_goalTab == GoalTab.Inventions) _goalTab = GoalTab.Goals;
+            if (future) TabButton(GoalTab.Future, world.Future.Offers.Count > 0 ? "Future (!)" : "Future");
+            else if (_goalTab == GoalTab.Future) _goalTab = GoalTab.Goals;
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
         }
@@ -92,13 +104,27 @@ namespace FrogTerrarium.Game
             _requestsMessage = "";
         }
 
+        /// <summary>The name the mini tutorials know a tab's panel by.</summary>
+        private static string GoalPanelAnchor(GoalTab tab)
+        {
+            switch (tab)
+            {
+                case GoalTab.Culture: return "panel:culture";
+                case GoalTab.Factions: return "panel:factions";
+                case GoalTab.Language: return "panel:language";
+                case GoalTab.Inventions: return "panel:tech";
+                case GoalTab.Future: return "panel:future";
+                default: return "panel:requests";
+            }
+        }
+
         private void DrawRequests(World world, float h)
         {
             var board = world.Requests;
             const float pw = 460f;
             float ph = Mathf.Min(640f, _highlightsBottom - BelowTopBar);
             var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
-            AnchorRect(_goalTab == GoalTab.Culture ? "panel:culture" : _goalTab == GoalTab.Factions ? "panel:factions" : "panel:requests", r);
+            AnchorRect(GoalPanelAnchor(_goalTab), r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             if (TitleRow("Goals")) ShowRequests = false;
             DrawGoalTabs(world);
@@ -107,6 +133,9 @@ namespace FrogTerrarium.Game
             else if (_goalTab == GoalTab.Commissions) DrawCommissions(world);
             else if (_goalTab == GoalTab.Culture) DrawCulture(world);
             else if (_goalTab == GoalTab.Factions) DrawFactions(world);
+            else if (_goalTab == GoalTab.Language) DrawLanguage(world);
+            else if (_goalTab == GoalTab.Inventions) DrawTech(world);
+            else if (_goalTab == GoalTab.Future) DrawFuture(world);
             else if (_goalTab == GoalTab.Expeditions) DrawExpeditions(world);
             else if (_goalTab == GoalTab.Trouble) DrawTroubles(world);
             else if (_goalTab == GoalTab.Derby) DrawDerby(world);

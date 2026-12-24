@@ -143,11 +143,16 @@ namespace FrogTerrarium.Tests
             for (uint seed = 1; seed < 60 && seen.Count < 5; seed++) seen.Add(MusicSynth.Compose(seed).Genre);
             Assert.AreEqual(5, seen.Count, "rock, swamp blues, surf rock, reggae and lullaby all turn up");
 
+            // Techno and drum and bass wait for the dynamo, and then they turn up as well.
+            var electric = new System.Collections.Generic.HashSet<BandGenre>();
+            for (uint seed = 1; seed < 80; seed++) electric.Add(MusicSynth.Compose(seed, true).Genre);
+            Assert.AreEqual(7, electric.Count);
+
             var bank = MusicBankTests.Bank();
             foreach (BandGenre genre in Enum.GetValues(typeof(BandGenre)))
             {
                 Song song = null;
-                for (uint seed = 1; song == null; seed++) { var s = MusicSynth.Compose(seed); if (s.Genre == genre) song = s; }
+                for (uint seed = 1; song == null; seed++) { var s = MusicSynth.Compose(seed, genre >= BandGenre.Techno); if (s.Genre == genre) song = s; }
                 if (genre == BandGenre.SwampBlues) Assert.AreEqual(12, song.Bars, "twelve-bar blues");
                 foreach (var part in new[] { BandPart.Drums, BandPart.Bass, BandPart.Guitar })
                 {

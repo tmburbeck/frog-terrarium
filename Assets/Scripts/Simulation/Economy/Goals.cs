@@ -277,7 +277,7 @@ namespace FrogTerrarium.Simulation
         public int BonusPoints { get; private set; }
 
         /// <summary>Adds up the rank points won elsewhere again.</summary>
-        public void CountBonus(World w) => BonusPoints = w.Commissions.Points + w.Culture.Points + w.Factions.Points + ExpeditionBoard.Points(w) + w.Troubles.Points + w.Derby.Points;
+        public void CountBonus(World w) => BonusPoints = w.Commissions.Points + w.Culture.Points + w.Factions.Points + w.Language.Points + w.Tech.Points + w.Future.Points + ExpeditionBoard.Points(w) + w.Troubles.Points + w.Derby.Points;
 
         /// <summary>True when there is nothing on it to save.</summary>
         public bool Blank
@@ -450,7 +450,7 @@ namespace FrogTerrarium.Simulation
                     int kinds = PartKindsUsed(w), canUse = 0, playKinds = 0;
                     foreach (var info in Parts.All)
                     {
-                        if (CultureState.IsFrogMade(info.Kind) || !w.Economy.PartUnlocked(info.Kind)) continue;
+                        if (Parts.FrogsOnly(info.Kind) || !w.Economy.PartUnlocked(info.Kind)) continue;
                         canUse++;
                         if (Playground.IsPiece(info.Kind)) playKinds++;
                     }
@@ -545,7 +545,7 @@ namespace FrogTerrarium.Simulation
                 if (!culture) return;
                 int forms = c.KeptForms(w);
                 if (forms < CultureState.Forms) add(TankGoalKind.KeepForms, Math.Min(CultureState.Forms, forms + 2));
-                add(TankGoalKind.AwakePhoto, 1, rng.Range(0, AwakeShots.Count));
+                add(TankGoalKind.AwakePhoto, 1, rng.Range(0, AwakeShots.CountIn(w)));
             }
             else if (size == GoalSize.Session)
             {
@@ -770,7 +770,7 @@ namespace FrogTerrarium.Simulation
         private static int PartKindsUsed(World w)
         {
             var kinds = new HashSet<PartKind>();
-            foreach (var p in w.Parts.All) if (!CultureState.IsFrogMade(p.Kind)) kinds.Add(p.Kind);
+            foreach (var p in w.Parts.All) if (!Parts.FrogsOnly(p.Kind)) kinds.Add(p.Kind);
             return kinds.Count;
         }
 

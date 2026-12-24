@@ -344,6 +344,7 @@ namespace FrogTerrarium.Simulation
                 if (NewMutationIn(a.Genes[e].Alleles, motherGenes.Alleles, fatherGenes.Alleles)) NewMutations++;
                 a.MotherId[e] = motherId;
                 a.FatherId[e] = fatherId;
+                world.Future.Guide(world, e, mother, a.IndexOf(fatherId));
             }
             EggsLaid += n;
             return n;

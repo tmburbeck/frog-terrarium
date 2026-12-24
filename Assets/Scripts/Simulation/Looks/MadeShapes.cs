@@ -48,6 +48,8 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Saloon: case PartKind.GeneralStore: case PartKind.WaterTower: case PartKind.HitchingRail: case PartKind.FrontierChapel:
                 case PartKind.Saguaro: case PartKind.Tumbleweeds: case PartKind.CoveredWagon: case PartKind.MineEntrance: case PartKind.WindPump: case PartKind.LogCabin: case PartKind.Campfire:
                 case PartKind.RaceFlag:
+                case PartKind.FrogToolStone: case PartKind.FrogHut: case PartKind.FrogForge: case PartKind.FrogWell: case PartKind.FrogDynamo:
+                case PartKind.FrogLamp: case PartKind.FrogComputer: case PartKind.FrogThinker: case PartKind.DreamStone:
                     return true;
                 default:
                     return false;
@@ -70,6 +72,9 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Elevator: return Elevator(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Teleporter: return TeleporterBase(i.SizeX);
                 case PartKind.RaceFlag: return RaceFlag(i.SizeX, i.SizeY);
+                case PartKind.FrogToolStone: case PartKind.FrogHut: case PartKind.FrogForge: case PartKind.FrogWell: case PartKind.FrogDynamo:
+                case PartKind.FrogLamp: case PartKind.FrogComputer: case PartKind.FrogThinker: case PartKind.DreamStone:
+                    return FrogBuilt(kind);
                 case PartKind.SteppingStones: case PartKind.GravelPath: case PartKind.PavedPath: case PartKind.Boardwalk:
                     return PathPiece(kind);
                 case PartKind.PicketFence: case PartKind.RailFence: case PartKind.IronFence: case PartKind.Hedge: case PartKind.Gate:

@@ -20,11 +20,14 @@ namespace FrogTerrarium.Game
         private static readonly Dictionary<int, MatchScript> Matches = new Dictionary<int, MatchScript>();
         private static readonly Dictionary<uint, Song> Songs = new Dictionary<uint, Song>();
 
+        private static bool _electric;
+
         private static void Refresh(World world)
         {
             // Worked out again once the simulation has moved on, even within the same frame.
             if (_frame == Time.frameCount && _world == world && _simTime == world.SimTime) return;
             if (_world != world) { Matches.Clear(); Songs.Clear(); }
+            if (_electric != world.Tech.Electric) { _electric = world.Tech.Electric; Songs.Clear(); } // techno, once there is a dynamo
             _frame = Time.frameCount;
             _simTime = world.SimTime;
             _world = world;
@@ -62,7 +65,7 @@ namespace FrogTerrarium.Game
             if (!Songs.TryGetValue(seed, out var song))
             {
                 if (Songs.Count > 64) Songs.Clear();
-                song = MusicSynth.Compose(seed);
+                song = MusicSynth.Compose(seed, _electric);
                 Songs[seed] = song;
             }
             return song;

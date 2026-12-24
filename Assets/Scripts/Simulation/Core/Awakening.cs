@@ -15,6 +15,18 @@ namespace FrogTerrarium.Simulation
         CultureReady = 3,
         /// <summary>Two families of six: they are factions now.</summary>
         FactionsReady = 4,
+        /// <summary>The factions have met often enough to talk: language.</summary>
+        LanguageReady = 5,
+        /// <summary>Words and works enough to start inventing: the stone age.</summary>
+        TechReady = 6,
+        /// <summary>The Iron age, and the first frog on two legs.</summary>
+        IronAge = 7,
+        ElectricAge = 8,
+        ModernAge = 9,
+        /// <summary>The thinking machine is built: the far future.</summary>
+        FutureReady = 10,
+        /// <summary>Three visions brought about and a Line finished. The tank goes on.</summary>
+        Epilogue = 11,
     }
 
     /// <summary>A card's words. {pip} is the first frog to wake (Pip in a story tank).</summary>
@@ -39,7 +51,10 @@ namespace FrogTerrarium.Simulation
     /// * The Era meter (<see cref="Stage"/>, <see cref="CultureProgress"/>) shows how far the tank
     ///   has come. Stage 1 "Sudden leaps" starts with the first leap; stage 2 "Culture" needs a
     ///   quarter of the grown frogs (and at least <see cref="CultureMinSparked"/>) to carry the Spark.
-    ///   Stage 3 "Identity and factions" needs two big families of sparked frogs (see <see cref="FactionState"/>).
+    ///   Stage 3 "Identity and factions" needs two big families of sparked frogs (see <see cref="FactionState"/>),
+    ///   stage 4 "Language" factions that have met often (<see cref="LanguageState"/>), stage 5 "Technology ages"
+    ///   words learned and things made (<see cref="TechState"/>), and stage 6 "Far future" the thinking
+    ///   machine (<see cref="FutureState"/>).
     /// * Short story cards (<see cref="Cards"/>) mark each step.
     ///
     /// All randomness comes from the "awakening" stream. Saved from version 54.
@@ -48,8 +63,8 @@ namespace FrogTerrarium.Simulation
     {
         /// <summary>The stage names, by stage number (0 = waiting for the first leap).</summary>
         public static readonly string[] StageNames = { "Stirring", "Sudden leaps", "Culture", "Identity and factions", "Language", "Technology ages", "Far future" };
-        /// <summary>The stages that can be played so far. Later ones come in updates.</summary>
-        public const int BuiltStages = 3;
+        /// <summary>The stages that can be played.</summary>
+        public const int BuiltStages = 6;
 
         /// <summary>Leap progress needed for the first leap: a few minutes of a decent tank.</summary>
         public const float FirstLeapMin = 240f, FirstLeapMax = 420f;
@@ -64,7 +79,7 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The mode is on for this tank.</summary>
         public bool On;
-        /// <summary>0 waiting for the first leap, 1 sudden leaps, 2 culture, 3 factions (and later stages in updates).</summary>
+        /// <summary>0 waiting for the first leap, 1 sudden leaps, 2 culture, 3 factions, 4 language, 5 technology ages, 6 far future.</summary>
         public byte Stage;
         /// <summary>Leaps so far.</summary>
         public int Leaps;
@@ -121,6 +136,55 @@ namespace FrogTerrarium.Simulation
                 Text = "Look closely. They've painted their backs. One colour on this side of the tank, another on that side. One of them sits, and the rest wait for it to speak.\n\n"
                     + "They have families now, with names and leaders and ground of their own. They'll trade and share meals. They'll also fall out over a pebble.\n\n"
                     + "Give them room, or a good fence. And when it goes wrong, sit them down together. The Factions button is at the top.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.LanguageReady, Title = "They're saying something", Speaker = "Mo",
+                Text = "I've been writing it down. The same croak every time one of them finds a cricket. A different one by the water. And the two sides of the tank don't even use the same words!\n\n"
+                    + "They're talking. Really talking. Each faction has a language of its own, and factions that get on borrow words from each other.\n\n"
+                    + "Watch what a frog is doing when it says something, and you'll work out what it means. Learn enough and you can talk back. The Language button is at the top.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.TechReady, Title = "Clever hands", Speaker = "Mo",
+                Text = "One of them has tied a pebble to a stick. I thought it was art. Then it hit another pebble with it.\n\n"
+                    + "It said the word for \"make\", and three others came to look. They're drawing something in the sand now, and it has a roof.\n\n"
+                    + "They'll manage without us. But if you point at a good spot, or lend a hand, I don't think they'd mind. The Inventions button is at the top.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.IronAge, Title = "On two legs", Speaker = "Mo",
+                Text = "A frog walked past me this morning. Walked. On its back legs, with its hands behind its back, like it was thinking about something.\n\n"
+                    + "The others stared for a while. Then a few of them tried it too. It runs in families, like the Spark, and frogs with their hands free build faster.\n\n"
+                    + "They've also started asking for something hot. Very hot. I moved the curtains.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.ElectricAge, Title = "Sparks of another kind", Speaker = "Mo",
+                Text = "All the lights in the shop dimmed at once, and somebody in the tank went \"ooh\".\n\n"
+                    + "They've got iron and running water, and now they're winding wire round things. When it turns, it hums. They like the hum. I give it a week before the band finds out.\n\n"
+                    + "Get your earplugs.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.ModernAge, Title = "Very small keyboards", Speaker = "Ms. Vell",
+                Text = "They light their own nights now. They'll want a machine to remember things for them next, and after that a machine to wonder with.\n\n"
+                    + "I have seen this once before. A long time ago, and it wasn't frogs.\n\n"
+                    + "Don't be afraid of it. The last ones were in a hurry, and nobody was kind to them. Yours have you.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.FutureReady, Title = "The Hush", Speaker = "Ms. Vell",
+                Text = "Did you hear it? No. That's the point. They stopped croaking, all at once, and went on with the conversation.\n\n"
+                    + "We called it the Hush. A frog with the Spark from both its parents can sit in it, and nobody in the Hush is ever alone. The people who looked after such things were the Keepers. I was the youngest.\n\n"
+                    + "They'll build a stone now that dreams. It will show you what could be. Choose well, and take your time: some things are bred, not built. The Future button is at the top.",
+            },
+            new AwakeningCardInfo
+            {
+                Id = AwakeningCard.Epilogue, Title = "The Long Pool", Speaker = "Ms. Vell",
+                Text = "There's an old Keepers' story about a pool so long that nobody ever saw the other side. Every family swims a little of it, and hands on what it learned.\n\n"
+                    + "Three futures you've brought about, and a Line that will outlast us both. {pip} started all this with a wink.\n\n"
+                    + "They asked me to tell you something, in their words, and I had to look one of them up. It means \"friend\", but bigger. Keep the lid on loosely. They aren't going anywhere. They just like to look.",
             },
         };
 
@@ -216,6 +280,7 @@ namespace FrogTerrarium.Simulation
             rate += 0.1f * Math.Min(4, Variety(world));
             if (world.Chaos) rate *= 2f;
             if (world.Build.Awakened(world, BuildSchool.BreedersLab)) rate *= 1.5f;
+            if (world.Tech.Has(Invention.ThinkingMachine)) rate *= 1.25f;
             return rate;
         }
 
@@ -272,6 +337,24 @@ namespace FrogTerrarium.Simulation
                 Stage = 3;
                 Queue(AwakeningCard.FactionsReady);
                 world.Announce("A new stage: factions. The frogs are taking sides.");
+            }
+            else if (Stage == 3 && LanguageState.ProgressTo(world) >= 1f)
+            {
+                Stage = 4;
+                Queue(AwakeningCard.LanguageReady);
+                world.Announce("A new stage: language. The frogs are talking to each other.");
+            }
+            else if (Stage == 4 && TechState.ProgressTo(world) >= 1f)
+            {
+                Stage = 5;
+                Queue(AwakeningCard.TechReady);
+                world.Announce("A new stage: technology. The frogs are inventing things.");
+            }
+            else if (Stage == 5 && world.Tech.Has(Invention.ThinkingMachine))
+            {
+                Stage = 6;
+                Queue(AwakeningCard.FutureReady);
+                world.Announce("A new stage: the far future. The frogs have gone very quiet.");
             }
         }
 

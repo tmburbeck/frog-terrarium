@@ -83,6 +83,46 @@ namespace FrogTerrarium.Game
             GUILayout.EndArea();
         }
 
+        // One button for each stage from culture (stage 2) on.
+        private static readonly GoalTab[] EraButtons = { GoalTab.Culture, GoalTab.Factions, GoalTab.Language, GoalTab.Inventions, GoalTab.Future };
+        private static readonly string[] EraAnchors = { "culture", "factions", "language", "tech", "future" };
+
+        /// <summary>What the Era meter says from language (stage 4) on, and how far the next step is (less than 0: nothing to wait for).</summary>
+        private static string LaterStagesLine(World world, AwakeningState s, out float progress)
+        {
+            var lang = world.Language;
+            var tech = world.Tech;
+            if (s.Stage == 4)
+            {
+                progress = TechState.ProgressTo(world);
+                return "Factions: " + world.Factions.Known.Count + " · words you know: " + lang.Learned
+                    + "\nNext: they start to invent, with " + TechState.WordsNeeded + " words learned (now " + lang.Learned + ") and " + TechState.WorksNeeded
+                    + " things made (now " + TechState.MadeSoFar(world) + ")";
+            }
+            int invented = TankBuild.Bits(tech.Invented);
+            string line = TechState.AgeNames[(int)tech.Age] + " · inventions: " + invented + " · words you know: " + lang.Learned;
+            if (s.Stage == 5)
+            {
+                progress = invented / (float)((int)Invention.ThinkingMachine + 1);
+                if (tech.Project != null) line += "\nBuilding: " + TechState.Names[(int)tech.Project.What].ToLowerInvariant() + ", " + Mathf.RoundToInt(100f * tech.ShareDone(tech.Project.What)) + "%";
+                else line += "\nNext: the far future, once they build a thinking machine";
+                return line;
+            }
+            var f = world.Future;
+            progress = -1f;
+            line = "Visions brought about: " + f.Fulfilled + " · Lines finished: " + f.Lines.Count + " · in the Hush: " + f.Hush.Count;
+            if (f.Current.HasValue)
+            {
+                var v = f.Current.Value;
+                int done = f.VisionDone(world);
+                progress = done / (float)FutureState.Target(v);
+                line += "\n" + FutureState.Names[(int)v] + ": " + done + " of " + FutureState.Target(v) + ", fades in " + Minutes(f.Left);
+            }
+            else if (f.Offers.Count > 0) line += "\nThe dream stone shows " + f.Offers.Count + " futures. Pick one in Future.";
+            else if (!tech.Has(Invention.DreamStone)) line += "\nNext: a dream stone (now " + Mathf.RoundToInt(100f * tech.ShareDone(Invention.DreamStone)) + "%)";
+            return line;
+        }
+
         /// <summary>The Era meter: the stage, the leaps so far, and what the next step needs.</summary>
         private void DrawEraMeter(World world, AwakeningState s, float w)
         {
@@ -100,10 +140,14 @@ namespace FrogTerrarium.Game
                 AwakeningState.CountSparked(world, out _, out int sparked);
                 var c = world.Culture;
                 line = "Leaps: " + s.Leaps + " · sparked grown frogs: " + sparked + " · frog-made pieces: " + c.Works.Count + " · dressed up: " + c.Dressed.Count;
-                if (factions)
+                if (s.Stage >= 4)
                 {
-                    line += " · faction meetings: " + world.Factions.Meetings;
-                    progress = -1f; // the next stage is not playable yet
+                    line = LaterStagesLine(world, s, out progress);
+                }
+                else if (factions)
+                {
+                    line += "\nNext: the frogs start to talk, once factions have met " + LanguageState.MeetingsNeeded + " times (now " + world.Factions.Meetings + ")";
+                    progress = LanguageState.ProgressTo(world);
                 }
                 else
                 {
@@ -129,15 +173,14 @@ namespace FrogTerrarium.Game
 
             if (CultureState.Active(world))
             {
+                // The newest stage's button and the one before it; the rest are tabs in Goals.
                 var button = new Rect(r.xMax - 92f, r.y + 5f, 80f, 22f);
-                if (factions)
+                for (int k = Mathf.Min(s.Stage - 2, EraButtons.Length - 1), n = 0; k >= 0 && n < 2; k--, n++)
                 {
-                    AnchorRect("factions", button);
-                    if (GUI.Button(button, "Factions")) OpenGoals(GoalTab.Factions);
+                    AnchorRect(EraAnchors[k], button);
+                    if (GUI.Button(button, EraButtons[k].ToString())) OpenGoals(EraButtons[k]);
                     button.x -= 86f;
                 }
-                AnchorRect("culture", button);
-                if (GUI.Button(button, "Culture")) OpenGoals(GoalTab.Culture);
             }
             if (progress < 0f) return;
 

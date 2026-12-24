@@ -30,6 +30,14 @@ namespace FrogTerrarium.Simulation
         FactionMeeting,
         /// <summary>Alternative reality: a feud or an alliance starts or ends.</summary>
         FactionNews,
+        /// <summary>Alternative reality: the player learned a first frog word.</summary>
+        FirstWord,
+        /// <summary>Alternative reality: the frogs invented something.</summary>
+        Invention,
+        /// <summary>Alternative reality: a frog started to walk upright.</summary>
+        StoodUp,
+        /// <summary>Alternative reality: visions, the Hush and Lines.</summary>
+        FarFuture,
     }
 
     /// <summary>A rare moment worth flying the camera to. Lasts a minute; not saved.</summary>
