@@ -20,9 +20,9 @@ namespace FrogTerrarium.Game
             switch (s.Now)
             {
                 case LettingGo.Machines: return "Letting go of machines: " + BeyondState.MachinesLeft(world) + " still standing" + (s.Hold ? "\nThey are waiting for you." : "");
-                case LettingGo.Bodies: return "Letting go of bodies: " + s.Light.Count + " of " + BeyondState.LandFrogs(world) + " frogs are light" + (s.Hold ? "\nThey are waiting for you." : "");
+                case LettingGo.Bodies: return "Letting go of bodies: " + s.Light.Count + " of " + BeyondState.LandFrogs(world) + " are orbs now" + (s.Hold ? "\nThey are waiting for you." : "");
                 case LettingGo.Data: return "Letting go of " + (s.Forgotten < BeyondState.Sheds ? BeyondState.Shed[s.Forgotten] : "everything") + (s.Hold ? "\nThey are waiting for you." : "");
-                default: return "Nothing left to let go of. Frogs: yes.";
+                default: return "Nothing left to let go of. Orbs: " + s.Light.Count + ", or one.";
             }
         }
 
@@ -33,7 +33,7 @@ namespace FrogTerrarium.Game
             GUILayout.Label("The frogs are finished with things. They let go of their machines first, then of their bodies, and last of everything that is known about them.", _smallStyle);
             GUILayout.Space(4f);
             BeyondRow("Machines", s.Now > LettingGo.Machines, s.Now == LettingGo.Machines, s.Progress(world), s.Machines + " gone");
-            BeyondRow("Bodies", s.Now > LettingGo.Bodies, s.Now == LettingGo.Bodies, s.Progress(world), s.Light.Count + " light");
+            BeyondRow("Bodies", s.Now > LettingGo.Bodies, s.Now == LettingGo.Bodies, s.Progress(world), s.Light.Count + " orbs");
             BeyondRow("Data", s.Now > LettingGo.Data, s.Now == LettingGo.Data, s.Progress(world), s.Forgotten + " of " + BeyondState.Sheds);
             if (!s.Free)
             {
@@ -48,7 +48,7 @@ namespace FrogTerrarium.Game
                 GUILayout.Space(6f);
                 GUILayout.Label("Energy", _labelStyle);
                 int paid = Mathf.RoundToInt(100f * (1f - s.PowerShare(world)));
-                GUILayout.Label("Frogs of light give off energy. It covers " + paid + "% of the power bill. The meter has started to purr.", _smallStyle);
+                GUILayout.Label("The orbs give off energy. It covers " + paid + "% of the power bill. The meter has started to purr.", _smallStyle);
                 GUILayout.Space(6f);
                 GUILayout.Label("Think at them", _labelStyle);
                 if (GUILayout.Button("What is it like?", GUILayout.Width(140f))) s.Ask(world);
@@ -122,7 +122,7 @@ namespace FrogTerrarium.Game
             int doing = (int)(((uint)id * 7u + (uint)(world.SimTime / 12.0)) % (uint)LightDoing.Length);
             GUILayout.Label(LightDoing[doing], _cardActivity);
             GUILayout.FlexibleSpace();
-            GUILayout.Label(s.Free ? "There is nothing written here any more." : "This one is light now.", _cardSmall);
+            GUILayout.Label(s.Free ? "There is nothing written here any more." : "This one is an orb now.", _cardSmall);
             GUILayout.EndArea();
         }
     }

@@ -27,7 +27,7 @@ namespace FrogTerrarium.Game
         private const float SkinBody = 0f, SkinLeg = 1f, SkinFoot = 2f, SkinTadpole = 3f;
 
         private readonly Mesh[] _meshes = new Mesh[(int)Part.Count];
-        private readonly Material _material, _skinMaterial, _eyeMaterial, _lightMaterial;
+        private readonly Material _material, _skinMaterial, _eyeMaterial, _lightMaterial, _haloMaterial;
         private readonly Matrix4x4[] _batch = new Matrix4x4[1023];
         private readonly Dictionary<int, ColourBatch> _batches = new Dictionary<int, ColourBatch>();
         private readonly SkinBatch[] _skin = new SkinBatch[(int)Part.Count];
@@ -131,13 +131,15 @@ namespace FrogTerrarium.Game
         /// <param name="material">Plain coloured pieces (URP Lit).</param>
         /// <param name="skin">The FrogSkin material; without it the frogs fall back to plain colours.</param>
         /// <param name="eye">The FrogEye material.</param>
-        /// <param name="light">The Light material, for frogs that have turned to light; without it they use plain pale balls.</param>
-        public FrogRenderer(Material material, Material skin = null, Material eye = null, Material light = null)
+        /// <param name="light">The Light material, for the orbs frogs turn into; without it they use plain balls.</param>
+        /// <param name="halo">The Halo material, the glow round an orb; without it there is none.</param>
+        public FrogRenderer(Material material, Material skin = null, Material eye = null, Material light = null, Material halo = null)
         {
             _material = material;
             _skinMaterial = skin;
             _eyeMaterial = eye;
             _lightMaterial = light != null ? light : material;
+            _haloMaterial = halo;
             _linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             // More rings and segments than before, so the outline stays smooth up close.
             var body = FrogShapes.Body(26, 40);
@@ -191,6 +193,8 @@ namespace FrogTerrarium.Game
             foreach (var b in _skin) { b.Items.Clear(); b.Looks.Clear(); }
             _eyes.Items.Clear(); _eyes.Iris.Clear(); _eyes.Skin.Clear();
             foreach (var b in _lights) if (b != null) b.Items.Clear();
+            foreach (var b in _orbs) if (b != null) b.Items.Clear();
+            foreach (var b in _halos) if (b != null) b.Items.Clear();
             Skipped = 0;
             Simpler = 0;
             AddFrogs(world, a, simSeconds, simDelta);
@@ -201,6 +205,8 @@ namespace FrogTerrarium.Game
             if (world.Derby.On) AddFrogs(world, world.Derby.Rivals, simSeconds, simDelta); // Sheen Pets' racers are only visiting
             foreach (var b in _batches.Values) DrawBatch(b, _material);
             foreach (var b in _lights) if (b != null) DrawBatch(b, _lightMaterial);
+            foreach (var b in _orbs) if (b != null) DrawBatch(b, _lightMaterial);
+            if (_haloMaterial != null) foreach (var b in _halos) if (b != null) DrawBatch(b, _haloMaterial);
             if (Detailed)
             {
                 foreach (var b in _skin) DrawSkin(b);
@@ -259,20 +265,25 @@ namespace FrogTerrarium.Game
                 {
                     float since = world.Beyond.SinceLight(world, a.Id[i]);
                     if (since < TurnSeconds) DrawFrog(world, a, i, sp, pos, size * Mathf.Max(0.05f, 1f - since / TurnSeconds), simSeconds, simDelta);
-                    AddLightFrog(world, a.Id[i], pos, size, Mathf.SmoothStep(0f, 1f, since / TurnSeconds), simSeconds);
+                    AddOrb(world, a.Id[i], pos, size, Mathf.SmoothStep(0f, 1f, since / TurnSeconds), simSeconds);
                     continue;
                 }
                 DrawFrog(world, a, i, sp, pos, size, simSeconds, simDelta);
             }
         }
 
-        // ---------------------------------------------------------------- frogs of light (Alternative reality, stage 7)
+        // ---------------------------------------------------------------- orbs: what the frogs turn into (Alternative reality, stage 7)
 
         /// <summary>How long a frog takes to turn from a body into light.</summary>
         private const float TurnSeconds = 2f;
-        private static readonly Color[] LightColours = { new Color(0.55f, 0.95f, 1f), new Color(1f, 0.85f, 0.5f), new Color(0.8f, 0.65f, 1f), new Color(0.6f, 1f, 0.7f) };
-        private readonly ColourBatch[] _lights = new ColourBatch[LightColours.Length];
-        /// <summary>The frog the player is looking at. A frog of light is in two places at once, until it is looked at.</summary>
+        /// <summary>Strong, clean colours, in rainbow order: cyan, blue, violet, magenta, red-orange, gold, lime and sea green.</summary>
+        private static readonly Color[] LightColours =
+        {
+            new Color(0f, 0.9f, 1f), new Color(0.1f, 0.4f, 1f), new Color(0.55f, 0.15f, 1f), new Color(1f, 0.1f, 0.75f),
+            new Color(1f, 0.25f, 0.1f), new Color(1f, 0.75f, 0f), new Color(0.6f, 1f, 0.05f), new Color(0f, 1f, 0.5f),
+        };
+        private readonly ColourBatch[] _lights = new ColourBatch[LightColours.Length], _orbs = new ColourBatch[LightColours.Length], _halos = new ColourBatch[LightColours.Length];
+        /// <summary>The frog the player is looking at. An orb is in two places at once, until it is looked at.</summary>
         public int WatchedId;
         /// <summary>Lights drawn last frame.</summary>
         public int Lights
@@ -281,38 +292,40 @@ namespace FrogTerrarium.Game
             {
                 int n = 0;
                 foreach (var b in _lights) if (b != null) n += b.Items.Count;
+                foreach (var b in _orbs) if (b != null) n += b.Items.Count;
                 return n;
             }
         }
 
-        private void AddLightBall(int colour, Vector3 at, float size) => AddLightBall(colour, Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * size));
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
-        private void AddLightBall(int colour, Matrix4x4 shape)
+        private void AddLightBall(int colour, Vector3 at, float size) => AddGlow(_lights, colour, at, size);
+
+        private void AddGlow(ColourBatch[] to, int colour, Vector3 at, float size)
         {
             colour %= LightColours.Length;
-            var b = _lights[colour];
+            var b = to[colour];
             if (b == null)
             {
                 var c = LightColours[colour];
-                b = _lights[colour] = new ColourBatch { Colour = new MaterialPropertyBlock(), Mesh = _meshes[(int)Part.FarBall] };
-                b.Colour.SetColor(GameMaterials.ColourProperty, c);
-                b.Colour.SetColor(EmissionId, c * c * 1.1f);
+                b = to[colour] = new ColourBatch { Colour = new MaterialPropertyBlock(), Mesh = _meshes[(int)(to == _lights ? Part.FarBall : Part.Ball)] }; // sparks are too small to need the smooth one
+                // An orb is lit from inside: hardly any room light on it, so the colour stays strong by day too.
+                b.Colour.SetColor(GameMaterials.ColourProperty, to == _halos ? c : c * 0.3f);
+                b.Colour.SetColor(EmissionId, c * 1.25f);
             }
-            b.Items.Add(shape);
+            b.Items.Add(Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * size));
         }
 
-        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
-
         /// <summary>
-        /// A frog that is light: a soft core, two smaller lights where its eyes would be, and motes that
-        /// circle it. It hovers in two places at once and flickers between them; picking it makes it settle in one.
+        /// What a frog turns into: a round, glowing orb with a halo and two crossed rings of sparks in other
+        /// colours. It hovers in two places at once and flickers between them; picking it makes it settle in one.
         /// </summary>
-        private void AddLightFrog(World world, int id, Vector3 pos, float size, float grown, float t)
+        private void AddOrb(World world, int id, Vector3 pos, float size, float grown, float t)
         {
             if (grown <= 0f) return;
             float own = id * 1.37f;
-            int colour = (int)((uint)id % (uint)LightColours.Length);
-            pos.y = MovementSystem.SurfaceHeight(world, pos.x, pos.z) + size * (0.5f + 0.6f * grown) + 0.05f * Mathf.Sin(t * 1.1f + own) * grown;
+            int colour = (int)((uint)id * 3u % (uint)LightColours.Length); // neighbours look different
+            pos.y = MovementSystem.SurfaceHeight(world, pos.x, pos.z) + size * (0.5f + 0.7f * grown) + 0.06f * Mathf.Sin(t * 1.1f + own) * grown;
             bool watched = id == WatchedId;
             float share = watched ? 1f : 0.5f + 0.5f * Mathf.Sin(t * 1.9f + own);
             var apart = new Vector3(Mathf.Cos(t * 0.35f + own), 0f, Mathf.Sin(t * 0.35f + own)) * (watched ? 0f : 0.18f + size);
@@ -323,20 +336,21 @@ namespace FrogTerrarium.Game
                 var at = pos + (side == 0 ? apart : -apart);
                 at.x = Mathf.Clamp(at.x, -world.HalfSizeX + 0.1f, world.HalfSizeX - 0.1f);
                 at.z = Mathf.Clamp(at.z, -world.HalfSizeZ + 0.1f, world.HalfSizeZ - 0.1f);
-                var turn = Quaternion.Euler(0f, 180f + 40f * Mathf.Sin(t * 0.5f + own + side), 0f); // more or less towards the glass
-                AddLightBall(colour, Matrix4x4.TRS(at, turn, new Vector3(0.54f, 0.35f, 0.42f) * s)); // wide and flat, like a frog's face
-                AddLightBall(colour, at + turn * new Vector3(-0.17f, 0.17f, 0.08f) * s, s * 0.19f);
-                AddLightBall(colour, at + turn * new Vector3(0.17f, 0.17f, 0.08f) * s, s * 0.19f);
-                for (int m = 0; m < 4; m++)
+                float pulse = 1f + 0.08f * Mathf.Sin(t * 3.1f + own + 2f * side);
+                AddGlow(_orbs, colour, at, 0.5f * s * pulse);
+                AddGlow(_halos, colour, at, 1.5f * s * pulse);
+                for (int m = 0; m < 8; m++)
                 {
-                    float ang = t * (0.9f + 0.2f * m) + own + m * 1.571f;
-                    var off = new Vector3(Mathf.Cos(ang), 0.45f * Mathf.Sin(ang * 0.7f + m), Mathf.Sin(ang)) * (0.55f * s);
-                    AddLightBall(colour + m % 2, at + off, s * 0.06f);
+                    // Two rings of four, each tipped its own way and turning against the other.
+                    int ring = m / 4;
+                    float ang = (ring == 0 ? 1.4f : -1.1f) * t + own + m * 1.571f;
+                    var off = Quaternion.Euler(ring == 0 ? 25f : -55f, own * 57f, ring == 0 ? 20f : -30f) * new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    AddLightBall(colour + (ring == 0 ? 2 : 5), at + off * ((ring == 0 ? 0.48f : 0.62f) * s), 0.07f * s);
                 }
             }
         }
 
-        /// <summary>What is left hanging in the air where something was let go of, and the thoughts going from one frog of light to the next.</summary>
+        /// <summary>What is left hanging in the air where something was let go of, and the thoughts going from one orb to the next.</summary>
         private void AddBeyond(World world, float t)
         {
             var s = world.Beyond;

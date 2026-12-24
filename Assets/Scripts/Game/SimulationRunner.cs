@@ -472,7 +472,7 @@ namespace FrogTerrarium.Game
             Destroy(cube);
             _frogMaterial = GameMaterials.Load("Frog");
             _insectMaterial = GameMaterials.Load("Insect");
-            Frogs = new FrogRenderer(_frogMaterial, GameMaterials.Load("FrogSkin"), GameMaterials.Load("FrogEye"), GameMaterials.Load("Light"));
+            Frogs = new FrogRenderer(_frogMaterial, GameMaterials.Load("FrogSkin"), GameMaterials.Load("FrogEye"), GameMaterials.Load("Light"), GameMaterials.Load("Halo"));
             Insects = new InsectRenderer(GameMaterials.Load("Leaves"));
         }
 

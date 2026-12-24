@@ -1211,7 +1211,7 @@ panel). The Era meter has a button for the newest stage and the one before it.
 `BeyondState` (in `World.Beyond`, saved from version 72) is the final state. It takes about ten minutes, in order:
 
 * **Machines.** What the frogs built comes apart, one piece at a time.
-* **Bodies.** One by one they turn to light, the first frog to wake last. A frog of light is still an agent, so
+* **Bodies.** One by one they turn into orbs of light, the first frog to wake last. A frog of light is still an agent, so
   picking and saving it work as ever, but `NeedsSystem`, `LifecycleSystem` and `BrainSystem` pass over it: it needs
   nothing, never ages, has no young and only drifts. `PowerShare` takes its energy off the power bill.
 * **Data.** Six kinds of facts go. `Blur` rubs the letters out of what a frog's card says.
@@ -1224,7 +1224,8 @@ stop and their tabs go. The player can hold it (`Hold`), hurry it (`GoOn`) or as
 seed and time show it is this tank. With no copy, `World.EndAwakening` turns the tank ordinary where it stands.
 
 **Game side**: `GameHud.Beyond.cs` (the tab, a frog of light's card, the question before beginning again) and
-`FrogRenderer.AddLightFrog`. A frog of light is drawn in two places at once until it is picked.
+`FrogRenderer.AddOrb` (a glowing core, a halo from `Halo.shader` and two rings of sparks). An orb is drawn in two
+places at once until it is picked.
 
 ## Expeditions (Phase 9, part 3)
 

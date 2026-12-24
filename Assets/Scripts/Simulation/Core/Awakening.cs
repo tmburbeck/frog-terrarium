@@ -210,7 +210,7 @@ namespace FrogTerrarium.Simulation
             {
                 Id = AwakeningCard.BodiesGo, Title = "Finished with legs", Speaker = "Ms. Vell",
                 Text = "The Keepers had one last page, and nobody ever read it aloud, because it sounded silly. It says: \"And then they took off the frogs.\"\n\n"
-                    + "They're going to stop being matter. One at a time, politely, like people leaving a party. What's left is light, and thinking, and enough energy to run the street. It won't hurt. They've checked, in several universes.\n\n"
+                    + "They're going to stop being matter. One at a time, politely, like people leaving a party. What's left is a glowing orb, and thinking, and enough energy to run the street. It won't hurt. They've checked, in several universes.\n\n"
                     + "{pip} says it'll go last.",
             },
             new AwakeningCardInfo

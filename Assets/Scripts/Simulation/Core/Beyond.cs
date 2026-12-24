@@ -53,7 +53,7 @@ namespace FrogTerrarium.Simulation
         {
             "{0} took off being a frog and hung it up by the pond.", "{0} is no longer matter. {0} says it doesn't matter.",
             "{0} stepped on the scales, and the scales apologised.", "{0} went looking for its legs and found it was everywhere instead.",
-            "{0} is now a small amount of light with strong opinions about crickets.", "{0} blinked, and only the blink stayed.",
+            "{0} is now a glowing orb with strong opinions about crickets.", "{0} blinked, and only the blink stayed.",
             "{0} hopped, and hasn't come down. There is no longer a down.",
         };
         private static readonly string[] ShedLines =
@@ -296,7 +296,7 @@ namespace FrogTerrarium.Simulation
                 : string.Format(BodyLines[Light.Count % BodyLines.Length], name);
             w.NewsAt(text, a.PosX[i], a.PosZ[i]);
             if (Light.Count == 0 || left == 1)
-                w.Moments.Ping(w, HighlightKind.FarFuture, left == 1 ? name + " turned to light, last of all" : name + " turned to light", a.PosX[i], a.PosZ[i], a.Id[i]);
+                w.Moments.Ping(w, HighlightKind.FarFuture, left == 1 ? name + " became an orb, last of all" : name + " became an orb", a.PosX[i], a.PosZ[i], a.Id[i]);
             Turn(w, i);
         }
 
