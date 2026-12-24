@@ -121,6 +121,7 @@ namespace FrogTerrarium.Game
         private bool _mainDone;
         private float _fps, _phaseTime, _phaseMeasured, _scaleOfPicture = -1f;
         private int _phaseFrames;
+        private readonly System.Collections.Generic.List<float> _phaseFrameMs = new System.Collections.Generic.List<float>(1024);
         private double _mainMs, _msPerTick, _partsMsPerFrame;
         private int _agentsAverage, _shapesPerFrame;
 
@@ -336,6 +337,7 @@ namespace FrogTerrarium.Game
             Phase = k;
             _phaseBaseline = baseline;
             _phaseTime = 0f; _phaseMeasured = 0f; _phaseFrames = 0;
+            _phaseFrameMs.Clear();
             if (!baseline) ApplyPhase(k);
             Status = string.Format("Benchmark: measuring what costs most, step {0} of {1} ({2}{3})...", k + 1, PhaseNames.Length, PhaseNames[k],
                 baseline ? ": everything on first" : "");
@@ -344,14 +346,35 @@ namespace FrogTerrarium.Game
         private void StepBreakdown(float dt)
         {
             _phaseTime += dt;
-            if (_phaseTime > PhaseSettle) { _phaseMeasured += dt; _phaseFrames++; }
+            if (_phaseTime > PhaseSettle) { _phaseMeasured += dt; _phaseFrames++; _phaseFrameMs.Add(dt * 1000f); }
             if (_phaseTime < PhaseSettle + (_phaseBaseline ? BaselineSeconds : PhaseSeconds)) return;
-            double ms = 1000.0 * _phaseMeasured / Mathf.Max(1, _phaseFrames);
+            double ms = SteadyMs(_phaseFrameMs);
             if (_phaseBaseline) { PhaseBaseMs[Phase] = ms; StartPhase(Phase, false); return; }
             PhaseMs[Phase] = ms;
             RestoreGraphics();
             if (Phase + 1 < PhaseNames.Length) StartPhase(Phase + 1);
             else Finish();
+        }
+
+        /// <summary>
+        /// The usual frame time of a breakdown step: the average of its frames, leaving out one-off
+        /// hitches (frames more than twice as long as the middle frame). A hitch, such as the graphics
+        /// driver getting a new kind of drawing ready, would otherwise make a step look costlier or
+        /// cheaper than it is. The worst-frame and slowest-frames lines still count every frame.
+        /// </summary>
+        public static double SteadyMs(System.Collections.Generic.IList<float> frameMs)
+        {
+            int n = frameMs.Count;
+            if (n == 0) return 0;
+            var sorted = new float[n];
+            frameMs.CopyTo(sorted, 0);
+            System.Array.Sort(sorted);
+            double middle = n % 2 == 1 ? sorted[n / 2] : 0.5 * (sorted[n / 2 - 1] + sorted[n / 2]);
+            double sum = 0;
+            int kept = 0;
+            foreach (float ms in sorted)
+                if (ms <= 2.0 * middle) { sum += ms; kept++; }
+            return kept > 0 ? sum / kept : middle;
         }
 
         /// <summary>What breakdown step k saves: the everything-on measurement just before it, less the step itself.</summary>
