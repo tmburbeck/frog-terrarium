@@ -345,7 +345,7 @@ namespace FrogTerrarium.Simulation
             int n = 0, pick = -1;
             for (int i = 0; i < a.Count; i++)
             {
-                if (!Skilled(a, i) || !Free(a, i) || (undressed && c.Dressed.ContainsKey(a.Id[i]))) continue;
+                if (!Skilled(a, i) || !Free(a, i) || (undressed && c.Dressed.ContainsKey(a.Id[i])) || w.Factions.PlaceFor(a.Id[i], out _, out _, out _, out _)) continue;
                 n++;
                 if (rng.Range(0, n) == 0) pick = i;
             }
@@ -533,6 +533,27 @@ namespace FrogTerrarium.Simulation
         {
             var s = Styles[species];
             if (s.Known) s.Dress[(int)s.FavouriteDress - 1] *= 0.3f;
+        }
+
+        /// <summary>Two colonies show each other what they make: each picks up some of what the other likes best.</summary>
+        public void Swap(byte a, byte b)
+        {
+            ColonyStyle s = Styles[a], t = Styles[b];
+            if (a == b || !s.Known || !t.Known) return;
+            int form = (int)s.Favourite;
+            Lean(s.Taste, (int)t.Favourite, 0.1f);
+            Lean(t.Taste, form, 0.1f);
+        }
+
+        /// <summary>A present: a frog with nothing to wear gets a colony's favourite outfit in a colour. False if it is dressed or they make none.</summary>
+        public bool Give(int frogId, byte species, float hue)
+        {
+            var s = Styles[species];
+            if (!s.Known || Dressed.ContainsKey(frogId)) return false;
+            var o = new Outfit { Wear = s.FavouriteDress, Hue = hue };
+            WearColour(o.Wear, hue, 0.9f, out o.R, out o.G, out o.B);
+            Dressed[frogId] = o;
+            return true;
         }
 
         /// <summary>A meal laid out for everyone: up to four frogs nearby eat a little and relax.</summary>

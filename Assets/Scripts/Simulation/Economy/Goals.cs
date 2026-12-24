@@ -277,7 +277,7 @@ namespace FrogTerrarium.Simulation
         public int BonusPoints { get; private set; }
 
         /// <summary>Adds up the rank points won elsewhere again.</summary>
-        public void CountBonus(World w) => BonusPoints = w.Commissions.Points + w.Culture.Points + ExpeditionBoard.Points(w) + w.Troubles.Points + w.Derby.Points;
+        public void CountBonus(World w) => BonusPoints = w.Commissions.Points + w.Culture.Points + w.Factions.Points + ExpeditionBoard.Points(w) + w.Troubles.Points + w.Derby.Points;
 
         /// <summary>True when there is nothing on it to save.</summary>
         public bool Blank

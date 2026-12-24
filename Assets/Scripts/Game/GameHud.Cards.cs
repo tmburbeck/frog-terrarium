@@ -166,6 +166,13 @@ namespace FrogTerrarium.Game
             if (a.HasHome[i]) Add("Territory", ChipGood, "Territory\nHolds a patch of the tank and chases off rival males.");
             if (a.MateId[i] != 0) Add("Carrying eggs", ChipGood, "");
             if (star) Add("Star", ChipStar, "");
+            var faction = world.Factions.Of(a.Id[i]);
+            if (faction != null)
+            {
+                var role = world.Factions.RoleOf(a.Id[i]);
+                Add(role == FactionRole.Member ? faction.Name : role + " of " + faction.Name, FactionColour(faction),
+                    faction.Name + "\nIts faction. They love " + FactionState.ValueNames[(int)faction.Value] + ". One stripe on the back is a member, two an elder, three the leader.");
+            }
             if (world.Culture.Dressed.TryGetValue(a.Id[i], out var outfit))
                 Add(CultureState.WearNames[(int)outfit.Wear], ChipStar, CultureState.WearNames[(int)outfit.Wear] + "\nMade by itself, in " + CultureState.ColourName(outfit.Hue).ToLowerInvariant() + ".");
 

@@ -599,6 +599,41 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Factions_DrawTheirTabStripesAndBorders()
+        {
+            // Alternative reality stage 3: painted frogs, border stones, a meeting and the Factions tab go
+            // through the real game loop without errors.
+            var boot = Boot(14, 10);
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            AwakeningState.Start(world);
+            world.Awakening.Dismiss();
+            world.Awakening.Leaps = 1;
+            world.Awakening.Stage = 3;
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a.Kind[i] != AgentKind.Frog) continue;
+                var g = a.Genes[i];
+                g.Alleles = Mutations.WithCopies(g.Alleles, Mutation.Spark, 2);
+                a.Genes[i] = g;
+                a.Stage[i] = LifeStage.Adult;
+                a.Hunger[i] = a.Thirst[i] = a.Stress[i] = 0f;
+            }
+            world.Factions.Step(world, 1f);
+            var known = world.Factions.Known;
+            Assert.AreEqual(2, known.Count);
+            Assert.IsTrue(world.Factions.StartTalks(world, known[0], known[1], TalkKind.NightWalk, out string why), why);
+            boot.Hud.OpenGoals(GameHud.GoalTab.Factions);
+            boot.Hud.OpenBond(known[0], known[1]);
+            for (int k = 0; k < 5; k++) yield return null;
+            boot.Tools.SelectedAgentId = known[0].Leader;
+            for (int k = 0; k < 5; k++) yield return null;
+            Assert.IsTrue(FactionState.Active(world));
+            boot.Hud.OpenRequests(false);
+        }
+
+        [UnityTest]
         public IEnumerator RequestsPanel_ShowsTodaysRequests()
         {
             // Phase 6 part 2: the game tells the board today's date, requests arrive in money mode,

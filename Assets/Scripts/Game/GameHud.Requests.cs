@@ -45,7 +45,7 @@ namespace FrogTerrarium.Game
         }
 
         /// <summary>The Goals panel's tabs.</summary>
-        public enum GoalTab { Goals, Commissions, Requests, Culture, Expeditions, Trouble, Derby }
+        public enum GoalTab { Goals, Commissions, Requests, Culture, Expeditions, Trouble, Derby, Factions }
 
         private GoalTab _goalTab;
 
@@ -69,8 +69,17 @@ namespace FrogTerrarium.Game
             TabButton(GoalTab.Expeditions, GoalBoard.Available(world) && ExpeditionAsks(world) ? "Expeditions (!)" : "Expeditions");
             TabButton(GoalTab.Trouble, GoalBoard.Available(world) && world.Troubles.Here ? "Trouble (!)" : "Trouble");
             TabButton(GoalTab.Derby, "Derby");
+            bool factions = FactionState.Active(world);
+            if (factions)
+            {
+                // An awakened tank's own tabs get a row of their own once there are two.
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+            }
             if (CultureState.Active(world)) TabButton(GoalTab.Culture, "Culture");
             else if (_goalTab == GoalTab.Culture) _goalTab = GoalTab.Goals; // another tank was opened
+            if (factions) TabButton(GoalTab.Factions, "Factions");
+            else if (_goalTab == GoalTab.Factions) _goalTab = GoalTab.Goals;
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
         }
@@ -89,7 +98,7 @@ namespace FrogTerrarium.Game
             const float pw = 460f;
             float ph = Mathf.Min(640f, _highlightsBottom - BelowTopBar);
             var r = Panel(new Rect(12f, BelowTopBar, pw, ph));
-            AnchorRect(_goalTab == GoalTab.Culture ? "panel:culture" : "panel:requests", r);
+            AnchorRect(_goalTab == GoalTab.Culture ? "panel:culture" : _goalTab == GoalTab.Factions ? "panel:factions" : "panel:requests", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             if (TitleRow("Goals")) ShowRequests = false;
             DrawGoalTabs(world);
@@ -97,6 +106,7 @@ namespace FrogTerrarium.Game
             if (_goalTab == GoalTab.Goals) DrawGoalBoard(world);
             else if (_goalTab == GoalTab.Commissions) DrawCommissions(world);
             else if (_goalTab == GoalTab.Culture) DrawCulture(world);
+            else if (_goalTab == GoalTab.Factions) DrawFactions(world);
             else if (_goalTab == GoalTab.Expeditions) DrawExpeditions(world);
             else if (_goalTab == GoalTab.Trouble) DrawTroubles(world);
             else if (_goalTab == GoalTab.Derby) DrawDerby(world);

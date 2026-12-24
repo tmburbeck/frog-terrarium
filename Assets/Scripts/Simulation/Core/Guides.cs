@@ -85,6 +85,16 @@ namespace FrogTerrarium.Simulation
             },
             new Guide
             {
+                Id = "factions", Title = "Us and them",
+                When = w => FactionState.Active(w) && w.Factions.Known.Count > 1,
+                Steps = new[]
+                {
+                    S("factions", "The frogs have taken sides. The stripes on their backs show whose they are: one for a member, two for an elder, three for the leader. Open Factions to meet them."),
+                    S("panel:factions", "Press Why? to see what makes two of them friends or enemies. Give them room, put up a fence, or bring them together for talks."),
+                },
+            },
+            new Guide
+            {
                 Id = "commissions", Title = "Commissions",
                 When = w => w.Commissions.Active == null && w.Commissions.Offers.Count > 0 && w.SimTime > 900.0,
                 Steps = new[]

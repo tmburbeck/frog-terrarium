@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **69**. |
+| 4 | Format version (int32, little-endian). Currently **70**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -488,6 +488,18 @@ it is training (sbyte, -1 for nothing), races and wins (int32) and five floats o
 climb, nerve, stamina; 30 in all at most). A race that is on is not saved: after loading, the frog is simply
 where it was. See `DerbyBoard`. Part 143 (race flag) and goals 29 to 31 are allowed from this version; an older
 save with one is refused.
+
+**Version 70 body:** version 69, then factions (Alternative reality stage 3): a flag (bool, false for a tank whose
+frogs never had families), and if it is set the next family id (int32), seconds to the next meeting and until
+talks can be held again (floats), meetings held, feuds settled and rank points (int32). Then the families (a byte
+count, at most 8): id (int32), species (byte), whether it is a faction yet (bool), and if so its name (string, 1
+to 28 characters), hue (float), what it values (byte, 0 to 3), the middle of its ground (x, z), how far it reaches
+compared to others its size (float) and its leader's frog id (int32). Then who belongs to which (an int32 count,
+then frog id and family id), and how they get on (a byte count: two family ids, lower first, standing from -100
+to 100 (float), a byte of bits: 1 feuding, 2 allied, 4 were allies before, and meetings held (int32)). Then
+whether a meeting is on (bool), and if so its kind and talk (bytes), what was paid (float), the two family ids,
+each side's delegates (a byte count of at most 3, then frog ids), x, z, seconds done and seconds left (floats).
+See `FactionState`.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

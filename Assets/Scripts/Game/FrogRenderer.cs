@@ -189,6 +189,7 @@ namespace FrogTerrarium.Game
             Skipped = 0;
             Simpler = 0;
             AddFrogs(world, a, simSeconds, simDelta);
+            if (GameSettings.FactionBorders && FactionState.Active(world)) AddBorders(world);
             if (world.Derby.On) AddFrogs(world, world.Derby.Rivals, simSeconds, simDelta); // Sheen Pets' racers are only visiting
             foreach (var b in _batches.Values)
             {
@@ -245,6 +246,32 @@ namespace FrogTerrarium.Game
                 }
                 DrawFrog(world, a, i, sp, pos, size, simSeconds, simDelta);
             }
+        }
+
+        /// <summary>Alternative reality: painted stones round each faction's ground, and a little cairn in the middle.</summary>
+        private void AddBorders(World world)
+        {
+            const int stones = 18;
+            foreach (var f in world.Factions.All)
+            {
+                if (!f.Known) continue;
+                var colour = GameHud.FactionColour(f);
+                float r = FactionState.Radius(world, f);
+                for (int k = 0; k < stones; k++)
+                {
+                    float ang = k * 2f * Mathf.PI / stones;
+                    Stone(world, f.X + Mathf.Cos(ang) * r, f.Z + Mathf.Sin(ang) * r, 0f, k % 3 == 0 ? 0.13f : 0.09f, k * 47f, colour);
+                }
+                for (int k = 0; k < 3; k++) Stone(world, f.X, f.Z, 0.12f * k, 0.24f - 0.06f * k, k * 47f, colour);
+            }
+        }
+
+        private void Stone(World world, float x, float z, float up, float size, float turn, Color colour)
+        {
+            if (Mathf.Abs(x) > world.HalfSizeX - 0.05f || Mathf.Abs(z) > world.HalfSizeZ - 0.05f || world.Terrain.IsWater(x, z)) return;
+            var at = new Vector3(x, world.Terrain.HeightAt(x, z) + up + 0.25f * size, z);
+            if (!ViewCulling.Visible(at, size)) return;
+            Add(Part.FarBall, colour, Matrix4x4.TRS(at, Quaternion.Euler(0f, turn, 0f), new Vector3(size, size * 0.65f, size * 0.8f)));
         }
 
         private void DrawTadpole(AgentStore a, int i, Vector3 pos, float size, float t, float dt)
@@ -468,6 +495,21 @@ namespace FrogTerrarium.Game
             }
 
             if (detail == Detail.Tiny) return; // a dot of a frog: body and eyes only
+
+            // Alternative reality: stripes in its faction's colour (see FactionState). Far away, just the middles.
+            // Sheen Pets' racers have ids of their own store, so only the tank's frogs are looked up.
+            var faction = a == world.Agents ? world.Factions.Of(id) : null;
+            if (faction != null)
+            {
+                var paint = GameHud.FactionColour(faction);
+                var marks = FactionMarks.Of(world.Factions.RoleOf(id));
+                for (int k = 0; k < marks.Length; k += detail == Detail.Full ? 1 : FactionMarks.PerStripe)
+                {
+                    var o = marks[k];
+                    var turn = Quaternion.LookRotation(new Vector3(o.Along.X, o.Along.Y, o.Along.Z), new Vector3(o.Up.X, o.Up.Y, o.Up.Z));
+                    Add(detail == Detail.Full ? Part.Ball : Part.FarBall, paint, root * Matrix4x4.TRS(OnBody(o.At.X, o.At.Y, o.At.Z), turn, new Vector3(o.Size.X, o.Size.Y, o.Size.Z)));
+                }
+            }
 
             // Alternative reality: what the frog made itself to wear (see CultureState).
             if (world.Culture.Dressed.TryGetValue(id, out var outfit))
