@@ -127,7 +127,7 @@ namespace FrogTerrarium.Game
         private static string GoalCount(TankGoal goal)
         {
             int now = Mathf.Min(Mathf.FloorToInt(goal.Progress), goal.Target);
-            return now + " / " + goal.Target + (goal.Kind == TankGoalKind.HappyMix ? " min" : "");
+            return now + " / " + goal.Target + (goal.Kind == TankGoalKind.HappyMix || goal.Kind == TankGoalKind.LongPeace ? " min" : "");
         }
 
         /// <summary>The picked goals, small, at the top left. It can be folded away.</summary>

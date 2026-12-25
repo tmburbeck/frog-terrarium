@@ -38,6 +38,7 @@ namespace FrogTerrarium.Simulation
     {
         public const int Visions = 6, OfferCount = 3, VisionsToEnd = 3;
         public const float VisionSeconds = 1200f, OfferGapMin = 240f, OfferGapMax = 420f, FirstOffer = 30f;
+        public const float ExtraSeconds = 300f;
         public const float HushEvery = 10f, HushPull = 0.25f, CalmBelow = 0.2f;
         public const int LineTarget = 5, MaxLines = 24, VisionPoints = 3, LinePoints = 5;
         public const float LineChance = 0.5f, LabLineChance = 0.75f, VisionPay = 1.5f, LinePay = 3f;
@@ -196,6 +197,14 @@ namespace FrogTerrarium.Simulation
             if (stone != null) w.Moments.Ping(w, HighlightKind.FarFuture, text, stone.X, stone.Z);
         }
 
+        /// <summary>The stone speaks up: futures to pick from right away, or <see cref="ExtraSeconds"/> more for the chosen one. True if it was for the chosen one.</summary>
+        public bool Hum(World w)
+        {
+            if (Chosen > 0) { Left += ExtraSeconds; return true; }
+            if (Offers.Count == 0) Offer(w);
+            return false;
+        }
+
         /// <summary>The player picks one of the futures on offer.</summary>
         public bool Choose(World w, Vision v)
         {
@@ -326,6 +335,7 @@ namespace FrogTerrarium.Simulation
             w.Goals.CountBonus(w);
             w.NewsAt("The Line is complete: " + line + "." + Pay(w, LinePay), f.X, f.Z);
             w.Moments.Ping(w, HighlightKind.FarFuture, "The Line is complete: " + line, f.X, f.Z, f.Leader);
+            w.Goals.Note(w, TankGoalKind.FinishLine);
             CheckEnd(w);
         }
 

@@ -1206,6 +1206,18 @@ second, its dice come from the "language" stream, and nothing in an ordinary tan
 **Game side** of all three: `GameHud.Language.cs`, `GameHud.Tech.cs` and `GameHud.Future.cs` (tabs in the Goals
 panel). The Era meter has a button for the newest stage and the one before it.
 
+## Goals and choice cards of stages 3 to 6 (Alternative reality)
+
+* **Goals** (`TankGoalKind` 32 to 46). Each stage has a quick one, one for this sitting and a long one, added by
+  `GoalBoard.AddLaterStages` once that stage is open. `StageAllows` is the one place that says what a goal needs: it
+  decides what is offered, and takes an offer down when the tank changes. Goals that count from the pick keep the count
+  at that moment in `SinceId` (`CountSoFar`); things that simply happen (talks held, something said, a hand lent, a Line
+  finished) are reported with `GoalBoard.Note`.
+* **Choice cards** (`ChoiceKind` 22 to 29), two for each stage. `Choice.First` and `Second` hold the factions or the
+  invention a card is about, and `Choice.Look` finds their names again every second, so a renamed faction reads right
+  and a card about a faction that is gone goes away.
+* The last stage takes all of them down (`World.DropAwakeAsks`).
+
 ## Letting go (Alternative reality, stage 7, the end)
 
 `BeyondState` (in `World.Beyond`, saved from version 72) is the final state. It takes about ten minutes, in order:

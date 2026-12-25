@@ -84,6 +84,37 @@ namespace FrogTerrarium.Simulation
         HomebredWin = 30,
         /// <summary>Long: win all of Sheen Pets' cups.</summary>
         AllCups = 31,
+        // Alternative reality, stages 3 to 6 (from save version 73): each only from its stage on.
+        /// <summary>Quick: hold this many talks between two factions.</summary>
+        HoldTalks = 32,
+        /// <summary>Session: this many alliances between factions at once.</summary>
+        Allies = 33,
+        /// <summary>Long: this many minutes in a row with A factions or more, an alliance and no feud.</summary>
+        LongPeace = 34,
+        /// <summary>Quick: learn this many words of frog.</summary>
+        LearnWords = 35,
+        /// <summary>Quick: say this many things to a faction in its own words.</summary>
+        SpeakUp = 36,
+        /// <summary>Session: work out this many words from what the frogs are doing.</summary>
+        WorkOutWords = 37,
+        /// <summary>Long: know this many words of one faction's language.</summary>
+        Fluent = 38,
+        /// <summary>Quick: help this many times with what the frogs are building.</summary>
+        LendHand = 39,
+        /// <summary>Session: this many new inventions.</summary>
+        Invent = 40,
+        /// <summary>Session: this many grown frogs that walk upright.</summary>
+        WalkUpright = 41,
+        /// <summary>Long: this many things built by frogs standing in the tank at once.</summary>
+        Village = 42,
+        /// <summary>Quick: this many frogs of the Hush close together.</summary>
+        HushCircle = 43,
+        /// <summary>Session: this many frogs in the Hush.</summary>
+        JoinHush = 44,
+        /// <summary>Session: make this many of the dream stone's visions come true.</summary>
+        Visions = 45,
+        /// <summary>Long: finish this many Lines.</summary>
+        FinishLine = 46,
     }
 
     /// <summary>One goal: on offer, or picked. Saved from version 63.</summary>
@@ -97,7 +128,7 @@ namespace FrogTerrarium.Simulation
         public int Target;
         /// <summary>
         /// The next frog id when the goal was picked: only frogs laid after that count as newly bred.
-        /// For BringHome, the finds brought home before it.
+        /// For kinds that count something else from then on (see <see cref="GoalBoard.CountSoFar"/>), what was counted before it.
         /// </summary>
         public int SinceId;
         public float Progress;
@@ -121,6 +152,7 @@ namespace FrogTerrarium.Simulation
                     case TankGoalKind.BreedMorph: return A < Morphs.Count;
                     case TankGoalKind.DoubleMorph: return A < Morphs.Count && B < Morphs.Count;
                     case TankGoalKind.BreedMutation: return A < Mutations.RandomCount;
+                    case TankGoalKind.LongPeace: return A >= 2 && A <= FactionState.MaxFactions;
                     case TankGoalKind.BreedHybrid: return A < SpeciesCatalog.Frogs.Length && B < SpeciesCatalog.Frogs.Length;
                     default: return true;
                 }
@@ -129,6 +161,18 @@ namespace FrogTerrarium.Simulation
 
         public static GoalSize SizeOf(TankGoalKind kind)
         {
+            switch (kind)
+            {
+                case TankGoalKind.HoldTalks:
+                case TankGoalKind.LearnWords:
+                case TankGoalKind.SpeakUp:
+                case TankGoalKind.LendHand:
+                case TankGoalKind.HushCircle: return GoalSize.Quick;
+                case TankGoalKind.LongPeace:
+                case TankGoalKind.Fluent:
+                case TankGoalKind.Village:
+                case TankGoalKind.FinishLine: return GoalSize.Long;
+            }
             if (kind >= TankGoalKind.BringHome) return kind == TankGoalKind.Explorer || kind == TankGoalKind.AllCups ? GoalSize.Long : GoalSize.Session;
             if (kind >= TankGoalKind.KeepForms)
                 return kind <= TankGoalKind.AwakePhoto ? GoalSize.Quick : kind <= TankGoalKind.SparkedFamily ? GoalSize.Session : GoalSize.Long;
@@ -136,7 +180,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>True for goals only an awakened tank gets.</summary>
-        public bool NeedsAwakening => Kind >= TankGoalKind.KeepForms && Kind <= TankGoalKind.SparkedKinds;
+        public bool NeedsAwakening => (Kind >= TankGoalKind.KeepForms && Kind <= TankGoalKind.SparkedKinds) || Kind >= TankGoalKind.HoldTalks;
 
         /// <summary>What it asks, in plain words.</summary>
         public string Describe(World w)
@@ -174,6 +218,21 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.DerbyWin: return Target == 1 ? "Win a frog derby race against Sheen Pets" : "Win " + Target + " frog derby races against Sheen Pets";
                 case TankGoalKind.HomebredWin: return "Win a frog derby race with a frog bred in your own tank";
                 case TankGoalKind.AllCups: return "Win all " + Target + " of Sheen Pets' derby cups";
+                case TankGoalKind.HoldTalks: return Target == 1 ? "Bring two factions together for talks" : "Bring factions together for talks " + Target + " times";
+                case TankGoalKind.Allies: return Target == 1 ? "Turn two factions into allies" : "Have " + Target + " alliances between your factions at once";
+                case TankGoalKind.LongPeace: return "Keep " + A + " factions or more at peace, with an alliance and no feud, for " + Target + " minutes in a row";
+                case TankGoalKind.LearnWords: return "Learn " + Target + " more words of frog";
+                case TankGoalKind.SpeakUp: return Target == 1 ? "Say something to a faction in its own words" : "Say " + Target + " things to your factions in their own words";
+                case TankGoalKind.WorkOutWords: return "Work out what " + Target + " words mean from what the frogs are doing";
+                case TankGoalKind.Fluent: return "Know " + Target + " of the " + LanguageState.Meanings + " words of one faction's language";
+                case TankGoalKind.LendHand: return Target == 1 ? "Lend the frogs a hand with something they are building" : "Lend the frogs a hand with their building " + Target + " times";
+                case TankGoalKind.Invent: return "See your frogs invent " + (Target == 1 ? "something new" : Target + " new things");
+                case TankGoalKind.WalkUpright: return "Have " + Target + " grown frogs that walk upright";
+                case TankGoalKind.Village: return "Have a village: " + Target + " things built by your frogs in the tank at once";
+                case TankGoalKind.HushCircle: return "Bring " + Target + " frogs of the Hush together, within " + GoalBoard.CircleRadius + " m of one of them";
+                case TankGoalKind.JoinHush: return "Have " + Target + " frogs in the Hush";
+                case TankGoalKind.Visions: return Target == 1 ? "Make one of the dream stone's visions come true" : "Make " + Target + " of the dream stone's visions come true";
+                case TankGoalKind.FinishLine: return Target == 1 ? "Finish a Line: a trait one faction is known for" : "Finish " + Target + " Lines";
                 case TankGoalKind.Explorer: return "Discover " + Target + " of the plants and curios only expeditions find";
                 default: return "Have " + Target + (Target == 1 ? " whole landmark set" : " whole landmark sets") + " in the tank at once";
             }
@@ -206,6 +265,21 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.HomebredWin: return "Long legs sprint, claws climb, big frogs swim, bold frogs keep their nerve.";
                 case TankGoalKind.AllCups: return "Each cup asks for something else. More than one racer helps.";
                 case TankGoalKind.Explorer: return "Look for plants or curios, and take the hard trail.";
+                case TankGoalKind.HoldTalks: return "Pick two of them in Factions, and something both would enjoy.";
+                case TankGoalKind.Allies: return "Factions lists why two of them get on or don't. Room between their grounds helps.";
+                case TankGoalKind.LongPeace: return "Settle trouble early: hold talks while two factions are only tense.";
+                case TankGoalKind.LearnWords: return "Answer the word questions in Language, or just keep listening.";
+                case TankGoalKind.SpeakUp: return "Language shows what you can say, and which words you still need.";
+                case TankGoalKind.WorkOutWords: return "The clue is what the frog was doing when it said it.";
+                case TankGoalKind.Fluent: return "Some words only come up in the rain, at night or after a fright.";
+                case TankGoalKind.LendHand: return "Look in Inventions while they are building something.";
+                case TankGoalKind.Invent: return "Pick what comes next in Inventions, and give them dry, open ground.";
+                case TankGoalKind.WalkUpright: return "The young of an upright frog may walk upright too.";
+                case TankGoalKind.Village: return "Let them build more of what they know, in Inventions, and leave them room.";
+                case TankGoalKind.HushCircle: return "Say \"Come here\" in Language, or wait for a circle at night.";
+                case TankGoalKind.JoinHush: return "Frogs with a Spark from both parents share the Hush once they are grown.";
+                case TankGoalKind.Visions: return "Choose one in Future. Letting one go costs nothing.";
+                case TankGoalKind.FinishLine: return "Pick a faction and a trait in Future, and give them room to breed.";
                 case TankGoalKind.SparkedKinds: return "Leaps strike any species. A hybrid can carry the Spark across.";
                 default: return "";
             }
@@ -250,6 +324,8 @@ namespace FrogTerrarium.Simulation
         /// <summary>The fewest stars a goal photo needs.</summary>
         public const int PhotoStars = 2;
         public const int MaxOwn = 6, MaxOwnLength = 60;
+        /// <summary>How close frogs of the Hush must sit to one of them for a circle, in metres.</summary>
+        public const int CircleRadius = 2;
 
         /// <summary>What a finished goal is worth, by size: Mastery, research points, and how many times a daily request's money.</summary>
         public static readonly int[] Xp = { 30, 120, 400 }, Research = { 0, 1, 4 }, Pay = { 1, 3, 10 };
@@ -355,6 +431,7 @@ namespace FrogTerrarium.Simulation
             if (g.Kind == TankGoalKind.Colony && !w.IsRegistered(g.Type)) return false;
             if (g.Kind == TankGoalKind.Trouble && w.Troubles.Level == TroubleLevel.Off) return false;
             if (g.Kind == TankGoalKind.TeachStyle && !ColonyHere(w, g.A)) return false;
+            if (g.Kind >= TankGoalKind.HoldTalks && !StageAllows(w, g)) return false;
             return CountsFromPick(g.Kind) || Measure(w, g) < g.Target;
         }
 
@@ -362,7 +439,23 @@ namespace FrogTerrarium.Simulation
         private static bool CountsFromPick(TankGoalKind k) =>
             k == TankGoalKind.DerbyWin || k == TankGoalKind.HomebredWin || k == TankGoalKind.Trouble || k == TankGoalKind.BringHome || k == TankGoalKind.AwakePhoto || k == TankGoalKind.ShowStars || k == TankGoalKind.SparkedFamily
             || k == TankGoalKind.Photo || k == TankGoalKind.Crowd || k == TankGoalKind.HappyMix || k == TankGoalKind.Family
-            || k == TankGoalKind.BreedMorph || k == TankGoalKind.BreedMutation || k == TankGoalKind.BreedHybrid || k == TankGoalKind.DoubleMorph;
+            || k == TankGoalKind.BreedMorph || k == TankGoalKind.BreedMutation || k == TankGoalKind.BreedHybrid || k == TankGoalKind.DoubleMorph
+            || k == TankGoalKind.HoldTalks || k == TankGoalKind.LongPeace || k == TankGoalKind.LearnWords || k == TankGoalKind.SpeakUp || k == TankGoalKind.WorkOutWords
+            || k == TankGoalKind.LendHand || k == TankGoalKind.Invent || k == TankGoalKind.Visions || k == TankGoalKind.FinishLine;
+
+        /// <summary>What a kind that counts from the pick has counted so far in this tank; its progress is what is added to that.</summary>
+        internal static int CountSoFar(World w, TankGoalKind k)
+        {
+            switch (k)
+            {
+                case TankGoalKind.BringHome: return w.Expeditions.FindsHome;
+                case TankGoalKind.LearnWords: return w.Language.Learned;
+                case TankGoalKind.WorkOutWords: return w.Language.WorkedOut;
+                case TankGoalKind.Invent: return TankBuild.Bits(w.Tech.Invented);
+                case TankGoalKind.Visions: return w.Future.Fulfilled;
+                default: return w.Agents.NextId;
+            }
+        }
 
         private static bool IsBreeding(TankGoalKind k) =>
             k == TankGoalKind.SparkedFamily || (k >= TankGoalKind.BreedMorph && k <= TankGoalKind.BreedHybrid) || (k >= TankGoalKind.Family && k <= TankGoalKind.Colony);
@@ -406,7 +499,7 @@ namespace FrogTerrarium.Simulation
             if (Active[s] != null || offer < 0 || offer >= Offers[s].Count) return false;
             var g = Offers[s][offer];
             Offers[s].Clear();
-            g.SinceId = g.Kind == TankGoalKind.BringHome ? w.Expeditions.FindsHome : w.Agents.NextId;
+            g.SinceId = CountSoFar(w, g.Kind);
             g.Progress = CountsFromPick(g.Kind) ? 0f : Measure(w, g);
             Active[s] = g;
             return true;
@@ -431,7 +524,11 @@ namespace FrogTerrarium.Simulation
                 list.Add(new TankGoal { Kind = kind, Target = target, A = (byte)a, B = (byte)b, Type = type });
             bool room = w.Parts.Count + 6 <= PartStore.MaxParts;
             bool breed = CanBreed(w);
-            if (w.Awakening.On) AddAwakened(w, size, rng, Add);
+            if (w.Awakening.On)
+            {
+                AddAwakened(w, size, rng, Add);
+                AddLaterStages(w, size, rng, list);
+            }
             var sets = ThemeSets.Unlocked(w);
             int pieces = w.Parts.PlayPieces.Count;
 
@@ -568,6 +665,124 @@ namespace FrogTerrarium.Simulation
             }
         }
 
+        /// <summary>The goals about factions, language, inventions and the far future, each from its stage on.</summary>
+        private static void AddLaterStages(World w, GoalSize size, SeededRandom rng, List<TankGoal> list)
+        {
+            if (!FactionState.Active(w)) return;
+            void Add(TankGoalKind kind, int target, int a = 0)
+            {
+                var g = new TankGoal { Kind = kind, Target = target, A = (byte)a };
+                if (StillGood(w, g)) list.Add(g);
+            }
+            if (size == GoalSize.Quick)
+            {
+                Add(TankGoalKind.HoldTalks, 1);
+                Add(TankGoalKind.LearnWords, rng.Range(2, 5));
+                Add(TankGoalKind.SpeakUp, rng.Range(1, 3));
+                Add(TankGoalKind.LendHand, rng.Range(1, 3));
+                Add(TankGoalKind.HushCircle, Math.Max(3, HushTogether(w) + 1));
+            }
+            else if (size == GoalSize.Session)
+            {
+                Add(TankGoalKind.Allies, Alliances(w) + 1);
+                Add(TankGoalKind.WorkOutWords, rng.Range(4, 7));
+                Add(TankGoalKind.Invent, Math.Min(2, Math.Max(1, LeftToInvent(w))));
+                TechState.CountUpright(w, out _, out int upright);
+                Add(TankGoalKind.WalkUpright, upright + 2);
+                Add(TankGoalKind.JoinHush, InHush(w) + 3);
+                Add(TankGoalKind.Visions, rng.Range(1, 3));
+            }
+            else
+            {
+                Add(TankGoalKind.LongPeace, 20, Math.Max(2, Math.Min(3, w.Factions.Known.Count)));
+                Add(TankGoalKind.Fluent, BestKnown(w) < 18 ? 18 : LanguageState.Meanings);
+                int built = w.Tech.Built.Count;
+                Add(TankGoalKind.Village, built < 8 ? 12 : Math.Min(TechState.VillageMost, built + 4));
+                Add(TankGoalKind.FinishLine, 1);
+            }
+        }
+
+        /// <summary>Whether a goal of stages 3 to 6 can still be done: its stage is open, and what it needs is there.</summary>
+        private static bool StageAllows(World w, TankGoal g)
+        {
+            int known = w.Factions.Known.Count;
+            switch (g.Kind)
+            {
+                case TankGoalKind.HoldTalks: return FactionState.Active(w) && known >= 2;
+                case TankGoalKind.Allies: return FactionState.Active(w) && g.Target <= known * (known - 1) / 2;
+                case TankGoalKind.LongPeace: return FactionState.Active(w) && known >= g.A;
+                case TankGoalKind.LearnWords:
+                case TankGoalKind.WorkOutWords: return LanguageState.Active(w) && w.Language.UnknownWords >= g.Target;
+                case TankGoalKind.SpeakUp: return LanguageState.Active(w) && w.Language.CanSaySomething(w);
+                case TankGoalKind.Fluent: return LanguageState.Active(w) && w.Language.Tongues.Count > 0;
+                case TankGoalKind.LendHand: return TechState.Active(w) && w.Tech.CanBuildMore(w);
+                case TankGoalKind.Invent: return TechState.Active(w) && LeftToInvent(w) >= g.Target;
+                case TankGoalKind.WalkUpright:
+                    TechState.CountUpright(w, out _, out int upright);
+                    return TechState.Active(w) && upright > 0 && CanBreed(w);
+                case TankGoalKind.Village:
+                    return TechState.Active(w) && w.Tech.Copies && g.Target <= TechState.VillageMost && w.Parts.Count + g.Target - w.Tech.Built.Count <= PartStore.MaxParts;
+                case TankGoalKind.HushCircle: return FutureState.Active(w) && InHush(w) >= g.Target;
+                case TankGoalKind.JoinHush:
+                    AwakeningState.CountSparked(w, out _, out int sparked);
+                    return FutureState.Active(w) && sparked >= 2 && CanBreed(w);
+                case TankGoalKind.Visions: return FutureState.Active(w) && w.Tech.Has(Invention.DreamStone);
+                case TankGoalKind.FinishLine:
+                    return FutureState.Active(w) && CanBreed(w)
+                        && (w.Future.LineFaction != 0 || w.Factions.Known.Exists(f => FutureState.LineChoices(w, f).Count > 0));
+                default: return true;
+            }
+        }
+
+        private static int Alliances(World w)
+        {
+            int n = 0;
+            foreach (var b in w.Factions.Bonds) if (b.Allied) n++;
+            return n;
+        }
+
+        private static bool AtPeace(World w, int factions) =>
+            FactionState.Active(w) && w.Factions.Known.Count >= factions && Alliances(w) > 0 && !w.Factions.Bonds.Exists(b => b.Feud);
+
+        /// <summary>What the frogs have yet to invent (the dream stone only counts in the far future).</summary>
+        private static int LeftToInvent(World w) =>
+            TechState.Inventions - TankBuild.Bits(w.Tech.Invented) - (FutureState.Active(w) || w.Tech.Has(Invention.DreamStone) ? 0 : 1);
+
+        /// <summary>Words known in the language the player knows best.</summary>
+        private static int BestKnown(World w)
+        {
+            int best = 0;
+            foreach (var t in w.Language.Tongues) best = Math.Max(best, t.KnownCount);
+            return best;
+        }
+
+        private static int InHush(World w)
+        {
+            int n = 0;
+            for (int i = 0; i < w.Agents.Count; i++) if (FutureState.InHush(w.Agents, i)) n++;
+            return n;
+        }
+
+        /// <summary>The most frogs of the Hush sitting close to one of them, that one included.</summary>
+        private static int HushTogether(World w)
+        {
+            var a = w.Agents;
+            var hush = new List<int>();
+            for (int i = 0; i < a.Count; i++) if (FutureState.InHush(a, i)) hush.Add(i);
+            int best = 0;
+            foreach (int i in hush)
+            {
+                int n = 0;
+                foreach (int j in hush)
+                {
+                    float dx = a.PosX[i] - a.PosX[j], dz = a.PosZ[i] - a.PosZ[j];
+                    if (dx * dx + dz * dz <= CircleRadius * CircleRadius) n++;
+                }
+                best = Math.Max(best, n);
+            }
+            return best;
+        }
+
         /// <summary>Whether a species has a grown frog with the Spark, to learn from its patron.</summary>
         private static bool ColonyHere(World w, int species)
         {
@@ -600,6 +815,7 @@ namespace FrogTerrarium.Simulation
                     bool happy = RequestBoard.SpeciesPresent(w) >= g.A && TankHealth.Compute(w).Score >= HappyScore;
                     g.Progress = happy ? g.Progress + dt / 60f : 0f;
                 }
+                else if (g.Kind == TankGoalKind.LongPeace) g.Progress = AtPeace(w, g.A) ? g.Progress + dt / 60f : 0f;
                 else if (g.Kind == TankGoalKind.Photo || g.Kind == TankGoalKind.AwakePhoto || g.Kind == TankGoalKind.ShowStars || g.Kind == TankGoalKind.Trouble
                     || g.Kind == TankGoalKind.DerbyWin || g.Kind == TankGoalKind.HomebredWin) { } // the camera and the judge tell the board
                 else if (CountsFromPick(g.Kind)) g.Progress = Math.Max(g.Progress, Measure(w, g)); // a frog that moves on still counts
@@ -625,6 +841,15 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>A piece of trouble is over.</summary>
         public void NoteTrouble(World w, int stars) => NoteStars(w, TankGoalKind.Trouble, stars);
+
+        /// <summary>Something a goal counts just happened: talks were held, the player spoke or helped, a Line was finished.</summary>
+        public void Note(World w, TankGoalKind kind)
+        {
+            var g = Active[(int)TankGoal.SizeOf(kind)];
+            if (g == null || g.Kind != kind || !Available(w)) return;
+            g.Progress++;
+            if (g.Done) Finish(w, g);
+        }
 
         /// <summary>A derby race against Sheen Pets is over.</summary>
         public void NoteDerby(World w, bool won, bool homebred)
@@ -694,7 +919,19 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.SparkedFamily: return NewlyBred(w, g, i => AwakeningState.HasSpark(w.Agents, i));
                 case TankGoalKind.Gallery: return w.Culture.BiggestGallery(w);
                 case TankGoalKind.SparkedKinds: return SparkedSpecies(w);
-                case TankGoalKind.BringHome: return w.Expeditions.FindsHome - g.SinceId;
+                case TankGoalKind.BringHome:
+                case TankGoalKind.LearnWords:
+                case TankGoalKind.WorkOutWords:
+                case TankGoalKind.Invent:
+                case TankGoalKind.Visions: return CountSoFar(w, g.Kind) - g.SinceId;
+                case TankGoalKind.Allies: return Alliances(w);
+                case TankGoalKind.Fluent: return BestKnown(w);
+                case TankGoalKind.WalkUpright:
+                    TechState.CountUpright(w, out _, out int upright);
+                    return upright;
+                case TankGoalKind.Village: return w.Tech.Built.Count;
+                case TankGoalKind.HushCircle: return HushTogether(w);
+                case TankGoalKind.JoinHush: return InHush(w);
                 case TankGoalKind.AllCups: return w.Derby.CupsWon;
                 case TankGoalKind.Explorer: return ExpeditionBoard.PartsKnown(w);
                 default: return g.Progress;
