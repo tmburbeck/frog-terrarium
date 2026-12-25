@@ -39,7 +39,7 @@ namespace FrogTerrarium.Simulation
                 var unlocked = TankLooks.UnlockRewardTables(world);
                 if (unlocked != null)
                     foreach (var name in unlocked)
-                        world.Announce("Keystone reward: the " + name.ToLowerInvariant() + " is unlocked (Build menu, Tank tab).");
+                        world.Announce("Keystone reward: the " + name.ToLowerInvariant() + " is unlocked (Build menu, Tank tab, Table page).");
             }
 
             if (build.Has(TankBuild.OpenLid))

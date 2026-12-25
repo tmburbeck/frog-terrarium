@@ -73,9 +73,6 @@ namespace FrogTerrarium.Game
         /// <summary>Which page of the Build menu is open (0 parts, 1 tank, 2 blueprints).</summary>
         public int BuildTab { get => _buildTab; set => _buildTab = value; }
 
-        /// <summary>Every part the player can build (not the frog-made ones).</summary>
-        private static readonly PartInfo[] Buildable = System.Array.FindAll(Parts.All, p => !Parts.FrogsOnly(p.Kind));
-
         private readonly string[] _rowLabels = new string[3];
 
         private static string PartLabel(World world, PartInfo part)
@@ -84,27 +81,158 @@ namespace FrogTerrarium.Game
             return world.Economy.Enabled ? part.Name + " " + Economy.Format(part.Cost) : part.Name;
         }
 
-        /// <summary>The parts to build, and how the next one is placed, sized, made and coloured.</summary>
+        /// <summary>The theme whose pieces the Parts tab shows, or -1 for the list of themes.</summary>
+        private int _buildTheme = -1;
+        private string _findText = "";
+        private List<PartKind> _found = new List<PartKind>();
+        /// <summary>The piece in hand the last time the Parts tab was drawn, to notice when it was picked elsewhere.</summary>
+        private PartKind _pieceShown = PartKind.Rock;
+
+        /// <summary>Which theme the Parts tab shows (see <see cref="BuildThemes"/>), or -1 for the list of themes.</summary>
+        public int BuildThemeOpen { get => _buildTheme; set => OpenTheme(value); }
+
+        private void OpenTheme(int theme)
+        {
+            _buildTheme = theme;
+            _findText = "";
+            _buildScroll = Vector2.zero;
+            GUIUtility.keyboardControl = 0; // leave the Find box, so the keys work on the tank again
+        }
+
+        /// <summary>Turns the Parts tab to the theme a piece is in.</summary>
+        private void ShowPiece(PartKind kind)
+        {
+            _buildTab = 0;
+            _pieceShown = kind;
+            OpenTheme(BuildThemes.Of(kind));
+        }
+
+        /// <summary>The Find box and the themes, or one theme's pieces with how the next one is placed.</summary>
         private void DrawPartsTab(World world)
         {
-            // The parts, three to a row.
-            var all = Buildable;
-            for (int k = 0; k < all.Length; k += 3)
+            // Picked with the hotbar or the copy key: turn to its page.
+            if (Event.current.type == EventType.Layout && tools.BuildKind != _pieceShown) ShowPiece(tools.BuildKind);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Find", _labelStyle, GUILayout.Width(40f));
+            string typed = GUILayout.TextField(_findText, 30, GUILayout.Width(220f));
+            if (typed != _findText) { _findText = typed; _found = BuildThemes.Find(typed); }
+            GUI.enabled = _findText.Length > 0;
+            if (GUILayout.Button("Clear", GUILayout.Width(60f))) OpenTheme(_buildTheme);
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4f);
+
+            if (_findText.Trim().Length > 0)
             {
-                for (int n = 0; n < 3; n++) _rowLabels[n] = k + n < all.Length ? PartLabel(world, all[k + n]) : null;
+                if (_found.Count == 0) { GUILayout.Label("Nothing fits \"" + _findText.Trim() + "\". Try another word, such as bridge, light or church.", _smallStyle); return; }
+                DrawPieces(world, _found);
+            }
+            else if (_buildTheme < 0) { DrawThemeList(world); return; }
+            else
+            {
+                var theme = BuildThemes.All[_buildTheme];
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("< All themes", GUILayout.Width(110f))) OpenTheme(-1);
+                GUILayout.Label(theme.Name, _labelStyle);
+                GUILayout.EndHorizontal();
+                DrawPieces(world, theme.Parts);
+                string unlock = HowToUnlock(world, theme);
+                if (unlock.Length > 0) GUILayout.Label(unlock, _smallStyle);
+            }
+            GUILayout.Space(4f);
+            DrawPlacement(world);
+        }
+
+        /// <summary>Every theme as a button, two to a row: everyday pieces, then the landmark sets.</summary>
+        private void DrawThemeList(World world)
+        {
+            var all = BuildThemes.All;
+            int landmarks = System.Array.FindIndex(all, t => t.Landmark);
+            GUILayout.Label("Everyday pieces", _labelStyle);
+            DrawThemeButtons(world, 0, landmarks);
+            GUILayout.Space(4f);
+            GUILayout.Label("Landmarks", _labelStyle);
+            DrawThemeButtons(world, landmarks, all.Length);
+            GUILayout.Space(4f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("In hand: " + Parts.Info(tools.BuildKind).Name, _smallStyle, GUILayout.Width(210f));
+            if (GUILayout.Button("Size and colour", GUILayout.Width(130f))) ShowPiece(tools.BuildKind);
+            GUILayout.EndHorizontal();
+        }
+
+        private void DrawThemeButtons(World world, int from, int to)
+        {
+            const float width = 172f;
+            int inHand = BuildThemes.Of(tools.BuildKind);
+            for (int k = from; k < to; k += 2)
+            {
+                for (int n = 0; n < 3; n++) _rowLabels[n] = n < 2 && k + n < to ? ThemeLabel(world, k + n) : null;
+                float rowH = RowHeight(width, _rowLabels);
+                GUILayout.BeginHorizontal();
+                for (int j = k; j < k + 2 && j < to; j++)
+                {
+                    bool on = tools.CurrentTool == Tool.Build && inHand == j;
+                    if (WrapToggle(on, _rowLabels[j - k], width, rowH) != on) OpenTheme(j);
+                }
+                GUILayout.EndHorizontal();
+            }
+        }
+
+        /// <summary>"Lights (4)", "Paths &amp; fences (4 of 9)" while some are locked, or "Old churches (locked)".</summary>
+        private static string ThemeLabel(World world, int theme)
+        {
+            var t = BuildThemes.All[theme];
+            int open = BuildThemes.UnlockedIn(world, theme);
+            return t.Name + (open == t.Parts.Length ? " (" + open + ")" : open > 0 ? " (" + open + " of " + t.Parts.Length + ")"
+                : ExpeditionBoard.IsFind(t.Parts[0]) ? " (none yet)" : " (locked)");
+        }
+
+        /// <summary>What to research (or where to look) for a theme's locked pieces.</summary>
+        private static string HowToUnlock(World world, BuildTheme theme)
+        {
+            var needs = new List<string>();
+            foreach (var kind in theme.Parts)
+            {
+                if (world.Economy.PartUnlocked(kind)) continue;
+                if (ExpeditionBoard.IsFind(kind)) return "Frogs bring the missing ones home from expeditions (Goals menu).";
+                string by = Economy.UnlockedBy(kind);
+                if (!needs.Contains(by)) needs.Add(by);
+            }
+            if (needs.Count == 0) return "";
+            string list = needs.Count == 1 ? needs[0] : string.Join(", ", needs.GetRange(0, needs.Count - 1)) + " and " + needs[needs.Count - 1];
+            return "To unlock " + (BuildThemes.UnlockedIn(world, BuildThemes.Of(theme.Parts[0])) > 0 ? "the rest" : "these") + ", research " + list + " (Money menu).";
+        }
+
+        /// <summary>Buttons for these pieces, three to a row.</summary>
+        private void DrawPieces(World world, IList<PartKind> kinds)
+        {
+            for (int k = 0; k < kinds.Count; k += 3)
+            {
+                for (int n = 0; n < 3; n++) _rowLabels[n] = k + n < kinds.Count ? PartLabel(world, Parts.Info(kinds[k + n])) : null;
                 float rowH = RowHeight(110f, _rowLabels);
                 GUILayout.BeginHorizontal();
-                for (int j = k; j < k + 3 && j < all.Length; j++)
+                for (int j = k; j < k + 3 && j < kinds.Count; j++)
                 {
-                    bool on = tools.CurrentTool == Tool.Build && tools.BuildKind == all[j].Kind;
-                    GUI.enabled = world.Economy.PartUnlocked(all[j].Kind);
-                    if (WrapToggle(on, _rowLabels[j - k], 110f, rowH) && !on) tools.ChooseBuildPart(all[j].Kind);
+                    bool on = tools.CurrentTool == Tool.Build && tools.BuildKind == kinds[j];
+                    GUI.enabled = world.Economy.PartUnlocked(kinds[j]);
+                    if (WrapToggle(on, _rowLabels[j - k], 110f, rowH) && !on)
+                    {
+                        tools.ChooseBuildPart(kinds[j]);
+                        _pieceShown = kinds[j];
+                        GUIUtility.keyboardControl = 0; // leave the Find box, so the keys turn the piece
+                    }
                     GUI.enabled = true;
                 }
                 GUILayout.EndHorizontal();
             }
+        }
+
+        /// <summary>What the piece in hand does, and how the next one is placed, sized, made and coloured.</summary>
+        private void DrawPlacement(World world)
+        {
             var info = Parts.Info(tools.BuildKind);
-            GUILayout.Label(info.Description + Effects(info)
+            GUILayout.Label(info.Name + ": " + info.Description + Effects(info)
                 + (world.Economy.Enabled ? " Costs " + Economy.Format(Economy.PartCost(tools.BuildKind, tools.BuildScale, tools.BuildMaterial)) + " at this size." : ""), _smallStyle);
             GUILayout.Space(6f);
 
@@ -272,8 +400,25 @@ namespace FrogTerrarium.Game
 
         private static string Priced(string name, float cost) => cost > 0f ? name + " " + Economy.Format(cost) : name;
 
-        /// <summary>The tank's size (with the upgrade button) and its style set.</summary>
+        private static readonly string[] TankPages = { "Ground", "Table", "Walls", "Room" };
+        private int _tankPage;
+        /// <summary>Which page of the Tank tab is open (0 size and ground, 1 table, 2 back wall and glass, 3 room).</summary>
+        public int TankPage { get => _tankPage; set => _tankPage = value; }
+
+        /// <summary>The tank itself: its size and ground, its table, its walls and glass, and the room round it.</summary>
         private void DrawTankSection(World world)
+        {
+            int page = GUILayout.Toolbar(_tankPage, TankPages);
+            if (page != _tankPage) { _tankPage = page; _buildScroll = Vector2.zero; }
+            GUILayout.Space(4f);
+            if (_tankPage == 1) DrawTablePage(world);
+            else if (_tankPage == 2) DrawBackdropSection(world);
+            else if (_tankPage == 3) DrawRoomPage(world);
+            else DrawGroundPage(world);
+        }
+
+        /// <summary>The tank's size (with the upgrade button), its style set and the landmark theme sets.</summary>
+        private void DrawGroundPage(World world)
         {
             var eco = world.Economy;
             var next = TankLooks.NextSize(world);
@@ -312,8 +457,12 @@ namespace FrogTerrarium.Game
 
             // Theme sets: a landmark set's matching ground and back wall in one click.
             DrawThemeSets(world, eco);
+        }
 
-            // The table the tank stands on: looks only.
+        /// <summary>The table the tank stands on, its finish and what stands beside the tank: looks only.</summary>
+        private void DrawTablePage(World world)
+        {
+            var eco = world.Economy;
             int table = world.Table < TankLooks.Tables.Length ? world.Table : 0;
             GUILayout.Label("Table: " + TankLooks.Tables[table].Name + ". " + TankLooks.Tables[table].Description, _smallStyle);
             for (int k = 0; k < TankLooks.Tables.Length; k += 2)
@@ -355,18 +504,15 @@ namespace FrogTerrarium.Game
                 }
                 GUILayout.EndHorizontal();
             }
-
-            DrawBackdropSection(world);
         }
 
         /// <summary>The back wall section the theme buttons and height slider change (0 is the left-most).</summary>
         private int _wallSection;
 
-        /// <summary>The panel behind the back glass (which one, how tall, split into sections, or none) and the room behind the tank.</summary>
+        /// <summary>The panel behind the back glass (which one, how tall, split into sections, or none), the wall brush and the glass.</summary>
         private void DrawBackdropSection(World world)
         {
             var eco = world.Economy;
-            GUILayout.Space(4f);
             int sections = TankLooks.SectionCount(world);
             DrawWallSections(world, sections);
             sections = TankLooks.SectionCount(world);
@@ -429,12 +575,16 @@ namespace FrogTerrarium.Game
                     : whyNot;
             GUI.enabled = true;
             GUILayout.EndHorizontal();
-            GUILayout.Label(eco.Has(Research.ClimbingWall) ? "Climbing wall pieces are on the Parts page."
+            GUILayout.Label(eco.Has(Research.ClimbingWall) ? "Climbing wall pieces are on the Parts page, under On the back wall."
                 : "Research Climbing wall (Money menu) for ledges frogs climb.", _smallStyle);
 
             DrawWallBrush(world);
             DrawFrontGlass(world);
+        }
 
+        /// <summary>The room behind the glass.</summary>
+        private void DrawRoomPage(World world)
+        {
             GUILayout.Label("Room behind the glass (Automatic is the frog shop in money mode, a living room otherwise)", _smallStyle);
             int room = world.Room < RoomLooks.RoomNames.Length ? world.Room : 0;
             world.Room = (byte)GUILayout.SelectionGrid(room, RoomLooks.RoomNames, 3);
@@ -810,7 +960,7 @@ namespace FrogTerrarium.Game
             _partMessage = "";
             tools.CopySelectedPart();
             if (Parts.FrogsOnly(p.Kind)) _partMessage = tools.LastAction;
-            else OpenBuildMenu(true);
+            else { OpenBuildMenu(true); ShowPiece(p.Kind); }
         }
 
         private static string Reason(string prefix, string why) => string.IsNullOrEmpty(why) ? "" : prefix + why;

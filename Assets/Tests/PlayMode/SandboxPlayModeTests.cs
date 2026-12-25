@@ -1034,7 +1034,19 @@ namespace FrogTerrarium.Tests
                 boot.Hud.BuildTab = tab;
                 for (int k = 0; k < 3; k++) yield return null;
             }
+            boot.Hud.BuildTab = 1;
+            for (int page = 0; page < 4; page++)
+            {
+                boot.Hud.TankPage = page;
+                for (int k = 0; k < 3; k++) yield return null;
+            }
+            // And every theme of pieces.
             boot.Hud.BuildTab = 0;
+            for (int theme = -1; theme < BuildThemes.All.Length; theme++)
+            {
+                boot.Hud.BuildThemeOpen = theme;
+                yield return null;
+            }
             boot.Hud.OpenBuildMenu(false);
             yield return null;
             LogAssert.NoUnexpectedReceived();
