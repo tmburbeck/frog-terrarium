@@ -2,19 +2,17 @@ using System;
 
 namespace FrogTerrarium.Simulation
 {
-    /// <summary>The menus' own little sounds.</summary>
+    /// <summary>The menus' own little sounds. (Pressing a button is silent: a tap at every press wore thin.)</summary>
     public enum UiSound
     {
-        /// <summary>A soft wooden tap when a button is pressed.</summary>
-        Click = 0,
         /// <summary>A bright two-note chime when money comes in.</summary>
-        Coin = 1,
+        Coin = 0,
         /// <summary>A low, gentle "bonk" when something can't be done.</summary>
-        Oops = 2,
+        Oops = 1,
         /// <summary>A small rising pair of notes when something worked.</summary>
-        Done = 3,
+        Done = 2,
         /// <summary>A camera shutter: two quick clicks.</summary>
-        Shutter = 4,
+        Shutter = 3,
     }
 
     /// <summary>
@@ -35,28 +33,9 @@ namespace FrogTerrarium.Simulation
                     return Mix(Tone(220f, 0.12f, 0f, 0.4f, 0.04f, bend: -0.25f), Tone(165f, 0.16f, 0.11f, 0.4f, 0.06f, bend: -0.2f));
                 case UiSound.Done:
                     return Mix(Tone(784f, 0.1f, 0f, 0.25f, 0.03f), Tone(1046.5f, 0.16f, 0.08f, 0.25f, 0.05f));
-                case UiSound.Shutter:
+                default: // the shutter
                     return Mix(Click(0f, 0.55f), Click(0.07f, 0.4f));
-                default:
-                    return Tap();
             }
-        }
-
-        // A short wooden knock: a quickly falling pitch with a fast decay.
-        private static float[] Tap()
-        {
-            int n = (int)(0.045f * SoundSynth.SampleRate);
-            var s = new float[n];
-            double phase = 0;
-            for (int i = 0; i < n; i++)
-            {
-                float t = (float)i / SoundSynth.SampleRate;
-                float f = 900f * (float)Math.Exp(-t * 40f) + 380f;
-                phase += 2 * Math.PI * f / SoundSynth.SampleRate;
-                float env = (float)Math.Exp(-t * 110f) * Math.Min(1f, t * 2000f);
-                s[i] = 0.45f * env * (float)(Math.Sin(phase) + 0.3 * Math.Sin(phase * 2.7));
-            }
-            return s;
         }
 
         // A dry mechanical click: a burst of hash (made from a fixed formula, not random) with a very fast decay.

@@ -5,15 +5,14 @@ namespace FrogTerrarium.Simulation
     /// <summary>The sounds the game makes, apart from frog calls (which come from each species' voice).</summary>
     public enum SoundKind : byte
     {
-        Splash = 0,
+        // 0 (the splash), 2 (the tongue), 8 (the egg plop) and 14 (the water drip) are gone: a short wet
+        // sound is a pop however softly it is made, and these played all day long.
         Cricket = 1,
-        Gulp = 2,
         Slide = 3,
         Tunnel = 4,
         Lift = 5,
         Teleport = 6,
         Stairs = 7,
-        Plop = 8,
         // Rec room games (see MatchScript).
         Tick = 9,
         Clack = 10,
@@ -21,7 +20,6 @@ namespace FrogTerrarium.Simulation
         Clank = 12,
         Button = 13,
         // Phase 8 part 9: living sound.
-        Drip = 14,
         Rustle = 15,
         Room = 16,
         /// <summary>A soft, glassy chord: a frog of light (the last stage of Alternative reality).</summary>
@@ -62,7 +60,7 @@ namespace FrogTerrarium.Simulation
     public static class SoundSynth
     {
         public const int SampleRate = 22050;
-        public static readonly int KindCount = Enum.GetValues(typeof(SoundKind)).Length;
+        public static readonly int KindCount = (int)SoundKind.Glow + 1;
 
         /// <summary>How many kinds of call there are.</summary>
         public static readonly int CallKindCount = Enum.GetValues(typeof(CallKind)).Length;
@@ -292,47 +290,24 @@ namespace FrogTerrarium.Simulation
             }
         }
 
-        /// <summary>One of the other sounds: splashes, crickets, gulps and the playground pieces.</summary>
+        /// <summary>
+        /// One of the other sounds: crickets, rustles and the playground pieces. Every one
+        /// starts and ends at silence, because a sound that starts or stops part-way up a wave clicks.
+        /// </summary>
         public static float[] Make(SoundKind kind, uint seed = 1)
+        {
+            var s = Raw(kind, seed);
+            int rise = Math.Min(s.Length / 2, SampleRate / 1000), fall = Math.Min(s.Length / 2, SampleRate / 200);
+            for (int n = 0; n < rise; n++) s[n] *= n / (float)rise;
+            for (int n = 0; n < fall; n++) s[s.Length - 1 - n] *= n / (float)fall;
+            return s;
+        }
+
+        private static float[] Raw(SoundKind kind, uint seed)
         {
             var rng = new Noise(seed + (uint)kind * 7919u);
             switch (kind)
             {
-                case SoundKind.Splash:
-                {
-                    // A burst of bubbly noise that dies away, low-passed so it sounds wet, not hissy.
-                    var s = Buffer(0.45f);
-                    float lp = 0f;
-                    for (int n = 0; n < s.Length; n++)
-                    {
-                        float t = n / (float)SampleRate;
-                        float env = (float)Math.Exp(-t * 9f) * Math.Min(1f, t * 300f);
-                        lp += 0.25f * (rng.Next() - lp);
-                        float bubble = (float)Math.Sin(2 * Math.PI * (500 + 900 * Math.Exp(-t * 20)) * t) * (float)Math.Exp(-t * 25f);
-                        s[n] = lp * env * 2f + 0.3f * bubble;
-                    }
-                    return Normalise(s, 0.8f);
-                }
-                case SoundKind.Plop:
-                {
-                    // Something small slipping into water: a soft wet patter with a low, rounded
-                    // bubble under it (no bright "bloop", which wore thin when it played a lot).
-                    var s = Buffer(0.16f);
-                    var bubble = new Resonator();
-                    var wet = new Resonator();
-                    float start = 380f + 120f * rng.Next();
-                    float soft = 0f;
-                    for (int n = 0; n < s.Length; n++)
-                    {
-                        float t = n / (float)SampleRate;
-                        soft += 0.2f * (rng.Next() - soft);
-                        float hiss = wet.Run(soft, 1100f + 300f * rng.Next(), 900f) * (float)Math.Exp(-t * 80f);
-                        float knock = n < 3 ? 1f : 0f;
-                        float low = bubble.Run(knock, start * (1f + 0.6f * t / 0.16f), 60f) * (float)Math.Exp(-t * 28f);
-                        s[n] = 0.5f * hiss + 10f * low;
-                    }
-                    return Normalise(s, 0.45f);
-                }
                 case SoundKind.Cricket:
                 {
                     // Three quick chirps of a high, pure note (crickets rub their wings, not sing).
@@ -347,28 +322,6 @@ namespace FrogTerrarium.Simulation
                         s[n] = (float)Math.Sin(2 * Math.PI * 4600 * t) * env * am;
                     }
                     return Normalise(s, 0.5f);
-                }
-                case SoundKind.Gulp:
-                {
-                    // The tongue: a quick soft wet smack as it lands, then a little gulp low in the
-                    // throat. Each seed is a slightly different take, so a feeding frenzy isn't one
-                    // sound over and over.
-                    var s = Buffer(0.18f);
-                    var smack = new Resonator();
-                    var throat = new Resonator();
-                    float smackAt = 1300f + 500f * rng.Next();
-                    float gulpAt = 0.07f + 0.02f * rng.Next();
-                    float gulpPitch = 150f + 30f * rng.Next();
-                    for (int n = 0; n < s.Length; n++)
-                    {
-                        float t = n / (float)SampleRate;
-                        float wet = smack.Run(rng.Next(), smackAt, 1200f) * (float)Math.Exp(-t * 160f);
-                        float g = t - gulpAt;
-                        float kick = g >= 0f && g < 0.003f ? rng.Next() + 0.5f : 0f;
-                        float low = throat.Run(kick, gulpPitch * (1f - 0.8f * Math.Max(0f, g)), 70f);
-                        s[n] = wet + 12f * low * (g > 0f ? (float)Math.Exp(-g * 30f) : 1f);
-                    }
-                    return Normalise(s, 0.4f);
                 }
                 case SoundKind.Slide:
                 case SoundKind.Tunnel:
@@ -403,28 +356,31 @@ namespace FrogTerrarium.Simulation
                 }
                 case SoundKind.Teleport:
                 {
-                    // A sparkly sweep up, then a pop.
+                    // A sparkly sweep up that melts away at the top.
                     var s = Buffer(0.6f);
                     double ph = 0;
                     for (int n = 0; n < s.Length; n++)
                     {
                         float t = n / (float)SampleRate;
                         ph += 2 * Math.PI * (300 + 3000 * t * t / 0.36) / SampleRate;
-                        float env = t < 0.5f ? t / 0.5f : (float)Math.Exp(-(t - 0.5f) * 60f);
+                        float env = t < 0.5f ? t / 0.5f : (float)Math.Exp(-(t - 0.5f) * 35f);
                         float sparkle = 0.6f + 0.4f * (float)Math.Sin(2 * Math.PI * 25 * t);
-                        s[n] = (float)Math.Sin(ph) * env * sparkle + (t > 0.5f ? 0.5f * rng.Next() * env : 0f);
+                        s[n] = (float)Math.Sin(ph) * env * sparkle;
                     }
                     return Normalise(s, 0.55f);
                 }
                 case SoundKind.Stairs:
                 {
-                    // Little wet footsteps: soft taps, six of them.
+                    // Little wet footsteps: soft pats, six of them.
                     var s = Buffer(1.1f);
+                    float pat = 0f;
                     for (int n = 0; n < s.Length; n++)
                     {
                         float t = n / (float)SampleRate;
+                        if (t >= 6 * 0.18f) break; // a seventh would be cut off as it lands
                         float step = t % 0.18f;
-                        s[n] = (float)Math.Sin(2 * Math.PI * 260 * step) * (float)Math.Exp(-step * 60f) + 0.15f * rng.Next() * (float)Math.Exp(-step * 120f);
+                        pat += 0.2f * (rng.Next() - pat);
+                        s[n] = (pat + 0.15f * (float)Math.Sin(2 * Math.PI * 260 * step)) * Math.Min(1f, step / 0.008f) * (float)Math.Exp(-step * 45f);
                     }
                     return Normalise(s, 0.4f);
                 }
@@ -493,23 +449,6 @@ namespace FrogTerrarium.Simulation
                     }
                     return Normalise(s, 0.5f);
                 }
-                case SoundKind.Drip:
-                {
-                    // One drop landing: a tiny tick, then a small bubble whose note rises quickly
-                    // (a real drop's "plink" is a bubble snapping shut under the surface).
-                    var s = Buffer(0.12f);
-                    float start = 900f + 700f * Unit(ref rng);
-                    double phase = 0;
-                    for (int n = 0; n < s.Length; n++)
-                    {
-                        float t = n / (float)SampleRate;
-                        float tick = n < 40 ? rng.Next() * (1f - n / 40f) * 0.4f : 0f;
-                        phase += 2 * Math.PI * start * (1f + 2.5f * t / 0.12f) / SampleRate;
-                        float ring = (float)Math.Sin(phase) * (float)Math.Exp(-t * 45f) * Math.Min(1f, t * 2000f);
-                        s[n] = tick + ring;
-                    }
-                    return Normalise(s, 0.4f);
-                }
                 case SoundKind.Glow:
                 {
                     // Three pure notes a fifth and an octave apart that swell in, shimmer against each other and fade.
@@ -566,7 +505,7 @@ namespace FrogTerrarium.Simulation
                         lp2 += 0.03f * (lp1 - lp2);
                         float words = 0.5f + 0.5f * (float)Math.Sin(2 * Math.PI * rate * t + 2f * Math.Sin(2 * Math.PI * 0.7 * t));
                         float voice = chest.Run(lp2, 220f + 60f * (float)Math.Sin(2 * Math.PI * 0.5 * t), 180f) * words * words;
-                        float knock = t > knockAt && t < knockAt + 0.15f ? (float)Math.Sin(2 * Math.PI * 95 * t) * (float)Math.Exp(-(t - knockAt) * 30f) : 0f;
+                        float knock = t > knockAt && t < knockAt + 0.15f ? (float)Math.Sin(2 * Math.PI * 95 * (t - knockAt)) * Math.Min(1f, (t - knockAt) / 0.015f) * (float)Math.Exp(-(t - knockAt) * 30f) : 0f;
                         s[n] = (voice * 6f + lp2 * 2f) * Swell(t / 2.4f, 0.2f, 0.3f) + 0.6f * knock;
                     }
                     return Normalise(s, 0.35f);
@@ -582,7 +521,7 @@ namespace FrogTerrarium.Simulation
             {
                 case GameSound.Tick: return SoundKind.Tick;
                 case GameSound.Clack: return SoundKind.Clack;
-                case GameSound.Plop: return SoundKind.Plop;
+                case GameSound.Plop: return SoundKind.Swish; // in the cup: the same rush and bell as a basket
                 case GameSound.Swish: return SoundKind.Swish;
                 case GameSound.Clank: return SoundKind.Clank;
                 case GameSound.Click: return SoundKind.Button;

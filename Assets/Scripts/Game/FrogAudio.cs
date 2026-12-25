@@ -8,8 +8,9 @@ namespace FrogTerrarium.Game
     /// <summary>
     /// The tank's sounds, all made by <see cref="SoundSynth"/> when the game starts (no recordings,
     /// so nothing to license). Adult males call now and then in their own species' voice (and the
-    /// throat sac swells in time, see <see cref="ThroatOf"/>); frogs splash into water; tongues
-    /// "thwip"; eggs plop; crickets chirp; and each playground piece has its own sound.
+    /// throat sac swells in time, see <see cref="ThroatOf"/>); crickets
+    /// chirp; and each playground piece has its own sound. Splashing, eating, laying eggs and dripping
+    /// water are silent: very short sounds that play all day are heard as an annoying popping.
     ///
     /// Sounds come from where they happen in the tank, so they get quieter as you zoom out. Volume
     /// and background level are in Settings. Pausing the game pauses the sound.
@@ -46,8 +47,6 @@ namespace FrogTerrarium.Game
             return chorus * lively * wet;
         }
 
-        /// <summary>The fewest seconds between two tongue sounds anywhere, so a feeding frenzy doesn't rattle.</summary>
-        public const float GulpGap = 0.3f;
         /// <summary>How many slightly different takes of each other sound are made, so repeats don't sound identical.</summary>
         private const int SoundTakes = 3;
         /// <summary>Sounds further than this from the camera are not played at all.</summary>
@@ -72,8 +71,6 @@ namespace FrogTerrarium.Game
 
         private sealed class Heard
         {
-            public bool InWater;
-            public float Cooldown;
             public int Ride;
             public float CallStart = -100f, CallLength, CallRate = 1f;
             public bool Scared;
@@ -81,11 +78,11 @@ namespace FrogTerrarium.Game
             public float LastX, LastZ;
         }
         private readonly Dictionary<int, Heard> _frogs = new Dictionary<int, Heard>();
-        private int _frame, _newestSeen = int.MaxValue;
-        private float _clock, _nextCricket, _nextPlop, _nextGulp, _nextCroak;
+        private int _frame;
+        private float _clock, _nextCricket, _nextCroak;
         private World _world;
         // Phase 8 part 9: living sound (see TankSounds).
-        private float _nextRustle, _nextRustleCheck, _nextCricketRustle, _nextDrip, _nextRoom = 30f;
+        private float _nextRustle, _nextRustleCheck, _nextCricketRustle, _nextRoom = 30f;
         private int _watchedCricket = -1;
         private float _watchedX, _watchedZ, _watchedAt;
 
@@ -235,11 +232,11 @@ namespace FrogTerrarium.Game
                 // A new game or a load: start listening afresh, without a burst of sounds for everything already there.
                 _world = world;
                 _frogs.Clear();
-                _newestSeen = int.MaxValue;
                 StopAllGigs();
                 _matchEvents.Clear();
                 _saidUpTo = 0;
             }
+            FadeOldParts();
             float dt = Time.deltaTime * runner.Sim.TimeScale;
             _clock += dt;
             _frame++;
@@ -251,31 +248,19 @@ namespace FrogTerrarium.Game
             int calling = 0;
             foreach (var h in _frogs.Values) if (_clock - h.CallStart < h.CallLength) calling++;
 
-            int newest = _newestSeen == int.MaxValue ? -1 : _newestSeen;
-            int insects = 0, maxId = newest;
+            int insects = 0;
             for (int i = 0; i < a.Count; i++)
             {
                 if (a.Kind[i] == AgentKind.Insect) { insects++; continue; }
                 int id = a.Id[i];
-                if (id > maxId) maxId = id;
                 var pos = new Vector3(a.PosX[i], a.PosY[i], a.PosZ[i]);
                 bool near = (pos - ear).sqrMagnitude < hear2;
                 var stage = a.Stage[i];
 
-                if (stage == LifeStage.Egg)
-                {
-                    // A newly laid egg: a little plop (one per moment, however big the clutch).
-                    if (_newestSeen != int.MaxValue && id > _newestSeen && near && _clock > _nextPlop)
-                    {
-                        Play(SoundKind.Plop, pos, 0.5f, Random.Range(0.9f, 1.2f));
-                        _nextPlop = _clock + 0.4f;
-                    }
-                    continue;
-                }
-                if (stage == LifeStage.Tadpole) continue;
+                if (stage == LifeStage.Egg || stage == LifeStage.Tadpole) continue;
                 if (world.Beyond.IsLight(id))
                 {
-                    // Light doesn't croak or splash. It chimes: once as it turns, and now and then after that.
+                    // Light doesn't croak. It chimes: once as it turns, and now and then after that.
                     bool turned = world.Beyond.SinceLight(world, id) < 1.5f && _lastTurned != id;
                     if (turned) _lastTurned = id;
                     if (near && (turned || (_clock > _nextGlow && Random.value < 0.4f * dt)))
@@ -294,23 +279,11 @@ namespace FrogTerrarium.Game
                 float size = sp.AdultSize * sp.SizeFraction(a.Growth[i]) * a.Genes[i].Size;
                 bool water = a.RidePart[i] == 0 && world.Terrain.WaterDepthAt(pos.x, pos.z) > size * 0.3f;
                 int ride = a.RidePart[i];
-                float cooldown = a.Cooldown[i];
-                if (!fresh && near)
+                if (!fresh && near && ride != 0 && heard.Ride != ride)
                 {
-                    if (water && !heard.InWater) Play(SoundKind.Splash, pos, Mathf.Clamp(size * 3.5f, 0.3f, 1f), Random.Range(0.85f, 1.15f) * Mathf.Clamp(0.25f / Mathf.Max(0.05f, size), 0.7f, 1.6f));
-                    if (a.Goal[i] == Goal.Eat && cooldown > heard.Cooldown + 0.3f && _clock > _nextGulp)
-                    {
-                        Play(SoundKind.Gulp, pos, 0.3f, Random.Range(0.85f, 1.2f));
-                        _nextGulp = _clock + GulpGap;
-                    }
-                    if (ride != 0 && heard.Ride != ride)
-                    {
-                        var part = world.Parts.Find(ride);
-                        if (part != null) PlayRide(part.Kind, pos);
-                    }
+                    var part = world.Parts.Find(ride);
+                    if (part != null) PlayRide(part.Kind, pos);
                 }
-                heard.InWater = water;
-                heard.Cooldown = cooldown;
                 heard.Ride = ride;
 
                 // Pushing through a plant or leaf litter rustles the leaves.
@@ -366,8 +339,6 @@ namespace FrogTerrarium.Game
                     _nextCroak = _clock + 1.5f;
                 }
             }
-            if (maxId > newest) _newestSeen = maxId;
-            else if (_newestSeen == int.MaxValue) _newestSeen = maxId;
 
             // Crickets chirp from somewhere in the tank, more often the more there are. Like real
             // crickets they sing mostly at night, and faster the warmer it is (Dolbear's law); in a
@@ -503,7 +474,7 @@ namespace FrogTerrarium.Game
                 {
                     // An instrument whose frog has gone (or that was taken away) falls silent.
                     var src = kv.Value.Parts[k];
-                    if (src != null && !StillPlaying(world, kv.Key, (BandPart)k)) { Destroy(src.gameObject); kv.Value.Parts[k] = null; }
+                    if (src != null && !StillPlaying(world, kv.Key, (BandPart)k)) { FadeOut(src); kv.Value.Parts[k] = null; }
                 }
         }
 
@@ -571,6 +542,7 @@ namespace FrogTerrarium.Game
             foreach (var g in _gigs.Values)
                 foreach (var src in g.Parts)
                     if (src != null && src.clip == clip) return true;
+            foreach (var src in _fading) if (src.clip == clip) return true;
             return false;
         }
 
@@ -592,7 +564,30 @@ namespace FrogTerrarium.Game
         private void StopGig(Gig gig)
         {
             for (int k = 0; k < gig.Parts.Length; k++)
-                if (gig.Parts[k] != null) { Destroy(gig.Parts[k].gameObject); gig.Parts[k] = null; }
+                if (gig.Parts[k] != null) { FadeOut(gig.Parts[k]); gig.Parts[k] = null; }
+        }
+
+        /// <summary>Band parts that have stopped and are fading out: cut off in the middle of a note, they would click.</summary>
+        private readonly List<AudioSource> _fading = new List<AudioSource>();
+        /// <summary>How long a stopped band part takes to fade out, in seconds.</summary>
+        private const float PartFade = 0.25f;
+
+        private void FadeOut(AudioSource src)
+        {
+            src.loop = false;
+            _fading.Add(src);
+        }
+
+        private void FadeOldParts()
+        {
+            for (int k = _fading.Count - 1; k >= 0; k--)
+            {
+                var src = _fading[k];
+                src.volume -= Time.unscaledDeltaTime / PartFade;
+                if (src.volume > 0f && src.isPlaying) continue;
+                Destroy(src.gameObject);
+                _fading.RemoveAt(k);
+            }
         }
 
         /// <summary>Frogs of light (Alternative reality, stage 7): when the next may chime, and the last one heard turning.</summary>
@@ -672,9 +667,8 @@ namespace FrogTerrarium.Game
             return -1;
         }
 
-        /// <summary>How many leaf rustles, drips and room sounds have played (for tests).</summary>
+        /// <summary>How many leaf rustles have played (for tests).</summary>
         public int Rustles => Played[(int)SoundKind.Rustle];
-        public int Drips => Played[(int)SoundKind.Drip];
 
         private void Rustle(Vector3 pos, float loud)
         {
@@ -683,8 +677,8 @@ namespace FrogTerrarium.Game
         }
 
         /// <summary>
-        /// Phase 8 part 9: crickets rustling through leaves, water dripping where it really falls,
-        /// and now and then a muffled sound from the room outside the glass. Each plays only when
+        /// Phase 8 part 9: crickets rustling through leaves, and now and then a muffled sound from the
+        /// room outside the glass. Each plays only when
         /// something happens, through the same few voices as every other tank sound.
         /// </summary>
         private void UpdateLivingSound(World world, Vector3 ear, float hear2, int insects)
@@ -712,19 +706,6 @@ namespace FrogTerrarium.Game
                 }
                 _watchedCricket = i;
                 _nextCricketRustle = _clock + 0.3f;
-            }
-
-            // Drips where water falls: waterfalls, misters spraying, streaming glass, soaked leaves.
-            if (_clock > _nextDrip)
-            {
-                int places = TankSounds.CountDrips(world);
-                if (places > 0 && TankSounds.FindDrip(world, Random.value, Random.value, out float x, out float y, out float z) != TankSounds.DripSource.None)
-                {
-                    var pos = new Vector3(x, y, z);
-                    if ((pos - ear).sqrMagnitude < hear2)
-                        Play(SoundKind.Drip, pos, 0.3f * GameSettings.Ambience, Random.Range(0.8f, 1.25f));
-                }
-                _nextDrip = _clock + TankSounds.DripGap(places) * Random.Range(0.6f, 1.4f);
             }
 
             // The room outside, muffled by the glass: from behind the camera, not inside the tank.
@@ -761,8 +742,15 @@ namespace FrogTerrarium.Game
 
         private void PlayClip(AudioClip clip, Vector3 pos, float volume, float pitch, float minDistance)
         {
-            var src = _sources[_next];
-            _next = (_next + 1) % _sources.Length;
+            // Only a voice that has finished: cutting a sound off part-way clicks. If all of them are
+            // busy, there is plenty to hear already, so this sound is left out.
+            AudioSource src = null;
+            for (int k = 0; k < _sources.Length && src == null; k++)
+            {
+                if (!_sources[_next].isPlaying) src = _sources[_next];
+                _next = (_next + 1) % _sources.Length;
+            }
+            if (src == null) return;
             src.transform.position = pos;
             src.clip = clip;
             src.volume = volume;

@@ -249,13 +249,6 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
-        public void TongueAndPlop_HaveDifferentTakes()
-        {
-            foreach (var kind in new[] { SoundKind.Gulp, SoundKind.Plop })
-                CollectionAssert.AreNotEqual(SoundSynth.Make(kind, 1), SoundSynth.Make(kind, 2), kind + " takes differ");
-        }
-
-        [Test]
         public void Hybrids_SoundBetweenTheirParents()
         {
             var a = SpeciesCatalog.Frogs[0];
@@ -267,6 +260,18 @@ namespace FrogTerrarium.Tests
             var mix = SpeciesCatalog.FrogFor(a.Id, g);
             Assert.That(mix.CallPitch, Is.InRange(Math.Min(a.CallPitch, b.CallPitch), Math.Max(a.CallPitch, b.CallPitch)));
             Assert.AreNotEqual(a.CallPitch, mix.CallPitch);
+        }
+
+        [Test]
+        public void NoSound_ClicksAsItStartsOrStops()
+        {
+            foreach (SoundKind kind in Enum.GetValues(typeof(SoundKind)))
+                for (uint take = 1; take <= 3; take++)
+                {
+                    var s = SoundSynth.Make(kind, take);
+                    Assert.AreEqual(0f, s[0], kind + " starts at silence");
+                    Assert.AreEqual(0f, s[s.Length - 1], kind + " ends at silence");
+                }
         }
 
         [Test]

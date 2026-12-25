@@ -377,7 +377,6 @@ namespace FrogTerrarium.Game
                         if (items[f].on) break;
                     }
                     _titleFocus = f;
-                    UiAudio.Play(UiSound.Click);
                     ev.Use();
                 }
                 else if (ev.keyCode == KeyCode.Return || ev.keyCode == KeyCode.KeypadEnter || ev.keyCode == KeyCode.Space)
@@ -422,7 +421,6 @@ namespace FrogTerrarium.Game
                 if (live && on && ev.type == EventType.MouseDown && ev.button == 0 && r.Contains(ev.mousePosition))
                 {
                     ev.Use();
-                    UiAudio.Play(UiSound.Click);
                     ChooseTitle(i);
                     return;
                 }

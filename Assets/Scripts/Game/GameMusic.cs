@@ -74,6 +74,10 @@ namespace FrogTerrarium.Game
         private double _step;
         private int _outputRate = 48000; // read on the main thread: Unity's audio thread may not ask
         private volatile float _master, _pieceDip = 1f;
+        // Where the two volumes above have got to (audio thread only): they glide, since a jump is heard as a pop.
+        private float _masterNow, _pieceDipNow = 1f;
+        /// <summary>How fast the music's volume glides when it dips or a slider moves (full volume per second).</summary>
+        private const float Glide = 3f;
         private float _dipUntil = -1f;
         private int _seenCalls;
 
@@ -353,8 +357,12 @@ namespace FrogTerrarium.Game
         /// </summary>
         private void OnAudioFilterRead(float[] data, int channels)
         {
-            float master = _master, pieceDip = _pieceDip;
             float perSample = 1f / _outputRate;
+            int samples = data.Length / channels;
+            float reach = Glide * perSample * samples;
+            float master = _masterNow, pieceDip = _pieceDipNow;
+            _masterNow = Mathf.MoveTowards(master, _master, reach);
+            _pieceDipNow = Mathf.MoveTowards(pieceDip, _pieceDip, reach);
             lock (_lock)
             {
                 for (int k = 0; k < _tracks.Count; k++)
@@ -366,7 +374,9 @@ namespace FrogTerrarium.Game
                     int frames = pcm.Length / 2;
                     double pos = t.Position;
                     float gain = t.Gain, target = t.Target, fadeStep = t.Fade * perSample;
-                    float bus = master * (t.Kind == Kind.Piece ? pieceDip : 1f);
+                    bool piece = t.Kind == Kind.Piece;
+                    float bus = master * (piece ? pieceDip : 1f);
+                    float busStep = (_masterNow * (piece ? _pieceDipNow : 1f) - bus) / samples;
                     for (int i = 0; i < data.Length; i += channels)
                     {
                         if (gain < target) gain = Mathf.Min(target, gain + fadeStep);
@@ -384,6 +394,7 @@ namespace FrogTerrarium.Game
                         if (channels == 1) data[i] += (l + r) * 0.5f * g;
                         else { data[i] += l * g; data[i + 1] += r * g; }
                         pos += _step;
+                        bus += busStep;
                     }
                     t.Position = pos;
                     t.Gain = gain;
