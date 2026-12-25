@@ -50,6 +50,7 @@ namespace FrogTerrarium.Game
             const float pw = 1120f;
             float ph = Mathf.Min(world.Awakening.On ? 750f : 700f, h - 120f);
             var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 30f), pw, ph));
+            FitHeight("mastery", ph, ph, out var fit);
             AnchorRect("panel:mastery", r);
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
 
@@ -58,6 +59,7 @@ namespace FrogTerrarium.Game
             GUILayout.FlexibleSpace();
             if (HudSkin.CloseButton()) ShowMastery = false;
             GUILayout.EndHorizontal();
+            BeginBody(fit); // scrolls on a short screen
 
             // Level and points.
             if (eco.Enabled)
@@ -94,7 +96,7 @@ namespace FrogTerrarium.Game
 
             DrawSelectedNode(world);
             if (_masteryNode >= 0 && GUI.tooltip.Length > 0) _tip = GUI.tooltip; // the selected node has the usual place
-            GUILayout.FlexibleSpace();
+            EndBody(fit);
 
             // Build code, paste, reset.
             GUILayout.BeginHorizontal();
@@ -127,6 +129,7 @@ namespace FrogTerrarium.Game
             GUI.enabled = true;
             GUILayout.EndHorizontal();
             if (_masteryMessage.Length > 0) GUILayout.Label(_masteryMessage, _smallStyle);
+            EndFit(fit, 20f);
             GUILayout.EndArea();
         }
 

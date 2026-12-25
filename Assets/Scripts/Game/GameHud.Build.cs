@@ -76,6 +76,14 @@ namespace FrogTerrarium.Game
         /// <summary>Every part the player can build (not the frog-made ones).</summary>
         private static readonly PartInfo[] Buildable = System.Array.FindAll(Parts.All, p => !Parts.FrogsOnly(p.Kind));
 
+        private readonly string[] _rowLabels = new string[3];
+
+        private static string PartLabel(World world, PartInfo part)
+        {
+            if (!world.Economy.PartUnlocked(part.Kind)) return part.Name + (ExpeditionBoard.IsFind(part.Kind) ? " (not found)" : " (locked)");
+            return world.Economy.Enabled ? part.Name + " " + Economy.Format(part.Cost) : part.Name;
+        }
+
         /// <summary>The parts to build, and how the next one is placed, sized, made and coloured.</summary>
         private void DrawPartsTab(World world)
         {
@@ -83,15 +91,14 @@ namespace FrogTerrarium.Game
             var all = Buildable;
             for (int k = 0; k < all.Length; k += 3)
             {
+                for (int n = 0; n < 3; n++) _rowLabels[n] = k + n < all.Length ? PartLabel(world, all[k + n]) : null;
+                float rowH = RowHeight(110f, _rowLabels);
                 GUILayout.BeginHorizontal();
                 for (int j = k; j < k + 3 && j < all.Length; j++)
                 {
                     bool on = tools.CurrentTool == Tool.Build && tools.BuildKind == all[j].Kind;
-                    bool open = world.Economy.PartUnlocked(all[j].Kind);
-                    string label = !open ? all[j].Name + (ExpeditionBoard.IsFind(all[j].Kind) ? " (not found)" : " (locked)")
-                        : world.Economy.Enabled ? all[j].Name + " " + Economy.Format(all[j].Cost) : all[j].Name;
-                    GUI.enabled = open;
-                    if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(110f)) && !on) tools.ChooseBuildPart(all[j].Kind);
+                    GUI.enabled = world.Economy.PartUnlocked(all[j].Kind);
+                    if (WrapToggle(on, _rowLabels[j - k], 110f, rowH) && !on) tools.ChooseBuildPart(all[j].Kind);
                     GUI.enabled = true;
                 }
                 GUILayout.EndHorizontal();
@@ -216,17 +223,17 @@ namespace FrogTerrarium.Game
             foreach (var m in PartMaterials.All)
             {
                 bool on = m.Material == current;
-                if (GUILayout.Toggle(on, m.Name, GUI.skin.button, GUILayout.Width(66f)) && !on) material = m.Material;
+                if (GUILayout.Toggle(on, m.Name, GUI.skin.button, GUILayout.Width(62f)) && !on) material = m.Material;
             }
             GUILayout.EndHorizontal();
             if (PartMaterials.ShowsPattern(kind, material))
             {
+                GUILayout.Label("Pattern", _smallStyle);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Pattern", _smallStyle, GUILayout.Width(50f));
                 for (int k = 0; k < PartMaterials.PatternCount; k++)
                 {
                     bool on = (int)currentPattern == k;
-                    if (GUILayout.Toggle(on, PartMaterials.PatternNames[k], GUI.skin.button, GUILayout.Width(74f)) && !on) pattern = (PartPattern)k;
+                    if (GUILayout.Toggle(on, PartMaterials.PatternNames[k], GUI.skin.button) && !on) pattern = (PartPattern)k;
                 }
                 GUILayout.EndHorizontal();
             }
@@ -263,18 +270,20 @@ namespace FrogTerrarium.Game
             return " " + char.ToUpperInvariant(s[0]) + s.Substring(1) + ".";
         }
 
+        private static string Priced(string name, float cost) => cost > 0f ? name + " " + Economy.Format(cost) : name;
+
         /// <summary>The tank's size (with the upgrade button) and its style set.</summary>
         private void DrawTankSection(World world)
         {
             var eco = world.Economy;
             var next = TankLooks.NextSize(world);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(string.Format("{0} × {1} m, room for {2} frogs.", 2f * world.HalfSizeX, 2f * world.HalfSizeZ, world.FrogCapacity), _smallStyle, GUILayout.Width(200f));
+            GUILayout.Label(string.Format("{0} × {1} m, room for {2} frogs.", 2f * world.HalfSizeX, 2f * world.HalfSizeZ, world.FrogCapacity), _smallStyle, GUILayout.Width(190f));
             if (next != null)
             {
                 string label = "Make it " + next.Name.ToLowerInvariant() + (eco.Enabled ? " (" + Economy.Format(next.Cost) + ")" : "");
                 GUI.enabled = eco.CanAfford(next.Cost);
-                if (GUILayout.Button(label, GUILayout.Width(150f)))
+                if (WrapButton(label, 140f))
                     tools.LastAction = TankLooks.Upgrade(world, out string why) ? "The tank is now " + next.Size + "." : why;
                 GUI.enabled = true;
             }
@@ -285,15 +294,16 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Style: " + TankLooks.Styles[world.Style].Name + ". " + TankLooks.Styles[world.Style].Description, _smallStyle);
             for (int k = 0; k < TankLooks.Styles.Length; k += 3)
             {
+                for (int n = 0; n < 3; n++) _rowLabels[n] = k + n < TankLooks.Styles.Length ? Priced(TankLooks.Styles[k + n].Name, TankLooks.StyleOwned(world, k + n) ? 0f : TankLooks.Styles[k + n].Cost) : null;
+                float rowH = RowHeight(110f, _rowLabels);
                 GUILayout.BeginHorizontal();
                 for (int j = k; j < k + 3 && j < TankLooks.Styles.Length; j++)
                 {
                     var st = TankLooks.Styles[j];
                     bool owned = TankLooks.StyleOwned(world, j);
-                    string label = owned ? st.Name : st.Name + " " + Economy.Format(st.Cost);
                     bool on = world.Style == j;
                     GUI.enabled = on || owned || eco.CanAfford(st.Cost);
-                    if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(110f)) && !on)
+                    if (WrapToggle(on, _rowLabels[j - k], 110f, rowH) && !on)
                         tools.LastAction = TankLooks.UseStyle(world, j, out string why) ? "Switched to the " + st.Name + " style." : why;
                     GUI.enabled = true;
                 }
@@ -308,16 +318,17 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Table: " + TankLooks.Tables[table].Name + ". " + TankLooks.Tables[table].Description, _smallStyle);
             for (int k = 0; k < TankLooks.Tables.Length; k += 2)
             {
+                float rowH = RowHeight(165f, TableLabel(world, k), k + 1 < TankLooks.Tables.Length ? TableLabel(world, k + 1) : null);
                 GUILayout.BeginHorizontal();
                 for (int j = k; j < k + 2 && j < TankLooks.Tables.Length; j++)
                 {
                     var t = TankLooks.Tables[j];
                     bool owned = TankLooks.TableOwned(world, j);
                     bool reward = TankLooks.IsRewardTable(j);
-                    string label = owned ? t.Name : reward ? t.Name + " (keystone)" : t.Name + " " + Economy.Format(t.Cost);
+                    string label = TableLabel(world, j);
                     bool on = table == j;
                     GUI.enabled = on || owned || (!reward && eco.CanAfford(t.Cost));
-                    if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(165f)) && !on)
+                    if (WrapToggle(on, label, 165f, rowH) && !on)
                         tools.LastAction = TankLooks.UseTable(world, j, out string why) ? "The tank now stands on the " + t.Name.ToLowerInvariant() + "." : why;
                     GUI.enabled = true;
                 }
@@ -417,16 +428,16 @@ namespace FrogTerrarium.Game
                     ? (living ? "Moss, ferns and vines now grow on the back wall." : "The plants on the back wall are cleared away.")
                     : whyNot;
             GUI.enabled = true;
-            GUILayout.Label(eco.Has(Research.ClimbingWall) ? "Climbing wall pieces are in the parts list above."
-                : "Research Climbing wall (Money menu) for ledges frogs climb.", _smallStyle);
             GUILayout.EndHorizontal();
+            GUILayout.Label(eco.Has(Research.ClimbingWall) ? "Climbing wall pieces are on the Parts page."
+                : "Research Climbing wall (Money menu) for ledges frogs climb.", _smallStyle);
 
             DrawWallBrush(world);
             DrawFrontGlass(world);
 
             GUILayout.Label("Room behind the glass (Automatic is the frog shop in money mode, a living room otherwise)", _smallStyle);
             int room = world.Room < RoomLooks.RoomNames.Length ? world.Room : 0;
-            world.Room = (byte)GUILayout.SelectionGrid(room, RoomLooks.RoomNames, 5);
+            world.Room = (byte)GUILayout.SelectionGrid(room, RoomLooks.RoomNames, 3);
         }
 
         /// <summary>Wall panels behind the side glasses too (none, left, right or both). The front glass always stays clear.</summary>
@@ -435,7 +446,7 @@ namespace FrogTerrarium.Game
             var eco = world.Economy;
             bool owned = TankLooks.SideWallsOwned(world);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(owned ? "Side walls" : "Side walls " + Economy.Format(TankLooks.SideWallsCost), _smallStyle, GUILayout.Width(110f));
+            GUILayout.Label(owned ? "Side walls" : "Side walls " + Economy.Format(TankLooks.SideWallsCost), _smallStyle, GUILayout.Width(92f));
             for (int n = 0; n <= TankLooks.SideWallBoth; n++)
             {
                 bool on = world.SideWalls == n;
@@ -458,7 +469,7 @@ namespace FrogTerrarium.Game
             var eco = world.Economy;
             bool owned = TankLooks.BowfrontOwned(world);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(owned ? "Front glass" : "Front glass " + Economy.Format(TankLooks.BowfrontCost), _smallStyle, GUILayout.Width(110f));
+            GUILayout.Label(owned ? "Front glass" : "Front glass " + Economy.Format(TankLooks.BowfrontCost), _smallStyle, GUILayout.Width(92f));
             for (int n = 0; n < TankLooks.BowNames.Length; n++)
             {
                 bool on = world.Bowfront == n;
@@ -567,9 +578,9 @@ namespace FrogTerrarium.Game
             GUILayout.Label("Save your build to place it again, turned or somewhere else, or to share it: "
                 + "a blueprint is a line of text you can copy and paste, or a .ftbp file.", _smallStyle);
             GUILayout.BeginHorizontal();
-            _blueprintName = GUILayout.TextField(_blueprintName, Blueprint.MaxNameLength, GUILayout.Width(200f));
+            _blueprintName = GUILayout.TextField(_blueprintName, Blueprint.MaxNameLength, GUILayout.Width(180f));
             GUI.enabled = world.Parts.Count > 0;
-            if (GUILayout.Button("Save the tank's build", GUILayout.Width(140f))) SaveBlueprint(world, null);
+            if (GUILayout.Button("Save the tank's build", GUILayout.Width(150f))) SaveBlueprint(world, null);
             GUI.enabled = true;
             GUILayout.EndHorizontal();
 
@@ -577,7 +588,7 @@ namespace FrogTerrarium.Game
             if (GUILayout.Button("Paste from clipboard", GUILayout.Width(150f)))
             {
                 try { tools.StartPlacingBlueprint(Blueprint.FromText(GUIUtility.systemCopyBuffer)); }
-                catch (SaveFormatException e) { tools.LastAction = e.Message; }
+                catch (SaveFormatException e) { tools.LastAction = Words.Why(e); }
             }
             if (GUILayout.Button("Open folder", GUILayout.Width(100f)))
             {
@@ -586,7 +597,7 @@ namespace FrogTerrarium.Game
                     System.IO.Directory.CreateDirectory(BlueprintFiles.Folder);
                     Application.OpenURL("file:///" + BlueprintFiles.Folder.Replace('\\', '/'));
                 }
-                catch (Exception e) { tools.LastAction = "Could not open the folder: " + e.Message; }
+                catch (Exception e) { tools.LastAction = "Could not open the folder: " + Words.Why(e); }
             }
             if (GUILayout.Button("Refresh", GUILayout.Width(70f))) _savedBlueprints = null;
             GUILayout.EndHorizontal();
@@ -601,7 +612,7 @@ namespace FrogTerrarium.Game
                 if (GUILayout.Button("Place", GUILayout.Width(52f)))
                 {
                     try { tools.StartPlacingBlueprint(BlueprintFiles.Load(name)); }
-                    catch (Exception e) { tools.LastAction = "Could not read " + name + ": " + e.Message; }
+                    catch (Exception e) { tools.LastAction = "Could not read " + name + ": " + Words.Why(e); }
                 }
                 if (GUILayout.Button("Copy", GUILayout.Width(48f)))
                 {
@@ -610,7 +621,7 @@ namespace FrogTerrarium.Game
                         GUIUtility.systemCopyBuffer = BlueprintFiles.Load(name).ToText();
                         tools.LastAction = "Copied \"" + name + "\". Paste it anywhere to share it.";
                     }
-                    catch (Exception e) { tools.LastAction = "Could not read " + name + ": " + e.Message; }
+                    catch (Exception e) { tools.LastAction = "Could not read " + name + ": " + Words.Why(e); }
                 }
                 if (GUILayout.Button("Delete", GUILayout.Width(56f))) toDelete = name;
                 GUILayout.EndHorizontal();
@@ -622,7 +633,7 @@ namespace FrogTerrarium.Game
                     BlueprintFiles.Delete(toDelete);
                     tools.LastAction = "Deleted the blueprint \"" + toDelete + "\"";
                 }
-                catch (Exception e) { tools.LastAction = "Could not delete it: " + e.Message; }
+                catch (Exception e) { tools.LastAction = "Could not delete it: " + Words.Why(e); }
                 _savedBlueprints = null;
             }
         }
@@ -638,11 +649,16 @@ namespace FrogTerrarium.Game
                 GUIUtility.systemCopyBuffer = bp.ToText();
                 tools.LastAction = "Saved \"" + bp.Name + "\" (" + bp.Parts.Count + " parts) and copied it to the clipboard.";
             }
-            catch (Exception e) { tools.LastAction = "Could not save the blueprint: " + e.Message; }
+            catch (Exception e) { tools.LastAction = "Could not save the blueprint: " + Words.Why(e); }
             _savedBlueprints = null;
         }
 
-        /// <summary>The weathering row: how mossy or rusty it is, clean it, age it, or keep its look.</summary>
+        private static string TableLabel(World world, int j)
+        {
+            var t = TankLooks.Tables[j];
+            return TankLooks.TableOwned(world, j) ? t.Name : TankLooks.IsRewardTable(j) ? t.Name + " (keystone)" : t.Name + " " + Economy.Format(t.Cost);
+        }
+
         /// <summary>
         /// The theme set buttons: each puts on a landmark set's matching ground and back wall at once
         /// (buying them in money mode if needed). The music follows the set with the most pieces.
@@ -654,15 +670,16 @@ namespace FrogTerrarium.Game
                 + (playing >= 0 ? " (now: " + ThemeSets.All[playing].Name + ", " + ThemeSets.All[playing].Music + ")." : "."), _smallStyle);
             for (int k = 0; k < ThemeSets.Count; k += 3)
             {
+                for (int n = 0; n < 3; n++) _rowLabels[n] = k + n < ThemeSets.Count ? Priced(ThemeSets.All[k + n].Name, ThemeSets.Cost(world, k + n)) : null;
+                float rowH = RowHeight(110f, _rowLabels);
                 GUILayout.BeginHorizontal();
                 for (int j = k; j < k + 3 && j < ThemeSets.Count; j++)
                 {
                     var t = ThemeSets.All[j];
                     float cost = ThemeSets.Cost(world, j);
                     bool on = ThemeSets.IsOn(world, j);
-                    string label = cost > 0f ? t.Name + " " + Economy.Format(cost) : t.Name;
                     GUI.enabled = on || eco.CanAfford(cost);
-                    if (GUILayout.Toggle(on, label, GUI.skin.button, GUILayout.Width(170f)) && !on)
+                    if (WrapToggle(on, _rowLabels[j - k], 110f, rowH) && !on)
                         tools.LastAction = ThemeSets.Apply(world, j, out string why)
                             ? t.Name + " theme: " + TankLooks.Styles[t.Style].Name.ToLowerInvariant() + " ground and " + TankLooks.BackWalls[t.BackWall].Name.ToLowerInvariant() + " back wall."
                             : why;
@@ -672,6 +689,7 @@ namespace FrogTerrarium.Game
             }
         }
 
+        /// <summary>The weathering row: how mossy or rusty it is, clean it, age it, or keep its look.</summary>
         private void DrawWeathering(World world, PlacedPart p)
         {
             GUILayout.BeginHorizontal();
@@ -719,14 +737,17 @@ namespace FrogTerrarium.Game
         {
             const float pw = PartInspectorWidth;
             float ph = (PartMaterials.Takes(p.Kind) ? 560f : 420f) + (Ageing.Ages(p.Kind) ? 56f : 0f) + (PlantLife.IsPlant(p.Kind) || FruitFlies.IsFruit(p.Kind) ? 52f : 0f) + (CultureState.IsFrogMade(p.Kind) ? 72f : 0f) + (TechState.IsFrogBuilt(p.Kind) ? 22f : 0f);
-            var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
+            float top = TopRightY(w - pw - 12f);
+            ph = FitHeight("part" + (int)p.Kind, ph, CardRoom(top), out var fit);
+            var r = Panel(new Rect(w - pw - 12f, top, pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             var info = p.Info;
             if (TitleRow(info.Name)) { _partMessage = ""; tools.SelectedPartId = 0; }
+            BeginBody(fit);
             GUILayout.Label(info.Description + Effects(info), _smallStyle);
             var below = world.Parts.Find(p.OnPartId);
             int onTop = world.Parts.StackFrom(p.Id).Count - 1;
-            GUILayout.Label((below != null ? "Standing on a " + below.Info.Name.ToLowerInvariant() + "." : "Standing on the ground.")
+            GUILayout.Label((below != null ? "Standing on " + Words.A(below.Info.Name.ToLowerInvariant()) + "." : "Standing on the ground.")
                 + (onTop > 0 ? " " + onTop + (onTop == 1 ? " part stands" : " parts stand") + " on it." : ""), _smallStyle);
 
             GUILayout.BeginHorizontal();
@@ -758,8 +779,8 @@ namespace FrogTerrarium.Game
             if (CultureState.IsFrogMade(p.Kind)) DrawFrogArt(world, p);
             if (TechState.IsFrogBuilt(p.Kind)) GUILayout.Label(BuiltBy(world, p.Id), _smallStyle);
             if (!string.IsNullOrEmpty(_partMessage)) GUILayout.Label(_partMessage, _smallStyle);
+            EndBody(fit);
 
-            GUILayout.FlexibleSpace();
             if (p.Kind == PartKind.RetainingWall
                 && GUILayout.Button("Fill terrace behind this row of walls"))
             {
@@ -780,6 +801,7 @@ namespace FrogTerrarium.Game
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Delete", GUILayout.Width(60f))) { _partMessage = ""; tools.RemovePart(p.Id); }
             GUILayout.EndHorizontal();
+            EndFit(fit, 16f);
             GUILayout.EndArea();
         }
 

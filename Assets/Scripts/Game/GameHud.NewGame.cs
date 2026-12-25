@@ -43,8 +43,10 @@ namespace FrogTerrarium.Game
 
         private void DrawNewGame(float w, float h)
         {
-            const float pw = 760f, ph = 630f;
-            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 40f), pw, ph));
+            const float pw = 770f;
+            float ph = Mathf.Min(690f, h - BelowTopBar - 12f);
+            FitHeight("newgame", ph, ph, out var fit);
+            var r = Panel(new Rect((w - pw) * 0.5f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 30f), pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, r.height - 20f));
             GUILayout.Label("New game", _headerStyle);
             if (DrawNewGameTabs() && _storyTab)
@@ -66,6 +68,7 @@ namespace FrogTerrarium.Game
                 GUILayout.EndArea();
                 return;
             }
+            BeginBody(fit); // a short screen scrolls the choices, and Start stays in sight
             GUILayout.BeginHorizontal();
 
             // Left: the choices.
@@ -107,6 +110,8 @@ namespace FrogTerrarium.Game
             GUILayout.Space(4f);
 
             // Three sizes to a row (five sizes since the room upgrades).
+            float sizeH = 0f;
+            foreach (var size in TankLooks.Sizes) sizeH = Mathf.Max(sizeH, RowHeight(114f, SizeLabel(size)));
             for (int row = 0; row < TankLooks.Sizes.Length; row += 3)
             {
                 GUILayout.BeginHorizontal();
@@ -114,8 +119,8 @@ namespace FrogTerrarium.Game
                 for (int k = row; k < row + 3 && k < TankLooks.Sizes.Length; k++)
                 {
                     var size = TankLooks.Sizes[k];
-                    string label = size.Name + " " + (size.HalfX * 2f).ToString("0") + "×" + (size.HalfZ * 2f).ToString("0") + " m";
-                    if (GUILayout.Toggle(_newMap.Size == k, label, GUI.skin.button, GUILayout.Width(150f))) _newMap.Size = (byte)k;
+                    string label = SizeLabel(size);
+                    if (WrapToggle(_newMap.Size == k, label, 114f, sizeH)) _newMap.Size = (byte)k;
                 }
                 GUILayout.EndHorizontal();
             }
@@ -179,7 +184,7 @@ namespace FrogTerrarium.Game
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
 
-            GUILayout.FlexibleSpace();
+            EndBody(fit);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Starting a new game replaces this tank. " + KeepHint, _smallStyle);
             GUILayout.FlexibleSpace();
@@ -192,8 +197,12 @@ namespace FrogTerrarium.Game
                 if (ShowTitle) LeaveTitle(); // started from the title: fly into the new tank
             }
             GUILayout.EndHorizontal();
+            EndFit(fit, 20f);
             GUILayout.EndArea();
         }
+
+        private static string SizeLabel(TankSize size) =>
+            size.Name + " " + (size.HalfX * 2f).ToString("0") + "×" + (size.HalfZ * 2f).ToString("0") + " m";
 
         private float Slider(string label, float value)
         {
@@ -212,7 +221,7 @@ namespace FrogTerrarium.Game
             for (int k = 0; k < info.StartingSpecies.Length; k++)
             {
                 if (k > 0) names.Append(k == info.StartingSpecies.Length - 1 ? " and " : ", ");
-                names.Append(SpeciesCatalog.FrogOf(info.StartingSpecies[k]).Name.ToLowerInvariant()).Append('s');
+                names.Append(Words.InText(SpeciesCatalog.FrogOf(info.StartingSpecies[k]).Name)).Append('s');
             }
             return names.ToString();
         }
@@ -269,7 +278,7 @@ namespace FrogTerrarium.Game
             foreach (var info in Sandbox.All)
             {
                 bool on = (rules & info.Rule) == 0;
-                bool now = GUILayout.Toggle(on, " " + info.System + (on ? "" : ": off. " + info.WhenOff));
+                bool now = WrapTick(on, " " + info.System + (on ? "" : ": off. " + info.WhenOff));
                 if (now != on) rules = now ? rules & ~info.Rule : rules | info.Rule;
             }
             return rules;

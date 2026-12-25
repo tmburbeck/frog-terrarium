@@ -381,7 +381,7 @@ namespace FrogTerrarium.Simulation
             if (a >= WishArt) return "a frog-made " + CultureState.FormNames[a - WishArt].ToLowerInvariant();
             if (a >= WishOutfit) return "a frog in a " + CultureState.WearNames[a - WishOutfit + 1].ToLowerInvariant();
             if (a >= 100) return "a frog with " + Mutations.Info((Mutation)(a - 100)).Name.ToLowerInvariant();
-            return "a " + SpeciesCatalog.FrogOf(a).Name.ToLowerInvariant();
+            return Words.A(Words.InText(SpeciesCatalog.FrogOf(a).Name));
         }
 
         /// <summary>

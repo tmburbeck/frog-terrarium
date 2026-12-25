@@ -165,7 +165,7 @@ namespace FrogTerrarium.Game
             if (toDelete != null)
             {
                 try { SharedFiles.Delete(toDelete); _filesMessage = "Deleted " + toDelete.Name + "."; }
-                catch (System.Exception e) { _filesMessage = "Could not delete it: " + e.Message; }
+                catch (System.Exception e) { _filesMessage = "Could not delete it: " + Words.Why(e); }
                 _sharedFiles = null;
                 _deleteArmed = "";
             }
@@ -218,7 +218,7 @@ namespace FrogTerrarium.Game
                     _sharedFiles = null;
                 }
             }
-            catch (System.Exception e) { _filesMessage = "Could not save the map: " + e.Message; }
+            catch (System.Exception e) { _filesMessage = "Could not save the map: " + Words.Why(e); }
         }
 
         private void ExportSpecies(World world, RegisteredSpecies reg)
@@ -231,7 +231,7 @@ namespace FrogTerrarium.Game
                 _filesMessage = "Saved " + Path.GetFileName(path) + " with a breeding pair (fingerprint " + file.Fingerprint + ").";
                 _sharedFiles = null;
             }
-            catch (System.Exception e) { _filesMessage = "Could not save the species: " + e.Message; }
+            catch (System.Exception e) { _filesMessage = "Could not save the species: " + Words.Why(e); }
         }
 
         /// <summary>Saves whatever shared text is on the clipboard as a file (a map code opens the New game window instead).</summary>
@@ -280,7 +280,7 @@ namespace FrogTerrarium.Game
                 }
                 _sharedFiles = null;
             }
-            catch (System.Exception e) { _filesMessage = e.Message; }
+            catch (System.Exception e) { _filesMessage = "That didn't work: " + Words.Why(e); }
         }
 
         private void UseShared(World world, SharedFile f)
@@ -310,7 +310,7 @@ namespace FrogTerrarium.Game
                         break;
                 }
             }
-            catch (System.Exception e) { _filesMessage = e.Message; }
+            catch (System.Exception e) { _filesMessage = "That didn't work: " + Words.Why(e); }
         }
     }
 }

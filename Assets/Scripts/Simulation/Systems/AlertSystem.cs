@@ -222,10 +222,15 @@ namespace FrogTerrarium.Simulation
                     "Open the Species book to name it and register it as a new species.", 0f, 0f, countsFrogs: false);
 
             if (world.News.Length > 0 && world.SimTime - world.NewsTime < NewsSeconds)
-                Add(world, NewsCause, AlertLevel.Info, world.News, "Click a frog to see its mutations and family.", world.NewsX, world.NewsZ, countsFrogs: false);
+                Add(world, NewsCause, AlertLevel.Info, world.News, NewsHint(world.News), world.NewsX, world.NewsZ, countsFrogs: false);
 
             world.Alerts.Replace(new List<Alert>(_fresh));
         }
+
+        /// <summary>What to do about a piece of news: only news about a frog's genes has a next step.</summary>
+        private static string NewsHint(string news) =>
+            news.StartsWith("New mutation!", System.StringComparison.Ordinal) || news.StartsWith("First hybrid!", System.StringComparison.Ordinal)
+                ? "Click a frog to see its mutations and family." : "";
 
         /// <summary>The cause key of the alert that says the tank needs cleaning.</summary>
         public const string DirtyCause = "dirty";

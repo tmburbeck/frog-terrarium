@@ -174,7 +174,7 @@ namespace FrogTerrarium.Game
             // Which species "Frog" adds; click to switch to the next one.
             string speciesLabel = SpeciesCatalog.FrogOf(tools.FrogSpecies).ShortName
                 + (!eco.SpeciesUnlocked(tools.FrogSpecies) ? " (locked)" : eco.Enabled ? " " + Economy.Format(Economy.FrogCost(tools.FrogSpecies)) : "");
-            if (BigToggle(false, UiIcon.Species, speciesLabel, Tip("Species to add", "Click to switch to the next species."), 92f)) tools.NextFrogSpecies();
+            if (BigToggle(false, UiIcon.Species, speciesLabel, Tip("Species to add", "Click to switch to the next species."), 128f)) tools.NextFrogSpecies();
             ToolButton(UiIcon.Crickets, "Crickets", Tip("10 crickets", "Click to let out ten house crickets for the frogs to hunt."), Tool.AddCrickets);
             EndGroup();
             BeginGroup("Tools");
@@ -269,7 +269,7 @@ namespace FrogTerrarium.Game
         {
             if (terrainView == null) return;
             bool on = terrainView.mode == mode;
-            if (SmallToggle(on, icon, label, tip, label.Length > 6 ? 90f : 74f) && !on) terrainView.mode = mode;
+            if (SmallToggle(on, icon, label, tip, label.Length > 6 ? 90f : 78f) && !on) terrainView.mode = mode;
         }
 
         /// <summary>The Menu button's pop-up list, just above the button.</summary>

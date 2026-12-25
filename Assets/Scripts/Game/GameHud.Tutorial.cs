@@ -133,7 +133,7 @@ namespace FrogTerrarium.Game
             if (t.Hidden || (t.Finished && !finishing)) return;
             if (world.Story != null && world.Story.Active) return; // Mo teaches the basics in story mode
             // Big windows in the middle of the screen cover the tank anyway; stay out of their way.
-            if (ShowNewGame || ShowFiles || ShowSettings) return;
+            if (BigWindowOpen) return;
 
             // The panel grows to fit the words, so long steps (money mode's playground step) are never cut off.
             const float pw = 380f, inner = pw - 24f;

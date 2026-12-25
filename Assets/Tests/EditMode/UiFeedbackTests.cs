@@ -62,6 +62,23 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void MoneyTally_SavesUpTinyCosts_UntilTheyMakeADollar()
+        {
+            var tally = new MoneyTally();
+            double money = 100.0, shown = 0.0;
+            tally.Update(money);
+            for (int i = 0; i < 100; i++)
+            {
+                money -= 0.03;
+                double pop = tally.Update(money);
+                if (pop == 0.0) continue;
+                Assert.LessOrEqual(pop, -MoneyTally.SmallestSpend, "no \"-$0\" by the counter");
+                shown += pop;
+            }
+            Assert.Less(shown, -1.9, "power bills still show in the end");
+        }
+
+        [Test]
         public void EveryMenuSound_IsShortQuietAndNotSilent()
         {
             for (int k = 0; k < UiSounds.Count; k++)

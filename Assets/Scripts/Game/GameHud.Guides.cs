@@ -105,9 +105,7 @@ namespace FrogTerrarium.Game
                 return;
             }
             if (!GameSettings.Tips || Time.unscaledTime < _nextGuideTime) return;
-            if (ShowNewGame || ShowFiles || ShowSettings || ShowHelp) return;
-            var story = world.Story;
-            if (story != null && story.Active && story.Current != null && (story.Current.Card || story.Current.Choice != null)) return;
+            if (BigWindowOpen || CardOpen(world)) return;
             LoadGuides();
             var due = Guides.Due(world, _guidesSeen.Contains);
             if (due != null) StartGuide(due.Id);
@@ -156,6 +154,8 @@ namespace FrogTerrarium.Game
             var g = ActiveGuide;
             if (g == null) return;
             var step = g.Steps[ActiveGuideStep];
+            // Wait while a card or window is being read, unless the tip is about that very window.
+            if ((BigWindowOpen || CardOpen(world)) && !step.Anchor.StartsWith("panel:", System.StringComparison.Ordinal)) return;
             if (_white == null) _white = Texture2D.whiteTexture;
             bool story = world.Story != null && world.Story.Active;
             string who = story ? Story.Mo : "Tip";

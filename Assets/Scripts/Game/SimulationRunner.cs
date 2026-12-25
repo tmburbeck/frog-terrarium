@@ -148,7 +148,7 @@ namespace FrogTerrarium.Game
             }
             catch (Exception e)
             {
-                LastMessage = "Could not keep a copy of the tank, so it was not awakened: " + e.Message;
+                LastMessage = "Could not keep a copy of the tank, so it was not awakened: " + Words.Why(e);
                 Debug.LogException(e);
                 return false;
             }
@@ -188,8 +188,8 @@ namespace FrogTerrarium.Game
             }
             catch (Exception e)
             {
-                LastMessage = "Could not open it: " + e.Message;
-                Debug.LogWarning(LastMessage);
+                LastMessage = "Could not open it: " + Words.Why(e);
+                Debug.LogWarning(LastMessage + " " + e.Message);
             }
         }
 
@@ -198,15 +198,16 @@ namespace FrogTerrarium.Game
             try
             {
                 SaveSystem.WriteFile(QuickSavePath, Sim.World);
-                LastMessage = "Saved to " + QuickSavePath;
+                LastMessage = "Saved the tank";
                 Saves++;
             }
             catch (Exception e)
             {
-                LastMessage = "Save failed: " + e.Message;
+                LastMessage = "Could not save: " + Words.Why(e);
                 Debug.LogException(e);
             }
-            Debug.Log(LastMessage);
+            _note = LastMessage; // the menus pop it up
+            Debug.Log(LastMessage + " (" + QuickSavePath + ")");
         }
 
         /// <summary>Swaps in a tank kept in memory (the speed test uses this to undo itself).</summary>
@@ -216,7 +217,12 @@ namespace FrogTerrarium.Game
             Sim.TimeScale = timeScale;
         }
 
-        public void QuickLoad() => OpenSave(QuickSavePath);
+        public void QuickLoad()
+        {
+            if (File.Exists(QuickSavePath)) OpenSave(QuickSavePath);
+            else LastMessage = "There's no quick save to load yet. Press Save first, or open an autosave from Menu, Files.";
+            _note = LastMessage;
+        }
 
         /// <summary>Opens a save file (the quick save or an autosave), replacing the tank on screen.</summary>
         public void OpenSave(string path)
@@ -224,12 +230,12 @@ namespace FrogTerrarium.Game
             try
             {
                 Open(path);
-                LastMessage = "Loaded " + Sim.World.Agents.Count + " agents";
+                LastMessage = "Loaded the tank";
             }
             catch (Exception e)
             {
-                LastMessage = "Load failed: " + e.Message;
-                Debug.LogWarning(LastMessage);
+                LastMessage = "Could not load it: " + Words.Why(e);
+                Debug.LogWarning(LastMessage + " " + e.Message);
             }
         }
 
@@ -334,8 +340,8 @@ namespace FrogTerrarium.Game
 
         private void AutosaveFailed(Exception e)
         {
-            _note = "Autosave failed: " + e.Message;
-            Debug.LogWarning(_note);
+            _note = "Autosave failed: " + Words.Why(e);
+            Debug.LogWarning(_note + " " + e.Message);
         }
 
         /// <summary>Another tank is about to take this one's place: autosaves this one first. True if it did.</summary>

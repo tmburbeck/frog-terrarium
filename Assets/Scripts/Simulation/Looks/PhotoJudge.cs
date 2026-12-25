@@ -340,7 +340,7 @@ namespace FrogTerrarium.Simulation
         private static string Caption(PhotoSubject s, bool company)
         {
             string who = s.Stage <= LifeStage.Tadpole ? "tadpoles"
-                : (s.Hybrid ? "a hybrid " : "a ") + SpeciesCatalog.FrogOf(s.Species).Name.ToLowerInvariant();
+                : Words.A((s.Hybrid ? "hybrid " : "") + Words.InText(SpeciesCatalog.FrogOf(s.Species).Name));
             string doing;
             switch (s.Doing)
             {

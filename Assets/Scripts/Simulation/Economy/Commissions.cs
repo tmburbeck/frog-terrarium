@@ -73,7 +73,7 @@ namespace FrogTerrarium.Simulation
                 case BriefNeed.SparkFrogs: return n + (Target == 1 ? "frog" : "frogs") + " with the Spark, raised in your tank";
                 case BriefNeed.DressedFrogs: return n + "dressed-up " + (Target == 1 ? "frog" : "frogs");
                 case BriefNeed.RaisedFrogs:
-                    return n + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + (Target == 1 ? "" : "s") + " raised in your tank";
+                    return n + Words.InText(SpeciesCatalog.FrogOf(A).Name) + (Target == 1 ? "" : "s") + " raised in your tank";
                 default: return n + Morphs.Info((Morph)A).Name.ToLowerInvariant() + (Target == 1 ? " frog" : " frogs") + " raised in your tank";
             }
         }

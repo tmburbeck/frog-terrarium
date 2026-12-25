@@ -56,7 +56,7 @@ namespace FrogTerrarium.Game
             {
                 var c = board.Offers[k];
                 GUILayout.Label(c.Info.Title, _labelStyle);
-                GUILayout.Label(c.SizeName + " commission from " + c.Info.Name + ".", _smallStyle);
+                GUILayout.Label(c.SizeName + " commission from " + FromWho(c) + ".", _smallStyle);
                 GUILayout.Label("\"" + c.Info.Text + "\"", _smallStyle);
                 foreach (var line in c.Brief) GUILayout.Label("• " + line.Describe(), _smallStyle);
                 GUILayout.BeginHorizontal();
@@ -73,12 +73,15 @@ namespace FrogTerrarium.Game
             if (GUILayout.Button("Ask for other clients", GUILayout.Width(180f))) board.MakeOffers(world);
         }
 
+        /// <summary>The client in the middle of a sentence: "the zoo", "an architect".</summary>
+        private static string FromWho(Commission c) => char.ToLowerInvariant(c.Info.Name[0]) + c.Info.Name.Substring(1);
+
         private void DrawBrief(World world, Commission c)
         {
             var board = world.Commissions;
             var report = board.Report ?? board.Look(world);
             GUILayout.Label(c.Info.Title, _labelStyle);
-            GUILayout.Label(c.SizeName + " commission from " + c.Info.Name + ". \"" + c.Info.Text + "\"", _smallStyle);
+            GUILayout.Label(c.SizeName + " commission from " + FromWho(c) + ". \"" + c.Info.Text + "\"", _smallStyle);
             GUILayout.Space(4f);
             for (int k = 0; k < c.Brief.Count; k++)
             {

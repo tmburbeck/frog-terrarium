@@ -33,6 +33,8 @@ jobs:
           dotnet-version: 8.0.x
       - name: Run tests
         run: dotnet test tools/SimCoreTests/SimCoreTests.csproj --logger "console;verbosity=normal"
+      - name: Open and press the menus (without Unity)
+        run: dotnet test tools/HudTests/HudTests.csproj
 
   licence-check:
     name: Check Unity licence secrets

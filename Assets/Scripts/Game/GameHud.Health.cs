@@ -124,10 +124,11 @@ namespace FrogTerrarium.Game
             GUI.enabled = world.Dirt >= 1f;
             if (GUILayout.Button(eco.Enabled ? "Clean now (" + Economy.Format(world.CleaningCost) + ")" : "Clean now", GUILayout.Width(130f))) tools.CleanTank();
             GUI.enabled = true;
+            for (var m = DeviceMode.Basic; m <= DeviceMode.Smart; m++) _rowLabels[(int)m] = World.CleaningName(m) + (eco.ModeUnlocked(m) ? "" : " (locked)");
+            float rowH = RowHeight(96f, _rowLabels);
             for (var m = DeviceMode.Basic; m <= DeviceMode.Smart; m++)
             {
-                string label = World.CleaningName(m) + (eco.ModeUnlocked(m) ? "" : " (locked)");
-                if (GUILayout.Toggle(world.Cleaning == m, label, GUI.skin.button) && world.Cleaning != m) tools.SetCleaning(m);
+                if (WrapToggle(world.Cleaning == m, _rowLabels[(int)m], 96f, rowH) && world.Cleaning != m) tools.SetCleaning(m);
             }
             GUILayout.EndHorizontal();
             GUILayout.Label(world.Cleaning == DeviceMode.Basic ? "Frogs make the tank dirtier over time. Above half dirty they get less comfortable, and visitors always like it clean."
@@ -212,11 +213,18 @@ namespace FrogTerrarium.Game
             if (d.Kind == DeviceKind.Controller) return;
             GUILayout.BeginHorizontal();
             GUILayout.Label("Runs on", _labelStyle, GUILayout.Width(60f));
+            int modes = 0;
+            for (var m = DeviceMode.Basic; m <= DeviceMode.Smart; m++)
+            {
+                bool has = DeviceStore.HasMode(d.Kind, m);
+                if (has) modes++;
+                _rowLabels[(int)m] = has ? DeviceStore.ModeName(d.Kind, m) + (world.Economy.ModeUnlocked(m) ? "" : " (locked)") : null;
+            }
+            float each = Mathf.Floor((DeviceInspectorWidth - 20f - 64f) / Mathf.Max(1, modes)) - 7f, rowH = RowHeight(each, _rowLabels);
             for (var m = DeviceMode.Basic; m <= DeviceMode.Smart; m++)
             {
                 if (!DeviceStore.HasMode(d.Kind, m)) continue;
-                string label = DeviceStore.ModeName(d.Kind, m) + (world.Economy.ModeUnlocked(m) ? "" : " (locked)");
-                if (GUILayout.Toggle(d.Mode == m, label, GUI.skin.button) && d.Mode != m) tools.SetDeviceMode(d, m);
+                if (WrapToggle(d.Mode == m, _rowLabels[(int)m], each, rowH) && d.Mode != m) tools.SetDeviceMode(d, m);
             }
             GUILayout.EndHorizontal();
         }
