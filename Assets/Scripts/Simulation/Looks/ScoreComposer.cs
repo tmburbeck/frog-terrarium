@@ -58,7 +58,7 @@ namespace FrogTerrarium.Simulation
 
             // Key, tempo and colour by mood.
             float minorChance = mood == MusicMood.Night ? 0.45f : mood == MusicMood.Building ? 0f : 0.15f;
-            if (colour.Biome == Biome.Desert || colour.Biome == Biome.Volcanic) minorChance += 0.3f;
+            if (colour.Biome == Biome.Desert || colour.Biome == Biome.Volcanic || colour.Biome == Biome.Canyon || colour.Biome == Biome.Cavern) minorChance += 0.3f;
             if (colour.Season == Simulation.Season.Autumn) minorChance += 0.1f;
             s.Minor = r.Next() < minorChance;
             if (mood == MusicMood.Title) s.Minor = false;
@@ -688,6 +688,31 @@ namespace FrogTerrarium.Simulation
                     case Biome.Volcanic:
                         if (r.Next() < 0.7f) b.Bass = Pick(ref r, MusicInstrument.Cello, MusicInstrument.Bassoon);
                         if (mood != MusicMood.Night && r.Next() < 0.5f) { b.Percussion = new[] { 41, 0, 0, 0, 43, 0, 0, 0 }; b.PercussionLevel = 0.7f; }
+                        break;
+                    case Biome.CloudForest:
+                        if (r.Next() < 0.6f) b.LeadA = MusicInstrument.Flute;
+                        if (r.Next() < 0.6f) b.Pad = MusicInstrument.Pad;
+                        break;
+                    case Biome.Mangrove:
+                        if (r.Next() < 0.6f) b.LeadA = Pick(ref r, MusicInstrument.Clarinet, MusicInstrument.Bassoon);
+                        if (r.Next() < 0.6f) b.Bass = MusicInstrument.AcousticBass;
+                        break;
+                    case Biome.Canyon:
+                        if (r.Next() < 0.7f) b.Hand = MusicInstrument.NylonGuitar;
+                        if (r.Next() < 0.5f) b.LeadA = MusicInstrument.Flute;
+                        break;
+                    case Biome.Savanna:
+                        if (r.Next() < 0.7f) b.LeadA = MusicInstrument.Kalimba;
+                        if (mood != MusicMood.Night && r.Next() < 0.6f) { b.Percussion = new[] { 63, 0, 62, 64, 0, 62, 63, 0 }; b.PercussionLevel = 0.65f; }
+                        break;
+                    case Biome.SnowyPeaks:
+                        if (r.Next() < 0.7f) b.Sparkle = Pick(ref r, MusicInstrument.Celesta, MusicInstrument.Glockenspiel);
+                        if (r.Next() < 0.5f) b.Hand = MusicInstrument.Harp;
+                        break;
+                    case Biome.Cavern:
+                        if (r.Next() < 0.7f) b.Pad = MusicInstrument.Pad;
+                        if (r.Next() < 0.5f) b.Sparkle = MusicInstrument.Celesta;
+                        if (r.Next() < 0.5f) b.Bass = MusicInstrument.Cello;
                         break;
                 }
 

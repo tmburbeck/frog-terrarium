@@ -112,7 +112,7 @@ namespace FrogTerrarium.Game
             if (a.Stage[i] == LifeStage.Tadpole) return ShotMoment.Tadpoles;
             var goal = a.Goal[i];
             if (goal == Goal.Sleep) return ShotMoment.Sleeping;
-            if (a.RidePart[i] != 0) return ShotMoment.Playing;
+            if (a.RidePart[i] != 0 && !WallWalks.IsWalking(world, i)) return ShotMoment.Playing;
             if (frogs != null && frogs.IsAirborne(a.Id[i])) return ShotMoment.Leaping;
             if (goal == Goal.Defend) return ShotMoment.Chase;
             if (goal == Goal.Eat && a.TargetId[i] > 0) return ShotMoment.Eating;

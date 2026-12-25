@@ -112,13 +112,30 @@ namespace FrogTerrarium.Simulation
             new TankStyle { Name = "Savanna", Cost = 150f, Description = "Ochre earth, dry golden grass, pale sand and weathered stone.",
                 Ground = new byte[] { 140, 96, 56, 168, 150, 72, 222, 196, 146, 126, 110, 92 }, BackR = 96, BackG = 74, BackB = 46,
                 Palette = new byte[] { 196, 140, 60, 170, 90, 60, 200, 170, 110, 60, 44, 34, 236, 230, 214, 60, 90, 140 } },
+            // The grounds that came with the new biomes (see Biomes).
+            new TankStyle { Name = "Cloud forest", Cost = 200f, Description = "Black leaf mould, blue-green moss, pale clay and wet grey rock, in the mist.",
+                Ground = new byte[] { 46, 40, 34, 58, 112, 72, 176, 172, 158, 96, 106, 104 }, BackR = 58, BackG = 74, BackB = 74,
+                Palette = new byte[] { 60, 110, 80, 110, 90, 66, 196, 90, 130, 226, 190, 90, 150, 160, 158, 236, 238, 232 } },
+            new TankStyle { Name = "Mangrove", Cost = 200f, Description = "Dark tidal mud, olive moss, grey silt and barnacled stone.",
+                Ground = new byte[] { 62, 50, 40, 92, 116, 44, 138, 128, 110, 100, 96, 88 }, BackR = 30, BackG = 44, BackB = 38,
+                Palette = new byte[] { 104, 74, 50, 70, 100, 50, 178, 84, 50, 66, 110, 116, 150, 140, 120, 230, 222, 196 } },
+            new TankStyle { Name = "Snowy peaks", Cost = 200f, Description = "Dark peat, cool green moss, white snow and slate-blue rock.",
+                Ground = new byte[] { 70, 60, 52, 82, 116, 70, 234, 240, 246, 104, 112, 124 }, BackR = 74, BackG = 90, BackB = 108,
+                Palette = new byte[] { 238, 242, 248, 110, 120, 134, 130, 84, 54, 176, 50, 44, 60, 90, 70, 90, 140, 180 } },
+            new TankStyle { Name = "Cavern", Cost = 200f, Description = "Dark clay, bright green moss, pale limestone and black rock.",
+                Ground = new byte[] { 58, 50, 50, 56, 168, 116, 164, 156, 144, 66, 64, 74 }, BackR = 10, BackG = 11, BackB = 16,
+                Palette = new byte[] { 80, 76, 88, 170, 160, 146, 60, 180, 130, 90, 120, 210, 170, 90, 190, 236, 206, 120 } },
         };
 
-        /// <summary>Style numbers the theme sets use.</summary>
-        public const int RainforestStyle = 1, DesertStyle = 2, RiverbankStyle = 3, ZenStyle = 6, MeadowStyle = 7, RedRockStyle = 8, SavannaStyle = 9;
+        /// <summary>Style numbers the theme sets and the biomes use.</summary>
+        public const int RainforestStyle = 1, DesertStyle = 2, RiverbankStyle = 3, ZenStyle = 6, MeadowStyle = 7, RedRockStyle = 8, SavannaStyle = 9,
+            CloudForestStyle = 10, MangroveStyle = 11, SnowyPeaksStyle = 12, CavernStyle = 13;
 
         /// <summary>The first style added with the theme sets (version 53): older saves only hold 0 to 5.</summary>
         public const int FirstThemeStyle = 6;
+
+        /// <summary>The first style added with the new biomes (version 74): older saves only hold 0 to 9.</summary>
+        public const int FirstBiomeStyle = CloudForestStyle;
 
         /// <summary>The tables the tank can stand on. Never reorder: saves store the number. Add new ones to the end.</summary>
         public static readonly TankTable[] Tables =
@@ -136,7 +153,7 @@ namespace FrogTerrarium.Simulation
             new TankTable { Name = "Arcade cabinet", Keystone = TankBuild.PartyTank, Description = "Joysticks, glowing buttons and coin slots. Insert frog to play." },
             new TankTable { Name = "Gear stand", Keystone = TankBuild.LightsOut, Description = "A brass top on an iron frame, with big gears on both sides." },
             new TankTable { Name = "Frog statue", Keystone = TankBuild.OpenLid, Description = "Stone frogs hold up the tank. Their eyes glow. Nobody knows why." },
-            // More rooms and tables (save version 74).
+            // More rooms and tables (save version 75).
             new TankTable { Name = "Potting bench", Cost = 140f, Description = "A slatted garden bench with clay pots, seedlings and a watering can on the shelf." },
             new TankTable { Name = "Travel trunks", Cost = 180f, Description = "Old trunks piled up, with brass corners and stickers from far-off ponds." },
             new TankTable { Name = "Treasure barrels", Cost = 200f, Description = "Deck planks on ship's barrels, round an open chest of gold. Do not feed to frogs." },
@@ -148,7 +165,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>The first reward table: older saves can't hold these.</summary>
         public const int FirstRewardTable = 5;
 
-        /// <summary>The first table of the third set (after the reward tables): saves before version 74 can't hold these.</summary>
+        /// <summary>The first table of the third set (after the reward tables): saves before version 75 can't hold these.</summary>
         public const int FirstThirdSetTable = 11;
 
         public static bool IsRewardTable(int table) => table >= 0 && table < Tables.Length && Tables[table].Keystone >= 0;

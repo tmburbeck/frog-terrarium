@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **74**. |
+| 4 | Format version (int32, little-endian). Currently **75**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -534,7 +534,12 @@ in the tank, the card is dropped when the save is loaded. Goals 32 to 46 and cho
 stages 3 to 6) are allowed from this version; an older save with one is refused. For goals 35, 37, 40 and 45, the "next
 frog id when it was picked" is what was counted by then instead (words learned, words worked out, inventions, visions).
 
-**Version 74 body:** the same layout as version 73. It marks saves that may use rooms 10 to 15 (greenhouse, library,
+**Version 74 body:** the same as version 73. The map's biome may also be 6 (cloud forest), 7 (mangrove), 8 (canyon),
+9 (savanna), 10 (snowy peaks) or 11 (cavern), and the tank style 10 (Cloud forest), 11 (Mangrove), 12 (Snowy peaks) or
+13 (Cavern). An older save with one is refused. Shared map files and map codes may hold the new biomes too, with no new
+format: an older game says it doesn't have that biome.
+
+**Version 75 body:** the same layout as version 74. It marks saves that may use rooms 10 to 15 (greenhouse, library,
 ship's cabin, concert hall, diner, space station) or tables 11 to 16 (potting bench, travel trunks, treasure barrels,
 grand piano, giant toadstools, diner counter); an older save with one is refused. Map files already carry both numbers and
 check them against `RoomLooks.RoomNames` and `TankLooks.Tables`, so an older game refuses a map that uses a new one.

@@ -157,28 +157,26 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
-        public void ElectronicPieces_AreRepeatable_InKey_AndSoundRight()
+        public void ElectronicPieces_AreRepeatable_InKey_AndSoundRight([Values] ElectroStyle style)
         {
-            foreach (ElectroStyle style in Enum.GetValues(typeof(ElectroStyle)))
+            // One test for each style: rendering all of them in one test can pass Unity's limit of 3 minutes a test.
+            for (uint seed = 1; seed < 25; seed++)
             {
-                for (uint seed = 1; seed < 25; seed++)
-                {
-                    var s = ScoreCheck(style, seed);
-                    bool drums = s.Notes.Exists(n => n.Instrument == MusicInstrument.DrumMachine);
-                    Assert.AreEqual(style != ElectroStyle.Drift, drums, style + " drums");
-                }
-                var piece = ElectroComposer.Compose(style, 3);
-                var pcm = ScoreRenderer.Render(piece);
-                Assert.AreEqual((int)(piece.Length * ScoreRenderer.SampleRate) * 2, pcm.Length);
-                int peak = 0;
-                double sum = 0;
-                foreach (short v in pcm) { peak = Math.Max(peak, Math.Abs((int)v)); sum += (double)v * v; }
-                Assert.LessOrEqual(peak, (int)(32767 * ScoreRenderer.Peak) + 2, style + " never clips");
-                double rms = Math.Sqrt(sum / pcm.Length) / 32768.0;
-                Assert.That(rms, Is.InRange(0.05, ElectroRenderer.Loudness + 0.001), style + " is about as loud as the calm pieces");
-                Assert.AreEqual(0, pcm[pcm.Length - 1], "fades to nothing so it never clicks");
-                CollectionAssert.AreEqual(pcm, ScoreRenderer.Render(piece), "the same piece every time");
+                var s = ScoreCheck(style, seed);
+                bool drums = s.Notes.Exists(n => n.Instrument == MusicInstrument.DrumMachine);
+                Assert.AreEqual(style != ElectroStyle.Drift, drums, style + " drums");
             }
+            var piece = ElectroComposer.Compose(style, 3);
+            var pcm = ScoreRenderer.Render(piece);
+            Assert.AreEqual((int)(piece.Length * ScoreRenderer.SampleRate) * 2, pcm.Length);
+            int peak = 0;
+            double sum = 0;
+            foreach (short v in pcm) { peak = Math.Max(peak, Math.Abs((int)v)); sum += (double)v * v; }
+            Assert.LessOrEqual(peak, (int)(32767 * ScoreRenderer.Peak) + 2, style + " never clips");
+            double rms = Math.Sqrt(sum / pcm.Length) / 32768.0;
+            Assert.That(rms, Is.InRange(0.05, ElectroRenderer.Loudness + 0.001), style + " is about as loud as the calm pieces");
+            Assert.AreEqual(0, pcm[pcm.Length - 1], "fades to nothing so it never clicks");
+            CollectionAssert.AreEqual(pcm, ScoreRenderer.Render(piece), "the same piece every time");
         }
 
         private static Score ScoreCheck(ElectroStyle style, uint seed)

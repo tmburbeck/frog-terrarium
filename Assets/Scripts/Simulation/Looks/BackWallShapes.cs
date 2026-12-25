@@ -31,13 +31,16 @@ namespace FrogTerrarium.Simulation
         public const int RockFace = 0, CorkBark = 1, Sandstone = 2, RiverStones = 3, LavaRock = 4,
             JungleRoots = 5, TempleRuins = 6, MushroomCave = 7, WaterfallRock = 8;
 
-        /// <summary>The panel kind each style set comes with (Moonlit has the rock face).</summary>
+        /// <summary>The panel kind each style set comes with (Moonlit and Snowy peaks have the rock face).</summary>
         public static int ForStyle(int style)
         {
             switch (style)
             {
                 case 6: return RiverStones;  // Zen garden
                 case 8: case 9: return Sandstone; // Red rock, Savanna
+                case TankLooks.CloudForestStyle: return WaterfallRock;
+                case TankLooks.MangroveStyle: return JungleRoots;
+                case TankLooks.CavernStyle: return MushroomCave;
                 default: return style >= 1 && style <= 4 ? style : RockFace;
             }
         }

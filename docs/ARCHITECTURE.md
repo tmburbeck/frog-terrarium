@@ -398,7 +398,11 @@ into a number with FNV-1a, so "froggy" is the same map everywhere), the tank siz
 (hills, water, plants, 0 to 2). `MapGenerator.Generate(world, settings)` builds the ground from the
 "mapgen" random stream with value noise shaped per biome: classic hills, rainforest pools, desert
 dunes (stretched, folded noise), a riverbank stream (a sine curve dug below the water line), islands
-(the water line cuts the noise, with one guaranteed island) and a volcanic cone. The classic biome
+(the water line cuts the noise, with one guaranteed island) and a volcanic cone. Six more came in save
+version 74: cloud forest (a slope cut into steps by `Terrace`), mangrove (channels where a noise field
+crosses zero), canyon (terraced cliffs either side of a stream running front to back), savanna (a
+waterhole and rock outcrops), snowy peaks (folded noise along the back; the sand layer is painted as
+snow) and cavern (a lake and random stalagmite cones). The classic biome
 with normal sliders is exactly the starter tank of earlier versions, so old seeds are unchanged.
 `World.CreateTank` adds the biome's room conditions, style set, devices (moved onto dry land if
 needed) and starting species. A map code (`FTMAP1:biome:seed:size:hills:water:plants`) rebuilds the
@@ -587,7 +591,8 @@ format (see `docs/SAVE_FORMAT.md`).
   a second lead for the B section, hands, and optional pad, bass, bells and percussion) from the
   mood, then the season (winter bells, spring woodwinds, summer guitar, autumn cello) and the biome
   (rainforest marimba and hand drums, desert guitar and more minor keys, riverbank harp, island
-  steel drums, volcanic low strings and toms). Notes are moved by octaves into each instrument's
+  steel drums, volcanic low strings and toms, cloud forest flute, mangrove clarinet or bassoon, canyon
+  guitar and flute, savanna kalimba and hand drums, snowy bells and harp, cavern drifting pad and cello). Notes are moved by octaves into each instrument's
   range (`RangeOf`); `ScoreRenderer.TrimDb` evens out how loud each recording is. `Score.Lineup`
   names who plays. The title theme ignores colour.
 
@@ -727,7 +732,7 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   classroom, lab, museum, cabin, beach house and Frog Fair tent, each drawn by its own function in
   `RoomBackdrop.hlsl` with its own floor and ceiling. `RoomLooks.WallColour` gives each its wall
   colour and `RoomLooks.IsHomely` says which keep home hours (home, cabin, beach house, greenhouse,
-  ship's cabin) rather than opening hours. Save version 74 added six more (`_Kind` 8 to 13):
+  ship's cabin) rather than opening hours. Save version 75 added six more (`_Kind` 8 to 13):
   greenhouse, library, ship's cabin, concert hall, diner and space station. Their floors and ceilings
   are in `RoomFloorMore` and `RoomCeilingMore`. `RoomLooks.IsFurnished` says which rooms get the real
   furniture of `RoomProps` (the homely ones and the library).
@@ -872,7 +877,7 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   refused. Map format 6 already carries the table byte, and an older game refuses an unknown one.
   `TankVisuals` rebuilds the table when either changes.
 
-## More tables (save version 74)
+## More tables (save version 75)
 
 * Tables 11 to 16 (`TankLooks.FirstThirdSetTable` on) are bought like the first five: potting bench,
   travel trunks, treasure barrels, grand piano, giant toadstools and diner counter. Their shapes are in
@@ -1316,3 +1321,17 @@ Pets, in the real tank.
   harder with every win. No entry fee, no clock, no loss.
 * **Game side**: `GameHud.Derby.cs`: a tab in the Goals panel, a small panel while a race is on, and dots and
   numbers along the course.
+
+## Frogs on wall tops
+
+`WallWalks` and `WallPath` (in `Building/WallWalks.cs`) let an exploring frog climb a wall, amble along the tops
+and leap down at the far end.
+
+* **Who and when**: `BrainSystem.MaybeWalkWall` rolls the dice only when there is a wall within 2.5 m that the frog
+  can get up. Tree frogs (and frogs with claws) climb up to 2.5 m; the others jump onto walls up to 0.8 m.
+* **Route**: from the wall it climbed, on to the next wall end within 0.32 m at about the same height, up to 10
+  pieces. It steps over a pillar in between, and stops short of a wall with something on it or low over it.
+* **Moving**: `MovementSystem` follows the route instead of the ground. It is worked out again when parts or ground
+  change; a frog left too far from its route drops to the ground.
+* **Saving**: it uses the playground ride fields (`RidePart` = the wall climbed, `RideTime`, and the target position
+  = the foot of the climb), so there is no new save version. An older build puts such a frog on the ground.

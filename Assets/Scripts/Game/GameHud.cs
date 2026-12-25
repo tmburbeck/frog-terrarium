@@ -595,7 +595,10 @@ namespace FrogTerrarium.Game
                         return SpeciesCatalog.FrogOf(a, i).Nocturnal ? "Dozing through the day, legs tucked in (a night frog)" : "Asleep for the night (a day frog)";
                     return "Sleeping";
                 case Goal.SeekComfort: return "Looking for a more comfortable spot";
-                case Goal.Wander: return a.TargetId[i] == BrainSystem.Exploring ? "Checking out something new in the tank" : "Exploring";
+                case Goal.Wander:
+                    if (WallWalks.IsWalking(world, i)) return "Walking along the top of a wall";
+                    if (a.TargetId[i] > 0) return "Off to climb a wall";
+                    return a.TargetId[i] == BrainSystem.Exploring ? "Checking out something new in the tank" : "Exploring";
                 case Goal.LayEggs: return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Laying eggs" : "Heading for water to lay eggs";
                 case Goal.Disperse: return "Moving away from the crowd to find space of its own";
                 case Goal.Escape: return "Trying to climb out of the tank!";
