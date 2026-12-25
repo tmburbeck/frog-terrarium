@@ -493,7 +493,36 @@ namespace FrogTerrarium.Simulation
                     break;
             }
             SayTimer = SayRest;
+            w.Goals.Note(w, TankGoalKind.SpeakUp);
             return true;
+        }
+
+        /// <summary>Whether the player knows enough words to say anything at all to some faction.</summary>
+        public bool CanSaySomething(World w)
+        {
+            foreach (var t in Tongues)
+                for (int s = 0; s < SayingWords.Length; s++)
+                    if (Array.TrueForAll(SayingWords[s], t.Knows) && ((Saying)s != Saying.MakePeace || w.Factions.Known.Count >= 2)) return true;
+            return false;
+        }
+
+        /// <summary>Teaches the player one word of a faction's language, one they have heard if there is one. Returns it in words, or null if there is nothing left to learn.</summary>
+        public string TeachOne(World w, int faction)
+        {
+            var t = Of(faction);
+            if (t == null || t.KnownCount >= Meanings) return null;
+            var rng = w.Random.Get("language");
+            int n = 0, pick = -1;
+            bool heard = false;
+            for (int m = 0; m < Meanings; m++)
+            {
+                if (t.Knows((Meaning)m) || (heard && t.Heard[m] == 0)) continue;
+                if (!heard && t.Heard[m] > 0) { heard = true; n = 0; }
+                n++;
+                if (rng.Range(0, n) == 0) pick = m;
+            }
+            Learn(w, t, (Meaning)pick);
+            return "\"" + t.Words[pick] + "\" means " + MeaningNames[pick];
         }
 
         private static Faction LeastLiked(World w, Faction f)

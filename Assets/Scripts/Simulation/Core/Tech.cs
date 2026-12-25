@@ -79,6 +79,8 @@ namespace FrogTerrarium.Simulation
         /// <summary>Frog-seconds of work, and how many may stand at once.</summary>
         private static readonly float[] Works = { 90f, 120f, 180f, 180f, 240f, 200f, 300f, 420f, 480f };
         private static readonly int[] Most = { 1, 4, 1, 2, 1, 6, 2, 1, 1 };
+        /// <summary>The most of their buildings that can stand at once before the far future.</summary>
+        public const int VillageMost = 18;
 
         /// <summary>What they know how to build, one bit each.</summary>
         public ushort Invented;
@@ -186,7 +188,32 @@ namespace FrogTerrarium.Simulation
             if (w.Economy.Enabled && !w.Economy.Spend(HandPrice, "helping the frogs build", out why)) return false;
             HandTimer = HandRest;
             Done[(int)Project.What] += HandShare * WorkFor(Project.What);
+            w.Goals.Note(w, TankGoalKind.LendHand);
             return true;
+        }
+
+        /// <summary>
+        /// Does a share of the work at once on what they are building, or else on what they would do next.
+        /// Returns what it went into, or null if there is nothing left to build.
+        /// </summary>
+        public Invention? Boost(World w, float share)
+        {
+            Invention? into = Project?.What;
+            if (into == null && Want > 0 && CanWorkOn(w, (Invention)(Want - 1))) into = (Invention)(Want - 1);
+            for (int k = 0; k < Inventions && into == null; k++) if (!Has((Invention)k) && CanWorkOn(w, (Invention)k)) into = (Invention)k;
+            for (int k = 0; k < Inventions && into == null; k++) if (Copies && CanWorkOn(w, (Invention)k)) into = (Invention)k;
+            if (into.HasValue) Done[(int)into.Value] += share * WorkFor(into.Value);
+            return into;
+        }
+
+        /// <summary>The newest thing they invented, or null.</summary>
+        public Invention? Newest
+        {
+            get
+            {
+                for (int k = Inventions - 1; k >= 0; k--) if (Has((Invention)k)) return (Invention)k;
+                return null;
+            }
         }
 
         // ------------------------------------------------------------------ once a second

@@ -141,6 +141,8 @@ namespace FrogTerrarium.Simulation
         public const float TalkBase = 14f, TalkLoved = 8f, TalkDisliked = 7f;
         /// <summary>A stand-off never pushes a frog's stress past this.</summary>
         public const float StressCap = 0.55f;
+        /// <summary>The least and the most a faction's <see cref="Faction.Reach"/> can be.</summary>
+        public const float ReachLeast = 0.7f, ReachMost = 1.3f;
         public const int SettlePoints = 2, AllyPoints = 3;
         /// <summary>Every this many words two factions share, they get on a point better each time they meet.</summary>
         public const int WordsForBond = 3;
@@ -797,6 +799,41 @@ namespace FrogTerrarium.Simulation
             int shown = (int)Math.Round(change);
             LastMeeting = what + ", " + a.Name + " and " + b.Name + ": " + (shown > 0 ? "+" : "") + shown + "." + extra;
             Shift(w, bond, a, b, change, m);
+            if (m.Kind == MeetingKind.Talks) w.Goals.Note(w, TankGoalKind.HoldTalks);
+        }
+
+        /// <summary>The two factions that get on worst, or null when there are fewer than two.</summary>
+        public FactionBond WorstPair()
+        {
+            var known = Known;
+            FactionBond worst = null;
+            for (int i = 0; i < known.Count; i++)
+                for (int k = i + 1; k < known.Count; k++)
+                {
+                    var bond = Bond(known[i].Id, known[k].Id);
+                    if (worst == null || bond.Standing < worst.Standing) worst = bond;
+                }
+            return worst;
+        }
+
+        /// <summary>One faction gets a bit of another's ground.</summary>
+        public static void ShiftGround(Faction to, Faction from, float share)
+        {
+            to.Reach = Math.Min(ReachMost, to.Reach + share);
+            from.Reach = Math.Max(ReachLeast, from.Reach - share);
+        }
+
+        /// <summary>Calms everyone in a faction (or upsets them, never past <see cref="StressCap"/>).</summary>
+        public void Calm(World w, Faction f, float amount)
+        {
+            var a = w.Agents;
+            foreach (var kv in FamilyOf)
+            {
+                int i = kv.Value == f.Id ? a.IndexOf(kv.Key) : -1;
+                if (i < 0) continue;
+                float most = Math.Max(a.Stress[i], StressCap);
+                a.Stress[i] = Math.Max(0f, Math.Min(most, a.Stress[i] - amount));
+            }
         }
 
         /// <summary>Moves how two factions get on, and announces a feud or an alliance that starts or ends.</summary>
@@ -848,8 +885,7 @@ namespace FrogTerrarium.Simulation
             float sa = Nerve(w, m.FromA) * rng.Range(0.7f, 1.3f), sb = Nerve(w, m.FromB) * rng.Range(0.7f, 1.3f);
             var winner = sa >= sb ? a : b;
             var loser = sa >= sb ? b : a;
-            winner.Reach = Math.Min(1.3f, winner.Reach + 0.06f);
-            loser.Reach = Math.Max(0.7f, loser.Reach - 0.06f);
+            ShiftGround(winner, loser, 0.06f);
             foreach (int id in loser == a ? m.FromA : m.FromB)
             {
                 int i = w.Agents.IndexOf(id);

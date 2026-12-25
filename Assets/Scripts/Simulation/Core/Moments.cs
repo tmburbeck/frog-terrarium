@@ -84,6 +84,23 @@ namespace FrogTerrarium.Simulation
         ArtCollector = 20,
         /// <summary>A designer wants to copy what a colony (A) wears.</summary>
         FashionScout = 21,
+        // Alternative reality, stages 3 to 6 (from save version 73): each only from its stage on.
+        /// <summary>Two factions (First, Second) want the same bit of ground.</summary>
+        BorderDispute = 22,
+        /// <summary>A sign painter wants to paint a faction's (First) banner. Second is the one left out.</summary>
+        BannerPainter = 23,
+        /// <summary>A professor of languages asks about a faction's (First) words.</summary>
+        Professor = 24,
+        /// <summary>A faction (First) keeps saying something odd to visitors.</summary>
+        OddPhrase = 25,
+        /// <summary>A clerk wants to register the frogs' newest invention (First).</summary>
+        PatentClerk = 26,
+        /// <summary>A box of odds and ends the frogs would love to build with.</summary>
+        SpareParts = 27,
+        /// <summary>A philosopher moves in beside the tank.</summary>
+        Philosopher = 28,
+        /// <summary>The dream stone hums.</summary>
+        StoneHums = 29,
     }
 
     /// <summary>A choice waiting for the player. Saved from version 18.</summary>
@@ -94,6 +111,49 @@ namespace FrogTerrarium.Simulation
         public byte A;
         /// <summary>When it goes away unanswered (simulation seconds).</summary>
         public double Expires;
+        /// <summary>For cards of stages 3 to 6: the faction ids it is about, or the invention. Saved from version 73.</summary>
+        public int First, Second;
+        /// <summary>Their names as they are now (see <see cref="Look"/>). Not saved.</summary>
+        public string FirstName { get; private set; } = "one faction";
+        public string SecondName { get; private set; } = "another faction";
+
+        /// <summary>True for the cards about factions, language, inventions and the far future.</summary>
+        public bool OfLaterStage => Kind >= ChoiceKind.BorderDispute;
+
+        /// <summary>Looks up the names it needs. False if what it is about is no longer there, so it should go away.</summary>
+        public bool Look(World w)
+        {
+            switch (Kind)
+            {
+                case ChoiceKind.BorderDispute:
+                case ChoiceKind.BannerPainter:
+                    return FactionState.Active(w) && First != Second && Name(w, First, out string a) && Name(w, Second, out string b) && Named(a, b);
+                case ChoiceKind.Professor:
+                case ChoiceKind.OddPhrase:
+                    return LanguageState.Active(w) && w.Language.Of(First) != null && Name(w, First, out string f) && Named(f, SecondName);
+                case ChoiceKind.PatentClerk:
+                    return TechState.Active(w) && First >= 0 && First < TechState.Inventions && w.Tech.Has((Invention)First)
+                        && Named(TechState.Names[First].ToLowerInvariant(), SecondName);
+                case ChoiceKind.SpareParts: return TechState.Active(w);
+                case ChoiceKind.Philosopher: return FutureState.Active(w);
+                case ChoiceKind.StoneHums: return FutureState.Active(w) && w.Tech.Has(Invention.DreamStone);
+                default: return true;
+            }
+        }
+
+        private static bool Name(World w, int faction, out string name)
+        {
+            var f = w.Factions.Find(faction);
+            name = f != null && f.Known ? f.Name : "";
+            return name.Length > 0;
+        }
+
+        private bool Named(string first, string second)
+        {
+            FirstName = first;
+            SecondName = second;
+            return true;
+        }
 
         public string Title
         {
@@ -122,6 +182,14 @@ namespace FrogTerrarium.Simulation
                     case ChoiceKind.MoreSpace: return "A line of pebbles";
                     case ChoiceKind.ArtCollector: return "A collector with a cheque book";
                     case ChoiceKind.FashionScout: return "A designer with a sketchbook";
+                    case ChoiceKind.BorderDispute: return "The disputed puddle";
+                    case ChoiceKind.BannerPainter: return "A sign painter";
+                    case ChoiceKind.Professor: return "A professor with a tape recorder";
+                    case ChoiceKind.OddPhrase: return "Lost in translation";
+                    case ChoiceKind.PatentClerk: return "A clerk from the patent office";
+                    case ChoiceKind.SpareParts: return "A box of odds and ends";
+                    case ChoiceKind.Philosopher: return "A philosopher with a folding chair";
+                    case ChoiceKind.StoneHums: return "The stone hums";
                     default: return "The local paper";
                 }
             }
@@ -156,6 +224,16 @@ namespace FrogTerrarium.Simulation
                     case ChoiceKind.ArtCollector: return "A collector has been staring at one of the frog-made pieces for an hour, and wants to take it home.";
                     case ChoiceKind.FashionScout:
                         return "A designer wants to put what the " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + "s are wearing in every shop in town.";
+                    case ChoiceKind.BorderDispute:
+                        return FirstName + " and " + SecondName + " both say the puddle between them is theirs. Both leaders are looking at you.";
+                    case ChoiceKind.BannerPainter:
+                        return "A sign painter wants the banner of " + FirstName + " on the shop window. " + SecondName + " have noticed.";
+                    case ChoiceKind.Professor: return "A professor has written four books on frog speech, and never met a frog that answered. " + FirstName + " are willing to talk.";
+                    case ChoiceKind.OddPhrase: return FirstName + " have said the same two words to every visitor today. The visitors would like to know what they mean.";
+                    case ChoiceKind.PatentClerk: return "Nobody has ever filed papers for something frogs invented (" + FirstName + "). The clerk would like to know whose name goes on the form.";
+                    case ChoiceKind.SpareParts: return "An electrician left a box beside the tank: wire, screws and half a sandwich. The frogs are lined up along the glass.";
+                    case ChoiceKind.Philosopher: return "A philosopher has sat by the tank since Tuesday. They say the frogs answered a question they had not asked out loud.";
+                    case ChoiceKind.StoneHums: return "The dream stone has started to hum. Every phone in the shop shows the same picture: the shop, seen from inside the tank.";
                     default: return "A reporter wants a photo of your star frog for the front page.";
                 }
             }
@@ -187,6 +265,14 @@ namespace FrogTerrarium.Simulation
                 case ChoiceKind.MoreSpace: return which == 0 ? "Give them a corner (" + Economy.Format(MomentBoard.CornerCost) + ")" : "Ask them to share";
                 case ChoiceKind.ArtCollector: return which == 0 ? "Sell it" : "Not for sale";
                 case ChoiceKind.FashionScout: return which == 0 ? "Let them copy it" : "Show them a real show";
+                case ChoiceKind.BorderDispute: return which == 0 ? "Pick a side" : "Dig a second one (" + Economy.Format(MomentBoard.PuddleCost) + ")";
+                case ChoiceKind.BannerPainter: return which == 0 ? "Paint the one" : "Paint both (" + Economy.Format(MomentBoard.BannerCost) + ")";
+                case ChoiceKind.Professor: return which == 0 ? "Share your notes" : "Listen together";
+                case ChoiceKind.OddPhrase: return which == 0 ? "Translate it politely" : "Translate it exactly";
+                case ChoiceKind.PatentClerk: return which == 0 ? "The frogs' names" : "Sell the drawings";
+                case ChoiceKind.SpareParts: return which == 0 ? "Let them have it" : "Give it back";
+                case ChoiceKind.Philosopher: return which == 0 ? "Sell tickets to the next talk" : "Bring them a cup of tea";
+                case ChoiceKind.StoneHums: return which == 0 ? "Listen to it" : "Put a blanket over it";
                 default: return which == 0 ? "Pose the star" : "Not today";
             }
         }
@@ -217,6 +303,14 @@ namespace FrogTerrarium.Simulation
                 case ChoiceKind.MoreSpace: return which == 0 ? "The whole colony settles down. +2 reputation." : "Nobody is lonely for a while, but that colony gets a little stressed.";
                 case ChoiceKind.ArtCollector: return which == 0 ? "$45, and the oldest piece you haven't kept goes with them." : "You keep it, and the colony makes more like it.";
                 case ChoiceKind.FashionScout: return which == 0 ? "$35, but the colony goes off that look now that everyone has it." : "The frogs are ready for another fashion show right away.";
+                case ChoiceKind.BorderDispute: return which == 0 ? FirstName + " calm down and get more ground, but the two get on worse." : "The two get on better.";
+                case ChoiceKind.BannerPainter: return which == 0 ? "+5 reputation, but the two get on worse." : "+2 reputation, and the two get on better.";
+                case ChoiceKind.Professor: return which == 0 ? "+2 research points." : "You learn one of their words.";
+                case ChoiceKind.OddPhrase: return which == 0 ? "+3 reputation." : "-1 reputation, but they are delighted: they calm down and feel like playing.";
+                case ChoiceKind.PatentClerk: return which == 0 ? "+2 reputation, and a little of the work on their next building is done." : "$50.";
+                case ChoiceKind.SpareParts: return which == 0 ? "A quarter of the work on a building is done at once, but the tank gets dirtier." : "A $20 thank-you.";
+                case ChoiceKind.Philosopher: return which == 0 ? "$45, but the frogs get a little stressed." : "The frogs calm down. +1 reputation.";
+                case ChoiceKind.StoneHums: return which == 0 ? "It shows new futures right away, or gives the one you chose 5 more minutes." : "Everyone calms down. +2 reputation.";
                 default: return which == 0 ? "+5 reputation, but the star gets stressed." : "Nothing happens.";
             }
         }
@@ -324,7 +418,10 @@ namespace FrogTerrarium.Simulation
         public const float BatteryCost = 40f, SpyPoster = 30f, KidTip = 15f;
         public const int DeliveryCrickets = 30;
         public const float BreederCost = 60f, BasketCost = 20f, CrateCost = 50f, SpillCost = 10f, BuskerTip = 10f, CornerCost = 20f, ArtPrice = 45f, LookPrice = 35f;
-        public const int ChoiceKinds = 22, JarEggs = 3;
+        public const float PuddleCost = 20f, BannerCost = 25f, PatentPrice = 50f, BoxThanks = 20f, TalkTickets = 45f;
+        /// <summary>How much better or worse two factions get on after a card about them.</summary>
+        public const float CardStanding = 10f;
+        public const int ChoiceKinds = 30, JarEggs = 3;
 
         public const int StarScore = 30;
         public const int MaxHallOfFame = 12;
@@ -535,7 +632,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Counts down to the next choice and offers one (money mode only). Unanswered ones go away.</summary>
         public void UpdateChoices(World world, float dt)
         {
-            if (Pending != null && world.SimTime > Pending.Expires) Pending = null;
+            if (Pending != null && (world.SimTime > Pending.Expires || !Pending.Look(world))) Pending = null;
             if (!world.Economy.Enabled || Pending != null) return;
             ChoiceTimer -= dt;
             if (ChoiceTimer > 0f) return;
@@ -558,6 +655,23 @@ namespace FrogTerrarium.Simulation
                 if (world.Culture.OldestLoose != null) kinds.Add(ChoiceKind.ArtCollector);
                 if (CultureState.Active(world) && world.Culture.Styles[colony].Known && world.Culture.Dressed.Count > 0) kinds.Add(ChoiceKind.FashionScout);
             }
+            if (FactionState.Active(world) && world.Factions.Known.Count >= 2) { kinds.Add(ChoiceKind.BorderDispute); kinds.Add(ChoiceKind.BannerPainter); }
+            var tongues = world.Language.Tongues;
+            if (LanguageState.Active(world) && tongues.Count > 0)
+            {
+                kinds.Add(ChoiceKind.OddPhrase);
+                if (world.Language.UnknownWords > 0) kinds.Add(ChoiceKind.Professor);
+            }
+            if (TechState.Active(world))
+            {
+                if (world.Tech.Newest.HasValue) kinds.Add(ChoiceKind.PatentClerk);
+                if (world.Tech.CanBuildMore(world)) kinds.Add(ChoiceKind.SpareParts);
+            }
+            if (FutureState.Active(world))
+            {
+                if (world.Future.Hush.Count > 0) kinds.Add(ChoiceKind.Philosopher);
+                if (world.Tech.Has(Invention.DreamStone) && world.Future.Offers.Count == 0) kinds.Add(ChoiceKind.StoneHums);
+            }
             // Cards answered least come first, so the whole pack is seen before any card comes round again.
             int least = int.MaxValue;
             foreach (var k in kinds) least = Math.Min(least, Answered(k));
@@ -570,7 +684,35 @@ namespace FrogTerrarium.Simulation
                 c.A = open[rng.Range(0, open.Count)];
             }
             else if (c.Kind == ChoiceKind.MoreSpace || c.Kind == ChoiceKind.FashionScout) c.A = (byte)colony;
+            else if (c.OfLaterStage) About(world, c, rng);
+            if (!c.Look(world)) { ChoiceTimer = 15f; return; } // what it was about just went: ask again soon
             Pending = c;
+        }
+
+        /// <summary>Picks the factions or the invention a card of stages 3 to 6 is about.</summary>
+        private static void About(World world, Choice c, SeededRandom rng)
+        {
+            var known = world.Factions.Known;
+            switch (c.Kind)
+            {
+                case ChoiceKind.BorderDispute:
+                    var worst = world.Factions.WorstPair();
+                    bool swap = rng.Chance(0.5f);
+                    c.First = swap ? worst.B : worst.A;
+                    c.Second = swap ? worst.A : worst.B;
+                    break;
+                case ChoiceKind.BannerPainter:
+                    int k = rng.Range(0, known.Count);
+                    c.First = known[k].Id;
+                    c.Second = known[(k + rng.Range(1, known.Count)) % known.Count].Id;
+                    break;
+                case ChoiceKind.Professor:
+                case ChoiceKind.OddPhrase:
+                    var tongues = c.Kind == ChoiceKind.OddPhrase ? world.Language.Tongues : world.Language.Tongues.FindAll(t => t.KnownCount < LanguageState.Meanings);
+                    c.First = tongues[rng.Range(0, tongues.Count)].Faction;
+                    break;
+                case ChoiceKind.PatentClerk: c.First = (int)world.Tech.Newest.Value; break;
+            }
         }
 
         /// <summary>Answers the waiting choice (0 = first button, 1 = second). Returns what happened, or "" if there was no choice.</summary>
@@ -583,6 +725,7 @@ namespace FrogTerrarium.Simulation
             var eco = world.Economy;
             var rng = world.Random.Get("Moments");
             float pay = world.Chaos ? 2f : 1f; // Chaos mode: events pay double
+            if (!c.Look(world)) return "By the time you had made up your mind, it had sorted itself out.";
             switch (c.Kind)
             {
                 case ChoiceKind.StrayFrog:
@@ -746,6 +889,57 @@ namespace FrogTerrarium.Simulation
                     world.Culture.GoOffOutfit(c.A);
                     eco.Earn(LookPrice * pay);
                     return "By Friday the whole street is wearing it. The frogs have moved on. (+" + Economy.Format(LookPrice * pay) + ")";
+                case ChoiceKind.BorderDispute:
+                case ChoiceKind.BannerPainter:
+                {
+                    Faction first = world.Factions.Find(c.First), second = world.Factions.Find(c.Second);
+                    bool puddle = c.Kind == ChoiceKind.BorderDispute;
+                    if (option == 1 && !eco.Spend(puddle ? PuddleCost : BannerCost, puddle ? "a second puddle" : "two banners", out string noMoney)) { Unanswer(c, option); return noMoney; }
+                    if (puddle && option == 0) { FactionState.ShiftGround(first, second, 0.1f); world.Factions.Calm(world, first, 0.3f); }
+                    if (!puddle) Reputation(world, option == 0 ? 5f : 2f);
+                    world.Factions.Nudge(world, first, second, option == 0 ? -CardStanding : CardStanding);
+                    if (puddle) return option == 0 ? first.Name + " have moved in already. " + second.Name + " are not speaking to you." : "It is the same size to the millimetre. They checked.";
+                    return option == 0 ? "It looks wonderful. " + second.Name + " have turned their backs to it. (+5 reputation)" : "Side by side, and the same height. (+2 reputation)";
+                }
+                case ChoiceKind.Professor:
+                {
+                    if (option == 0) { eco.AddResearchPoints(2); return "Book five will be a lot shorter. (+2 research points)"; }
+                    string word = world.Language.TeachOne(world, c.First);
+                    return word != null ? "You both got it at the same moment: " + word + "." : "You already knew every word of it. The professor took notes.";
+                }
+                case ChoiceKind.OddPhrase:
+                    if (option == 0) { Reputation(world, 3f); return "\"They say welcome,\" you say. It is close enough. (+3 reputation)"; }
+                    Reputation(world, -1f);
+                    world.Factions.Calm(world, world.Factions.Find(c.First), 0.3f);
+                    foreach (var kv in world.Factions.FamilyOf)
+                    {
+                        int i = kv.Value == c.First ? world.Agents.IndexOf(kv.Key) : -1;
+                        if (i >= 0 && world.Agents.IsLandFrog(i)) world.Agents.Play[i] = Math.Max(world.Agents.Play[i], 0.9f);
+                    }
+                    return "\"Big. Small feet.\" The frogs fall about. (-1 reputation)";
+                case ChoiceKind.PatentClerk:
+                    if (option == 1) { eco.Earn(PatentPrice * pay); return "The frogs had already thought of a better one. (+" + Economy.Format(PatentPrice * pay) + ")"; }
+                    Reputation(world, 2f);
+                    world.Tech.Boost(world, 0.15f);
+                    return "Signed with one wet foot, in triplicate. (+2 reputation)";
+                case ChoiceKind.SpareParts:
+                {
+                    if (option == 1) { eco.Earn(BoxThanks * pay); return "The electrician only wanted the sandwich. (+" + Economy.Format(BoxThanks * pay) + ")"; }
+                    var into = world.Tech.Boost(world, TechState.HandShare);
+                    if (!into.HasValue) return "They sorted it by colour and gave it back. There is nothing left to build.";
+                    world.Dirt = Math.Min(100f, world.Dirt + 10f);
+                    return "It is all in the " + TechState.Names[(int)into.Value].ToLowerInvariant() + " now, sandwich included.";
+                }
+                case ChoiceKind.Philosopher:
+                    if (option == 0) { eco.Earn(TalkTickets * pay); Rattle(world, 0.1f); return "A full house, and an hour of silence. (+" + Economy.Format(TalkTickets * pay) + ")"; }
+                    Rattle(world, -0.3f);
+                    Reputation(world, 1f);
+                    return "Nobody says anything for a long time. It is very nice. (+1 reputation)";
+                case ChoiceKind.StoneHums:
+                    if (option == 0) return world.Future.Hum(world) ? "The picture gets sharper. You have 5 more minutes to make it come true." : "The pictures change. See Future in Goals.";
+                    Rattle(world, -0.3f);
+                    Reputation(world, 2f);
+                    return "It hums a little lower now, like a cat. (+2 reputation)";
                 default:
                     if (option == 1) return "Maybe next time.";
                     var stars = Stars(world);

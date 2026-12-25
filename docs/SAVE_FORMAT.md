@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **72**. |
+| 4 | Format version (int32, little-endian). Currently **73**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -527,6 +527,12 @@ machines, 1 bodies, 2 data, 3 nothing left), quiet seconds before the stage and 
 whether the player asked them to wait (bool), machines gone (int32), kinds of data let go of (byte, 0 to 6), and the
 frogs that are light (an int32 count, then ids).
 Stage 7 and story cards 12 to 15 are allowed from this version; an older save with one is refused.
+
+**Version 73 body:** version 72, then, only while a choice card of kinds 22 to 29 is waiting, what it is about (two
+int32: two faction ids, one faction id, or an invention; whatever the card doesn't use is ignored). If that is no longer
+in the tank, the card is dropped when the save is loaded. Goals 32 to 46 and choice cards 22 to 29 (Alternative reality,
+stages 3 to 6) are allowed from this version; an older save with one is refused. For goals 35, 37, 40 and 45, the "next
+frog id when it was picked" is what was counted by then instead (words learned, words worked out, inventions, visions).
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

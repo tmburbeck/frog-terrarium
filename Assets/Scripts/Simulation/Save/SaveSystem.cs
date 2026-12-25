@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 72;
+        public const int CurrentVersion = 73;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -527,6 +527,9 @@ namespace FrogTerrarium.Simulation
 
                 // Version 72: the copy kept from before awakening, and the last stage (each a flag, then its state if there is any).
                 WriteBeyond(w, world);
+
+                // Version 73: the goals and choice cards of stages 3 to 6 are allowed; such a card adds what it is about.
+                if (m.Pending != null && m.Pending.OfLaterStage) { w.Write(m.Pending.First); w.Write(m.Pending.Second); }
             }
         }
 
@@ -581,6 +584,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstDerbyVersion) { NoGoalsFrom(world, TankGoalKind.DerbyWin); NoRaceFlags(world); }
                     if (version < FirstLaterStagesVersion) NoLaterStages(world);
                     if (version < FirstBeyondVersion) NoBeyond(world);
+                    if (version < FirstLaterTiesVersion) NoLaterTies(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -632,6 +636,16 @@ namespace FrogTerrarium.Simulation
         {
             if (world.Awakening.Stage > 6 || world.Awakening.Pending > (int)AwakeningCard.Epilogue + 1 || world.Awakening.CardsSeen >> ((int)AwakeningCard.Epilogue + 1) != 0)
                 throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
+
+        /// <summary>The version that brought the goals and choice cards of stages 3 to 6 of Alternative reality.</summary>
+        private const int FirstLaterTiesVersion = 73;
+
+        /// <summary>No game before version 73 could write these, so an older save that has them is damaged.</summary>
+        private static void NoLaterTies(World world)
+        {
+            NoGoalsFrom(world, TankGoalKind.HoldTalks);
+            if (world.Moments.Pending != null && world.Moments.Pending.OfLaterStage) throw new SaveFormatException("Damaged save: something from a newer version.");
         }
 
         private static void NoRaceFlags(World world)
@@ -747,6 +761,7 @@ namespace FrogTerrarium.Simulation
                 case 70: return ReadV70(r);
                 case 71: return ReadV71(r);
                 case 72: return ReadV72(r);
+                case 73: return ReadV73(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1616,6 +1631,17 @@ namespace FrogTerrarium.Simulation
             return world;
         }
 
+        /// <summary>Version 73: everything in version 72, then what the waiting choice card is about if it is one of stages 3 to 6.</summary>
+        private static World ReadV73(BinaryReader r)
+        {
+            var world = ReadV72(r);
+            var c = world.Moments.Pending;
+            if (c == null || !c.OfLaterStage) return world;
+            c.First = r.ReadInt32(); c.Second = r.ReadInt32();
+            if (!c.Look(world)) world.Moments.Pending = null; // what it was about went just before the save
+            return world;
+        }
+
         private static void WriteExpeditions(BinaryWriter w, World world)
         {
             var b = world.Expeditions;
@@ -1952,7 +1978,7 @@ namespace FrogTerrarium.Simulation
                 Kind = (TankGoalKind)kind, A = r.ReadByte(), B = r.ReadByte(),
                 Type = r.ReadInt32(), Target = r.ReadInt32(), SinceId = r.ReadInt32(), Progress = ReadFinite(r),
             };
-            if (kind > (byte)TankGoalKind.AllCups || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
+            if (kind > (byte)TankGoalKind.FinishLine || g.Size != size || g.Target < 1 || g.Progress < 0f || !g.DetailsFit)
                 throw new SaveFormatException("Damaged save: bad goals.");
             return g;
         }
