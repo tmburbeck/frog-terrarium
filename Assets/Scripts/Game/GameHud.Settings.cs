@@ -126,7 +126,7 @@ namespace FrogTerrarium.Game
             GameSettings.MenuMotion = GUILayout.Toggle(GameSettings.MenuMotion, " Menus slide in");
             GUILayout.Label("Menus glide into place as they open. Switch off for menus that simply appear.", _smallStyle);
             GameSettings.DepthOfField = GUILayout.Toggle(GameSettings.DepthOfField, " Camera focus blur");
-            GUILayout.Label("Keeps what the camera looks at sharp and softly blurs the rest, like a close-up photo.", _smallStyle);
+            GUILayout.Label("Lets the Macro and Tilt-shift lenses blur what is not in focus. The Normal lens keeps the whole tank sharp.", _smallStyle);
             GUILayout.Label("Camera lens (" + GameSettings.KeyFor(GameAction.MacroLens) + ")", _smallStyle);
             GameSettings.Lens = (LensMode)GUILayout.Toolbar((int)GameSettings.Lens, LensNames);
             GUILayout.Label("Macro keeps only a thin slice sharp, like a close-up photo of a real frog. Tilt-shift makes the tank look like a tiny model. Both need Camera focus blur.", _smallStyle);
@@ -136,7 +136,7 @@ namespace FrogTerrarium.Game
                 + "edges are smoother (4x instead of 2x) and far shadows sharper. "
                 + "Off by default on Snapdragon (ARM) laptops, where it costs smoothness.", _smallStyle);
             GameSettings.AutoSharpness = GUILayout.Toggle(GameSettings.AutoSharpness, " Stay smooth on slower computers");
-            GUILayout.Label("When frames get slow, the picture is drawn a little smaller and the soft corner shading and focus blur pause, "
+            GUILayout.Label("When frames get slow, the picture is drawn a little smaller and the soft corner shading and High detail pause, "
                 + "until there is room again. Now: " + (AutoSharpness.Step == 0 ? "full quality" : Mathf.RoundToInt(AutoSharpness.Scale * 100f) + "% size" + (AutoSharpness.EffectsOff ? ", effects paused" : "")) + ".", _smallStyle);
             bool simple = GraphicsSafety.Level >= GraphicsSafety.Simple;
             bool wantSimple = GUILayout.Toggle(simple, " Simple graphics");

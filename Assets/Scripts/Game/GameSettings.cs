@@ -304,7 +304,7 @@ namespace FrogTerrarium.Game
         /// <summary>The look of the menus (see <see cref="UiTheme"/>): field journal (normal), moss glass or lab console.</summary>
         public static UiTheme MenuStyle { get { Load(); return (UiTheme)_menuStyle; } set => _menuStyle = Math.Max(0, Math.Min(UiPalette.Count - 1, (int)value)); }
 
-        /// <summary>The camera keeps what it looks at sharp and blurs things nearer or further away, like a close-up photo.</summary>
+        /// <summary>Lets the macro and tilt-shift lenses blur what is not in focus. The normal lens never blurs.</summary>
         public static bool DepthOfField { get { Load(); return _depthOfField; } set => _depthOfField = value; }
 
         /// <summary>The camera lens (Phase 8 part 9): normal, a close-up macro lens, or tilt-shift (the tank looks like a tiny model).</summary>

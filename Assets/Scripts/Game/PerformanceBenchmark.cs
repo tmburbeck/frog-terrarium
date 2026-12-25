@@ -451,7 +451,7 @@ namespace FrogTerrarium.Game
                 pass ? "PASSED" : "FAILED", _fps, _mainMs, _worstMs, _slowFrames, _msPerTick, _agentsAverage, _partsCount, _lightsCount);
             // Which of the costlier looks were on, so two results can be compared fairly.
             sb.AppendFormat("\nHigh detail {0}, lens {1}, focus blur {2}. Pieces: {3:0.00} ms a frame of game work placing {4} shapes (the rest of their cost is the graphics chip).",
-                TankVisuals.UseRichLooks ? "on" : "off", MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField ? "on" : "off",
+                TankVisuals.UseRichLooks ? "on" : "off", MacroLens.Name(GameSettings.Lens), GameSettings.DepthOfField && MacroLens.Blurs(GameSettings.Lens) ? "on" : "off",
                 _partsMsPerFrame, _shapesPerFrame);
             sb.AppendFormat("\nWorst frame: {0:0.0} s into the test, game code {1} of it (the rest is drawing and the engine), game simulation {2:0.0} ms, pieces laid out afresh {5}, garbage cleanup {3}, {4} new frog calls made.",
                 _worstAt, _worstCodeMs >= 0 ? _worstCodeMs.ToString("0.0") + " ms" : "not timed", _worstSimMs, _worstGc ? "yes" : "no", _worstVoices,

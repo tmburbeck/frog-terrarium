@@ -160,7 +160,7 @@ hard. No randomness. Saved from version 62.
 
 **Macro lens, thick glass and living sound (Phase 8 part 9).** No simulation or save change. The
 numbers live in the engine-free `MacroLens` and `TankSounds` (both tested by `MacroAndSoundTests`).
-`GameSettings.Lens` (Settings, or the M key) picks Normal, Macro (85 mm, about 2.5 times the blur)
+`GameSettings.Lens` (Settings, or the M key) picks Normal (no blur: the whole tank is sharp at any zoom), Macro (85 mm)
 or Tilt-shift (135 mm, opened up, a touch more colour and contrast so the tank looks like a model).
 `GameSettings.HighDetail` defaults off on ARM chips (Snapdragon laptops) and on elsewhere;
 `TankVisuals.UseRichLooks` also needs graphics above Simple and effects not paused by
@@ -664,8 +664,9 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   all from the style set's backdrop colour), the glass walls, metal frame and wooden stand (rebuilt
   when the tank grows), and a global post-processing `Volume`: ACES tonemapping, colour
   adjustments, white balance, bloom, vignette and Bokeh depth of field. Focus follows the orbit
-  camera's distance; `TankVisuals.ApertureFor` keeps the blur gentle at every zoom. The Settings
-  window's "Camera focus blur" (`GameSettings.DepthOfField`) turns it off.
+  camera's distance; it only runs with the macro or tilt-shift lens (`MacroLens.Blurs`), so normal
+  play is sharp everywhere. The Settings window's "Camera focus blur" (`GameSettings.DepthOfField`)
+  switches it off for those lenses too.
 
 ## Frog skin and eyes (graphics part 2)
 

@@ -129,7 +129,7 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
-        public IEnumerator Camera_HasEffectsAndFocusFollowsZoom()
+        public IEnumerator Camera_HasEffects_AndTheNormalLensNeverBlurs()
         {
             var boot = Boot();
             yield return null;
@@ -143,10 +143,18 @@ namespace FrogTerrarium.Tests
             Assert.IsTrue(profile.TryGet<DepthOfField>(out var focus));
 
             var orbit = cam.GetComponent<OrbitCamera>();
+            foreach (float distance in new[] { 1f, 3f, 18f, 40f })
+            {
+                orbit.distance = distance;
+                yield return null;
+                Assert.IsFalse(focus.active, "the whole tank is sharp from " + distance);
+            }
+
+            GameSettings.Lens = LensMode.Macro;
             orbit.distance = 3f;
             yield return null;
-            Assert.AreEqual(3f, focus.focusDistance.value, 1e-3f);
-            Assert.IsTrue(focus.active);
+            Assert.IsTrue(focus.active, "the macro lens blurs");
+            Assert.AreEqual(3f, focus.focusDistance.value, 1e-3f, "and focuses on what the camera looks at");
 
             GameSettings.DepthOfField = false;
             yield return null;
@@ -154,7 +162,7 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
-        public IEnumerator MacroLens_BlursMore_AndHighDetailOffUsesTheCheapBlur()
+        public IEnumerator MacroLens_Blurs_AndHighDetailOffUsesTheCheapBlur()
         {
             var boot = Boot();
             GameSettings.HighDetail = true;
@@ -162,16 +170,11 @@ namespace FrogTerrarium.Tests
             var cam = Camera.main;
             Assert.IsTrue(boot.Visuals.Effects.sharedProfile.TryGet<DepthOfField>(out var focus));
             cam.GetComponent<OrbitCamera>().distance = 2f;
-            GameSettings.Lens = LensMode.Normal;
-            yield return null;
-            Assert.AreEqual(DepthOfFieldMode.Bokeh, focus.mode.value);
-            Assert.AreEqual(TankVisuals.ApertureFor(2f), focus.aperture.value, 1e-4f, "the normal lens is unchanged");
-            float normal = focus.focalLength.value;
-
             GameSettings.Lens = LensMode.Macro;
             yield return null;
-            Assert.Greater(focus.focalLength.value, normal, "a longer macro lens");
-            Assert.Less(focus.aperture.value, TankVisuals.ApertureFor(2f), "opened up for a thinner sharp slice");
+            Assert.AreEqual(DepthOfFieldMode.Bokeh, focus.mode.value);
+            Assert.AreEqual(MacroLens.FocalLength(LensMode.Macro), focus.focalLength.value, 1e-4f);
+            Assert.AreEqual(MacroLens.Aperture(LensMode.Macro, 2f), focus.aperture.value, 1e-4f);
             Assert.AreEqual(1f, Shader.GetGlobalFloat("_FrogGlassBend"), "High detail glass");
             Assert.AreEqual(0f, Shader.GetGlobalFloat("_FrogCheapPieces"), "full piece detail");
 
@@ -687,14 +690,6 @@ namespace FrogTerrarium.Tests
             GraphicsSafety.Apply(Camera.main);
             Assert.AreEqual(4, urp.msaaSampleCount);
             Assert.AreEqual(4, urp.shadowCascadeCount);
-        }
-
-        [Test]
-        public void Focus_IsSharperPerUnitWhenZoomedIn()
-        {
-            Assert.Greater(TankVisuals.ApertureFor(1f), TankVisuals.ApertureFor(5f));
-            Assert.AreEqual(1f, TankVisuals.ApertureFor(100f));
-            Assert.AreEqual(32f, TankVisuals.ApertureFor(0.01f));
         }
 
         [Test]

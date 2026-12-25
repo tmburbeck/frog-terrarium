@@ -30,40 +30,37 @@ namespace FrogTerrarium.Tests
         // ------------------------------------------------------------------ lens
 
         [Test]
-        public void Normal_KeepsTheOldGentleBlur()
+        public void OnlyMacroAndTiltShift_Blur()
         {
-            foreach (float d in new[] { 0.5f, 2f, 8f, 30f })
-                Assert.AreEqual(Math.Max(1f, Math.Min(32f, 8.7f / d)), MacroLens.Aperture(LensMode.Normal, d), 1e-5f, "same lens as before at " + d);
-            Assert.AreEqual(50f, MacroLens.FocalLength(LensMode.Normal));
+            Assert.IsFalse(MacroLens.Blurs(LensMode.Normal), "in normal play the whole tank is sharp");
+            Assert.IsTrue(MacroLens.Blurs(LensMode.Macro));
+            Assert.IsTrue(MacroLens.Blurs(LensMode.TiltShift));
         }
 
         [Test]
-        public void Macro_AndTiltShift_BlurMore()
+        public void TiltShift_BlursMoreThanMacro()
         {
             foreach (float d in new[] { 0.5f, 1f, 3f })
             {
                 // Blur grows with focal length squared over the f-number.
                 float Blur(LensMode m) => MacroLens.FocalLength(m) * MacroLens.FocalLength(m) / MacroLens.Aperture(m, d);
-                Assert.Greater(Blur(LensMode.Macro), Blur(LensMode.Normal) * 2f, "macro at " + d);
                 Assert.Greater(Blur(LensMode.TiltShift), Blur(LensMode.Macro), "tilt-shift at " + d);
             }
             Assert.That(MacroLens.Aperture(LensMode.TiltShift, 100f), Is.EqualTo(1f), "never wider than f/1");
         }
 
         [Test]
-        public void CheapBlur_StartsBehindTheSubject_AndIsTighterForMacro()
+        public void CheapBlur_StartsBehindTheSubject_AndIsTighterForTiltShift()
         {
-            foreach (LensMode m in Enum.GetValues(typeof(LensMode)))
+            foreach (LensMode m in new[] { LensMode.Macro, LensMode.TiltShift })
             {
                 MacroLens.Gaussian(m, 4f, out float start, out float end, out float radius);
                 Assert.Greater(start, 4f, m + ": what you look at stays sharp");
                 Assert.Greater(end, start, m.ToString());
                 Assert.That(radius, Is.InRange(0.5f, 1.5f), m + ": Unity's Gaussian radius range");
             }
-            MacroLens.Gaussian(LensMode.Normal, 4f, out float ns, out _, out _);
             MacroLens.Gaussian(LensMode.Macro, 4f, out float ms, out _, out _);
             MacroLens.Gaussian(LensMode.TiltShift, 4f, out float ts, out _, out _);
-            Assert.Less(ms, ns);
             Assert.Less(ts, ms);
         }
 
