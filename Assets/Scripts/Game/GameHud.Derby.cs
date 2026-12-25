@@ -94,7 +94,7 @@ namespace FrogTerrarium.Game
             else GUILayout.Label(course.Problem, _smallStyle);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Place flags", GUILayout.Width(110f)))
-                act = () => { OpenBuildMenu(true); tools.ChooseBuildPart(PartKind.RaceFlag); };
+                act = () => { OpenBuildMenu(true); tools.ChooseBuildPart(PartKind.RaceFlag); ShowPiece(PartKind.RaceFlag); };
             if (course.Flags.Count == 0 && GUILayout.Button(new GUIContent("Lay a simple one here", "Five flags round the middle of your view. Move them as you like."), GUILayout.Width(170f)))
             {
                 var at = LookingAt();

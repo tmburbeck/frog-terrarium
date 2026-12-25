@@ -28,7 +28,9 @@ namespace FrogTerrarium.HudTests
             Shot("part", Tanks.Full(), g => { g.Tools.SelectedPartId = g.World.Parts.All[0].Id; g.Hud.OpenBuildMenu(true); });
             Shot("tank", Tanks.Full(), g => { g.Hud.OpenBuildMenu(true); g.Hud.BuildTab = 1; });
             Shot("build-money", Tanks.Money(), g => { g.Hud.OpenBuildMenu(true); });
-            Shot("tank-money", Tanks.Money(), g => { g.Hud.OpenBuildMenu(true); g.Hud.BuildTab = 1; });
+            Shot("build-theme", Tanks.Money(), g => { g.Hud.OpenBuildMenu(true); g.Hud.BuildThemeOpen = 4; });
+            Shot("build-garden", World.CreateStarterTank(5, 4, 10), g => { g.Hud.OpenBuildMenu(true); g.Tools.ChooseBuildPart(PartKind.Pagoda); });
+            for (int k = 0; k < 4; k++) { int t = k; Shot("tank-money" + k, Tanks.Money(), g => { g.Hud.OpenBuildMenu(true); g.Hud.BuildTab = 1; g.Hud.TankPage = t; }); }
             Shot("money", Tanks.Full(), g => g.Hud.OpenMoneyMenu(true));
             Shot("money2", Tanks.Money(), g => g.Hud.OpenMoneyMenu(true));
             Shot("health", Tanks.Money(), g => g.Hud.OpenHealth(true));

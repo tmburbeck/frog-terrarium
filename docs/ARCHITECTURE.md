@@ -762,7 +762,7 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   `TableShapes.UnitsPerMetre`, and rebuilds it when the tank grows or another table is chosen. If the
   Nature shader can't run, the old plain box table stands in. One mesh of a few hundred to a few
   thousand corners: nothing new for weak chips.
-* The Build menu's Tank tab has the table buttons, under the style sets.
+* The table buttons are in the Build menu's Tank tab, on the Table page.
 
 ## Back walls and the room, per tank (room upgrades, backdrops 1)
 
@@ -1047,6 +1047,16 @@ Room furniture (`Simulation/Looks/RoomProps.cs`, drawn by `RoomView`): a rug, a 
 lamp, a cabinet of books, a stool and supplies on the room's floor round the table, in the homely rooms
 only, leaving out pieces that would not fit beside a big table. Each piece fades (dotted, like the back
 wall) when the camera comes close.
+
+## Build menu themes
+
+* `Simulation/Building/BuildThemes` sorts the Build menu's pieces: everyday themes (rocks, plants, walls,
+  lights, playground...), then one theme per landmark set, taken from `ThemeSets`. A new piece must be added
+  to one theme; `BuildThemeTests` fails if it is in none or in two. Nothing about themes is saved.
+* `GameHud.Build` shows the list of themes first, then one theme's pieces with their size, material and
+  colour. The Find box looks in names first, then in theme names and descriptions (`BuildThemes.Find`).
+  A piece picked elsewhere (hotbar, copy, race flags) turns the menu to its theme.
+* The Tank tab has four pages: Ground, Table, Walls and Room.
 
 ## Realistic behaviour: body heat, water and the daily rhythm (behaviour part 1)
 

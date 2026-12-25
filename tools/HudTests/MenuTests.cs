@@ -89,6 +89,47 @@ namespace FrogTerrarium.HudTests
         }
 
         [Test]
+        public void BuildMenu_GoesFromThemeToPiece_AndBack()
+        {
+            Open(World.CreateStarterTank(5, 4, 10));
+            _g.Hud.OpenBuildMenu(true);
+            _g.Frame(); _g.Frame();
+            _g.Press("Japanese garden (5)");
+            _g.Frame(); _g.Frame();
+            _g.Press("Pagoda");
+            _g.Frame(); _g.Frame();
+            Assert.AreEqual(PartKind.Pagoda, _g.Tools.BuildKind);
+            _g.Press("< All themes");
+            _g.Frame(); _g.Frame();
+            Assert.IsNotNull(_g.Find("Lights (4)"));
+            // A piece picked elsewhere (the hotbar, the copy key) turns to its own page.
+            _g.Tools.ChooseBuildPart(PartKind.LampPost);
+            _g.Frame(); _g.Frame();
+            Assert.AreEqual(BuildThemes.Of(PartKind.LampPost), _g.Hud.BuildThemeOpen);
+            Assert.IsNotNull(_g.Find("String lights"));
+            NoErrors();
+        }
+
+        [Test]
+        public void BuildMenu_FindsAPieceByTyping()
+        {
+            Open(World.CreateStarterTank(5, 4, 10));
+            _g.Hud.OpenBuildMenu(true);
+            _g.Frame(); _g.Frame();
+            _g.Press(GuiLog.Controls.First(c => c.Seen && c.Kind == "text"));
+            foreach (char c in "moon") _g.Key(KeyCode.A + (c - 'a'), c);
+            _g.Frame(); _g.Frame();
+            _g.Press("Moon bridge");
+            _g.Frame(); _g.Frame();
+            Assert.AreEqual(PartKind.MoonBridge, _g.Tools.BuildKind);
+            Assert.AreEqual(0, GUIUtility.keyboardControl, "the keys work on the tank again");
+            _g.Press("Clear");
+            _g.Frame(); _g.Frame();
+            Assert.IsNotNull(_g.Find("Lights (4)"), "back to the themes");
+            NoErrors();
+        }
+
+        [Test]
         public void MoneyPops_NeverShowNothing()
         {
             Open();
