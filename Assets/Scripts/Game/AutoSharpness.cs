@@ -6,9 +6,10 @@ namespace FrogTerrarium.Game
 {
     /// <summary>
     /// Keeps the game smooth on slower computers by trading a little sharpness for speed, only when
-    /// frames are slow. It steps down a ladder: first the picture is drawn a little smaller (and
-    /// stretched to fit the screen), then the soft corner shading (ambient occlusion) and the camera
-    /// focus blur go, then the picture gets smaller again. When frames are quick again it tries the
+    /// frames are slow. It steps down a ladder: first the picture is drawn a touch smaller (and
+    /// stretched to fit the screen), then the soft corner shading (ambient occlusion) and the High
+    /// detail extras go, and only then does the picture get smaller again, because a small picture
+    /// looks blurry and missing corner shading is hard to spot. When frames are quick again it tries the
     /// step back up, and remembers a step that proved too slow so it does not keep flickering.
     /// Tim's Snapdragon laptop went from 23 to 55 FPS in a heavy tank at half size. Switched off in
     /// Settings, or during the speed test, the game draws at full quality.
@@ -18,7 +19,7 @@ namespace FrogTerrarium.Game
         /// <summary>Each step: how big the picture is drawn, and whether the costly effects stay on.</summary>
         private static readonly (float scale, bool effects)[] Ladder =
         {
-            (1f, true), (0.9f, true), (0.8f, true), (0.7f, true), (0.7f, false), (0.6f, false), (0.5f, false),
+            (1f, true), (0.9f, true), (0.9f, false), (0.8f, false), (0.7f, false), (0.6f, false), (0.5f, false),
         };
 
         /// <summary>Slower than this (about 55 FPS) for a second steps down.</summary>

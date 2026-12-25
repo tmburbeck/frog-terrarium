@@ -14,8 +14,8 @@ namespace FrogTerrarium.Game
     ///   water and glass reflect, with a bright patch where the lamp is;
     /// - the glass walls, a dark metal frame and a wooden stand under the tank;
     /// - the camera effects (post-processing): film-like colour (tonemapping), a soft glow on
-    ///   bright things (bloom), darker corners (vignette) and depth of field, which keeps what the
-    ///   camera looks at sharp and blurs the far side of the tank like a real close-up photo.
+    ///   bright things (bloom), darker corners (vignette) and, with the macro or tilt-shift lens,
+    ///   depth of field, which blurs what is not in focus like a real close-up photo.
     /// Reads the simulation; never changes it.
     /// </summary>
     public sealed class TankVisuals : MonoBehaviour
@@ -306,25 +306,26 @@ namespace FrogTerrarium.Game
             GraphicsSafety.Apply(cam);
         }
 
-        /// <summary>
-        /// The lens setting (f-number) that gives the same, gentle amount of blur at any zoom: a
-        /// frog twice as far away as the one in focus is blurred by about 0.6% of the screen height.
-        /// Close up that is a lot of blur in the world; zoomed out over the whole tank, very little.
-        /// </summary>
-        public static float ApertureFor(float focusDistance) => Mathf.Clamp(8.7f / Mathf.Max(0.1f, focusDistance), 1f, 32f);
-
         private void UpdateFocus()
         {
             if (_focus == null) return;
-            _focus.active = GameSettings.DepthOfField && !FirstPersonCamera.Active && !AutoSharpness.EffectsOff; // blur would hide what you are building up close
+            // Only the macro and tilt-shift lenses blur; normally the whole tank is sharp at any zoom.
+            // Never in first person, where blur would hide what you are building up close.
+            var lens = GameSettings.Lens;
+            _focus.active = MacroLens.Blurs(lens) && GameSettings.DepthOfField && !FirstPersonCamera.Active;
+            if (_colour != null)
+            {
+                _colour.saturation.value = BaseSaturation + (_focus.active ? MacroLens.ExtraSaturation(lens) : 0f);
+                _colour.contrast.value = BaseContrast + (_focus.active ? MacroLens.ExtraContrast(lens) : 0f);
+            }
             var cam = Camera.main;
             var orbit = cam != null ? cam.GetComponent<OrbitCamera>() : null;
             if (orbit == null) return;
             // Zoom out far enough to see the whole of a big tank (the room tank is 80 units long).
             if (runner != null && runner.Sim != null)
                 orbit.maxDistance = Mathf.Max(60f, runner.Sim.World.HalfSizeX * 1.75f);
+            if (!_focus.active) return;
             float d = Mathf.Max(0.1f, orbit.distance);
-            var lens = GameSettings.Lens;
             _focus.focusDistance.value = d;
             if (UseRichLooks)
             {
@@ -342,12 +343,6 @@ namespace FrogTerrarium.Game
                 _focus.gaussianEnd.value = end;
                 _focus.gaussianMaxRadius.value = radius;
                 _focus.highQualitySampling.value = false;
-            }
-            if (_colour != null)
-            {
-                bool toy = _focus.active;
-                _colour.saturation.value = BaseSaturation + (toy ? MacroLens.ExtraSaturation(lens) : 0f);
-                _colour.contrast.value = BaseContrast + (toy ? MacroLens.ExtraContrast(lens) : 0f);
             }
         }
 

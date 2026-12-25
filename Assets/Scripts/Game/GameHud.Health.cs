@@ -50,7 +50,7 @@ namespace FrogTerrarium.Game
                 GameSettings.Lens = MacroLens.Next(GameSettings.Lens);
                 GameSettings.Save();
                 if (tools != null)
-                    tools.LastAction = "Camera lens: " + MacroLens.Name(GameSettings.Lens) + (GameSettings.DepthOfField ? "." : " (switch on Camera focus blur in Settings to see it).");
+                    tools.LastAction = "Camera lens: " + MacroLens.Name(GameSettings.Lens) + (GameSettings.DepthOfField || !MacroLens.Blurs(GameSettings.Lens) ? "." : " (switch on Camera focus blur in Settings to see it).");
                 e.Use();
             }
         }
