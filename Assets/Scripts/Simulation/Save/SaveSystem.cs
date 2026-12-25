@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 73;
+        public const int CurrentVersion = 74;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -585,6 +585,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstLaterStagesVersion) NoLaterStages(world);
                     if (version < FirstBeyondVersion) NoBeyond(world);
                     if (version < FirstLaterTiesVersion) NoLaterTies(world);
+                    if (version < FirstSecondRoomsVersion) NoSecondRooms(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -636,6 +637,16 @@ namespace FrogTerrarium.Simulation
         {
             if (world.Awakening.Stage > 6 || world.Awakening.Pending > (int)AwakeningCard.Epilogue + 1 || world.Awakening.CardsSeen >> ((int)AwakeningCard.Epilogue + 1) != 0)
                 throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
+
+        /// <summary>The version that brought six more rooms and six more tables.</summary>
+        private const int FirstSecondRoomsVersion = 74;
+
+        /// <summary>No game before version 74 could write these, so an older save that has them is damaged.</summary>
+        private static void NoSecondRooms(World world)
+        {
+            OnlyRoomsBefore(world, RoomLooks.FirstSecondSetRoom);
+            OnlyTablesBefore(world, TankLooks.FirstThirdSetTable);
         }
 
         /// <summary>The version that brought the goals and choice cards of stages 3 to 6 of Alternative reality.</summary>
@@ -761,7 +772,8 @@ namespace FrogTerrarium.Simulation
                 case 70: return ReadV70(r);
                 case 71: return ReadV71(r);
                 case 72: return ReadV72(r);
-                case 73: return ReadV73(r);
+                case 73:
+                case 74: return ReadV73(r); // the same layout; see NoSecondRooms
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");

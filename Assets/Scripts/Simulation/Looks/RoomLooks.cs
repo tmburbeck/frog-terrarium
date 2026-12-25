@@ -21,6 +21,18 @@ namespace FrogTerrarium.Simulation
         BeachHouse = 6,
         /// <summary>The Frog Fair tent: striped canvas, prize ribbons, other show tanks and string lights.</summary>
         FairTent = 7,
+        /// <summary>A greenhouse: glass walls onto the garden, benches of seedlings, hanging baskets.</summary>
+        Greenhouse = 8,
+        /// <summary>An old library: books to the ceiling, a rolling ladder, green lamps, a globe.</summary>
+        Library = 9,
+        /// <summary>The captain's cabin of a sailing ship: stern windows on a rolling sea, a chart, a hammock.</summary>
+        ShipCabin = 10,
+        /// <summary>A concert hall: a red curtain, a grand piano in the spotlight, gilded boxes and rows of seats.</summary>
+        ConcertHall = 11,
+        /// <summary>A 1950s diner: a neon frog, red booths, a jukebox and a counter with stools.</summary>
+        Diner = 12,
+        /// <summary>A space station: a big window on the Earth, blinking panels, a plant rack and an airlock.</summary>
+        SpaceStation = 13,
     }
 
     public enum Season { Winter = 0, Spring = 1, Summer = 2, Autumn = 3 }
@@ -72,6 +84,7 @@ namespace FrogTerrarium.Simulation
         public static readonly string[] RoomNames =
         {
             "Automatic", "Home", "Shop", "Plain", "Classroom", "Lab", "Museum", "Cabin", "Beach house", "Frog Fair tent",
+            "Greenhouse", "Library", "Ship's cabin", "Concert hall", "Diner", "Space station",
         };
 
         /// <summary>The season in the northern half of the world (where most players are).</summary>
@@ -142,8 +155,18 @@ namespace FrogTerrarium.Simulation
             return look;
         }
 
-        /// <summary>Rooms people live in (quiet, someone up and about now and then); the rest keep opening hours.</summary>
-        public static bool IsHomely(RoomKind kind) => kind == RoomKind.Home || kind == RoomKind.Cabin || kind == RoomKind.BeachHouse;
+        /// <summary>The first room added with save version 74 (a <see cref="World.Room"/> choice, not a <see cref="RoomKind"/>).</summary>
+        public const int FirstSecondSetRoom = 10;
+
+        /// <summary>
+        /// Rooms people live in or potter about in (quiet, someone up and about now and then); the rest
+        /// keep opening hours. Must match "homely" in tools/RoomPreview/render.js.
+        /// </summary>
+        public static bool IsHomely(RoomKind kind) => kind == RoomKind.Home || kind == RoomKind.Cabin || kind == RoomKind.BeachHouse
+            || kind == RoomKind.Greenhouse || kind == RoomKind.ShipCabin;
+
+        /// <summary>Rooms with real furniture standing round the tank (see <see cref="RoomProps"/>).</summary>
+        public static bool IsFurnished(RoomKind kind) => IsHomely(kind) || kind == RoomKind.Library;
 
         /// <summary>The colour of the room's walls (0 to 1, sRGB). Must match wallColours in tools/RoomPreview/render.js.</summary>
         public static V3 WallColour(RoomKind kind)
@@ -157,23 +180,29 @@ namespace FrogTerrarium.Simulation
                 case RoomKind.Cabin: return new V3(0.55f, 0.38f, 0.24f);
                 case RoomKind.BeachHouse: return new V3(0.62f, 0.8f, 0.84f);
                 case RoomKind.FairTent: return new V3(0.9f, 0.86f, 0.8f);
+                case RoomKind.Greenhouse: return new V3(0.72f, 0.42f, 0.32f);
+                case RoomKind.Library: return new V3(0.36f, 0.22f, 0.13f);
+                case RoomKind.ShipCabin: return new V3(0.46f, 0.3f, 0.18f);
+                case RoomKind.ConcertHall: return new V3(0.5f, 0.12f, 0.14f);
+                case RoomKind.Diner: return new V3(0.55f, 0.82f, 0.78f);
+                case RoomKind.SpaceStation: return new V3(0.78f, 0.81f, 0.86f);
                 default: return new V3(0.8f, 0.72f, 0.6f);
             }
         }
 
         /// <summary>
         /// The room for the tank's "Room behind the glass" choice: 0 picks itself (the shop in money mode,
-        /// home otherwise), 1 home, 2 shop. 3 (plain) has no room and returns null. 4 to 9 are the classroom,
-        /// lab, museum, cabin, beach house and Frog Fair tent.
+        /// home otherwise), 1 home, 2 shop. 3 (plain) has no room and returns null. From 4 on they are
+        /// the other rooms, in the order of <see cref="RoomKind"/>.
         /// </summary>
         public static RoomKind? KindFor(int setting, bool moneyMode)
         {
+            if (setting >= 4 && setting < RoomNames.Length) return (RoomKind)(setting - 2);
             switch (setting)
             {
                 case 1: return RoomKind.Home;
                 case 2: return RoomKind.Shop;
                 case 3: return null;
-                case 4: case 5: case 6: case 7: case 8: case 9: return (RoomKind)(setting - 2);
                 default: return moneyMode ? RoomKind.Shop : RoomKind.Home;
             }
         }

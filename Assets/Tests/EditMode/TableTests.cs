@@ -106,6 +106,34 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
+        public void EveryTable_FitsInOneMesh_UnderEveryTank()
+        {
+            foreach (var size in TankLooks.Sizes)
+                for (int t = 0; t < TankLooks.Tables.Length; t++)
+                {
+                    var m = TableShapes.Build(t, size.HalfX + 0.03f, size.HalfZ + 0.03f, 17f, TableShapes.AllAddOns);
+                    Assert.Less(m.Positions.Length, 65000, TankLooks.Tables[t].Name + " under " + size.Name);
+                }
+        }
+
+        [Test]
+        public void ANewTable_IsPaidForOnce_AndSharedWithAMap()
+        {
+            var w = new World(24);
+            w.Economy.StartMoneyMode();
+            const int piano = 14;
+            w.Economy.Money = TankLooks.Tables[piano].Cost;
+            Assert.IsTrue(TankLooks.UseTable(w, piano, out string why), why);
+            Assert.AreEqual(0, w.Economy.Money, 1e-6);
+            var loaded = SaveSystem.FromBytes(SaveSystem.ToBytes(w));
+            Assert.AreEqual(piano, (int)loaded.Table);
+            Assert.IsTrue(TankLooks.TableOwned(loaded, piano));
+            Assert.IsFalse(TankLooks.TableOwned(loaded, piano + 1));
+            var fresh = MapFile.FromText(MapFile.FromWorld(w, "Recital").ToText()).CreateWorld(2, 2);
+            Assert.AreEqual(piano, (int)fresh.Table);
+        }
+
+        [Test]
         public void Finishes_AndAddOns_AreSavedAndShared()
         {
             var w = World.CreateStarterTank(8, 2, 2);
@@ -136,7 +164,7 @@ namespace FrogTerrarium.Tests
         public void RewardTables_OnePerSchool_EachUnlockedByItsKeystone()
         {
             var schools = new System.Collections.Generic.HashSet<BuildSchool>();
-            for (int t = TankLooks.FirstRewardTable; t < TankLooks.Tables.Length; t++)
+            for (int t = TankLooks.FirstRewardTable; t < TankLooks.FirstThirdSetTable; t++)
             {
                 Assert.IsTrue(TankLooks.IsRewardTable(t));
                 var node = TankBuild.All[TankLooks.Tables[t].Keystone];
@@ -145,6 +173,11 @@ namespace FrogTerrarium.Tests
             }
             Assert.AreEqual(6, schools.Count);
             for (int t = 0; t < TankLooks.FirstRewardTable; t++) Assert.IsFalse(TankLooks.IsRewardTable(t));
+            for (int t = TankLooks.FirstThirdSetTable; t < TankLooks.Tables.Length; t++)
+            {
+                Assert.IsFalse(TankLooks.IsRewardTable(t), TankLooks.Tables[t].Name + " is bought, not earned");
+                Assert.Greater(TankLooks.Tables[t].Cost, 0f, TankLooks.Tables[t].Name);
+            }
         }
 
         [Test]
@@ -252,7 +285,7 @@ namespace FrogTerrarium.Tests
                 Assert.AreEqual(0, TableShapes.Doors(len) % 2, "doors come in pairs");
             Assert.Greater(TableShapes.Doors(3f), TableShapes.Doors(1.3f));
 
-            foreach (int t in new[] { 0, 1, 2, 3, 4 })
+            foreach (int t in new[] { 0, 1, 2, 3, 4, 11, 12, 13, 14, 15, 16 })
             {
                 var small = TableShapes.Build(t, 10f, 6f, 17f);
                 var huge = TableShapes.Build(t, 16f, 10f, 17f);

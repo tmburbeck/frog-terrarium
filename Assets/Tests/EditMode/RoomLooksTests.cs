@@ -76,12 +76,15 @@ namespace FrogTerrarium.Tests
             Assert.IsNull(RoomLooks.KindFor(3, false), "plain has no room");
             Assert.AreEqual(RoomKind.Classroom, RoomLooks.KindFor(4, true));
             Assert.AreEqual(RoomKind.FairTent, RoomLooks.KindFor(9, false));
+            Assert.AreEqual(RoomKind.Greenhouse, RoomLooks.KindFor(RoomLooks.FirstSecondSetRoom, false));
+            Assert.AreEqual(RoomKind.SpaceStation, RoomLooks.KindFor(15, true));
+            Assert.AreEqual(RoomKind.Home, RoomLooks.KindFor(200, false), "an unknown choice picks itself");
         }
 
         [Test]
         public void NewRooms_EachHaveANameAWallColourAndTheirOwnHours()
         {
-            Assert.AreEqual(10, RoomLooks.RoomNames.Length);
+            Assert.AreEqual(16, RoomLooks.RoomNames.Length);
             var colours = new System.Collections.Generic.HashSet<(float, float, float)>();
             for (int setting = 4; setting < RoomLooks.RoomNames.Length; setting++)
             {
@@ -93,6 +96,8 @@ namespace FrogTerrarium.Tests
             Assert.Greater(RoomLooks.For(RoomKind.Museum, 5, 3, 13f, true).Busy, 0.9f);
             Assert.Less(RoomLooks.For(RoomKind.Museum, 5, 3, 23f, true).Busy, 0.2f);
             Assert.Less(RoomLooks.For(RoomKind.Cabin, 5, 3, 13f, true).Busy, 0.4f);
+            Assert.Greater(RoomLooks.For(RoomKind.Diner, 5, 3, 13f, true).Busy, 0.9f);
+            Assert.Less(RoomLooks.For(RoomKind.ShipCabin, 5, 3, 13f, true).Busy, 0.4f);
         }
 
         [Test]

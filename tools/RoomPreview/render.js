@@ -6,19 +6,25 @@
 //   dotnet run --project tools/RoomPreview/MeshDump -- /tmp/roomprev
 //   node tools/RoomPreview/render.js /tmp/roomprev out.png [scene ...]
 //
-// kind is home, shop, classroom, lab, museum, cabin, beach or tent.
+// kind is one of the names in kinds below.
 // A scene is kind:style:month:day:hour:yaw:pitch:distance, for example home:0:12:10:15:0:20:24.
+// Two more numbers are optional: the table under the tank (TankLooks.Tables; left out is a plain
+// stand-in), and how high the camera looks (1.2 is the tank, -8 the middle of the table).
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
 const [dataDir, outFile, ...sceneArgs] = process.argv.slice(2);
+const kinds = ['home', 'shop', 'classroom', 'lab', 'museum', 'cabin', 'beach', 'tent', 'greenhouse', 'library', 'ship', 'concert', 'diner', 'space'];
+const homely = ['home', 'cabin', 'beach', 'greenhouse', 'ship'].map(k => kinds.indexOf(k));
 const scenes = (sceneArgs.length ? sceneArgs : ['home:0:12:10:14:0:22:26']).map(s => {
-  const [kind, style, month, day, hour, yaw, pitch, dist] = s.split(':');
-  return { kind: Math.max(0, ['home', 'shop', 'classroom', 'lab', 'museum', 'cabin', 'beach', 'tent'].indexOf(kind)), style: +style, month: +month, day: +day, hour: +hour, yaw: +yaw, pitch: +pitch, dist: +dist, label: s };
+  const [kind, style, month, day, hour, yaw, pitch, dist, table, look] = s.split(':');
+  return { kind: Math.max(0, kinds.indexOf(kind)), style: +style, month: +month, day: +day, hour: +hour, yaw: +yaw, pitch: +pitch, dist: +dist, table: table ? +table : -1, lookY: look ? +look : 1.2, label: s };
 });
 
 const hlsl = fs.readFileSync(path.join(__dirname, '../../Assets/Shaders/RoomBackdrop.hlsl'), 'utf8');
+const tables = {};
+for (const t of new Set(scenes.map(s => s.table))) if (t >= 0) tables[t] = fs.readFileSync(path.join(dataDir, `table-${t}.bin`)).toString('base64');
 const walls = {};
 for (const s of new Set(scenes.map(s => s.style))) walls[s] = fs.readFileSync(path.join(dataDir, `backwall-${s}.bin`)).toString('base64');
 
@@ -41,12 +47,13 @@ function roomLook(kind, month, day, hour) {
   return {
     season, holiday, daylight: light, lamps: 0.3 + 0.7 * (1 - light), sky,
     ground: grounds[season].map(v => v * dim), trees: trees[season].map(v => v * dim),
-    busy: (kind === 0 || kind === 5 || kind === 6) ? 0.35 * awake : 0.15 + 0.85 * open,
+    busy: homely.includes(kind) ? 0.35 * awake : 0.15 + 0.85 * open,
   };
 }
 
 // Wall colours per room kind, the same as RoomLooks.WallColour (C#).
-const wallColours = [[0.8, 0.72, 0.6], [0.8, 0.86, 0.83], [0.86, 0.82, 0.62], [0.88, 0.9, 0.92], [0.62, 0.22, 0.2], [0.55, 0.38, 0.24], [0.62, 0.8, 0.84], [0.9, 0.86, 0.8]];
+const wallColours = [[0.8, 0.72, 0.6], [0.8, 0.86, 0.83], [0.86, 0.82, 0.62], [0.88, 0.9, 0.92], [0.62, 0.22, 0.2], [0.55, 0.38, 0.24], [0.62, 0.8, 0.84], [0.9, 0.86, 0.8],
+  [0.72, 0.42, 0.32], [0.36, 0.22, 0.13], [0.46, 0.3, 0.18], [0.5, 0.12, 0.14], [0.55, 0.82, 0.78], [0.78, 0.81, 0.86]];
 
 // Style backdrop colours and accent (palette colour 4) from TankLooks.
 const styles = [
@@ -63,7 +70,7 @@ const styles = [
   const images = [];
   for (const sc of scenes) {
     const look = roomLook(sc.kind, sc.month, sc.day, sc.hour);
-    const png = await page.evaluate(draw, { hlsl, wall: walls[sc.style], sc: { ...sc, wallColour: wallColours[sc.kind] }, look, style: styles[sc.style] });
+    const png = await page.evaluate(draw, { hlsl, wall: walls[sc.style], table: tables[sc.table], sc: { ...sc, wallColour: wallColours[sc.kind] }, look, style: styles[sc.style] });
     images.push(png);
   }
   // Put the scenes in a grid of two columns.
@@ -89,7 +96,7 @@ const styles = [
 })();
 
 // Runs in the page: draws one scene and returns it as a PNG data URL.
-function draw({ hlsl, wall, sc, look, style }) {
+function draw({ hlsl, wall, table, sc, look, style }) {
   const canvas = document.getElementById('c');
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: true });
   const lin = c => c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
@@ -141,6 +148,7 @@ void main() {
   const meshFs = common + `
 in vec3 vn; in vec3 vc; out vec4 o;
 void main() {
+  if (dot(vn, vn) < 0.01) { o = vec4(Tonemap(vc * 2.2), 1.0); return; } // glowing: drawn unlit
   vec3 nn = normalize(vn);
   vec3 lamp = vec3(1.0, 0.94, 0.84) * 1.6 * max(dot(nn, normalize(vec3(0.30, 0.85, -0.43))), 0.0);
   vec3 fill = vec3(0.62, 0.73, 0.92) * 0.32 * max(dot(nn, normalize(vec3(-0.44, 0.47, 0.76))), 0.0);
@@ -165,7 +173,7 @@ void main() {
   // Camera, as OrbitCamera places it (Unity: left-handed, y up).
   const rad = Math.PI / 180, yaw = sc.yaw * rad, pitch = sc.pitch * rad;
   const f = [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
-  const target = [0, 1.2, 0];
+  const target = [0, sc.lookY, 0];
   const eye = target.map((t, i) => t - f[i] * sc.dist);
   const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -243,8 +251,25 @@ void main() {
   }
   const gx = 10.03, gz = 6.03, topX = gx + 4.5, topZ = gz + 3.5;
   const wood = lin([110, 75, 45]);
+  function read(data) {
+    const bin = Uint8Array.from(atob(data), ch => ch.charCodeAt(0));
+    const dv = new DataView(bin.buffer);
+    const nv = dv.getInt32(0, true), ni = dv.getInt32(4, true);
+    const verts = new Float32Array(bin.buffer.slice(8, 8 + nv * 36));
+    const idx = new Uint32Array(bin.buffer.slice(8 + nv * 36, 8 + nv * 36 + ni * 4));
+    const baseOff = 8 + nv * 36 + ni * 4;
+    return { verts, idx, nv, base: [dv.getFloat32(baseOff, true), dv.getFloat32(baseOff + 4, true), dv.getFloat32(baseOff + 8, true)] };
+  }
+  if (table) {
+    const m = read(table);
+    for (let k = 0; k < m.nv; k++) for (let c = 0; c < 3; c++) m.verts[k * 9 + 6 + c] = linF([m.verts[k * 9 + 6 + c]])[0];
+    gl.disable(gl.CULL_FACE);
+    drawMesh(m.verts, m.idx, [0, 0, 0]);
+  }
+  else {
   box([0, -0.18, 0], [topX * 2, 0.36, topZ * 2], wood);
   for (const k of [-1, 1]) for (const j of [-1, 1]) box([k * (topX - 1.2), -0.36 - 16.64 / 2, j * (topZ - 1.2)], [1.1, 16.64, 1.1], wood);
+  }
   box([0, 0.5, 0], [gx * 2, 1.0, gz * 2], lin([84, 61, 41]));
   box([0, 1.02, 0], [gx * 2 - 0.2, 0.04, gz * 2 - 0.2], lin([64, 102, 36]));
   const frame = lin([30, 30, 32]);
@@ -254,13 +279,8 @@ void main() {
     for (const j of [-1, 1]) box([k * gx, 2.6, j * gz], [0.14, 5.2, 0.14], frame);
   }
   // The back wall panel.
-  const bin = Uint8Array.from(atob(wall), ch => ch.charCodeAt(0));
-  const dv = new DataView(bin.buffer);
-  const nv = dv.getInt32(0, true), ni = dv.getInt32(4, true);
-  const fl = new Float32Array(bin.buffer.slice(8, 8 + nv * 36));
-  const idx = new Uint32Array(bin.buffer.slice(8 + nv * 36, 8 + nv * 36 + ni * 4));
-  const baseOff = 8 + nv * 36 + ni * 4;
-  const baseC = linF([dv.getFloat32(baseOff, true), dv.getFloat32(baseOff + 4, true), dv.getFloat32(baseOff + 8, true)]);
+  const { verts: fl, idx, nv, base } = read(wall);
+  const baseC = linF(base);
   for (let k = 0; k < nv; k++) for (let c = 0; c < 3; c++) fl[k * 9 + 6 + c] *= baseC[c];
   // Like RoomLooks.BackWallFade: the panel is gone once the camera is behind the back glass.
   if (eye[2] < gz * 0.35 + (gz - 0.2 - gz * 0.35) * 0.5) drawMesh(fl, idx, [0, 0, gz + 0.02]);

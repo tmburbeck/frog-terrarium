@@ -19,8 +19,9 @@ namespace FrogTerrarium.Simulation
     ///   a rug under the table, a big leafy plant in a pot, a floor lamp, a low cabinet with books, a
     ///   plant and a frog figure, a stool with a cricket tub and a frog care book, and a sack of
     ///   substrate with a watering can.
-    /// Only the homely rooms (living room, cabin, beach house) get them; the others draw their own
-    /// furniture on the walls. Pieces that would not fit between a big table and the walls are left
+    /// Only the furnished rooms get them (living room, cabin, beach house, greenhouse, library and
+    /// ship's cabin; see <see cref="RoomLooks.IsFurnished"/>); the others draw their own furniture on the
+    /// walls. The greenhouse has a second plant instead of a lamp, and no rug or book cabinet. Pieces that would not fit between a big table and the walls are left
     /// out. Built in metres like <see cref="TableShapes"/> (draw it <see cref="TableShapes.UnitsPerMetre"/>
     /// times bigger), with the room's floor at y = 0 and the front of the tank facing -z.
     /// Drawing only: nothing here changes the simulation.
@@ -38,8 +39,17 @@ namespace FrogTerrarium.Simulation
         public static List<RoomProp> Build(RoomKind kind, float topX, float topZ)
         {
             var list = new List<RoomProp>();
-            if (!RoomLooks.IsHomely(kind)) return list;
+            if (!RoomLooks.IsFurnished(kind)) return list;
             var look = Palette(kind);
+
+            if (kind == RoomKind.Greenhouse)
+            {
+                Add(list, "Leafy plant", new V3(-topX - 0.42f, 0f, -topZ + 0.05f), 0.32f, 0.32f, b => BigPlant(b, look));
+                Add(list, "Leafy plant", new V3(topX + 0.52f, 0f, topZ + 0.1f), 0.32f, 0.32f, b => BigPlant(b, look));
+                Add(list, "Stool", new V3(topX + 0.34f, 0f, -topZ - 0.22f), 0.2f, 0.2f, Stool);
+                Add(list, "Supplies", new V3(-topX - 0.2f, 0f, -topZ - 0.42f), 0.24f, 0.18f, Supplies);
+                return list;
+            }
 
             Add(list, "Rug", new V3(0f, 0f, 0f), topX + 0.55f, topZ + 0.5f, b => Rug(b, topX + 0.55f, topZ + 0.5f, look));
             Add(list, "Leafy plant", new V3(-topX - 0.42f, 0f, -topZ + 0.05f), 0.32f, 0.32f, b => BigPlant(b, look));
@@ -61,6 +71,12 @@ namespace FrogTerrarium.Simulation
                     return new Look { RugField = new V3(0.55f, 0.22f, 0.15f), RugBorder = new V3(0.3f, 0.2f, 0.12f), RugStripe = new V3(0.82f, 0.68f, 0.42f), Pot = new V3(0.62f, 0.32f, 0.2f), Wood = new V3(0.42f, 0.27f, 0.16f) };
                 case RoomKind.BeachHouse:
                     return new Look { RugField = new V3(0.86f, 0.8f, 0.66f), RugBorder = new V3(0.2f, 0.42f, 0.55f), RugStripe = new V3(0.95f, 0.93f, 0.88f), Pot = new V3(0.93f, 0.91f, 0.86f), Wood = new V3(0.78f, 0.7f, 0.58f) };
+                case RoomKind.Greenhouse:
+                    return new Look { Pot = new V3(0.66f, 0.33f, 0.2f), Wood = new V3(0.62f, 0.52f, 0.4f) }; // it has no rug
+                case RoomKind.Library:
+                    return new Look { RugField = new V3(0.42f, 0.09f, 0.1f), RugBorder = new V3(0.1f, 0.14f, 0.26f), RugStripe = new V3(0.8f, 0.62f, 0.3f), Pot = new V3(0.16f, 0.3f, 0.26f), Wood = new V3(0.34f, 0.2f, 0.12f) };
+                case RoomKind.ShipCabin:
+                    return new Look { RugField = new V3(0.16f, 0.24f, 0.38f), RugBorder = new V3(0.5f, 0.14f, 0.12f), RugStripe = new V3(0.84f, 0.7f, 0.42f), Pot = new V3(0.55f, 0.4f, 0.24f), Wood = new V3(0.4f, 0.25f, 0.15f) };
                 default:
                     return new Look { RugField = new V3(0.78f, 0.66f, 0.48f), RugBorder = new V3(0.36f, 0.48f, 0.34f), RugStripe = new V3(0.93f, 0.86f, 0.7f), Pot = new V3(0.9f, 0.86f, 0.78f), Wood = new V3(0.55f, 0.38f, 0.24f) };
             }

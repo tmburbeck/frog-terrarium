@@ -6,7 +6,7 @@ using FrogTerrarium.Simulation;
 // Writes backwall-<style>.bin for every style set (its own panel), then backwall-kind-<kind>.bin for
 // every panel kind (coloured for the classic style), for the Standard tank size:
 // int vertexCount, int indexCount, then per vertex x y z nx ny nz r g b (floats), then the indices,
-// then the panel's base colour (3 floats).
+// then the panel's base colour (3 floats). Also table-<table>.bin for every table, the same way.
 public static class Program
 {
     public static void Main(string[] args)
@@ -21,6 +21,32 @@ public static class Program
         }
         for (int kind = 0; kind < BackWallShapes.KindCount; kind++)
             Dump(dir, "backwall-kind-" + kind + ".bin", kind, 0, width);
+        for (int table = 0; table < TankLooks.Tables.Length; table++)
+            DumpTable(dir, table);
+    }
+
+    /// <summary>table-N.bin: the table under the Standard tank, in tank units. Glowing corners get a zero normal, so the preview draws them unlit.</summary>
+    private static void DumpTable(string dir, int table)
+    {
+        var m = TableShapes.Build(table, TankLooks.Sizes[0].HalfX + 0.03f, TankLooks.Sizes[0].HalfZ + 0.03f, 17f);
+        var colour = TableShapes.BaseColour(table);
+        using var w = new BinaryWriter(File.Create(Path.Combine(dir, "table-" + table + ".bin")));
+        w.Write(m.Positions.Length);
+        w.Write(m.Triangles.Length);
+        for (int k = 0; k < m.Positions.Length; k++)
+        {
+            var p = m.Positions[k] * TableShapes.UnitsPerMetre;
+            bool glow = (Surface)(int)Math.Round(m.Extras[k * 4]) == Surface.Glow;
+            var n = glow ? new V3(0f, 0f, 0f) : m.Normals[k];
+            var t = m.Tints[k];
+            float paint = m.Paint[k];
+            w.Write(p.X); w.Write(p.Y); w.Write(p.Z);
+            w.Write(n.X); w.Write(n.Y); w.Write(n.Z);
+            w.Write(t.X * (1f + (colour.X - 1f) * paint)); w.Write(t.Y * (1f + (colour.Y - 1f) * paint)); w.Write(t.Z * (1f + (colour.Z - 1f) * paint));
+        }
+        foreach (int t in m.Triangles) w.Write(t);
+        w.Write(1f); w.Write(1f); w.Write(1f);
+        Console.WriteLine("table-" + table + ".bin: " + TankLooks.Tables[table].Name + ", " + m.Positions.Length + " corners");
     }
 
     private static void Dump(string dir, string file, int kind, int style, float width)
