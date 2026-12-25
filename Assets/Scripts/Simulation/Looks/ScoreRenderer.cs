@@ -26,6 +26,7 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         public static short[] Render(Score score, int sampleRate = SampleRate, MusicBank bank = null, bool forLooping = false)
         {
+            if (score.Mood == MusicMood.Awakened) return ElectroRenderer.Render(score, sampleRate);
             int frames = Math.Max(1, (int)(score.Length * sampleRate));
             var left = new float[frames];
             var right = new float[frames];

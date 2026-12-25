@@ -7,7 +7,7 @@ namespace FrogTerrarium.Game
 {
     /// <summary>
     /// The game's background music. A <see cref="MusicDirector"/> decides when a piece plays and its
-    /// mood (title, day, night, building); <see cref="ScoreComposer"/> writes the piece from the
+    /// mood (title, day, night, building, or electronic in Alternative reality); <see cref="ScoreComposer"/> writes the piece from the
     /// tank's seed, coloured by the season and the tank's biome, and <see cref="ScoreRenderer"/>
     /// turns it into sound on a background thread, so the game never stutters. Pieces fade in and
     /// out rather than cutting.
@@ -69,6 +69,8 @@ namespace FrogTerrarium.Game
         private float _lastSting = -100f;
         private float _stingUntil = -1f;
         private readonly Dictionary<uint, short[]> _cache = new Dictionary<uint, short[]>();
+        private AudioSource _source;
+        private float _mixerStarted;
         private double _step;
         private int _outputRate = 48000; // read on the main thread: Unity's audio thread may not ask
         private volatile float _master, _pieceDip = 1f;
@@ -135,17 +137,34 @@ namespace FrogTerrarium.Game
             src.ignoreListenerPause = true; // the music carries on (quieter) while the game is paused
             src.loop = true;
             src.volume = 1f;
-            // A silent looping clip keeps the source running, so the mixer below is always called.
-            src.clip = AudioClip.Create("Music bed", 4096, 2, ScoreRenderer.SampleRate, false);
-            src.Play();
-            int rate = AudioSettings.outputSampleRate;
-            _outputRate = rate > 0 ? rate : 48000;
-            _step = ScoreRenderer.SampleRate / (double)_outputRate;
+            src.priority = 0; // in a busy tank Unity drops the least important sounds: never this one
+            _source = src;
+            StartMixer();
+            AudioSettings.OnAudioConfigurationChanged += OnAudioDeviceChanged;
         }
+
+        /// <summary>A silent looping clip keeps the source running, so the mixer below is always called.</summary>
+        private void StartMixer()
+        {
+            _mixerStarted = Time.unscaledTime;
+            int rate = AudioSettings.outputSampleRate;
+            lock (_lock)
+            {
+                _outputRate = rate > 0 ? rate : 48000;
+                _step = ScoreRenderer.SampleRate / (double)_outputRate;
+            }
+            if (_source.clip != null) Destroy(_source.clip);
+            _source.clip = AudioClip.Create("Music bed", 4096, 2, ScoreRenderer.SampleRate, false);
+            _source.Play();
+        }
+
+        /// <summary>Headphones plugged in or out, or another speaker picked: Unity stops every sound, so start the music's mixer again.</summary>
+        private void OnAudioDeviceChanged(bool deviceWasChanged) => StartMixer();
 
         private void OnDestroy()
         {
             if (_instance == this) _instance = null;
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioDeviceChanged;
         }
 
         /// <summary>The cues the director listens to, read from the game.</summary>
@@ -158,6 +177,8 @@ namespace FrogTerrarium.Game
             c.Building = (hud != null && hud.ShowBuild) || FirstPersonCamera.Active;
             c.BandPlaying = frogAudio != null && frogAudio.GigsPlaying > 0;
             c.Paused = runner.Sim.TimeScale == 0f;
+            c.Awake = runner.Sim.World.Awakening.On;
+            c.Stage = runner.Sim.World.Awakening.Stage;
             return c;
         }
 
@@ -166,6 +187,8 @@ namespace FrogTerrarium.Game
 
         private void Update()
         {
+            // Whatever stopped it, the music must not stay silent (but a computer with no sound at all is only asked now and then).
+            if (!_source.isPlaying && Time.unscaledTime - _mixerStarted > 1f) StartMixer();
             if (runner == null || runner.Sim == null) return;
             var world = runner.Sim.World;
             if (world != _world || _director == null)
@@ -185,7 +208,7 @@ namespace FrogTerrarium.Game
 
             var cues = ReadCues();
             _director.Update(Time.unscaledDeltaTime, cues);
-            UpdatePieces(world);
+            UpdatePieces(world, cues);
             UpdateMoments(world, cues);
 
             // Dip under a frog call that can be heard, and under a sting.
@@ -201,7 +224,7 @@ namespace FrogTerrarium.Game
             lock (_lock) _tracks.RemoveAll(t => t.Finished && t != _current && t != _tension);
         }
 
-        private void UpdatePieces(World world)
+        private void UpdatePieces(World world, MusicCues cues)
         {
             // A new piece: write and render it away from the main thread.
             if (_director.PieceNumber != _startedPiece && _director.Playing && _rendering == null)
@@ -213,7 +236,7 @@ namespace FrogTerrarium.Game
                 // Coloured by the time of year, the tank's biome and the landmark set it is full of
                 // (the title theme is always the same).
                 var colour = mood == MusicMood.Title ? default : new MusicColour(RoomLooks.SeasonOf(System.DateTime.Now.Month), world.Map.Biome, ThemeSets.Dominant(world));
-                var score = ScoreComposer.Compose(mood, seed, colour);
+                var score = mood == MusicMood.Awakened ? ElectroComposer.Compose(_director.Style, seed, cues.Night > 0.5f) : ScoreComposer.Compose(mood, seed, colour);
                 if (_cache.TryGetValue(seed, out var pcm)) StartPiece(score, pcm);
                 else
                 {
@@ -231,6 +254,12 @@ namespace FrogTerrarium.Game
                 {
                     if (_director.Mood == MusicMood.Title) _cache[_director.PieceSeed] = task.Result;
                     StartPiece(NowPlaying, task.Result);
+                }
+                else if (task.IsFaulted)
+                {
+                    // Without this the director would wait for ever for a piece that never comes.
+                    Debug.LogWarning("A piece of music could not be made, trying another soon: " + task.Exception?.GetBaseException().Message);
+                    if (_renderingPiece == _director.PieceNumber) _director.PieceEnded();
                 }
             }
 
@@ -297,8 +326,10 @@ namespace FrogTerrarium.Game
             }
             if (_tension != null)
             {
-                // A band on stage, or a paused game, keep it quieter still.
-                float want = Tense ? TensionLevel * (cues.BandPlaying || cues.Paused ? 0.5f : 1f) : 0f;
+                // A band on stage, or a paused game, keep it quieter still. Its slow heartbeat would trip over
+                // an electronic beat, so it only comes in between those pieces.
+                bool beat = _director.Playing && _director.Mood == MusicMood.Awakened;
+                float want = Tense && !beat ? TensionLevel * (cues.BandPlaying || cues.Paused ? 0.5f : 1f) : 0f;
                 lock (_lock) _tension.Target = want;
             }
         }

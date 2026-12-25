@@ -13,6 +13,8 @@ namespace FrogTerrarium.Simulation
         Night = 2,
         /// <summary>The build menu or first-person building is open: a light, moving pulse.</summary>
         Building = 3,
+        /// <summary>Alternative reality: electronic music (see <see cref="ElectroComposer"/>), day, night or building.</summary>
+        Awakened = 4,
     }
 
     /// <summary>What is happening in the game right now, as far as the music cares.</summary>
@@ -28,17 +30,23 @@ namespace FrogTerrarium.Simulation
         public bool BandPlaying;
         /// <summary>The game is paused: the music carries on, a little quieter.</summary>
         public bool Paused;
+        /// <summary>The tank is awakened (Alternative reality), and the stage it is at.</summary>
+        public bool Awake;
+        public int Stage;
     }
 
     /// <summary>
     /// Decides when background music plays and what feel it has. It never makes sound itself: the
     /// game asks it each frame and plays what it says.
     ///
-    /// The rules (Tim's music plan, 2026-12-11): a piece plays, then the music rests for a few
-    /// minutes so frog calls and the tank are the star, then the next piece comes. Every piece is
-    /// new (made up from the tank's seed and its number), so no short track loops for ever. The
+    /// The rules: a piece plays, then the music rests for less than a minute so the frog calls get a
+    /// turn, then the next piece comes. (It used to rest for minutes, which sounded like it had
+    /// stopped.) Every piece is new (made up from the tank's seed and its number), so no short track loops for ever. The
     /// title screen plays the theme on repeat. Building shortens the rest. When a frog band plays,
     /// the music fades out and waits for the gig to end.
+    ///
+    /// An awakened tank (Alternative reality) has electronic music instead: it starts within seconds,
+    /// and a new part of the mode changes the piece at once.
     ///
     /// Presentation only: its random numbers are its own, never World.Random.
     /// </summary>
@@ -47,13 +55,15 @@ namespace FrogTerrarium.Simulation
         /// <summary>Seconds of quiet before the first piece after leaving the title screen.</summary>
         public const float FirstWait = 10f;
         /// <summary>The quiet between pieces is somewhere in this range (seconds).</summary>
-        public const float MinGap = 120f, MaxGap = 360f;
+        public const float MinGap = 15f, MaxGap = 40f;
         /// <summary>While building, the quiet between pieces is at most this long.</summary>
-        public const float BuildingGap = 25f;
+        public const float BuildingGap = 8f;
         /// <summary>How long a piece takes to fade in or out when it is asked to (seconds).</summary>
         public const float FadeSeconds = 2.5f;
         /// <summary>How loud the music is while the game is paused, compared with normal.</summary>
         public const float PausedLevel = 0.5f;
+        /// <summary>Seconds of quiet before the music changes when a tank awakens or reaches a new part of the mode.</summary>
+        public const float AwakeWait = 2f;
         /// <summary>The title theme is the same every time: it is the game's tune, not the tank's.</summary>
         public const uint TitleSeed = 0x46524F47u; // "FROG"
 
@@ -64,7 +74,11 @@ namespace FrogTerrarium.Simulation
         private readonly uint _tankSeed;
         private float _restLeft;
         private float _fadeLeft;
-        private bool _leftTitle;
+        private bool _startSoon;
+        /// <summary>The part of Alternative reality the music is for (see <see cref="ElectroComposer.PartOf"/>), or -1 for an ordinary tank.</summary>
+        private int _part = -1;
+        /// <summary>How many pieces this part has had: its styles take turns.</summary>
+        private int _turn;
 
         public MusicDirector(uint tankSeed)
         {
@@ -77,6 +91,8 @@ namespace FrogTerrarium.Simulation
         public int PieceNumber { get; private set; }
         /// <summary>The feel of the piece that is playing (or played last).</summary>
         public MusicMood Mood { get; private set; } = MusicMood.Day;
+        /// <summary>The kind of electronic music (while <see cref="Mood"/> is <see cref="MusicMood.Awakened"/>).</summary>
+        public ElectroStyle Style { get; private set; }
         /// <summary>The seed to compose the current piece from.</summary>
         public uint PieceSeed { get; private set; }
         /// <summary>The current piece repeats until told to stop (only the title theme does).</summary>
@@ -90,12 +106,21 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The feel the music should have for what is happening.</summary>
         public static MusicMood MoodFor(in MusicCues c) =>
-            c.Title ? MusicMood.Title : c.Building ? MusicMood.Building : c.Night > 0.5f ? MusicMood.Night : MusicMood.Day;
+            c.Title ? MusicMood.Title : c.Awake ? MusicMood.Awakened : c.Building ? MusicMood.Building : c.Night > 0.5f ? MusicMood.Night : MusicMood.Day;
 
         /// <summary>Moves time on by <paramref name="dt"/> real seconds.</summary>
         public void Update(float dt, in MusicCues c)
         {
             var want = MoodFor(c);
+            int part = c.Awake ? ElectroComposer.PartOf(c.Stage) : -1;
+            bool newPart = part != _part;
+            if (newPart)
+            {
+                // The world has changed, so the music does too: the old piece makes way.
+                _part = part;
+                _turn = 0;
+                _restLeft = Math.Min(_restLeft, c.Awake ? AwakeWait : FirstWait);
+            }
             switch (_phase)
             {
                 case Phase.Resting:
@@ -104,15 +129,20 @@ namespace FrogTerrarium.Simulation
                     if (c.BandPlaying) break; // the band has the stage; the rest waits
                     if (c.Building && _restLeft > BuildingGap) _restLeft = BuildingGap;
                     _restLeft -= dt;
-                    if (_restLeft <= 0f) Start(want, false);
+                    if (_restLeft <= 0f)
+                    {
+                        if (c.Awake) Style = ElectroComposer.StyleFor(c.Stage, _turn++);
+                        Start(want, false);
+                    }
                     break;
 
                 case Phase.Playing:
                     bool leaveTitle = Mood == MusicMood.Title && want != MusicMood.Title;
                     bool toTitle = Mood != MusicMood.Title && want == MusicMood.Title;
-                    if (leaveTitle || toTitle || (c.BandPlaying && !c.Title))
+                    bool changed = newPart && Mood != MusicMood.Title;
+                    if (leaveTitle || toTitle || changed || (c.BandPlaying && !c.Title))
                     {
-                        if (leaveTitle) _leftTitle = true;
+                        _startSoon = true; // whatever comes next, it isn't long after
                         FadeOut();
                         break;
                     }
@@ -154,7 +184,7 @@ namespace FrogTerrarium.Simulation
         {
             _phase = Phase.Resting;
             Level = 0f;
-            if (_leftTitle) { _leftTitle = false; _restLeft = FirstWait; }
+            if (_startSoon) { _startSoon = false; _restLeft = _part >= 0 ? AwakeWait : FirstWait; }
             else _restLeft = MinGap + (MaxGap - MinGap) * NextFloat();
         }
 

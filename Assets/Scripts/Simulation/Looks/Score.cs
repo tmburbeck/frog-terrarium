@@ -29,6 +29,17 @@ namespace FrogTerrarium.Simulation
         FingerBass = 18,
         /// <summary>A drum kit: the note picks the drum (General MIDI drum keys: 36 kick, 38 snare, 42 hi-hat...).</summary>
         Drums = 19,
+        // From here on: made in code by ElectroRenderer, for Alternative reality. Not in the bank.
+        SynthBass = 20,
+        /// <summary>A long growling bass (drum and bass).</summary>
+        SynthReese = 21,
+        SynthSub = 22,
+        SynthLead = 23,
+        SynthPluck = 24,
+        SynthPad = 25,
+        SynthBell = 26,
+        /// <summary>A drum machine: the note picks the drum (see <see cref="ElectroComposer"/>).</summary>
+        DrumMachine = 27,
     }
 
     /// <summary>What colours a piece besides its mood: the time of year, the tank's biome and its landmark theme.</summary>
@@ -58,6 +69,8 @@ namespace FrogTerrarium.Simulation
         public MusicInstrument Instrument;
         /// <summary>Left (-1) to right (+1).</summary>
         public float Pan;
+        /// <summary>How open a synthesizer's filter is, 0 dull to 1 bright (the recorded instruments ignore it).</summary>
+        public float Bright;
     }
 
     /// <summary>A piece of background music written out as notes. Made by <see cref="ScoreComposer"/>, turned into sound by <see cref="ScoreRenderer"/>.</summary>
@@ -65,6 +78,8 @@ namespace FrogTerrarium.Simulation
     {
         public uint Seed;
         public MusicMood Mood;
+        /// <summary>The kind of electronic music, for <see cref="MusicMood.Awakened"/>.</summary>
+        public ElectroStyle Style;
         public string Title;
         public float Bpm;
         /// <summary>The key's note (0 = C, 1 = C sharp ... 11 = B).</summary>
