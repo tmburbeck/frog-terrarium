@@ -40,7 +40,7 @@ namespace FrogTerrarium.Simulation
             bool young = pose.Stage < LifeStage.Adult;
 
             var back = C(look.Back);
-            var mark = C(Rgb.Lerp(look.Back, look.Mark, Clamp(look.Contrast, 0f, 1.2f)));
+            var mark = C(Rgb.Lerp(look.Back, look.Mark, Clamp(look.Contrast, 0f, 1f)));
             var belly = C(look.Belly);
             var toe = C(Rgb.Lerp(look.Back, look.Toe, Math.Max(0.35f, look.ToeTint)));
             var r = new Hash(look.Seed);
@@ -55,6 +55,13 @@ namespace FrogTerrarium.Simulation
             // Head and body as one shape, with the eye bumps on top. Froglets have bigger heads and eyes.
             float eyeR = (giantEyes ? 0.155f : 0.12f) + (young ? 0.02f : 0f);
             float eyeY = 0.3f, eyeX = 0.28f;
+            if (look.Horns > 0.1f)
+            {
+                // A pointed flap of skin over each eye.
+                float tip = eyeY - eyeR - 0.06f - 0.08f * look.Horns;
+                c.Shape(back).Poly(eyeX - 0.1f, eyeY - 0.06f, eyeX - 0.05f, tip, eyeX + 0.09f, eyeY - 0.08f)
+                    .Poly(1f - eyeX - 0.09f, eyeY - 0.08f, 1f - eyeX + 0.05f, tip, 1f - eyeX + 0.1f, eyeY - 0.06f);
+            }
             c.Shape(back)
                 .Box(0.22f, 0.5f, 0.78f, 0.92f, 0.18f)
                 .Box(0.13f, 0.3f, 0.87f, 0.68f, 0.19f)

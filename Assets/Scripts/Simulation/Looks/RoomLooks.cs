@@ -155,7 +155,7 @@ namespace FrogTerrarium.Simulation
             return look;
         }
 
-        /// <summary>The first room added with save version 75 (a <see cref="World.Room"/> choice, not a <see cref="RoomKind"/>).</summary>
+        /// <summary>The first room added with save version 76 (a <see cref="World.Room"/> choice, not a <see cref="RoomKind"/>).</summary>
         public const int FirstSecondSetRoom = 10;
 
         /// <summary>

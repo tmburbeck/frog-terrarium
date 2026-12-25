@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 75;
+        public const int CurrentVersion = 76;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -641,9 +641,9 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>The version that brought six more rooms and six more tables.</summary>
-        private const int FirstSecondRoomsVersion = 75;
+        private const int FirstSecondRoomsVersion = 76;
 
-        /// <summary>No game before version 75 could write these, so an older save that has them is damaged.</summary>
+        /// <summary>No game before version 76 could write these, so an older save that has them is damaged.</summary>
         private static void NoSecondRooms(World world)
         {
             OnlyRoomsBefore(world, RoomLooks.FirstSecondSetRoom);
@@ -783,9 +783,10 @@ namespace FrogTerrarium.Simulation
                 case 70: return ReadV70(r);
                 case 71: return ReadV71(r);
                 case 72: return ReadV72(r);
-                case 73:
-                case 74: // the same layout; the new biomes and their grounds are allowed (see NoNewBiomes)
-                case 75: return ReadV73(r); // the same layout; see NoSecondRooms
+                case 73: return OnlySpeciesBefore(ReadV73(r), 6);
+                case 74: return OnlySpeciesBefore(ReadV73(r), 6); // the same layout; the new biomes and their grounds are allowed (see NoNewBiomes)
+                case 75: return ReadV73(r); // the same layout, with species 6 to 11
+                case 76: return ReadV73(r); // the same layout; the new rooms and tables are allowed (see NoSecondRooms)
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -946,6 +947,18 @@ namespace FrogTerrarium.Simulation
         {
             foreach (var p in world.Parts.All)
                 if (p.Kind >= firstNew) throw new SaveFormatException("Damaged save: unknown building part.");
+            return world;
+        }
+
+        /// <summary>Refuses a save holding frogs of species that did not exist yet in its version.</summary>
+        private static World OnlySpeciesBefore(World world, byte firstNew)
+        {
+            var a = world.Agents;
+            for (int i = 0; i < a.Count; i++)
+                if (a.Species[i] >= firstNew || a.MateSpecies[i] >= firstNew || a.Genes[i].HybridSpecies >= firstNew)
+                    throw new SaveFormatException("Damaged save: unknown frog species.");
+            foreach (var e in world.Escaped)
+                if (e.Species >= firstNew) throw new SaveFormatException("Damaged save: unknown frog species.");
             return world;
         }
 

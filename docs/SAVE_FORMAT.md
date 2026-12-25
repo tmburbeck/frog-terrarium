@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **75**. |
+| 4 | Format version (int32, little-endian). Currently **76**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -539,7 +539,13 @@ frog id when it was picked" is what was counted by then instead (words learned, 
 13 (Cavern). An older save with one is refused. Shared map files and map codes may hold the new biomes too, with no new
 format: an older game says it doesn't have that biome.
 
-**Version 75 body:** the same layout as version 74. It marks saves that may use rooms 10 to 15 (greenhouse, library,
+**Version 75 body:** the same as version 74. Frog species 6 to 11 (yellow-banded dart frog, blue dart frog, Vietnamese
+mossy frog, pied warty frog, ornate horned frog, Cranwell's horned frog) and research 29 (dart frogs) are allowed from
+this version; an older save with such a frog is refused. The discovered hybrids (uint64, since version 6) stay an 8 by 8
+table: a pair of species 0 to 7 is bit `lower * 8 + higher`, and a pair of species 8 to 15 is bit
+`(higher - 8) * 8 + (lower - 8)`, on the other side of the diagonal, which older saves never used.
+
+**Version 76 body:** the same layout as version 75. It marks saves that may use rooms 10 to 15 (greenhouse, library,
 ship's cabin, concert hall, diner, space station) or tables 11 to 16 (potting bench, travel trunks, treasure barrels,
 grand piano, giant toadstools, diner counter); an older save with one is refused. Map files already carry both numbers and
 check them against `RoomLooks.RoomNames` and `TankLooks.Tables`, so an older game refuses a map that uses a new one.

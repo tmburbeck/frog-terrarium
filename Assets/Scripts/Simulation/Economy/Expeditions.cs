@@ -126,7 +126,7 @@ namespace FrogTerrarium.Simulation
             new ExpeditionPlace
             {
                 Name = "Cloud forest", Description = "Dripping trees, and frogs calling from every one of them.",
-                Species = new byte[] { 1, 4 }, Morph = Morph.Golden, Mutation = Mutation.GiantEyes, Plant = PartKind.Bromeliad, Curio = PartKind.Amber,
+                Species = new byte[] { 1, 4, 8, 9 }, Morph = Morph.Golden, Mutation = Mutation.GiantEyes, Plant = PartKind.Bromeliad, Curio = PartKind.Amber,
                 Easy = new[] { "Follow the calls along the stream", "Look over the fallen branches", "Search the stream gravel" },
                 Hard = new[] { "Climb into the canopy after dark", "Cross the rope bridge to the old trees", "Dig in the landslide" },
                 Mishaps = new[] { "A cloudburst soaked the bags", "A monkey went through the bags" },
@@ -134,7 +134,7 @@ namespace FrogTerrarium.Simulation
             new ExpeditionPlace
             {
                 Name = "Red desert", Description = "Dry for eleven months. The frogs know where the water is.",
-                Species = new byte[] { 0, 3 }, Morph = Morph.Red, Mutation = Mutation.Claws, Plant = PartKind.LivingStones, Curio = PartKind.DesertRose,
+                Species = new byte[] { 0, 3, 10, 11 }, Morph = Morph.Red, Mutation = Mutation.Claws, Plant = PartKind.LivingStones, Curio = PartKind.DesertRose,
                 Easy = new[] { "Wait by the last waterhole", "Walk the gravel flats", "Look round the dunes" },
                 Hard = new[] { "Dig for sleeping frogs in the dry riverbed", "Cross the salt pan at noon", "Climb down the old crater" },
                 Mishaps = new[] { "A dust storm took it", "The truck got stuck and the load had to go" },
@@ -142,7 +142,7 @@ namespace FrogTerrarium.Simulation
             new ExpeditionPlace
             {
                 Name = "Great river", Description = "Reeds, mud and slow brown water as far as you can see.",
-                Species = new byte[] { 2, 5 }, Morph = Morph.Banded, Mutation = Mutation.LongLegs, Plant = PartKind.PitcherPlant, Curio = PartKind.Ammonite,
+                Species = new byte[] { 2, 5, 6, 7 }, Morph = Morph.Banded, Mutation = Mutation.LongLegs, Plant = PartKind.PitcherPlant, Curio = PartKind.Ammonite,
                 Easy = new[] { "Listen in the reeds", "Wade along the bank", "Walk the shingle" },
                 Hard = new[] { "Paddle into the flooded forest", "Cross the quaking bog", "Break rocks under the cliff" },
                 Mishaps = new[] { "The canoe tipped over", "It went into the mud and stayed there" },

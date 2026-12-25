@@ -24,6 +24,8 @@ namespace FrogTerrarium.Simulation
         public float Spots, Blotches, Bars, Lip, Warts, Gloss, ToeTint, PupilShape;
         /// <summary>Moves the pattern so each frog's spots and blotches fall in different places (0 to 1000).</summary>
         public float Seed;
+        /// <summary>Fleshy horns above the eyes, 0 (none) to 1.</summary>
+        public float Horns;
         /// <summary>How strongly the markings stand out (the colour gene makes some frogs bolder).</summary>
         public float Contrast;
         /// <summary>Spot size from the pattern genes: -1 fine, 0 the species' own, +1 big (Phase 8 part 5).</summary>
@@ -50,7 +52,7 @@ namespace FrogTerrarium.Simulation
                 Toe = new Rgb(sp.ToeR, sp.ToeG, sp.ToeB),
                 Iris = new Rgb(sp.EyeR, sp.EyeG, sp.EyeB),
                 Spots = sp.Spots, Blotches = sp.Blotches, Bars = sp.Bars, Lip = sp.Lip,
-                Warts = sp.Warts, Gloss = sp.Gloss, ToeTint = sp.ToeTint, PupilShape = sp.PupilShape,
+                Warts = sp.Warts, Gloss = sp.Gloss, ToeTint = sp.ToeTint, PupilShape = sp.PupilShape, Horns = sp.Horns,
                 Seed = Seed(id),
             };
 
@@ -107,7 +109,7 @@ namespace FrogTerrarium.Simulation
             // The colour gene: darker and duller at -1, lighter and brighter at +1; bolder markings at +1.
             float hue = Math.Max(-1f, Math.Min(1f, genes.Hue));
             look.Back = look.Back.Times(0.88f + 0.12f * hue);
-            look.Contrast = 0.8f + 0.2f * hue;
+            look.Contrast = Math.Min(1f, (0.8f + 0.2f * hue) * sp.Contrast);
 
             if (elder)
             {

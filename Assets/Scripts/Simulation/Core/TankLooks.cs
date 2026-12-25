@@ -153,7 +153,7 @@ namespace FrogTerrarium.Simulation
             new TankTable { Name = "Arcade cabinet", Keystone = TankBuild.PartyTank, Description = "Joysticks, glowing buttons and coin slots. Insert frog to play." },
             new TankTable { Name = "Gear stand", Keystone = TankBuild.LightsOut, Description = "A brass top on an iron frame, with big gears on both sides." },
             new TankTable { Name = "Frog statue", Keystone = TankBuild.OpenLid, Description = "Stone frogs hold up the tank. Their eyes glow. Nobody knows why." },
-            // More rooms and tables (save version 75).
+            // More rooms and tables (save version 76).
             new TankTable { Name = "Potting bench", Cost = 140f, Description = "A slatted garden bench with clay pots, seedlings and a watering can on the shelf." },
             new TankTable { Name = "Travel trunks", Cost = 180f, Description = "Old trunks piled up, with brass corners and stickers from far-off ponds." },
             new TankTable { Name = "Treasure barrels", Cost = 200f, Description = "Deck planks on ship's barrels, round an open chest of gold. Do not feed to frogs." },
@@ -165,7 +165,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>The first reward table: older saves can't hold these.</summary>
         public const int FirstRewardTable = 5;
 
-        /// <summary>The first table of the third set (after the reward tables): saves before version 75 can't hold these.</summary>
+        /// <summary>The first table of the third set (after the reward tables): saves before version 76 can't hold these.</summary>
         public const int FirstThirdSetTable = 11;
 
         public static bool IsRewardTable(int table) => table >= 0 && table < Tables.Length && Tables[table].Keystone >= 0;

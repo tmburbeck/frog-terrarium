@@ -84,6 +84,10 @@ eyes, long legs, loud call, albino, blue, black, stubby legs), and a **Species**
 species book, where a new kind of frog that has bred true for three generations can be named and
 registered as a new species. The **Frogs** panel has a sandbox **Mutation boost** switch.
 
+There are now twelve species. The newest are three more pairs of relatives: yellow-banded and blue dart
+frogs (tiny, bold, out by day), Vietnamese mossy and pied warty frogs (they play dead when scared), and
+ornate and Cranwell's horned frogs (they sit still and wait for dinner to walk past).
+
 Phase 3 part 2 adds building: a **Build** button opens a menu of twelve parts (rock, slab, log,
 branch, hide, plant, fern, moss pad, wall, pillar, platform, ramp) that snap together, stack on
 slabs and platforms, turn, resize (50% to 200%) and take any colour. Grid or free placement (G).

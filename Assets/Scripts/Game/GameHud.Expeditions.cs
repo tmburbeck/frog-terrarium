@@ -47,7 +47,8 @@ namespace FrogTerrarium.Game
             var place = ExpeditionBoard.Places[_tripPlace];
             GUILayout.Label(place.Description, _smallStyle);
             string species = "";
-            foreach (byte s in place.Species) species += (species.Length > 0 ? " and " : "") + SpeciesCatalog.FrogOf(s).ShortName;
+            for (int k = 0; k < place.Species.Length; k++)
+                species += (k == 0 ? "" : k == place.Species.Length - 1 ? " and " : ", ") + SpeciesCatalog.FrogOf(place.Species[k]).ShortName;
             GUILayout.Label("Frogs: " + species + ". Known for " + Morphs.Info(place.Morph).Name.ToLowerInvariant() + " genes and "
                 + Mutations.Info(place.Mutation).Name.ToLowerInvariant() + ".", _smallStyle);
             int trips = board.Trips[_tripPlace];
