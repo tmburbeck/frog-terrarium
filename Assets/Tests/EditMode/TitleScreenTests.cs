@@ -66,13 +66,19 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
-        public void Furniture_StandsRoundTheTable_InHomelyRoomsOnly()
+        public void Furniture_StandsRoundTheTable_InFurnishedRoomsOnly()
         {
             TableShapes.TopHalf(10.03f, 6.03f, out float tx, out float tz);
             var home = RoomProps.Build(RoomKind.Home, tx / TableShapes.UnitsPerMetre, tz / TableShapes.UnitsPerMetre);
             Assert.AreEqual(6, home.Count);
             Assert.AreEqual(0, RoomProps.Build(RoomKind.Shop, tx / TableShapes.UnitsPerMetre, tz / TableShapes.UnitsPerMetre).Count);
             Assert.AreEqual(6, RoomProps.Build(RoomKind.Cabin, tx / TableShapes.UnitsPerMetre, tz / TableShapes.UnitsPerMetre).Count);
+            Assert.AreEqual(0, RoomProps.Build(RoomKind.Diner, tx / TableShapes.UnitsPerMetre, tz / TableShapes.UnitsPerMetre).Count);
+            Assert.AreEqual(6, RoomProps.Build(RoomKind.Library, tx / TableShapes.UnitsPerMetre, tz / TableShapes.UnitsPerMetre).Count);
+            var greenhouse = RoomProps.Build(RoomKind.Greenhouse, tx / TableShapes.UnitsPerMetre, tz / TableShapes.UnitsPerMetre);
+            Assert.AreEqual(4, greenhouse.Count);
+            Assert.IsFalse(greenhouse.Exists(p => p.Name == "Rug"));
+            home.AddRange(greenhouse);
             foreach (var p in home)
             {
                 Assert.Greater(p.Mesh.Triangles.Length, 0, p.Name);

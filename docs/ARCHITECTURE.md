@@ -733,8 +733,11 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   in money mode, home otherwise. Since save version 32 there are six more rooms (`_Kind` 2 to 7):
   classroom, lab, museum, cabin, beach house and Frog Fair tent, each drawn by its own function in
   `RoomBackdrop.hlsl` with its own floor and ceiling. `RoomLooks.WallColour` gives each its wall
-  colour and `RoomLooks.IsHomely` says which keep home hours (home, cabin, beach house) rather than
-  opening hours.
+  colour and `RoomLooks.IsHomely` says which keep home hours (home, cabin, beach house, greenhouse,
+  ship's cabin) rather than opening hours. Save version 76 added six more (`_Kind` 8 to 13):
+  greenhouse, library, ship's cabin, concert hall, diner and space station. Their floors and ceilings
+  are in `RoomFloorMore` and `RoomCeilingMore`. `RoomLooks.IsFurnished` says which rooms get the real
+  furniture of `RoomProps` (the homely ones and the library).
 * `Simulation/Looks/BackWallShapes` builds the panel behind the back glass, shaped in depth, one
   kind per style set (rock face, cork bark, sandstone layers, river stones, lava rock). It sits
   just outside the glass, so frogs and parts never touch it.
@@ -875,6 +878,14 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
 * Save version 33 keeps the version 31 layout; a version 31 or 32 save on table 5 or above is
   refused. Map format 6 already carries the table byte, and an older game refuses an unknown one.
   `TankVisuals` rebuilds the table when either changes.
+
+## More tables (save version 76)
+
+* Tables 11 to 16 (`TankLooks.FirstThirdSetTable` on) are bought like the first five: potting bench,
+  travel trunks, treasure barrels, grand piano, giant toadstools and diner counter. Their shapes are in
+  `Simulation/Looks/TableShapes.More.cs`, and each repeats its pieces as the tank gets longer.
+* Rules for any table: the top is exactly the size of `TopHalf` at y = 0, nothing sticks out at the
+  back or sides, and at most 5 cm sticks out at the front (`TableTests` checks this).
 
 ## Deep relief and the climbing wall (room upgrades, backdrops 2)
 

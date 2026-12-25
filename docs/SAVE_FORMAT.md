@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **74**. |
+| 4 | Format version (int32, little-endian). Currently **76**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -544,6 +544,11 @@ mossy frog, pied warty frog, ornate horned frog, Cranwell's horned frog) and res
 this version; an older save with such a frog is refused. The discovered hybrids (uint64, since version 6) stay an 8 by 8
 table: a pair of species 0 to 7 is bit `lower * 8 + higher`, and a pair of species 8 to 15 is bit
 `(higher - 8) * 8 + (lower - 8)`, on the other side of the diagonal, which older saves never used.
+
+**Version 76 body:** the same layout as version 75. It marks saves that may use rooms 10 to 15 (greenhouse, library,
+ship's cabin, concert hall, diner, space station) or tables 11 to 16 (potting bench, travel trunks, treasure barrels,
+grand piano, giant toadstools, diner counter); an older save with one is refused. Map files already carry both numbers and
+check them against `RoomLooks.RoomNames` and `TankLooks.Tables`, so an older game refuses a map that uses a new one.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

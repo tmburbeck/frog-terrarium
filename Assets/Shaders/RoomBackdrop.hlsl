@@ -12,7 +12,8 @@
 // vector shortcuts.
 //
 // Uniforms it needs (declared by the shader that includes it):
-//   _Kind (0 home, 1 shop, 2 classroom, 3 lab, 4 museum, 5 cabin, 6 beach house, 7 Frog Fair tent), _Season (0 winter .. 3 autumn), _Holiday (0 none, 1 winter lights,
+//   _Kind (0 home, 1 shop, 2 classroom, 3 lab, 4 museum, 5 cabin, 6 beach house, 7 Frog Fair tent,
+//   8 greenhouse, 9 library, 10 ship's cabin, 11 concert hall, 12 diner, 13 space station), _Season (0 winter .. 3 autumn), _Holiday (0 none, 1 winter lights,
 //   2 Halloween), _Daylight, _Lamps, _Busy (0..1), _Sky, _Ground, _Trees, _Wall, _Accent
 //   (colours), _RoomTime (seconds) and _FrogSimple (1 = skip the falling snow or leaves).
 
@@ -585,6 +586,616 @@ float3 RoomFairTent(float face, float2 p, float3 c)
     return c;
 }
 
+// ---- More rooms (save version 76) ----
+
+// A leafy plant: leaves fanning out from a point, len long.
+float RoomLeaves(float2 p, float2 at, float len, float spread, float seed)
+{
+    float m = 0.0;
+    for (float k = 0.0; k < 7.0; k += 1.0)
+    {
+        float a = (k - 3.0) * spread + (RoomHash(float2(k, seed)) - 0.5) * 0.3;
+        float2 dir = float2(sin(a), cos(a));
+        float2 q = p - at;
+        float along = dot(q, dir);
+        float l = len * (0.75 + 0.35 * RoomHash(float2(seed, k)));
+        float off = abs(dot(q, float2(dir.y, -dir.x)));
+        float wide = 0.16 * l * sin(3.1416 * clamp(along / l, 0.0, 1.0));
+        m = max(m, RoomSoft(wide - off, 0.7) * step(0.0, along) * step(along, l));
+    }
+    return m;
+}
+
+float3 RoomGreenhouse(float face, float2 p, float3 c)
+{
+    float b = BLUR;
+    float f = ROOM_FLOOR;
+    float3 light = RoomLight();
+    float t = _RoomTime;
+    // A low brick wall, and glass in a white iron frame from there to the roof.
+    float row = floor((p.y - f) / 2.2);
+    float2 brick = float2(p.x / 5.0 + 0.5 * (row - 2.0 * floor(row / 2.0)), (p.y - f) / 2.2);
+    float mortar = max(step(0.93, fract(brick.x)), step(0.84, fract(brick.y)));
+    c = lerp(_Wall.rgb * (0.8 + 0.3 * RoomHash(floor(brick))), float3(0.75, 0.72, 0.66), mortar) * light;
+    float glass = RoomSoft(p.y + 6.0, 0.8);
+    // Each wall looks out a different way, so the sun shows through only one of them.
+    float2 away = float2(face * 200.0, 0.0);
+    c = lerp(c, RoomOutside(p + away, 0.0, b) * 0.95 + float3(0.03, 0.05, 0.04) * light, glass);
+    float3 iron = float3(0.9, 0.93, 0.9) * light;
+    float barX = abs(p.x - 12.0 * floor(p.x / 12.0 + 0.5));
+    float barY = abs(p.y - 13.0 * floor(p.y / 13.0 + 0.5) - 1.0);
+    c = lerp(c, iron, max(RoomSoft(0.55 - barX, 0.6), RoomSoft(0.35 - barY, 0.5)) * glass);
+    c = lerp(c, iron, RoomSoft(1.0 - abs(p.y + 6.0), 0.7));
+    if (face > 2.5)
+    {
+        // The door to the garden, with a coiled hose beside it.
+        c = lerp(c, iron, RoomRect(p, float2(-22.0, f + 19.5), float2(10.0, 20.0), 1.0));
+        c = lerp(c, RoomOutside(p + away, -4.0, b), RoomRect(p, float2(-22.0, f + 19.0), float2(8.5, 18.0), 1.0));
+        c = lerp(c, iron, RoomRect(p, float2(-22.0, f + 16.0), float2(8.5, 0.6), 0.6));
+        float coil = length(p - float2(4.0, f + 6.5));
+        c = lerp(c, float3(0.15, 0.45, 0.25) * light, RoomSoft(4.0 - abs(coil - 2.2) * 2.2, 1.0) * step(coil, 5.0));
+        c = RoomPumpkin(c, p, float2(16.0, f));
+        c = RoomTree(c, p, 38.0);
+    }
+    else
+    {
+        // A long bench of pots and seed trays, each with its own plant.
+        c = lerp(c, float3(0.6, 0.5, 0.38) * light, RoomRect(p, float2(0.0, f + 11.0), float2(46.0, 0.9), 0.8));
+        c = lerp(c, float3(0.45, 0.37, 0.28) * light, RoomSoft(0.7 - abs(p.x - 23.0 * floor(p.x / 23.0 + 0.5)), 0.7) * RoomRect(p, float2(0.0, f + 5.5), float2(47.0, 5.5), 0.8));
+        float col = floor(p.x / 9.0);
+        for (float k = -1.0; k < 2.0; k += 1.0)
+        {
+            // Leaves can reach over into the next plant's space, so look at the neighbours too.
+            float id = col + k;
+            float x = id * 9.0 + 4.5;
+            float h = RoomHash(float2(id, face + 1.0));
+            float on = step(abs(x), 44.0);
+            float3 pot = h < 0.6 ? float3(0.7, 0.36, 0.22) : float3(0.3, 0.48, 0.56);
+            float3 leaf = lerp(float3(0.13, 0.36, 0.1), float3(0.34, 0.52, 0.16), RoomHash(float2(id, face + 4.0)));
+            if (p.y > 16.0)
+            {
+                // A hanging basket over every other pot.
+                float hang = step(0.55, RoomHash(float2(id, face + 11.0))) * on;
+                float2 bk = float2(x + sin(t * 0.5 + id * 2.0) * 0.4, 29.0);
+                c = lerp(c, float3(0.2, 0.18, 0.15) * light, RoomRect(p, bk + float2(0.0, 8.5), float2(0.12, 8.0), 0.3) * hang * 0.8);
+                c = lerp(c, float3(0.42, 0.28, 0.16) * light, RoomRect(p, bk, float2(2.6, 1.3), 0.8) * hang);
+                float2 down = float2(p.x, 2.0 * bk.y - p.y);
+                c = lerp(c, leaf * 0.9 * light, max(RoomDisc(p, bk + float2(0.0, 1.8), 2.8, 1.0), RoomLeaves(down, bk, 7.0, 0.3, id + 50.0)) * hang);
+                continue;
+            }
+            c = lerp(c, pot * light, RoomRect(p, float2(x, f + 13.6), float2(2.0 + h, 1.9), 0.7) * on);
+            float sway = sin(t * 0.7 + id) * 0.25;
+            c = lerp(c, leaf * light, RoomLeaves(p, float2(x + sway, f + 15.0), 6.0 + 7.0 * h, 0.36, id + face * 20.0) * on);
+            float3 bloom = h < 0.3 ? float3(0.95, 0.35, 0.45) : h < 0.65 ? float3(0.98, 0.8, 0.25) : float3(0.75, 0.5, 0.95);
+            c = lerp(c, bloom * light, RoomDisc(p, float2(x + sway, f + 20.0 + 7.0 * h), 1.2, 0.6) * on * step(0.35, RoomHash(float2(id, face + 7.0))));
+        }
+        if (face < 0.5) c = RoomWalker(c, p, 0.04, 1.0, 34.0, float3(0.3, 0.42, 0.3), step(0.2, _Busy));
+    }
+    return c;
+}
+
+// Shelves of books from the floor up: rows of spines in old cloth and leather colours.
+float3 RoomBooks(float3 c, float2 p, float left, float right, float seed)
+{
+    float f = ROOM_FLOOR;
+    float3 light = RoomLight();
+    float inCase = RoomSoft(p.x - left, 0.8) * RoomSoft(right - p.x, 0.8) * RoomSoft(38.0 - p.y, 0.8);
+    float row = floor((p.y - f - 3.0) / 6.8);
+    float y = p.y - f - 3.0 - row * 6.8;
+    float slot = floor(p.x / 1.3);
+    float h1 = RoomHash(float2(slot, row + seed));
+    float h2 = RoomHash(float2(slot + 0.5, row + seed));
+    float3 spine = h1 < 0.3 ? float3(0.45, 0.14, 0.1) : h1 < 0.55 ? float3(0.14, 0.27, 0.2) : h1 < 0.75 ? float3(0.16, 0.2, 0.36) : h1 < 0.9 ? float3(0.55, 0.4, 0.2) : float3(0.7, 0.62, 0.46);
+    spine *= 0.75 + 0.5 * h2;
+    // A gold line on each spine, and a gap here and there.
+    spine = lerp(spine, float3(0.8, 0.62, 0.3), RoomSoft(0.25 - abs(y - 3.6), 0.25) * step(0.4, h2));
+    float book = RoomSoft(4.6 + 1.1 * h2 - y, 0.35) * RoomSoft(y - 0.3, 0.3) * step(0.06, RoomHash(float2(slot, row + seed + 30.0))) * step(-0.5, row);
+    float3 shelf = float3(0.1, 0.06, 0.04);
+    float upright = RoomSoft(0.7 - abs(p.x - 15.0 * floor(p.x / 15.0 + 0.5)), 0.5);
+    float board = RoomSoft(0.45 - abs(y - 6.5), 0.35);
+    float3 cc = lerp(shelf, spine, book);
+    cc = lerp(cc, float3(0.36, 0.21, 0.12), max(max(upright, board), step(row, -0.5)));
+    return lerp(c, cc * light, inCase);
+}
+
+// A brass reading lamp with a green glass shade, standing at the point given.
+float3 RoomBankerLamp(float3 c, float2 p, float2 at)
+{
+    c = lerp(c, float3(0.6, 0.45, 0.2) * RoomLight(), RoomRect(p, at + float2(0.0, 2.0), float2(0.3, 2.2), 0.4));
+    c = lerp(c, float3(0.15, 0.95, 0.4) * (0.35 + 0.8 * _Lamps), RoomRect(p, at + float2(0.0, 4.8), float2(2.6, 0.9), 0.6));
+    return c + float3(1.0, 0.8, 0.45) * 0.5 * _Lamps * RoomDisc(p, at + float2(0.0, 1.5), 2.5, 4.0);
+}
+
+float3 RoomLibrary(float face, float2 p, float3 c)
+{
+    float b = BLUR;
+    float f = ROOM_FLOOR;
+    float3 light = RoomLight();
+    float3 wood = float3(0.36, 0.21, 0.12);
+    if (face < 0.5)
+    {
+        // Books on both sides of a tall arched window, with a window seat under it.
+        c = RoomBooks(c, p, -58.0, -16.0, 0.0);
+        c = RoomBooks(c, p, 16.0, 58.0, 5.0);
+        float arch = max(RoomRect(p, float2(0.0, 12.0), float2(11.0, 14.0), 1.0), RoomDisc(p, float2(0.0, 26.0), 11.0, 1.0));
+        float frame = max(RoomRect(p, float2(0.0, 12.0), float2(13.0, 15.5), 1.0), RoomDisc(p, float2(0.0, 26.0), 13.0, 1.0));
+        c = lerp(c, wood * 1.3 * light, frame);
+        c = lerp(c, RoomOutside(p, 6.0, b), arch);
+        float lead = max(RoomSoft(0.3 - abs(p.x - 5.5 * floor(p.x / 5.5 + 0.5)), 0.4), RoomSoft(0.3 - abs(p.y - 6.0 * floor(p.y / 6.0 + 0.5)), 0.4));
+        c = lerp(c, wood * light, lead * arch);
+        c = lerp(c, wood * 1.15 * light, RoomRect(p, float2(0.0, f + 6.0), float2(14.0, 6.0), b));
+        c = lerp(c, float3(0.5, 0.1, 0.12) * light, RoomRect(p, float2(0.0, f + 13.0), float2(13.0, 1.4), 0.8));
+        c = RoomPumpkin(c, p, float2(7.0, f + 14.0));
+        c = RoomWalker(c, p, 0.035, 0.7, 40.0, float3(0.3, 0.28, 0.36), step(0.2, _Busy));
+    }
+    else if (face < 1.5)
+    {
+        // More books, with a ladder on a brass rail.
+        c = RoomBooks(c, p, -48.0, 48.0, 11.0);
+        c = lerp(c, float3(0.8, 0.6, 0.28) * light, RoomRect(p, float2(0.0, 31.0), float2(48.0, 0.4), 0.4));
+        float2 q = float2(p.x + 10.0 - (p.y - f) * 0.12, p.y);
+        float rails = RoomSoft(0.45 - abs(abs(q.x) - 3.4), 0.4);
+        float rungs = RoomSoft(0.35 - abs(p.y - 4.0 * floor(p.y / 4.0 + 0.5)), 0.4) * RoomSoft(3.4 - abs(q.x), 0.4);
+        c = lerp(c, float3(0.62, 0.42, 0.24) * light, max(rails, rungs) * RoomSoft(32.0 - p.y, 0.6));
+    }
+    else if (face < 2.5)
+    {
+        // A reading desk with green lamps, a globe, and a portrait of the founding frog.
+        c = lerp(c, wood * 0.75 * light, RoomSoft(0.5 - abs(p.x - 14.0 * floor(p.x / 14.0 + 0.5)), 0.6) * 0.8);
+        c = RoomPicture(c, p, float2(0.0, 24.0), float2(8.0, 9.5), float3(0.78, 0.6, 0.28), float3(0.2, 0.14, 0.1), float3(0.32, 0.24, 0.16));
+        float frog = max(RoomDisc(p, float2(0.0, 23.5), 4.0, 1.0), RoomRect(p, float2(0.0, 18.0), float2(4.5, 3.0), 1.4));
+        frog = max(frog, max(RoomDisc(p, float2(-2.5, 27.0), 1.4, 0.6), RoomDisc(p, float2(2.5, 27.0), 1.4, 0.6)));
+        c = lerp(c, float3(0.26, 0.46, 0.18) * light, frog);
+        c = lerp(c, float3(0.9, 0.88, 0.8) * light, RoomTriangle(float2(p.x, -p.y), float2(0.0, -20.5), 1.8, 3.0, 0.5));
+        c = lerp(c, wood * light, RoomRect(p, float2(0.0, f + 14.0), float2(30.0, 1.0), 0.8));
+        c = lerp(c, wood * 0.8 * light, RoomRect(p, float2(-24.0, f + 6.5), float2(4.0, 6.5), 1.0) + RoomRect(p, float2(24.0, f + 6.5), float2(4.0, 6.5), 1.0));
+        c = RoomBankerLamp(c, p, float2(-19.0, f + 15.0));
+        c = RoomBankerLamp(c, p, float2(19.0, f + 15.0));
+        c = lerp(c, float3(0.9, 0.86, 0.72) * light, RoomRect(p, float2(-6.0, f + 15.8), float2(4.0, 0.8), 0.5));
+        float2 g = p - float2(41.0, f + 15.0);
+        float land = step(0.2, sin(g.x * 0.7 + g.y * 0.35 + _RoomTime * 0.1) * sin(g.y * 0.6 + 1.5 * sin(g.x * 0.5 + 1.0)));
+        c = lerp(c, float3(0.6, 0.45, 0.2) * light, max(RoomRect(p, float2(41.0, f + 5.0), float2(0.6, 5.0), 0.6), RoomSoft(0.35 - abs(length(g) - 6.6), 0.4)));
+        c = lerp(c, lerp(float3(0.2, 0.42, 0.55), float3(0.66, 0.58, 0.32), land) * light, RoomDisc(p, float2(41.0, f + 15.0), 5.8, 0.7));
+        c = RoomTree(c, p, -42.0);
+    }
+    else
+    {
+        c = RoomBooks(c, p, -58.0, -26.0, 17.0);
+        c = RoomBooks(c, p, 4.0, 58.0, 23.0);
+        c = RoomDoor(c, p, -11.0, 8.0, wood * 1.3, float3(1.0, 0.8, 0.55) * (0.25 + 0.7 * _Lamps));
+    }
+    return c;
+}
+
+// The open sea with no beach in front: the water below the horizon is squeezed up towards it.
+float3 RoomOpenSea(float2 p, float horizon, float b)
+{
+    float y = p.y < horizon ? horizon - 2.4 * (1.0 - exp((p.y - horizon) / 4.0)) : p.y;
+    return RoomSeaView(float2(p.x, y), horizon, b);
+}
+
+float3 RoomShipCabin(float face, float2 p, float3 c)
+{
+    float b = BLUR;
+    float f = ROOM_FLOOR;
+    float3 light = RoomLight();
+    float t = _RoomTime;
+    float3 brass = float3(0.82, 0.62, 0.28);
+    // Curved planks, and heavy ribs standing against them.
+    c *= 0.82 + 0.18 * step(0.1, fract((p.y + 0.004 * p.x * p.x) / 4.5));
+    c = lerp(c, float3(0.3, 0.19, 0.11) * light, RoomSoft(1.4 - abs(p.x - 26.0 * floor(p.x / 26.0) - 13.0), 1.0));
+    if (face < 0.5)
+    {
+        // The stern windows: five leaning panes over a sea that rises and falls.
+        float roll = sin(t * 0.45) * 1.6 + p.x * 0.03 * sin(t * 0.32);
+        float all = RoomRect(p, float2(0.0, 18.0), float2(42.0, 12.5), 1.0);
+        c = lerp(c, float3(0.33, 0.2, 0.11) * light, RoomRect(p, float2(0.0, 18.0), float2(44.5, 15.0), 1.2));
+        float3 view = RoomOpenSea(float2(p.x, p.y - roll), 14.0, b);
+        c = lerp(c, view, all);
+        float post = RoomSoft(1.1 - abs(p.x - 17.0 * floor(p.x / 17.0) - 8.5), 0.7);
+        float2 dia = float2(p.x + p.y, p.x - p.y) / 4.2;
+        float lattice = max(RoomSoft(0.06 - abs(fract(dia.x) - 0.5), 0.05), RoomSoft(0.06 - abs(fract(dia.y) - 0.5), 0.05));
+        c = lerp(c, float3(0.2, 0.17, 0.13) * light, lattice * all * 0.6);
+        c = lerp(c, float3(0.36, 0.22, 0.12) * light, post * all);
+        c = lerp(c, brass * light, RoomRect(p, float2(0.0, 33.8), float2(44.0, 0.5), 0.5) + RoomRect(p, float2(0.0, 2.2), float2(44.0, 0.5), 0.5));
+        // The captain's bench under them, with red cushions.
+        c = lerp(c, float3(0.34, 0.21, 0.12) * light, RoomRect(p, float2(0.0, f + 5.5), float2(40.0, 5.5), b));
+        float cushion = fract(p.x / 13.0 + 0.5);
+        c = lerp(c, float3(0.58, 0.12, 0.1) * light * (0.7 + 0.5 * sin(3.1416 * cushion)), RoomRect(p, float2(0.0, f + 12.2), float2(39.0, 1.6), 0.8));
+        c = RoomPumpkin(c, p, float2(-20.0, f + 13.5));
+        c = RoomWalker(c, p, 0.045, 2.0, 30.0, float3(0.16, 0.2, 0.36), step(0.2, _Busy));
+    }
+    else if (face < 1.5)
+    {
+        // An old chart: land, a dotted course and a red cross, with a compass rose.
+        c = lerp(c, float3(0.32, 0.2, 0.11) * light, RoomRect(p, float2(-8.0, 19.0), float2(23.0, 13.0), 1.0));
+        float2 q = p - float2(-8.0, 19.0);
+        float3 chart = float3(0.86, 0.75, 0.52);
+        float land = RoomSoft(sin(q.x * 0.33 + 1.0) * sin(q.y * 0.42) + 0.25 * sin(q.x * 0.9 + q.y * 0.7) - 0.35, 0.1);
+        chart = lerp(chart, float3(0.62, 0.56, 0.32), land);
+        float course = RoomSoft(0.4 - abs(q.y - 4.0 * sin(q.x * 0.22 + 0.4)), 0.3) * step(0.45, fract(q.x / 1.8)) * step(abs(q.x), 14.0);
+        chart = lerp(chart, float3(0.4, 0.2, 0.12), course);
+        float2 k = q - float2(15.0, 4.0 * sin(3.7));
+        float cross_ = max(RoomSoft(0.45 - abs(k.x - k.y) * 0.7, 0.3), RoomSoft(0.45 - abs(k.x + k.y) * 0.7, 0.3)) * step(length(k), 2.6);
+        chart = lerp(chart, float3(0.8, 0.1, 0.08), cross_);
+        float2 r = q - float2(-15.0, -6.0);
+        float rose = max(RoomSoft(1.0 - abs(r.x) * 1.8 - abs(r.y) * 0.3, 0.3), RoomSoft(1.0 - abs(r.y) * 1.8 - abs(r.x) * 0.3, 0.3));
+        chart = lerp(chart, float3(0.25, 0.2, 0.3), rose);
+        c = lerp(c, chart * light, RoomRect(p, float2(-8.0, 19.0), float2(21.5, 11.5), 0.8));
+        // The ship's wheel.
+        float2 w = p - float2(34.0, 16.0);
+        float turn = 0.25 * sin(t * 0.3);
+        w = float2(w.x * cos(turn) - w.y * sin(turn), w.x * sin(turn) + w.y * cos(turn));
+        float rim = RoomSoft(0.9 - abs(length(w) - 7.5), 0.5);
+        float spokes = max(max(RoomSoft(0.45 - abs(w.x), 0.35), RoomSoft(0.45 - abs(w.y), 0.35)), max(RoomSoft(0.45 - abs(w.x - w.y) * 0.707, 0.35), RoomSoft(0.45 - abs(w.x + w.y) * 0.707, 0.35))) * step(length(w), 10.5);
+        c = lerp(c, float3(0.6, 0.38, 0.2) * light, max(rim, spokes));
+        c = lerp(c, brass * light, RoomDisc(w, float2(0.0, 0.0), 1.5, 0.5));
+    }
+    else if (face < 2.5)
+    {
+        // A hammock swinging between two ribs, a round porthole, and a sea chest.
+        float2 pc = float2(-26.0, 20.0);
+        c = lerp(c, brass * light, RoomDisc(p, pc, 8.5, 0.8));
+        c = lerp(c, RoomOpenSea(float2(p.x + 40.0, p.y - sin(t * 0.45) * 1.6), 19.0, b), RoomDisc(p, pc, 6.8, 0.6));
+        float x = (p.x - 16.0) / 24.0;
+        float sway = sin(t * 0.6) * 0.8;
+        float sag = 9.0 + sway - 11.0 * (1.0 - x * x);
+        float net = RoomSoft(1.6 + 1.6 * (1.0 - x * x) - abs(p.y - sag), 0.8) * step(abs(x), 0.86);
+        float rope = RoomSoft(0.35 - abs(p.y - sag), 0.4) * step(abs(x), 1.0);
+        c = lerp(c, float3(0.5, 0.42, 0.3) * light, rope);
+        c = lerp(c, lerp(float3(0.8, 0.72, 0.55), float3(0.3, 0.4, 0.55), step(0.5, fract(p.x / 5.0))) * light, net);
+        c = lerp(c, float3(0.4, 0.24, 0.13) * light, RoomRect(p, float2(-26.0, f + 5.0), float2(9.0, 5.0), 1.0));
+        c = lerp(c, brass * light, (RoomRect(p, float2(-26.0, f + 7.0), float2(9.2, 0.4), 0.4) + RoomRect(p, float2(-26.0, f + 6.5), float2(1.1, 1.5), 0.4)));
+        c = RoomTree(c, p, -44.0);
+    }
+    else
+    {
+        // The cabin door and two brass lanterns that swing as the ship rolls.
+        c = RoomDoor(c, p, -16.0, 7.5, float3(0.3, 0.18, 0.1), float3(0.42, 0.27, 0.16) * light);
+        c = lerp(c, brass * light, RoomDisc(p, float2(-11.0, f + 19.0), 0.9, 0.4));
+        c = lerp(c, RoomOpenSea(float2(p.x + 30.0, p.y - sin(t * 0.45) * 1.6), 14.0, b), RoomDisc(p, float2(-16.0, f + 32.0), 3.2, 0.7));
+        for (float k = 0.0; k < 2.0; k += 1.0)
+        {
+            float2 at = float2(8.0 + k * 26.0 + sin(t * 0.45) * 1.5, 24.0);
+            c = lerp(c, brass * 0.7 * light, max(RoomRect(p, at + float2(0.0, 3.2), float2(1.8, 0.6), 0.5), RoomRect(p, at + float2(0.0, -3.0), float2(1.8, 0.6), 0.5)));
+            c += float3(1.8, 1.1, 0.4) * (0.35 + _Lamps) * RoomRect(p, at, float2(1.2, 2.2), 0.7) * (0.9 + 0.1 * sin(t * 8.0 + k * 3.0));
+            c += float3(1.0, 0.6, 0.25) * 0.3 * _Lamps * RoomDisc(p, at, 6.0, 8.0);
+        }
+    }
+    return c;
+}
+
+float3 RoomConcertHall(float face, float2 p, float3 c)
+{
+    float b = BLUR;
+    float f = ROOM_FLOOR;
+    float3 light = RoomLight();
+    float t = _RoomTime;
+    float3 gold = float3(0.85, 0.64, 0.28);
+    if (face < 0.5)
+    {
+        // The stage: a dark back wall with organ pipes, a red curtain drawn to the sides, a pianist in the spotlight.
+        c = float3(0.1, 0.06, 0.07) * light;
+        float pipe = floor(p.x / 2.6);
+        float px = (pipe + 0.5) * 2.6;
+        float tall = 22.0 + 9.0 * abs(cos(px * 0.13));
+        float shine = 0.55 + 0.45 * cos((p.x - px) * 1.6);
+        c = lerp(c, gold * 0.75 * shine * light, RoomRect(p, float2(px, f + 12.0 + tall * 0.5), float2(1.0, tall * 0.5), 0.4) * step(abs(px), 26.0));
+        c += float3(1.0, 0.9, 0.7) * 0.32 * RoomTriangle(p, float2(-2.0, f + 6.0), 17.0, 58.0, 4.0);
+        // The grand piano with its lid up, and the player at the keys.
+        float3 black = float3(0.02, 0.02, 0.025);
+        c = lerp(c, black, RoomRect(p, float2(2.0, f + 16.0), float2(10.0, 2.0), 0.7));
+        float lid = RoomSoft(0.6 - abs((p.y - f - 18.0) - (12.5 - p.x) * 0.55), 0.6) * step(-7.0, p.x) * step(p.x, 12.5);
+        c = lerp(c, black, lid);
+        c = lerp(c, black, RoomRect(p, float2(-6.0, f + 11.0), float2(0.6, 4.5), 0.5) + RoomRect(p, float2(10.0, f + 11.0), float2(0.6, 4.5), 0.5));
+        c = lerp(c, float3(0.95, 0.93, 0.85) * light, RoomRect(p, float2(-8.0, f + 16.6), float2(1.6, 0.4), 0.4));
+        float sway = sin(t * 0.9) * 0.6;
+        float player = max(RoomDisc(p, float2(-13.0 + sway, f + 25.0), 2.1, 0.8), RoomRect(p, float2(-13.5 + sway * 0.5, f + 17.5), float2(2.3, 5.0), 1.0));
+        player = max(player, RoomRect(p, float2(-10.0, f + 18.0 + 0.5 * sin(t * 5.0)), float2(2.8, 0.6), 0.6));
+        player = max(player, RoomRect(p, float2(-13.5, f + 9.5), float2(2.6, 3.0), 0.8));
+        c = lerp(c, float3(0.08, 0.08, 0.12) * light, player * step(0.25, _Busy));
+        // The front of the stage with footlights, then the curtain and its gold fringe.
+        c = lerp(c, float3(0.42, 0.25, 0.13) * light, RoomRect(p, float2(0.0, f + 3.0), float2(60.0, 3.2), 0.8));
+        float lamp = 6.0 * floor(p.x / 6.0) + 3.0;
+        c += float3(1.5, 1.1, 0.6) * RoomDisc(p, float2(lamp, f + 6.6), 0.6, 0.8) * step(abs(lamp), 28.0);
+        float fold = 0.55 + 0.45 * sin(p.x * 1.1 + 0.5 * sin(p.y * 0.12));
+        float open = 24.0 + 5.0 * (1.0 + cos(clamp((p.y - 6.0) / 22.0, -1.0, 1.0) * 3.1416));
+        float curtain = max(RoomSoft(abs(p.x) - open, 1.0), RoomSoft(p.y - 33.0 - 2.5 * abs(sin(p.x * 0.16)), 0.8)) * RoomSoft(p.y - f - 5.0, 0.6);
+        c = lerp(c, float3(0.6, 0.05, 0.07) * fold * light, curtain);
+        c = lerp(c, gold * light, RoomSoft(0.6 - abs(p.y - 33.0 - 2.5 * abs(sin(p.x * 0.16))), 0.4) * step(abs(p.x), 34.0));
+    }
+    else if (face < 2.5)
+    {
+        // Two tiers of gilded boxes with people in them.
+        for (float tier = 0.0; tier < 2.0; tier += 1.0)
+        {
+            float base = f + 13.0 + tier * 19.0;
+            float cell = floor(p.x / 17.0);
+            float x = (cell + 0.5) * 17.0;
+            float2 at = float2(x, base + 6.0);
+            float hole = max(RoomRect(p, at, float2(6.2, 5.0), 0.8), RoomDisc(p, at + float2(0.0, 4.0), 6.2, 0.8));
+            c = lerp(c, gold * 0.85 * light, max(RoomRect(p, at, float2(7.2, 5.5), 0.8), RoomDisc(p, at + float2(0.0, 4.0), 7.3, 0.8)));
+            c = lerp(c, float3(0.12, 0.03, 0.04) + float3(0.5, 0.3, 0.15) * 0.35 * _Lamps, hole);
+            for (float k = -1.0; k < 2.0; k += 2.0)
+            {
+                float h = RoomHash(float2(cell * 2.0 + k, tier + face * 5.0));
+                float2 seat = float2(x + k * 2.8, base + 3.5 + h);
+                float who = max(RoomDisc(p, seat + float2(0.0, 2.6), 1.2, 0.6), RoomRect(p, seat, float2(1.8, 1.8), 0.8)) * hole * step(h, _Busy);
+                c = lerp(c, float3(0.25 + 0.4 * h, 0.22, 0.45 - 0.3 * h) * light, who);
+            }
+            c = lerp(c, float3(0.93, 0.88, 0.76) * light, RoomRect(p, float2(p.x, base), float2(1.0, 2.2), 0.7));
+            float2 swag = float2(p.x - 5.6667 * floor(p.x / 5.6667) - 2.8333, p.y - base);
+            c = lerp(c, gold * light, max(RoomSoft(0.35 - abs(swag.y - 0.9 + 0.35 * (4.0 - swag.x * swag.x) * 0.5), 0.35), RoomSoft(0.3 - abs(swag.y - 1.9), 0.3)));
+            // A little gold lamp between each pair of boxes.
+            c += float3(1.6, 1.1, 0.5) * (0.4 + _Lamps) * RoomDisc(p, float2(17.0 * floor(p.x / 17.0 + 0.5), base + 9.0), 0.6, 0.9);
+        }
+        if (face > 1.5) c = RoomTree(c, p, 44.0);
+    }
+    else
+    {
+        // Rows of red seats climbing to the back, with heads here and there, and the lit exit doors.
+        c = RoomDoor(c, p, 0.0, 9.0, gold * 0.8, float3(1.0, 0.8, 0.5) * (0.3 + 0.8 * _Lamps));
+        for (float r = 3.0; r > -1.0; r -= 1.0)
+        {
+            float y = f + 5.0 + r * 5.5;
+            float seat = floor(p.x / 5.0 + 0.5 * r);
+            float x = (seat + 0.5 - 0.5 * r) * 5.0;
+            float aisle = step(7.0, abs(x));
+            float h = RoomHash(float2(seat, r));
+            c = lerp(c, float3(0.2 + 0.5 * h, 0.25, 0.5 - 0.3 * h) * light * 0.8, RoomDisc(p, float2(x, y + 5.0), 1.4, 0.7) * step(h, _Busy * 0.7) * aisle);
+            c = lerp(c, float3(0.55, 0.07, 0.09) * light * (0.9 - 0.1 * r), max(RoomRect(p, float2(x, y), float2(2.1, 3.0), 0.6), RoomDisc(p, float2(x, y + 2.4), 2.1, 0.6)) * aisle);
+        }
+        c = RoomPumpkin(c, p, float2(0.0, f));
+    }
+    return c;
+}
+
+// The neon frog: a glowing outline of a face, wide smile and all, with radius about 6.
+float3 RoomNeonFrog(float2 p, float2 at)
+{
+    float2 q = p - at;
+    float t = _RoomTime;
+    float face = RoomSoft(0.35 - abs(length(q * float2(0.75, 1.1)) - 5.0), 0.45);
+    face = max(face, RoomSoft(0.35 - abs(length(q - float2(-3.6, 5.0)) - 2.0), 0.45));
+    face = max(face, RoomSoft(0.35 - abs(length(q - float2(3.6, 5.0)) - 2.0), 0.45));
+    float smile = RoomSoft(0.35 - abs(length(q - float2(0.0, 1.6)) - 3.6), 0.45) * step(q.y, 0.2);
+    float eyes = max(RoomDisc(q, float2(-3.6, 5.0), 0.6, 0.5), RoomDisc(q, float2(3.6, 5.0), 0.6, 0.5));
+    float flick = 0.88 + 0.12 * step(0.06, fract(t * 0.23 + 0.05 * sin(t * 9.0)));
+    return (float3(0.3, 2.4, 0.7) * face + float3(2.6, 0.5, 1.2) * smile + float3(2.4, 2.0, 0.6) * eyes + float3(0.1, 0.5, 0.2) * RoomDisc(q, float2(0.0, 1.0), 6.0, 7.0) * 0.6) * flick;
+}
+
+float3 RoomDiner(float face, float2 p, float3 c)
+{
+    float b = BLUR;
+    float f = ROOM_FLOOR;
+    float3 light = RoomLight();
+    float t = _RoomTime;
+    float3 red = float3(0.75, 0.08, 0.1);
+    float3 chrome = float3(0.82, 0.85, 0.88);
+    // A checkered strip at the height of a chair back, between chrome lines, and cream panels below.
+    c = lerp(c, float3(0.92, 0.89, 0.8) * light, RoomSoft(1.0 - p.y, 0.6));
+    float2 sq = floor(p / 1.8);
+    float check = sq.x + sq.y - 2.0 * floor((sq.x + sq.y) / 2.0);
+    c = lerp(c, lerp(float3(0.06, 0.06, 0.07), float3(0.92, 0.9, 0.85), check) * light, RoomRect(p, float2(p.x, 1.8), float2(1.0, 1.8), 0.4));
+    if (face < 0.5)
+    {
+        // The counter with its row of stools, the kitchen hatch, menu boards and the neon frog above.
+        c = lerp(c, chrome * 0.8 * light, RoomRect(p, float2(0.0, 13.0), float2(20.0, 6.5), 0.8));
+        c = lerp(c, float3(1.1, 0.9, 0.6) * (0.4 + 0.6 * _Lamps), RoomRect(p, float2(0.0, 13.0), float2(18.8, 5.4), 0.8));
+        float cook = RoomPerson(p, 6.0 * sin(t * 0.25), f - 4.0, 36.0, 0.0, b) * RoomRect(p, float2(0.0, 13.0), float2(18.5, 5.2), 0.8);
+        c = lerp(c, float3(0.93, 0.93, 0.92) * light, cook * step(0.2, _Busy));
+        for (float s = -1.0; s < 2.0; s += 2.0)
+        {
+            c = lerp(c, chrome * light, RoomRect(p, float2(s * 36.0, 18.0), float2(11.0, 9.0), 0.8));
+            float3 board = float3(0.08, 0.1, 0.1);
+            float row = floor(p.y / 2.6);
+            float words = RoomSoft(0.55 - abs(p.y - row * 2.6 - 1.3), 0.3) * step(0.25, fract(p.x * 0.45 + RoomHash(float2(row, s)) * 3.0));
+            board = lerp(board, float3(0.95, 0.85, 0.5), words * RoomRect(p, float2(s * 36.0, 17.0), float2(8.5, 6.0), 0.4));
+            c = lerp(c, board * (0.4 + 0.6 * light), RoomRect(p, float2(s * 36.0, 18.0), float2(10.0, 8.0), 0.6));
+        }
+        c += RoomNeonFrog(p, float2(0.0, 29.0));
+        c = lerp(c, red * light, RoomRect(p, float2(0.0, f + 8.0), float2(50.0, 8.0), 0.9));
+        c = lerp(c, red * 0.6 * light, RoomSoft(0.35 - abs(p.x - 5.0 * floor(p.x / 5.0 + 0.5)), 0.4) * RoomRect(p, float2(0.0, f + 8.0), float2(49.0, 7.0), 0.6));
+        c = lerp(c, chrome * light, RoomRect(p, float2(0.0, f + 16.5), float2(51.0, 0.9), 0.5));
+        float stool = 10.0 * floor(p.x / 10.0) + 5.0;
+        float on = step(abs(stool), 46.0);
+        c = lerp(c, chrome * light, RoomRect(p, float2(stool, f + 4.5), float2(0.6, 4.5), 0.5) * on);
+        c = lerp(c, chrome * 0.9 * light, RoomRect(p, float2(stool, f + 0.7), float2(2.4, 0.6), 0.5) * on);
+        c = lerp(c, float3(0.92, 0.88, 0.78) * light, RoomRect(p, float2(stool, f + 10.0), float2(3.0, 1.0), 0.6) * on);
+        c = RoomPumpkin(c, p, float2(-30.0, f + 17.4));
+        c = RoomWalker(c, p, 0.05, 1.5, 36.0, float3(0.9, 0.55, 0.62), step(0.4, _Busy));
+    }
+    else if (face < 1.5)
+    {
+        // Booths by the windows: red padded backs, a table between each pair, and a lamp over it.
+        c = RoomWindow(c, p, float2(-26.0, 17.0), float2(14.0, 11.0), 6.0, b);
+        c = RoomWindow(c, p, float2(14.0, 17.0), float2(14.0, 11.0), 6.0, b);
+        float booth = 26.0 * floor(p.x / 26.0) + 13.0;
+        float x = p.x - booth;
+        c = lerp(c, chrome * 0.9 * light, RoomRect(float2(x, p.y), float2(0.0, f + 5.5), float2(0.7, 5.5), 0.5));
+        c = lerp(c, float3(0.94, 0.92, 0.86) * light, RoomRect(float2(x, p.y), float2(0.0, f + 11.5), float2(6.0, 0.7), 0.5));
+        float back = RoomRect(float2(abs(x), p.y), float2(11.0, f + 10.0), float2(2.0, 10.0), 0.8);
+        float pad = 0.8 + 0.25 * sin(p.y * 1.4);
+        c = lerp(c, red * pad * light, max(back, RoomRect(float2(abs(x), p.y), float2(8.0, f + 6.0), float2(4.0, 1.5), 0.8)));
+        c = lerp(c, chrome * light, RoomRect(float2(abs(x), p.y), float2(11.0, f + 20.4), float2(2.2, 0.5), 0.4));
+        c = lerp(c, red * light, RoomTriangle(float2(x, p.y), float2(0.0, 26.0), 3.4, 4.0, 0.6));
+        c += float3(1.8, 1.4, 0.8) * (0.3 + _Lamps) * RoomRect(float2(x, p.y), float2(0.0, 25.6), float2(1.6, 0.5), 0.6);
+    }
+    else if (face < 2.5)
+    {
+        // The jukebox, gold records on the wall, and a pie cabinet.
+        float2 q = p - float2(-14.0, f + 14.0);
+        float shape = max(RoomRect(q, float2(0.0, -4.0), float2(8.5, 10.0), 0.8), RoomDisc(q, float2(0.0, 6.0), 8.5, 0.8));
+        c = lerp(c, float3(0.4, 0.2, 0.1) * light, shape);
+        float r = q.y > 6.0 ? length(q - float2(0.0, 6.0)) : abs(q.x);
+        float3 tube = 0.5 + 0.5 * sin(float3(0.0, 2.1, 4.2) + r * 1.5 - t * 1.2 + q.y * 0.1);
+        c = lerp(c, tube * float3(1.8, 1.1, 1.5) * (0.5 + 0.5 * _Lamps), RoomSoft(1.6 - abs(r - 6.3), 0.6) * shape * step(-12.0, q.y));
+        c = lerp(c, float3(1.3, 1.0, 0.55) * (0.5 + 0.5 * _Lamps), RoomRect(q, float2(0.0, 5.0), float2(4.0, 3.0), 0.6));
+        c = lerp(c, float3(0.05, 0.05, 0.06), RoomDisc(q, float2(0.0, 4.5), 2.4, 0.5));
+        c = lerp(c, red, RoomDisc(q, float2(0.0, 4.5), 0.8, 0.4));
+        c = lerp(c, chrome * light, RoomSoft(0.3 - abs(fract(q.x / 1.6) - 0.5), 0.2) * RoomRect(q, float2(0.0, -6.0), float2(4.2, 4.5), 0.5));
+        c += float3(0.8, 0.4, 0.5) * 0.25 * _Lamps * RoomDisc(p, float2(-14.0, f + 14.0), 14.0, 9.0);
+        for (float k = 0.0; k < 3.0; k += 1.0)
+        {
+            float2 at = float2(8.0 + k * 13.0, 22.0 + 3.0 * sin(k * 2.5));
+            c = lerp(c, float3(0.9, 0.68, 0.25) * light * (0.8 + 0.2 * sin(length(p - at) * 5.0)), RoomDisc(p, at, 4.6, 0.6));
+            c = lerp(c, k < 0.5 ? red : k < 1.5 ? float3(0.15, 0.4, 0.6) : float3(0.2, 0.55, 0.3), RoomDisc(p, at, 1.6, 0.5));
+        }
+        c = lerp(c, chrome * light, RoomRect(p, float2(22.0, f + 9.0), float2(13.0, 9.0), 0.8));
+        c = lerp(c, float3(1.0, 0.92, 0.75) * (0.4 + 0.5 * _Lamps), RoomRect(p, float2(22.0, f + 9.0), float2(12.0, 8.0), 0.6));
+        float shelf = 5.4 * floor((p.y - f - 1.0) / 5.4) + f + 1.0;
+        float pie = 6.0 * floor(p.x / 6.0) + 3.0;
+        float3 fill = RoomHash(float2(pie, shelf)) < 0.5 ? float3(0.7, 0.2, 0.2) : float3(0.85, 0.6, 0.25);
+        c = lerp(c, fill * light, RoomRect(p, float2(pie, shelf + 1.6), float2(2.2, 0.9), 0.5) * RoomRect(p, float2(22.0, f + 9.0), float2(11.5, 7.6), 0.5));
+        c = lerp(c, chrome * light, RoomRect(p, float2(22.0, shelf + 0.2), float2(12.0, 0.3), 0.3) * RoomRect(p, float2(22.0, f + 9.0), float2(12.0, 8.0), 0.5));
+        c = RoomTree(c, p, 46.0);
+    }
+    else
+    {
+        // The glass front door onto the street, and a red neon OPEN sign in the window.
+        c = RoomWindow(c, p, float2(20.0, 16.0), float2(24.0, 12.0), 4.0, b);
+        c = lerp(c, chrome * light, RoomRect(p, float2(-26.0, f + 20.5), float2(10.0, 21.0), 1.0));
+        c = lerp(c, RoomOutside(p, 4.0, b), RoomRect(p, float2(-26.0, f + 20.0), float2(8.4, 18.5), 1.0));
+        c = lerp(c, chrome * light, RoomRect(p, float2(-26.0, f + 17.0), float2(8.4, 0.7), 0.5));
+        float open = step(0.3, _Busy);
+        float2 q = p - float2(20.0, 20.0);
+        float ring = RoomSoft(0.4 - abs(length(q * float2(0.5, 1.0)) - 4.2), 0.4);
+        float letters = step(0.35, fract(q.x / 2.6)) * RoomRect(q, float2(0.0, 0.0), float2(5.2, 1.3), 0.4);
+        c += (float3(0.4, 1.0, 2.2) * ring + float3(2.4, 0.35, 0.3) * letters) * (0.12 + 0.88 * open);
+    }
+    return c;
+}
+
+// Space: stars, and the Earth turning slowly below the window.
+float3 RoomSpaceView(float2 p, float2 earth, float r)
+{
+    float2 cell = floor(p / 2.2);
+    float2 at = (cell + 0.2 + 0.6 * float2(RoomHash(cell), RoomHash(cell + 31.0))) * 2.2;
+    float star = RoomDisc(p, at, 0.12, 0.3) * step(0.72, RoomHash(cell + 7.0));
+    float3 c = float3(0.004, 0.006, 0.015) + float3(1.6, 1.6, 1.8) * star * (0.7 + 0.3 * sin(_RoomTime * 1.5 + RoomHash(cell) * 40.0));
+    // A faint band of the Milky Way.
+    c += float3(0.05, 0.045, 0.08) * RoomSoft(5.0 - abs(p.y - 24.0 - p.x * 0.35), 6.0);
+    float2 q = (p - earth) / r;
+    float d = length(q);
+    float ball = RoomSoft((1.0 - d) * r, 0.5);
+    float bend = sqrt(max(0.0, 1.0 - d * d));
+    float2 s = q / (0.35 + 0.65 * bend) * 3.0 + float2(_RoomTime * 0.012, 0.0);
+    float land = sin(s.x * 1.7 + 0.6) * sin(s.y * 1.9 + 0.4 * sin(s.x * 2.3)) + 0.4 * sin(s.x * 4.1 + s.y * 3.0);
+    float3 ground = lerp(float3(0.03, 0.16, 0.42), lerp(float3(0.12, 0.34, 0.1), float3(0.5, 0.4, 0.2), RoomSoft(land - 0.75, 0.2)), RoomSoft(land - 0.3, 0.06));
+    float cloud = sin(s.x * 3.0 + 2.0 * sin(s.y * 2.0) + _RoomTime * 0.01) * sin(s.y * 5.0 + sin(s.x * 1.5));
+    ground = lerp(ground, float3(0.95, 0.97, 1.0), RoomSoft(cloud - 0.45, 0.2) * 0.85);
+    float sun = clamp(dot(float3(q, bend), float3(0.5, 0.62, 0.6)), 0.0, 1.0);
+    c = lerp(c, ground * (0.03 + 1.3 * sun), ball);
+    // The thin blue air round its edge.
+    return c + float3(0.2, 0.5, 1.1) * exp(-abs(d - 1.0) * r * 0.7) * (0.15 + 0.85 * clamp(dot(q, float2(0.6, 0.75)) + 0.4, 0.0, 1.0));
+}
+
+float3 RoomSpaceStation(float face, float2 p, float3 c)
+{
+    float f = ROOM_FLOOR;
+    // The station keeps its own lights on, whatever the hour.
+    float3 light = max(RoomLight(), float3(0.62, 0.68, 0.78));
+    float t = _RoomTime;
+    // White wall panels with dark seams and a blue light strip near the floor.
+    float2 pan = float2(p.x / 15.0, (p.y - f) / 15.5);
+    float2 e = abs(fract(pan) - 0.5);
+    c = _Wall.rgb * light * (0.84 + 0.12 * RoomHash(floor(pan) + face * 3.0));
+    c *= 1.0 - 0.55 * max(RoomSoft(e.x - 0.485, 0.012), RoomSoft(e.y - 0.485, 0.012));
+    c = lerp(c, float3(0.25, 0.8, 1.7), RoomRect(p, float2(p.x, f + 2.6), float2(1.0, 0.4), 0.4));
+    float3 dark = float3(0.07, 0.08, 0.1);
+    if (face < 0.5)
+    {
+        // The great window on the Earth, in a thick bolted frame.
+        float2 q = p - float2(0.0, 15.0);
+        float outer = RoomSoft(1.0 - pow(abs(q.x) / 44.0, 4.0) - pow(abs(q.y) / 19.0, 4.0), 0.06);
+        float inner = RoomSoft(1.0 - pow(abs(q.x) / 41.0, 4.0) - pow(abs(q.y) / 16.0, 4.0), 0.06);
+        c = lerp(c, float3(0.42, 0.45, 0.5) * light, outer);
+        c = lerp(c, RoomSpaceView(p, float2(16.0, -9.0), 31.0), inner);
+        c = lerp(c, float3(0.42, 0.45, 0.5) * light, RoomSoft(0.9 - abs(abs(p.x) - 21.0), 0.6) * inner);
+        // Someone drifting past, upside down now and then: there is no floor up here.
+        float x = 34.0 * sin(t * 0.05);
+        float2 w = p - float2(x, 12.0 + 3.0 * sin(t * 0.21));
+        float turn = t * 0.12;
+        w = float2(w.x * cos(turn) - w.y * sin(turn), w.x * sin(turn) + w.y * cos(turn));
+        float body = max(RoomDisc(w, float2(0.0, 7.0), 2.8, 0.7), RoomRect(w, float2(0.0, 1.0), float2(3.0, 4.2), 1.0));
+        body = max(body, max(RoomRect(w, float2(-1.6, -6.0), float2(1.1, 4.0), 0.8), RoomRect(w, float2(1.6, -6.0), float2(1.1, 4.0), 0.8)));
+        body = max(body, RoomRect(w, float2(0.0, 2.8), float2(6.5, 1.0), 0.8));
+        c = lerp(c, float3(0.88, 0.88, 0.86) * light, body * step(0.2, _Busy));
+        c = lerp(c, float3(0.7, 0.45, 0.12), RoomDisc(w, float2(0.4, 7.1), 1.9, 0.6) * step(0.2, _Busy));
+    }
+    else if (face < 1.5)
+    {
+        // Mission control: screens with graphs, and rows of blinking lights.
+        for (float k = 0.0; k < 3.0; k += 1.0)
+        {
+            float2 at = float2(-28.0 + k * 28.0, 17.0);
+            float2 q = p - at;
+            float3 glow = k < 0.5 ? float3(0.2, 1.1, 0.6) : k < 1.5 ? float3(0.3, 0.8, 1.5) : float3(1.3, 0.8, 0.25);
+            c = lerp(c, dark, RoomRect(q, float2(0.0, 0.0), float2(12.0, 8.5), 0.7));
+            float trace = RoomSoft(0.35 - abs(q.y - (2.0 + k) * sin(q.x * (0.5 + 0.2 * k) - t * 1.3) * cos(q.x * 0.17)), 0.35);
+            float grid_ = max(step(0.93, fract(q.x / 3.0)), step(0.93, fract(q.y / 3.0))) * 0.12;
+            c = lerp(c, dark + glow * (trace + grid_ + 0.05), RoomRect(q, float2(0.0, 0.0), float2(10.8, 7.3), 0.5));
+        }
+        c = lerp(c, float3(0.3, 0.33, 0.38) * light, RoomRect(p, float2(0.0, f + 11.0), float2(42.0, 5.5), 0.8));
+        float2 cell = floor(p / 2.4);
+        float lit = step(0.45, RoomHash(cell + floor(t * 0.7 + RoomHash(cell) * 5.0) * 0.37));
+        float hue = RoomHash(cell + 19.0);
+        float3 lamp = hue < 0.4 ? float3(0.2, 1.5, 0.5) : hue < 0.7 ? float3(1.6, 0.9, 0.2) : hue < 0.85 ? float3(1.6, 0.25, 0.2) : float3(0.4, 0.8, 1.7);
+        c = lerp(c, lamp * (0.12 + 0.88 * lit), RoomDisc(p, (cell + 0.5) * 2.4, 0.55, 0.4) * RoomRect(p, float2(0.0, f + 11.0), float2(40.0, 4.2), 0.3));
+    }
+    else if (face < 2.5)
+    {
+        // The garden rack: lettuces and tadpole jars under purple grow lights.
+        c = lerp(c, dark, RoomRect(p, float2(-6.0, 9.0), float2(30.0, 21.0), 0.8));
+        for (float r = 0.0; r < 3.0; r += 1.0)
+        {
+            float base = -9.0 + r * 13.0;
+            float inRow = RoomRect(p, float2(-6.0, base + 5.0), float2(28.5, 5.6), 0.5);
+            c = lerp(c, float3(0.5, 0.18, 0.75) * (0.25 + 0.5 * RoomSoft(p.y - base - 4.0, 6.0)), inRow);
+            c = lerp(c, float3(1.6, 0.8, 2.0), RoomRect(p, float2(-6.0, base + 10.2), float2(27.0, 0.35), 0.4));
+            float slot = 7.0 * floor(p.x / 7.0) + 3.5;
+            float h = RoomHash(float2(slot, r));
+            float green = max(RoomDisc(p, float2(slot, base + 2.6), 2.2 + h, 0.8), RoomLeaves(p, float2(slot, base + 1.0), 5.5 + 2.0 * h, 0.42, slot + r));
+            float3 plant = lerp(float3(0.2, 0.55, 0.22), float3(0.45, 0.22, 0.5), step(0.75, h));
+            float jar = RoomRect(p, float2(slot, base + 3.0), float2(2.2, 3.0), 0.5);
+            float2 tad = float2(slot + 1.1 * sin(t * 0.9 + h * 20.0), base + 3.0 + 1.3 * sin(t * 0.6 + h * 9.0));
+            float3 water = lerp(float3(0.3, 0.75, 1.0), float3(0.04, 0.05, 0.05), max(RoomDisc(p, tad, 0.7, 0.35), RoomRect(p, tad - float2(1.1, 0.0), float2(0.8, 0.12), 0.25)));
+            c = lerp(c, h < 0.3 ? water : plant, (h < 0.3 ? jar : green) * inRow);
+        }
+        c = RoomTree(c, p, 42.0);
+    }
+    else
+    {
+        // The airlock: a round hatch with a wheel, warning stripes, and a light over it.
+        float2 q = p - float2(-14.0, 8.0);
+        float d = length(q);
+        float stripe = step(0.5, fract((p.x + p.y) / 5.0));
+        c = lerp(c, lerp(float3(0.08, 0.08, 0.08), float3(0.95, 0.72, 0.1), stripe) * light, RoomSoft(19.0 - d, 0.7));
+        c = lerp(c, float3(0.5, 0.53, 0.58) * light * (0.9 + 0.1 * RoomSoft(q.y, 8.0)), RoomSoft(16.5 - d, 0.7));
+        c = lerp(c, float3(0.3, 0.32, 0.36) * light, RoomSoft(0.4 - abs(d - 14.0), 0.4));
+        c = lerp(c, float3(0.004, 0.006, 0.015), RoomDisc(q, float2(0.0, 8.0), 3.4, 0.6));
+        float2 w = q - float2(0.0, -3.0);
+        float turn = 0.3 * sin(t * 0.2);
+        w = float2(w.x * cos(turn) - w.y * sin(turn), w.x * sin(turn) + w.y * cos(turn));
+        float wheel = max(RoomSoft(0.6 - abs(length(w) - 5.0), 0.4), max(RoomSoft(0.5 - abs(w.x), 0.4), RoomSoft(0.5 - abs(w.y), 0.4)) * step(length(w), 5.0));
+        c = lerp(c, float3(0.8, 0.2, 0.14) * light, wheel);
+        c = lerp(c, float3(0.2, 1.6, 0.5), RoomRect(p, float2(-14.0, 30.5), float2(4.0, 0.9), 0.6));
+        // Two space suits hang beside it.
+        for (float k = 0.0; k < 2.0; k += 1.0)
+        {
+            float x = 20.0 + k * 14.0;
+            c = lerp(c, float3(0.36, 0.39, 0.44) * light, RoomRect(p, float2(x, f + 19.0), float2(6.0, 18.0), 0.7));
+            float suit = max(RoomDisc(p, float2(x, f + 29.0), 3.6, 0.7), RoomRect(p, float2(x, f + 19.0), float2(3.8, 6.0), 1.0));
+            suit = max(suit, max(RoomRect(p, float2(x - 2.0, f + 9.0), float2(1.5, 5.0), 0.8), RoomRect(p, float2(x + 2.0, f + 9.0), float2(1.5, 5.0), 0.8)));
+            c = lerp(c, float3(0.92, 0.92, 0.9) * light, suit);
+            c = lerp(c, float3(0.6, 0.4, 0.12), RoomDisc(p, float2(x, f + 29.2), 2.4, 0.6));
+            c = lerp(c, (k < 0.5 ? float3(0.8, 0.2, 0.15) : float3(0.2, 0.6, 0.25)) * light, RoomRect(p, float2(x, f + 21.0), float2(1.8, 1.0), 0.4));
+        }
+        c = RoomPumpkin(c, p, float2(6.0, f));
+    }
+    return c;
+}
+
 // What is on each wall. u runs left to right as seen from inside the room, v is the height.
 float3 RoomWall(float face, float2 p)
 {
@@ -593,8 +1204,9 @@ float3 RoomWall(float face, float2 p)
     float3 light = RoomLight();
     // The wall itself, a little darker near the floor and ceiling.
     float3 c = _Wall.rgb * light * (0.8 + 0.2 * RoomSoft(p.y - f - 4.0, 6.0)) * (1.0 - 0.15 * RoomSoft(p.y - 38.0, 6.0));
-    // Skirting board.
-    c = lerp(c, float3(0.8, 0.78, 0.74) * light, RoomRect(p, float2(p.x, f + 1.0), float2(1.0, 1.0), 0.6));
+    // Skirting board: painted white, or dark wood in the panelled rooms (library, ship's cabin, concert hall).
+    float3 skirting = _Kind > 8.5 && _Kind < 11.5 ? float3(0.26, 0.15, 0.09) : float3(0.8, 0.78, 0.74);
+    c = lerp(c, skirting * light, RoomRect(p, float2(p.x, f + 1.0), float2(1.0, 1.0), 0.6));
     float t = _RoomTime;
 
     if (_Kind > 1.5)
@@ -604,7 +1216,13 @@ float3 RoomWall(float face, float2 p)
         else if (_Kind < 4.5) c = RoomMuseum(face, p, c);
         else if (_Kind < 5.5) c = RoomCabin(face, p, c);
         else if (_Kind < 6.5) c = RoomBeachHouse(face, p, c);
-        else c = RoomFairTent(face, p, c);
+        else if (_Kind < 7.5) c = RoomFairTent(face, p, c);
+        else if (_Kind < 8.5) c = RoomGreenhouse(face, p, c);
+        else if (_Kind < 9.5) c = RoomLibrary(face, p, c);
+        else if (_Kind < 10.5) c = RoomShipCabin(face, p, c);
+        else if (_Kind < 11.5) c = RoomConcertHall(face, p, c);
+        else if (_Kind < 12.5) c = RoomDiner(face, p, c);
+        else c = RoomSpaceStation(face, p, c);
     }
     else if (_Kind < 0.5)
     {
@@ -752,6 +1370,120 @@ float3 RoomWall(float face, float2 p)
     return RoomStringLights(c, p);
 }
 
+// The floors and ceilings of the rooms from the greenhouse on.
+float3 RoomFloorMore(float2 p, float3 light)
+{
+    float3 c;
+    if (_Kind < 8.5)
+    {
+        // Greenhouse: gravel, with a brick path round the table.
+        c = float3(0.55, 0.52, 0.45) * (0.75 + 0.4 * RoomHash(floor(p * 1.4))) * light;
+        float2 q = abs(p) - float2(38.0, 30.0);
+        float path = RoomSoft(max(q.x, q.y) + 14.0, 0.6) * RoomSoft(-max(q.x, q.y), 0.6);
+        float2 brick = float2(p.x / 5.0 + 0.5 * (floor(p.y / 2.5) - 2.0 * floor(p.y / 5.0)), p.y / 2.5);
+        float3 bc = float3(0.6, 0.32, 0.22) * (0.75 + 0.4 * RoomHash(floor(brick))) * (1.0 - 0.4 * max(step(0.92, fract(brick.x)), step(0.85, fract(brick.y))));
+        c = lerp(c, bc * light, path);
+    }
+    else if (_Kind < 9.5 || (_Kind > 10.5 && _Kind < 11.5))
+    {
+        // Library and concert hall: polished parquet laid in squares, each turned from the last.
+        float2 tile = floor(p / 8.0);
+        float turned = tile.x + tile.y - 2.0 * floor((tile.x + tile.y) / 2.0);
+        float along = turned < 0.5 ? p.x : p.y;
+        float strip = floor(along / 2.0);
+        float3 wood = _Kind < 9.5 ? float3(0.38, 0.23, 0.13) : float3(0.55, 0.34, 0.18);
+        c = wood * (0.8 + 0.35 * RoomHash(tile * 7.0 + strip)) * light;
+        c *= 1.0 - 0.25 * step(0.93, fract(along / 2.0));
+        if (_Kind > 10.5)
+        {
+            // A red carpet up the middle to the stage.
+            c = lerp(c, float3(0.5, 0.05, 0.07) * light, RoomSoft(9.0 - abs(p.x), 0.6));
+            c = lerp(c, float3(0.8, 0.6, 0.26) * light, RoomSoft(0.4 - abs(abs(p.x) - 8.0), 0.4));
+        }
+    }
+    else if (_Kind < 10.5)
+    {
+        // Ship: scrubbed deck planks with dark caulking.
+        float board = floor(p.x / 4.0);
+        c = float3(0.52, 0.38, 0.24) * (0.8 + 0.3 * RoomHash(float2(board, floor(p.y / 34.0 + RoomHash(float2(board, 1.0)))))) * light;
+        c *= 1.0 - 0.6 * step(0.93, fract(p.x / 4.0));
+    }
+    else if (_Kind < 12.5)
+    {
+        // Diner: a glossy black and cream checkerboard.
+        float2 tile = floor(p / 7.0);
+        float check = tile.x + tile.y - 2.0 * floor((tile.x + tile.y) / 2.0);
+        c = lerp(float3(0.9, 0.87, 0.78), float3(0.07, 0.07, 0.08), check) * light;
+        c += float3(0.35, 0.06, 0.14) * _Lamps * RoomSoft(abs(p.y) - 36.0, 10.0);
+    }
+    else
+    {
+        // Space station: dark deck plates with grip dots, and lit strips along the walkway.
+        light = max(light, float3(0.62, 0.68, 0.78));
+        float2 plate = p / 12.0;
+        float2 e = abs(fract(plate) - 0.5);
+        c = float3(0.32, 0.35, 0.4) * (0.85 + 0.2 * RoomHash(floor(plate))) * light;
+        c *= 1.0 - 0.5 * RoomSoft(max(e.x, e.y) - 0.48, 0.015);
+        c *= 1.0 + 0.2 * RoomDisc(fract(p / 2.0) * 2.0, float2(1.0, 1.0), 0.45, 0.3);
+        c = lerp(c, float3(0.25, 0.8, 1.7), RoomSoft(0.4 - abs(abs(p.x) - 42.0), 0.4));
+    }
+    return c;
+}
+
+float3 RoomCeilingMore(float2 p, float3 c)
+{
+    float3 light = RoomLight();
+    float r = length(p);
+    if (_Kind < 8.5)
+    {
+        // Greenhouse: a glass roof with white ribs.
+        c = _Sky.rgb * 1.15;
+        float ribs = max(RoomSoft(0.5 - abs(p.x - 12.0 * floor(p.x / 12.0 + 0.5)), 0.5), RoomSoft(0.8 - abs(p.y - 26.0 * floor(p.y / 26.0 + 0.5)), 0.6));
+        return lerp(c, float3(0.9, 0.93, 0.9) * light, ribs);
+    }
+    if (_Kind < 9.5)
+    {
+        // Library: dark wooden coffers with a painted panel in each, and a brass lamp in the middle.
+        float2 e = abs(fract(p / 15.0) - 0.5);
+        c = lerp(float3(0.16, 0.24, 0.2), float3(0.34, 0.2, 0.12), RoomSoft(max(e.x, e.y) - 0.38, 0.03)) * light;
+        c = lerp(c, float3(0.75, 0.56, 0.26) * light, RoomSoft(0.012 - abs(max(e.x, e.y) - 0.36), 0.015));
+        return c + float3(1.2, 0.85, 0.45) * (0.3 + 1.5 * _Lamps) * RoomDisc(p, float2(0.0, 0.0), 3.5, 3.0);
+    }
+    if (_Kind < 10.5)
+    {
+        // Ship: deck beams overhead, and a grating with the sky above it.
+        c = float3(0.4, 0.27, 0.16) * light * (0.8 + 0.2 * step(0.1, fract(p.x / 4.0)));
+        c *= 1.0 - 0.5 * RoomSoft(1.6 - abs(p.y - 17.0 * floor(p.y / 17.0) - 8.5), 0.6);
+        float2 e = abs(fract(p / 3.0) - 0.5);
+        float hole = RoomSoft(0.32 - max(e.x, e.y), 0.06) * RoomRect(p, float2(0.0, 0.0), float2(12.0, 6.0), 0.4);
+        return lerp(c, _Sky.rgb * 1.2, hole);
+    }
+    if (_Kind < 11.5)
+    {
+        // Concert hall: a painted dome with gold ribs, and the chandelier.
+        float a = p.x / (r + 0.001);
+        c = lerp(float3(0.5, 0.12, 0.14), float3(0.16, 0.24, 0.42), RoomSoft(30.0 - r, 1.0)) * light * 0.8;
+        c = lerp(c, float3(0.85, 0.64, 0.28) * light, max(RoomSoft(0.8 - abs(r - 30.0), 0.6), RoomSoft(0.8 - abs(r - 14.0), 0.6)));
+        c = lerp(c, float3(0.85, 0.64, 0.28) * light, step(0.93, cos(8.0 * acos(clamp(a, -1.0, 1.0)))) * step(14.0, r) * step(r, 30.0) * 0.8);
+        float2 cell = floor(p / 2.0);
+        c += float3(1.8, 1.4, 0.8) * (0.4 + _Lamps) * RoomDisc(p, (cell + 0.5) * 2.0, 0.5, 0.5) * step(r, 9.0) * (0.7 + 0.3 * sin(_RoomTime * 3.0 + RoomHash(cell) * 30.0));
+        return c + float3(1.0, 0.75, 0.4) * 0.5 * (0.3 + _Lamps) * RoomDisc(p, float2(0.0, 0.0), 8.0, 9.0);
+    }
+    if (_Kind < 12.5)
+    {
+        // Diner: cream, with two rings of neon.
+        c = float3(0.92, 0.88, 0.8) * light * 0.7;
+        c += float3(2.2, 0.35, 0.9) * RoomSoft(0.6 - abs(r - 24.0), 0.9) * (0.3 + 0.7 * _Lamps);
+        return c + float3(0.3, 1.2, 1.8) * RoomSoft(0.6 - abs(r - 19.0), 0.9) * (0.3 + 0.7 * _Lamps);
+    }
+    // Space station: panels, long lights and a run of pipes.
+    light = max(light, float3(0.62, 0.68, 0.78));
+    float2 e = abs(fract(p / 15.0) - 0.5);
+    c = float3(0.7, 0.73, 0.78) * light * 0.7 * (1.0 - 0.5 * RoomSoft(max(e.x, e.y) - 0.48, 0.015));
+    c = lerp(c, float3(0.5, 0.52, 0.56) * light * (0.6 + 0.5 * sin(p.x * 2.1)), RoomSoft(4.0 - abs(p.x), 0.5));
+    return lerp(c, float3(1.5, 1.7, 2.0), RoomSoft(0.9 - abs(abs(p.x) - 20.0), 0.6) * step(0.12, fract(p.y / 20.0)));
+}
+
 float3 RoomFloor(float2 p)
 {
     float3 light = RoomLight();
@@ -783,6 +1515,10 @@ float3 RoomFloor(float2 p)
             float braid = 0.5 + 0.5 * sin(length(p * float2(0.8, 1.0)) * 1.6);
             float3 rugColour = _Kind < 5.5 ? lerp(float3(0.62, 0.36, 0.24), float3(0.78, 0.62, 0.42), braid) : float3(0.55, 0.75, 0.8);
             c = lerp(c, rugColour * 0.7 * light, rug);
+        }
+        else if (_Kind > 7.5)
+        {
+            c = RoomFloorMore(p, light);
         }
         else
         {
@@ -819,6 +1555,10 @@ float3 RoomCeiling(float2 p)
         c = float3(0.4, 0.27, 0.16) * RoomLight() * (0.8 + 0.2 * step(0.1, fract(p.x / 4.0)));
         c *= 1.0 - 0.45 * RoomSoft(1.5 - abs(p.y - 20.0 * floor(p.y / 20.0 + 0.5)), 0.6);
         c += float3(1.0, 0.65, 0.3) * (0.3 + _Lamps) * RoomDisc(p, float2(0.0, 0.0), 3.0, 3.0);
+    }
+    else if (_Kind > 7.5)
+    {
+        c = RoomCeilingMore(p, c);
     }
     else if (_Kind > 6.5)
     {

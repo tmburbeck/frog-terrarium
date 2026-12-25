@@ -12,7 +12,9 @@ namespace FrogTerrarium.Simulation
     ///   3 Modern white table: a glossy white slab on thin black steel legs, with a shelf below;
     ///   4 Stack of books: a board laid across piles of old books;
     ///   5 to 10 the Mastery reward tables (see TableShapes.Rewards.cs): museum plinth, lab bench,
-    ///     tree stump, arcade cabinet, gear stand and frog statue.
+    ///     tree stump, arcade cabinet, gear stand and frog statue;
+    ///   11 to 16 the third set (see TableShapes.More.cs): potting bench, travel trunks, treasure
+    ///     barrels, grand piano, giant toadstools and diner counter.
     /// Each can have a finish (see <see cref="Finishes"/>) and add-ons standing on the table top
     /// beside the tank (see <see cref="AddOnNames"/>).
     /// Bigger tanks get longer tables: the basic and log tables add legs, and the cabinet adds doors.
@@ -70,6 +72,12 @@ namespace FrogTerrarium.Simulation
                 case 8: own = new V3(0.36f, 0.16f, 0.58f); break; // arcade purple
                 case 9: own = new V3(0.78f, 0.6f, 0.28f); break;  // brass
                 case 10: own = new V3(0.58f, 0.62f, 0.54f); break; // mossy stone
+                case 11: own = new V3(0.66f, 0.57f, 0.45f); break; // weathered cedar
+                case 12: own = new V3(0.46f, 0.3f, 0.18f); break; // old leather brown
+                case 13: own = new V3(0.5f, 0.35f, 0.22f); break; // ship's oak
+                case 14: own = new V3(0.05f, 0.05f, 0.055f); break; // black lacquer
+                case 15: own = new V3(0.5f, 0.39f, 0.27f); break; // driftwood
+                case 16: own = new V3(0.72f, 0.09f, 0.1f); break; // cherry red
                 default: own = new V3(0.64f, 0.47f, 0.31f); break; // oak
             }
             switch (finish)
@@ -104,6 +112,12 @@ namespace FrogTerrarium.Simulation
                 case 8: Arcade(b, x, z, h); break;
                 case 9: GearStand(b, x, z, h); break;
                 case 10: FrogStatues(b, x, z, h); break;
+                case 11: PottingBench(b, x, z, h); break;
+                case 12: Trunks(b, x, z, h); break;
+                case 13: Barrels(b, x, z, h); break;
+                case 14: Piano(b, x, z, h); break;
+                case 15: Toadstools(b, x, z, h); break;
+                case 16: Diner(b, x, z, h); break;
                 default: Basic(b, x, z, h); break;
             }
             if (addOns != 0) AddOns(b, glassX / UnitsPerMetre, glassZ / UnitsPerMetre, addOns);

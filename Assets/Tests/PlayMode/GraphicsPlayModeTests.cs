@@ -212,6 +212,11 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(RoomKind.Museum, room.Kind, "the museum is one of the new rooms");
             Assert.AreEqual(4f, sky.GetFloat("_Kind"));
 
+            boot.Runner.Sim.World.Room = 15;
+            yield return null;
+            Assert.AreEqual(RoomKind.SpaceStation, room.Kind);
+            Assert.AreEqual(13f, sky.GetFloat("_Kind"));
+
             boot.Runner.Sim.World.Room = 3;
             yield return null;
             Assert.IsNull(room.Kind);
