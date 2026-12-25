@@ -12,6 +12,13 @@ namespace FrogTerrarium.Simulation
         Riverbank = 3,
         Islands = 4,
         Volcanic = 5,
+        // More biomes (version 74).
+        CloudForest = 6,
+        Mangrove = 7,
+        Canyon = 8,
+        Savanna = 9,
+        SnowyPeaks = 10,
+        Cavern = 11,
     }
 
     /// <summary>What a biome looks like and the room it sits in.</summary>
@@ -189,7 +196,28 @@ namespace FrogTerrarium.Simulation
             new BiomeInfo { Id = Biome.Volcanic, Name = "Volcanic", Code = "volcanic", Style = 4,
                 Description = "A rocky cone in the middle, dark ash around it and a warm spring at its foot.",
                 RoomTemperature = 26f, RoomHumidity = 35f, StartingSpecies = new byte[] { 3, 0 } },
+            new BiomeInfo { Id = Biome.CloudForest, Name = "Cloud forest", Code = "cloudforest", Style = TankLooks.CloudForestStyle,
+                Description = "Mossy terraces climbing a misty mountainside, with little pools on the way. Cool and very damp.",
+                RoomTemperature = 20f, RoomHumidity = 75f, StartingSpecies = new byte[] { 4, 5 } },
+            new BiomeInfo { Id = Biome.Mangrove, Name = "Mangrove", Code = "mangrove", Style = TankLooks.MangroveStyle,
+                Description = "Low, muddy ground cut up by a maze of winding water channels, in a warm, steamy room.",
+                RoomTemperature = 25f, RoomHumidity = 75f, StartingSpecies = new byte[] { 1, 3 } },
+            new BiomeInfo { Id = Biome.Canyon, Name = "Canyon", Code = "canyon", Style = TankLooks.RedRockStyle,
+                Description = "Red cliffs in steps on both sides, and a thin green stream along the bottom. The room is warm and dry.",
+                RoomTemperature = 25f, RoomHumidity = 32f, StartingSpecies = new byte[] { 0 }, ExtraMisters = 1 },
+            new BiomeInfo { Id = Biome.Savanna, Name = "Savanna", Code = "savanna", Style = TankLooks.SavannaStyle,
+                Description = "Wide golden grassland around one big waterhole, with a few rocky outcrops to climb.",
+                RoomTemperature = 25f, RoomHumidity = 42f, StartingSpecies = new byte[] { 0 } },
+            new BiomeInfo { Id = Biome.SnowyPeaks, Name = "Snowy peaks", Code = "snowypeaks", Style = TankLooks.SnowyPeaksStyle,
+                Description = "Snow-capped peaks along the back, a green meadow in front and an icy lake. A cold room, so keep the heater on.",
+                RoomTemperature = 15f, RoomHumidity = 55f, StartingSpecies = new byte[] { 5, 2 } },
+            new BiomeInfo { Id = Biome.Cavern, Name = "Cavern", Code = "cavern", Style = TankLooks.CavernStyle,
+                Description = "A dark cave floor with an underground lake, pointed stalagmites and patches of bright green moss.",
+                RoomTemperature = 20f, RoomHumidity = 75f, StartingSpecies = new byte[] { 4, 2 } },
         };
+
+        /// <summary>The first biome added after the original six (version 74): older saves only hold 0 to 5.</summary>
+        public const Biome FirstNewBiome = Biome.CloudForest;
 
         public static BiomeInfo Info(Biome biome) => All[(byte)biome < All.Length ? (byte)biome : 0];
 

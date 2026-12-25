@@ -198,7 +198,7 @@ namespace FrogTerrarium.Simulation
         {
             var a = world.Agents;
             int n = 0;
-            for (int i = 0; i < a.Count; i++) if (a.RidePart[i] != 0) n++;
+            for (int i = 0; i < a.Count; i++) if (a.RidePart[i] != 0 && !WallWalks.IsWalking(world, i)) n++;
             return n;
         }
 

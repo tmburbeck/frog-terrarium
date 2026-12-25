@@ -68,7 +68,7 @@ namespace FrogTerrarium.Tests
                         var w = World.CreateTank(s, 0, 0);
                         float dry = DryShare(w.Terrain);
                         string what = b.Name + " seed " + seed + " sliders " + v;
-                        Assert.Greater(dry, b.Id == Biome.Islands ? 0.2f : 0.5f, what + ": enough dry ground for frogs");
+                        Assert.Greater(dry, b.Id == Biome.Islands ? 0.2f : b.Id == Biome.Mangrove ? 0.4f : 0.5f, what + ": enough dry ground for frogs");
                         bool desertWithNoWater = b.Id == Biome.Desert && v == 0f;
                         if (!desertWithNoWater) Assert.Less(dry, 0.995f, what + ": some water");
                         foreach (var d in w.Devices.All)
@@ -95,6 +95,57 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(2, desert.Style, "the desert uses the Desert style set");
             Assert.Greater(desert.Environment.AmbientTemperature, classic.Environment.AmbientTemperature);
             Assert.Less(desert.Environment.AmbientHumidity, classic.Environment.AmbientHumidity);
+        }
+
+        [Test]
+        public void NewBiomes_HaveTheirOwnShapeAndClimate()
+        {
+            World Make(Biome b) => World.CreateTank(MapSettings.For(b, 7), 0, 0);
+            float Highest(TerrainGrid t, System.Func<float, float, bool> where)
+            {
+                float best = 0f;
+                for (int pz = 0; pz < t.PointsZ; pz++)
+                    for (int px = 0; px < t.PointsX; px++)
+                        if (where(t.PointX(px), t.PointZ(pz))) best = System.Math.Max(best, t.Height[t.Index(px, pz)]);
+                return best;
+            }
+            var peaks = Make(Biome.SnowyPeaks);
+            Assert.Greater(Highest(peaks.Terrain, (x, z) => z > 3f), Highest(peaks.Terrain, (x, z) => z < -1f) + 0.5f, "the peaks stand at the back");
+            Assert.Less(peaks.Environment.AmbientTemperature, 18f, "a cold room");
+            var canyon = Make(Biome.Canyon).Terrain;
+            for (int pz = 0; pz < canyon.PointsZ; pz++)
+            {
+                bool wet = false;
+                for (int px = 0; px < canyon.PointsX; px++) wet |= canyon.Height[canyon.Index(px, pz)] < canyon.WaterLevel;
+                Assert.IsTrue(wet, "the stream runs unbroken from front to back");
+            }
+            Assert.Greater(Highest(canyon, (x, z) => x < -7f), 1.6f, "a cliff on the left");
+            Assert.Greater(Highest(canyon, (x, z) => x > 7f), 1.6f, "a cliff on the right");
+            Assert.Less(DryShare(Make(Biome.Mangrove).Terrain), DryShare(Make(Biome.Classic).Terrain), "the mangrove is cut up by water");
+            Assert.Greater(Make(Biome.CloudForest).Environment.AmbientHumidity, 70f);
+        }
+
+        [Test]
+        public void EveryBiome_IsAGoodStartForItsFrogs()
+        {
+            foreach (var b in Biomes.All)
+            {
+                var w = World.CreateTank(MapSettings.For(b.Id, 11), 8, 40);
+                Assert.IsTrue(MapSettings.TryParse(w.Map.ToCode(), out var back, out string why), why);
+                Assert.AreEqual(b.Id, back.Biome);
+                var loop = SimulationFactory.CreateDefault(w);
+                double comfort = 0;
+                int seen = 0;
+                for (int k = 0; k < 600; k++)
+                {
+                    loop.Advance(0.2);
+                    if (k % 50 != 0) continue;
+                    for (int i = 0; i < w.Agents.Count; i++)
+                        if (w.Agents.IsLandFrog(i)) { comfort += w.Agents.Comfort[i]; seen++; }
+                }
+                Assert.Greater(comfort / seen, 0.75, b.Name + ": its own frogs are comfortable");
+                Assert.AreEqual(0, w.Escaped.Count, b.Name + ": nobody runs away");
+            }
         }
 
         [Test]

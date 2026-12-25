@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace FrogTerrarium.Simulation
 {
@@ -7,7 +8,8 @@ namespace FrogTerrarium.Simulation
     /// smooth even though decisions are made only 10 times per second. Agents walk on the terrain,
     /// bounce off the tank walls, and frogs swim at half speed. Insects turn back at the water's edge,
     /// and tadpoles turn back before leaving the water.
-    /// Frogs riding a playground piece follow the piece's route instead (see Playground).
+    /// Frogs riding a playground piece follow the piece's route instead (see Playground), and frogs
+    /// up on a wall follow the wall tops (see WallWalks).
     /// Before each step it remembers where everyone was, so the game can draw them part way
     /// between steps (see <see cref="SmoothMotion"/>).
     /// </summary>
@@ -19,6 +21,15 @@ namespace FrogTerrarium.Simulation
         public int TicksPerSecond => Rate;
 
         private readonly RidePath _ride = new RidePath();
+        /// <summary>The route of each frog up on a wall, by frog id.</summary>
+        private readonly Dictionary<int, WallPath> _walks = new Dictionary<int, WallPath>();
+
+        private WallPath WalkOf(int frogId)
+        {
+            if (_walks.TryGetValue(frogId, out var path)) return path;
+            if (_walks.Count >= 64) _walks.Clear(); // routes of frogs long since down; the rest are soon worked out again
+            return _walks[frogId] = new WallPath();
+        }
 
         public void Tick(World world, float dt)
         {
@@ -31,6 +42,11 @@ namespace FrogTerrarium.Simulation
                 if (racing != 0 && a.Id[i] == racing) continue; // the derby moves it (see DerbyBoard)
                 if (a.RidePart[i] != 0)
                 {
+                    if (WallWalks.IsWalking(world, i))
+                    {
+                        WallWalks.Advance(world, i, dt, WalkOf(a.Id[i]));
+                        continue;
+                    }
                     // Riding a playground piece: follow its route instead of walking.
                     Playground.Advance(world, i, dt, _ride);
                     continue;

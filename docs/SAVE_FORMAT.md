@@ -534,7 +534,12 @@ in the tank, the card is dropped when the save is loaded. Goals 32 to 46 and cho
 stages 3 to 6) are allowed from this version; an older save with one is refused. For goals 35, 37, 40 and 45, the "next
 frog id when it was picked" is what was counted by then instead (words learned, words worked out, inventions, visions).
 
-**Version 74 body:** the same as version 73. Frog species 6 to 11 (yellow-banded dart frog, blue dart frog, Vietnamese
+**Version 74 body:** the same as version 73. The map's biome may also be 6 (cloud forest), 7 (mangrove), 8 (canyon),
+9 (savanna), 10 (snowy peaks) or 11 (cavern), and the tank style 10 (Cloud forest), 11 (Mangrove), 12 (Snowy peaks) or
+13 (Cavern). An older save with one is refused. Shared map files and map codes may hold the new biomes too, with no new
+format: an older game says it doesn't have that biome.
+
+**Version 75 body:** the same as version 74. Frog species 6 to 11 (yellow-banded dart frog, blue dart frog, Vietnamese
 mossy frog, pied warty frog, ornate horned frog, Cranwell's horned frog) and research 29 (dart frogs) are allowed from
 this version; an older save with such a frog is refused. The discovered hybrids (uint64, since version 6) stay an 8 by 8
 table: a pair of species 0 to 7 is bit `lower * 8 + higher`, and a pair of species 8 to 15 is bit
