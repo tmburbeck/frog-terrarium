@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 73;
+        public const int CurrentVersion = 74;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -585,6 +585,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstLaterStagesVersion) NoLaterStages(world);
                     if (version < FirstBeyondVersion) NoBeyond(world);
                     if (version < FirstLaterTiesVersion) NoLaterTies(world);
+                    if (version < FirstNewBiomesVersion) NoNewBiomes(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -646,6 +647,16 @@ namespace FrogTerrarium.Simulation
         {
             NoGoalsFrom(world, TankGoalKind.HoldTalks);
             if (world.Moments.Pending != null && world.Moments.Pending.OfLaterStage) throw new SaveFormatException("Damaged save: something from a newer version.");
+        }
+
+        /// <summary>The version that brought six more biomes and the grounds that go with them.</summary>
+        private const int FirstNewBiomesVersion = 74;
+
+        /// <summary>No game before version 74 could write these, so an older save that has them is damaged.</summary>
+        private static void NoNewBiomes(World world)
+        {
+            if (world.Map.Biome >= Biomes.FirstNewBiome || world.Style >= TankLooks.FirstBiomeStyle)
+                throw new SaveFormatException("Damaged save: something from a newer version.");
         }
 
         private static void NoRaceFlags(World world)
@@ -761,7 +772,8 @@ namespace FrogTerrarium.Simulation
                 case 70: return ReadV70(r);
                 case 71: return ReadV71(r);
                 case 72: return ReadV72(r);
-                case 73: return ReadV73(r);
+                case 73:
+                case 74: return ReadV73(r); // the same layout; the new biomes and their grounds are allowed (see NoNewBiomes)
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
