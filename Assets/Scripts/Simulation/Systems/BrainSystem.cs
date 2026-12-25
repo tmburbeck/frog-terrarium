@@ -453,6 +453,61 @@ namespace FrogTerrarium.Simulation
         /// <summary>Scares that startled a frog since the simulation started.</summary>
         public int Startles { get; private set; }
 
+        /// <summary>Times a frog climbed up to walk along a wall since the simulation started.</summary>
+        public int WallClimbs { get; private set; }
+        private readonly WallPath _tryWall = new WallPath();
+
+        /// <summary>A frog on its way to climb a wall: goes to the foot of the climb and starts up. False if it is not.</summary>
+        private bool GoUpWall(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (a.TargetId[i] <= 0) return false;
+            var wall = a.Timer[i] > 0f ? c.World.Parts.Find(a.TargetId[i]) : null;
+            if (wall == null || !WallWalks.Takes(wall.Kind)) { a.TargetId[i] = 0; a.Timer[i] = 0f; return false; }
+            if (DistanceToTargetSq(c) > WallWalks.StartDistance * WallWalks.StartDistance)
+            {
+                MoveToward(a, i, a.TargetX[i], a.TargetZ[i], Sp(c).WanderSpeed * Small(c));
+                return true;
+            }
+            // Someone else just went up here, or the wall changed: never mind.
+            if (Riders(wall.Id) > 0 || !_tryWall.Build(c.World, i, wall, a.TargetX[i], a.TargetZ[i])) { a.TargetId[i] = 0; a.Timer[i] = 0f; return false; }
+            WallWalks.Start(c.World, i, wall);
+            _riders[wall.Id] = 1;
+            WallClimbs++;
+            return true;
+        }
+
+        /// <summary>
+        /// Each time a wandering frog picks somewhere to go, it may go and walk along the top of a wall
+        /// nearby instead: tree frogs often, others now and then and only on walls low enough to jump
+        /// onto. Only asks the dice when there is such a wall, so tanks without walls play as before.
+        /// </summary>
+        private bool MaybeWalkWall(AgentContext c)
+        {
+            var a = c.Agents; int i = c.Index;
+            if (a.Timer[i] > 0f || a.TargetId[i] != 0 || a.Stage[i] < LifeStage.Juvenile || !a.IsLandFrog(i) || c.World.Beyond.IsLight(a.Id[i])) return false;
+            int n = 0;
+            foreach (var p in c.World.Parts.All) if (WallInReach(a, i, p)) n++;
+            if (n == 0 || !c.Random.Chance(Playground.HasStickyFeet(a, i) ? WallWalks.ClimberLiking : WallWalks.Liking)) return false;
+            int k = c.Random.Range(0, n);
+            PlacedPart wall = null;
+            foreach (var p in c.World.Parts.All) if (WallInReach(a, i, p) && k-- == 0) { wall = p; break; }
+            if (wall == null || !WallWalks.Foot(c.World, wall, a.PosX[i], a.PosZ[i], out float x, out float z)
+                || !_tryWall.Build(c.World, i, wall, x, z)) return false;
+            float dx = x - a.PosX[i], dz = z - a.PosZ[i], speed = Sp(c).WanderSpeed * Small(c);
+            a.TargetId[i] = wall.Id;
+            a.TargetX[i] = x; a.TargetZ[i] = z;
+            a.Timer[i] = 3f + 1.5f * (float)Math.Sqrt(dx * dx + dz * dz) / Math.Max(0.05f, speed);
+            return GoUpWall(c);
+        }
+
+        private static bool WallInReach(AgentStore a, int i, PlacedPart p)
+        {
+            if (!WallWalks.Takes(p.Kind) || WallWalks.WalkHeight(p) > WallWalks.Reach(a, i)) return false;
+            float dx = p.X - a.PosX[i], dz = p.Z - a.PosZ[i];
+            return dx * dx + dz * dz <= WallWalks.NoticeRange * WallWalks.NoticeRange;
+        }
+
         private readonly List<Disturbance> _spread = new List<Disturbance>();
 
         /// <summary>
@@ -876,7 +931,9 @@ namespace FrogTerrarium.Simulation
             }
             if (!_circle || !_circleSlot.TryGetValue(a.Id[i], out int slot))
             {
+                if (GoUpWall(c)) return BtStatus.Running;
                 MaybeInvestigate(c);
+                if (MaybeWalkWall(c)) return BtStatus.Running;
                 return Wander(c, Sp(c).WanderSpeed * Small(c), 0.45f, stayHome: true);
             }
             float tx = _circleX, tz = _circleZ;

@@ -942,7 +942,7 @@ namespace FrogTerrarium.Simulation
                 a.Play[i] = TerrainGrid.Clamp(play, 0f, 1f);
                 a.Fun[i] = TerrainGrid.Clamp(fun, 0f, 1f);
                 var piece = world.Parts.Find(ride);
-                bool riding = piece != null && Playground.IsPiece(piece.Kind) && a.IsLandFrog(i);
+                bool riding = piece != null && (Playground.IsPiece(piece.Kind) || WallWalks.Takes(piece.Kind)) && a.IsLandFrog(i); // on a ride, or up on a wall
                 a.RidePart[i] = riding ? ride : 0;
                 a.RideTime[i] = riding ? Math.Max(0f, rideTime) : 0f;
             }

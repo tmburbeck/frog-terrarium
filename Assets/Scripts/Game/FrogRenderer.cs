@@ -603,6 +603,9 @@ namespace FrogTerrarium.Game
             float speed = Mathf.Sqrt(a.VelX[i] * a.VelX[i] + a.VelZ[i] * a.VelZ[i]);
             var goal = a.Goal[i];
             bool riding = a.RidePart[i] != 0;
+            // Up on a wall it hops along as on the ground, but the simulation says how high it is.
+            bool onWall = riding && a == world.Agents && WallWalks.IsWalking(world, i);
+            bool climbing = onWall && speed < 1f && a.PosY[i] - a.PrevY[i] > 0.7f * speed / MovementSystem.Rate && speed > 0.03f;
 
             var anim = AnimOf(id);
             float depth = world.Terrain.WaterDepthAt(pos.x, pos.z);
@@ -622,7 +625,9 @@ namespace FrogTerrarium.Game
             // A frog on its way to its favourite resting spot is still awake: it hops there, then dozes.
             bool dozing = goal == Goal.Sleep && speed < 0.03f;
             FrogPose pose;
-            if (riding) pose = speed > 2.2f ? FrogMoves.Hop(0.3f) : FrogMoves.Sitting;
+            if (climbing) pose = new FrogPose { Pitch = -70f, Reach = 0.5f + 0.5f * Mathf.Sin(t * 9f + id), Stretch = 0.3f, Lift = 0.2f }; // hand over hand up the side
+            else if (onWall) pose = speed > 1.5f ? FrogMoves.Hop(0.3f) : FrogMoves.Hop(anim.Phase);
+            else if (riding) pose = speed > 2.2f ? FrogMoves.Hop(0.3f) : FrogMoves.Sitting;
             else if (anim.Swimming) pose = FrogMoves.Swim(speed > 0.03f ? anim.Phase : 0f);
             else if (dozing) pose = FrogMoves.Sleeping;
             else if (goal == Goal.Hide && a.Alarm[i] > 0f) pose = Alarm.Unken(a, i) ? FrogMoves.Unken : FrogMoves.Frozen;

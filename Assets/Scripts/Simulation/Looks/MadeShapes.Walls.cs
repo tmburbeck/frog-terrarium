@@ -96,20 +96,39 @@ namespace FrogTerrarium.Simulation
             b.Box(new V3(0f, sy - cap * 0.5f, 0f), new V3(sx + 0.02f, cap, sz + 0.03f), boards ? Surface.Planks : Surface.Stone, new V3(1.06f, 1.06f, 1.06f), 1f, 0);
         }
 
+        /// <summary>How many uprights a ruined wall is made of.</summary>
+        public const int RuinSlices = 8;
+
+        /// <summary>0 for a ruined wall's middle uprights, 1 for the ones at its ends.</summary>
+        private static float RuinEdge(int k) => Math.Abs(k - (RuinSlices - 1) * 0.5f) / ((RuinSlices - 1) * 0.5f);
+
+        /// <summary>The height of a ruined wall's upright: taller at the ends, crumbling in the middle, with a little randomness.</summary>
+        private static float RuinStump(int k, float sy)
+        {
+            float edge = RuinEdge(k);
+            return Math.Min(sy * (0.35f + 0.5f * edge * edge + 0.18f * NatureShapes.Hash(173, k, 1)), sy - 0.03f);
+        }
+
+        /// <summary>The height of a ruined wall's top at x along it (at scale 1), with the loose stone if there is one.</summary>
+        public static float RuinTopAt(float x)
+        {
+            var i = Parts.Info(PartKind.RuinedWall);
+            int k = (int)((x / i.SizeX + 0.5f) * RuinSlices);
+            k = k < 0 ? 0 : (k >= RuinSlices ? RuinSlices - 1 : k);
+            return RuinStump(k, i.SizeY) + (NatureShapes.Hash(173, k, 3) > 0.45f ? 0.042f : 0f);
+        }
+
         /// <summary>A broken old wall: uprights of different heights, a few loose stones on top, moss in the gaps.</summary>
         public static MeshData RuinedWall(float sx, float sy, float sz, float code, bool boards)
         {
             var b = new ShapeBuilder();
             var surface = WallSurface(boards);
             float w = WallW(boards, code);
-            const int slices = 8;
+            const int slices = RuinSlices;
             float width = sx / slices;
             for (int k = 0; k < slices; k++)
             {
-                // Taller at the ends, crumbling in the middle, with a little randomness.
-                float edge = Math.Abs(k - (slices - 1) * 0.5f) / ((slices - 1) * 0.5f);
-                float h = sy * (0.35f + 0.5f * edge * edge + 0.18f * NatureShapes.Hash(173, k, 1));
-                h = Math.Min(h, sy - 0.03f);
+                float edge = RuinEdge(k), h = RuinStump(k, sy);
                 float x = -sx * 0.5f + width * (k + 0.5f);
                 b.Box(new V3(x, h * 0.5f, 0f), new V3(width + 0.002f, h, sz * (0.9f + 0.1f * NatureShapes.Hash(173, k, 2))), surface, White, 1f, 1, w);
                 // A loose stone on some of the tops, set at an angle.

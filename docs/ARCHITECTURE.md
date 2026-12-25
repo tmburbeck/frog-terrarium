@@ -1305,3 +1305,17 @@ Pets, in the real tank.
   harder with every win. No entry fee, no clock, no loss.
 * **Game side**: `GameHud.Derby.cs`: a tab in the Goals panel, a small panel while a race is on, and dots and
   numbers along the course.
+
+## Frogs on wall tops
+
+`WallWalks` and `WallPath` (in `Building/WallWalks.cs`) let an exploring frog climb a wall, amble along the tops
+and leap down at the far end.
+
+* **Who and when**: `BrainSystem.MaybeWalkWall` rolls the dice only when there is a wall within 2.5 m that the frog
+  can get up. Tree frogs (and frogs with claws) climb up to 2.5 m; the others jump onto walls up to 0.8 m.
+* **Route**: from the wall it climbed, on to the next wall end within 0.32 m at about the same height, up to 10
+  pieces. It steps over a pillar in between, and stops short of a wall with something on it or low over it.
+* **Moving**: `MovementSystem` follows the route instead of the ground. It is worked out again when parts or ground
+  change; a frog left too far from its route drops to the ground.
+* **Saving**: it uses the playground ride fields (`RidePart` = the wall climbed, `RideTime`, and the target position
+  = the foot of the climb), so there is no new save version. An older build puts such a frog on the ground.
