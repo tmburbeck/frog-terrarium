@@ -13,7 +13,7 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
-        public void Director_WaitsAWhile_PlaysAPiece_ThenRestsForMinutes()
+        public void Director_WaitsAWhile_PlaysAPiece_ThenRestsForLessThanAMinute()
         {
             var d = new MusicDirector(42);
             var day = new MusicCues();
@@ -31,7 +31,8 @@ namespace FrogTerrarium.Tests
             Assert.GreaterOrEqual(d.RestLeft, MusicDirector.MinGap);
             Assert.LessOrEqual(d.RestLeft, MusicDirector.MaxGap);
             Run(d, MusicDirector.MinGap - 1f, day);
-            Assert.IsFalse(d.Playing, "minutes of quiet between pieces");
+            Assert.IsFalse(d.Playing, "some quiet between pieces");
+            Assert.Less(MusicDirector.MaxGap, 60f, "but never so long that the music seems to have stopped");
             Run(d, MusicDirector.MaxGap, day);
             Assert.IsTrue(d.Playing);
             Assert.AreEqual(2, d.PieceNumber);
@@ -112,6 +113,89 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(0f, d.Level, "fades out for the band");
             Run(d, MusicDirector.MaxGap * 2f, new MusicCues { BandPlaying = true }, 2f);
             Assert.IsFalse(d.Playing, "and waits while the band plays");
+            Run(d, MusicDirector.FirstWait + 1f, new MusicCues());
+            Assert.IsTrue(d.Playing, "and is back soon after the gig");
+        }
+
+        [Test]
+        public void Director_AnAwakenedTankGoesElectronicAtOnce_AndChangesWithTheStages()
+        {
+            var d = new MusicDirector(11);
+            Run(d, MusicDirector.FirstWait + 1f, new MusicCues());
+            Assert.AreEqual(MusicMood.Day, d.Mood);
+
+            void Changes(MusicCues c, string why)
+            {
+                int before = d.PieceNumber;
+                Run(d, MusicDirector.FadeSeconds + MusicDirector.AwakeWait + 1f, c, 0.25f);
+                Assert.AreEqual(before + 1, d.PieceNumber, why);
+                Assert.IsTrue(d.Playing);
+                Assert.AreEqual(MusicMood.Awakened, d.Mood);
+            }
+            Changes(new MusicCues { Awake = true, Stage = 0, Night = 1f }, "the calm piece makes way");
+            Assert.AreEqual(ElectroStyle.DarkElectro, d.Style);
+            int piece = d.PieceNumber;
+            Run(d, 10f, new MusicCues { Awake = true, Stage = 1, Building = true });
+            Assert.AreEqual(piece, d.PieceNumber, "the first leap and the build menu don't cut a piece short");
+
+            Changes(new MusicCues { Awake = true, Stage = 2 }, "culture brings new music");
+            var styles = new System.Collections.Generic.HashSet<ElectroStyle> { d.Style };
+            for (int k = 0; k < 2; k++)
+            {
+                d.PieceEnded();
+                Run(d, MusicDirector.MaxGap + 1f, new MusicCues { Awake = true, Stage = 3 });
+                styles.Add(d.Style);
+            }
+            Assert.AreEqual(3, styles.Count, "techno, drum and bass and dark electro take turns");
+
+            Changes(new MusicCues { Awake = true, Stage = 5 }, "so do the technology ages");
+            Changes(new MusicCues { Awake = true, Stage = 7 }, "and letting go");
+            Assert.AreEqual(ElectroStyle.Drift, d.Style);
+
+            Run(d, MusicDirector.FadeSeconds + MusicDirector.FirstWait + 1f, new MusicCues(), 0.25f);
+            Assert.AreEqual(MusicMood.Day, d.Mood, "beginning again brings the calm music back");
+        }
+
+        [Test]
+        public void ElectronicPieces_AreRepeatable_InKey_AndSoundRight()
+        {
+            foreach (ElectroStyle style in Enum.GetValues(typeof(ElectroStyle)))
+            {
+                for (uint seed = 1; seed < 25; seed++)
+                {
+                    var s = ScoreCheck(style, seed);
+                    bool drums = s.Notes.Exists(n => n.Instrument == MusicInstrument.DrumMachine);
+                    Assert.AreEqual(style != ElectroStyle.Drift, drums, style + " drums");
+                }
+                var piece = ElectroComposer.Compose(style, 3);
+                var pcm = ScoreRenderer.Render(piece);
+                Assert.AreEqual((int)(piece.Length * ScoreRenderer.SampleRate) * 2, pcm.Length);
+                int peak = 0;
+                double sum = 0;
+                foreach (short v in pcm) { peak = Math.Max(peak, Math.Abs((int)v)); sum += (double)v * v; }
+                Assert.LessOrEqual(peak, (int)(32767 * ScoreRenderer.Peak) + 2, style + " never clips");
+                double rms = Math.Sqrt(sum / pcm.Length) / 32768.0;
+                Assert.That(rms, Is.InRange(0.05, ElectroRenderer.Loudness + 0.001), style + " is about as loud as the calm pieces");
+                Assert.AreEqual(0, pcm[pcm.Length - 1], "fades to nothing so it never clicks");
+                CollectionAssert.AreEqual(pcm, ScoreRenderer.Render(piece), "the same piece every time");
+            }
+        }
+
+        private static Score ScoreCheck(ElectroStyle style, uint seed)
+        {
+            var s = ElectroComposer.Compose(style, seed);
+            Assert.AreEqual(s.Notes.Count, ElectroComposer.Compose(style, seed).Notes.Count);
+            Assert.That(s.Length, Is.InRange(80f, 180f));
+            int[] scale = s.Minor ? new[] { 0, 2, 3, 5, 7, 8, 10 } : new[] { 0, 2, 4, 5, 7, 9, 11 };
+            foreach (var n in s.Notes)
+            {
+                Assert.LessOrEqual(n.Start, s.Length);
+                Assert.IsTrue(ElectroRenderer.Plays(n.Instrument));
+                if (n.Instrument == MusicInstrument.DrumMachine) continue;
+                Assert.Contains(((n.Pitch - s.Key) % 12 + 12) % 12, scale, style + " stays in its key");
+                Assert.That(n.Bright, Is.InRange(0f, 1f));
+            }
+            return s;
         }
 
         [Test]
@@ -131,7 +215,7 @@ namespace FrogTerrarium.Tests
                     int[] scale = s.Minor ? new[] { 0, 2, 3, 5, 7, 8, 10 } : new[] { 0, 2, 4, 5, 7, 9, 11 };
                     foreach (var n in s.Notes)
                     {
-                        if (n.Instrument == MusicInstrument.Drums) continue; // drum keys pick a drum, not a note
+                        if (n.Instrument == MusicInstrument.Drums || n.Instrument == MusicInstrument.DrumMachine) continue; // drum keys pick a drum, not a note
                         Assert.That(n.Pitch, Is.InRange(28, 100), "a comfortable piano range");
                         Assert.That(n.Velocity, Is.InRange(0.05f, 1f));
                         Assert.GreaterOrEqual(n.Start, 0f);
