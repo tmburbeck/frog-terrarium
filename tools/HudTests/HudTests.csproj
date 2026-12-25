@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Opens the game's real menus (GameHud) without Unity, on a small stand-in for Unity's menu
+    drawing (Fake*.cs), and presses their buttons. See README.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);ENABLE_LEGACY_INPUT_MANAGER</DefineConstants>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS0649;CS0414;CS0108;CS0660;CS0661</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup>
+    <GameDir>../../Assets/Scripts/Game/</GameDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../Assets/Scripts/Simulation/**/*.cs" />
+    <Compile Include="$(GameDir)GameHud*.cs;$(GameDir)ToolController*.cs" />
+    <Compile Include="$(GameDir)HudSkin.cs;$(GameDir)UiAudio.cs;$(GameDir)GameSettings.cs;$(GameDir)SimulationRunner.cs" />
+    <Compile Include="$(GameDir)SharedFiles.cs;$(GameDir)BlueprintFiles.cs;$(GameDir)Diagnostics.cs;$(GameDir)DebugOverlay.cs" />
+    <Compile Include="$(GameDir)FirstPersonCamera.cs;$(GameDir)OrbitCamera.cs;$(GameDir)RenderClock.cs;$(GameDir)Gatherings.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>
