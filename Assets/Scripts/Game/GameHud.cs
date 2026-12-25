@@ -59,7 +59,6 @@ namespace FrogTerrarium.Game
             UiAudio.Ensure(gameObject);
             var ev = Event.current;
             if (ev.type == EventType.MouseDown && ev.button == 0 && tools.OwnsClick(Input.mousePosition)) ev.Use(); // the second half of a double-click in the tank
-            bool mouseDown = ev.type == EventType.MouseDown;
             HandleEscape();
             _scale = Mathf.Max(1f, Screen.height / 1080f) * GameSettings.UiScale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1f));
@@ -90,7 +89,6 @@ namespace FrogTerrarium.Game
                 if (ShowTitle && !TitleLeaving && ShowNewGame) DrawNewGame(w, h);
                 DrawTooltip(w, h);
                 GUI.matrix = Matrix4x4.identity;
-                if (mouseDown && ev.type == EventType.Used) UiAudio.Play(UiSound.Click);
                 return;
             }
             if (ShowQuit)
@@ -98,7 +96,6 @@ namespace FrogTerrarium.Game
                 DrawQuit(w, h);
                 DrawToasts(w);
                 GUI.matrix = Matrix4x4.identity;
-                if (mouseDown && ev.type == EventType.Used) UiAudio.Play(UiSound.Click);
                 return;
             }
             // Which panels are open at the top right, so the alerts can keep out of their way.
@@ -150,8 +147,6 @@ namespace FrogTerrarium.Game
             DrawGuide(world, w, h); // the spotlight sits on top of everything but tips
             DrawTooltip(w, h);
             GUI.matrix = Matrix4x4.identity;
-            // A soft tap whenever a press lands on something in a menu (a button, a tick box, a slider).
-            if (mouseDown && ev.type == EventType.Used) UiAudio.Play(UiSound.Click);
         }
 
         private Rect Panel(Rect r)

@@ -5,15 +5,14 @@ namespace FrogTerrarium.Simulation
     /// <summary>The sounds the game makes, apart from frog calls (which come from each species' voice).</summary>
     public enum SoundKind : byte
     {
-        Splash = 0,
+        // 0 (the splash), 2 (the tongue), 8 (the egg plop) and 14 (the water drip) are gone: a short wet
+        // sound is a pop however softly it is made, and these played all day long.
         Cricket = 1,
-        // 2 was the tongue's gulp. It played at every bite and came out as a pop, so frogs now eat quietly.
         Slide = 3,
         Tunnel = 4,
         Lift = 5,
         Teleport = 6,
         Stairs = 7,
-        Plop = 8,
         // Rec room games (see MatchScript).
         Tick = 9,
         Clack = 10,
@@ -21,7 +20,6 @@ namespace FrogTerrarium.Simulation
         Clank = 12,
         Button = 13,
         // Phase 8 part 9: living sound.
-        Drip = 14,
         Rustle = 15,
         Room = 16,
         /// <summary>A soft, glassy chord: a frog of light (the last stage of Alternative reality).</summary>
@@ -293,7 +291,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>
-        /// One of the other sounds: splashes, crickets, drips and the playground pieces. Every one
+        /// One of the other sounds: crickets, rustles and the playground pieces. Every one
         /// starts and ends at silence, because a sound that starts or stops part-way up a wave clicks.
         /// </summary>
         public static float[] Make(SoundKind kind, uint seed = 1)
@@ -310,38 +308,6 @@ namespace FrogTerrarium.Simulation
             var rng = new Noise(seed + (uint)kind * 7919u);
             switch (kind)
             {
-                case SoundKind.Splash:
-                {
-                    // A wash of noise that swells and dies away, low-passed so it sounds wet, not
-                    // hissy. (No falling "bloop" in it: on its own that is a pop.)
-                    var s = Buffer(0.45f);
-                    float lp = 0f;
-                    for (int n = 0; n < s.Length; n++)
-                    {
-                        float t = n / (float)SampleRate;
-                        float env = (float)Math.Exp(-t * 9f) * Math.Min(1f, t * 70f);
-                        lp += 0.25f * (rng.Next() - lp);
-                        s[n] = lp * env;
-                    }
-                    return Normalise(s, 0.8f);
-                }
-                case SoundKind.Plop:
-                {
-                    // Something small slipping into water: a soft, wet brush of noise. It swells
-                    // in and has no note or knock in it, because a short note that starts at once is a pop.
-                    var s = Buffer(0.2f);
-                    float lp1 = 0f, lp2 = 0f, thud = 0f;
-                    float cut = 0.32f + 0.08f * rng.Next();
-                    for (int n = 0; n < s.Length; n++)
-                    {
-                        float t = n / (float)SampleRate;
-                        lp1 += cut * (rng.Next() - lp1);
-                        lp2 += cut * (lp1 - lp2);
-                        thud += 0.1f * (lp2 - thud); // the low end is taken out, or it lands with a thump
-                        s[n] = (lp2 - thud) * Math.Min(1f, t / 0.02f) * (float)Math.Exp(-t * 22f);
-                    }
-                    return Normalise(s, 0.35f);
-                }
                 case SoundKind.Cricket:
                 {
                     // Three quick chirps of a high, pure note (crickets rub their wings, not sing).
@@ -483,20 +449,6 @@ namespace FrogTerrarium.Simulation
                     }
                     return Normalise(s, 0.5f);
                 }
-                case SoundKind.Drip:
-                {
-                    // One drop landing: a small, glassy "tink" that swells in and rings away. Its
-                    // note stays put: a quick rising "bloop" is truer to a real drop, but it is a pop.
-                    var s = Buffer(0.24f);
-                    double pitch = 1000f + 500f * Unit(ref rng);
-                    for (int n = 0; n < s.Length; n++)
-                    {
-                        float t = n / (float)SampleRate;
-                        double w = 2 * Math.PI * pitch * t;
-                        s[n] = (float)(Math.Sin(w) + 0.25 * Math.Sin(w * 2.76)) * Math.Min(1f, t / 0.012f) * (float)Math.Exp(-t * 20f);
-                    }
-                    return Normalise(s, 0.3f);
-                }
                 case SoundKind.Glow:
                 {
                     // Three pure notes a fifth and an octave apart that swell in, shimmer against each other and fade.
@@ -569,7 +521,7 @@ namespace FrogTerrarium.Simulation
             {
                 case GameSound.Tick: return SoundKind.Tick;
                 case GameSound.Clack: return SoundKind.Clack;
-                case GameSound.Plop: return SoundKind.Plop;
+                case GameSound.Plop: return SoundKind.Swish; // in the cup: the same rush and bell as a basket
                 case GameSound.Swish: return SoundKind.Swish;
                 case GameSound.Clank: return SoundKind.Clank;
                 case GameSound.Click: return SoundKind.Button;

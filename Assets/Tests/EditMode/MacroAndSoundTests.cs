@@ -112,47 +112,6 @@ namespace FrogTerrarium.Tests
             Assert.LessOrEqual(TankSounds.RustleVolume(10f, 5f), 1f);
         }
 
-        // ------------------------------------------------------------------ drips
-
-        [Test]
-        public void DryTank_HasNoDrips()
-        {
-            var w = Tank();
-            foreach (var d in w.Devices.All) d.Active = false;
-            Assert.AreEqual(0, TankSounds.CountDrips(w));
-            Assert.AreEqual(TankSounds.DripSource.None, TankSounds.FindDrip(w, 0.5f, 0.5f, out _, out _, out _));
-        }
-
-        [Test]
-        public void Drips_ComeFromWaterfallsMistersFoggedGlassAndWetLeaves()
-        {
-            var w = Tank();
-            foreach (var d in w.Devices.All) d.Active = false;
-            Add(w, PartKind.WallWaterfall, 0f, 0f, snap: true);
-            Assert.AreEqual(1, TankSounds.CountDrips(w));
-            Assert.AreEqual(TankSounds.DripSource.Waterfall, TankSounds.FindDrip(w, 0f, 0.5f, out _, out _, out _));
-
-            var mister = w.Devices.Add(DeviceKind.Mister, 3f, 1f);
-            mister.Active = true;
-            Assert.AreEqual(2, TankSounds.CountDrips(w));
-            Assert.AreEqual(TankSounds.DripSource.Mister, TankSounds.FindDrip(w, 0.99f, 0.5f, out float mx, out _, out float mz));
-            Assert.AreEqual(mister.Z, mz, 1e-4f);
-            Assert.That(Math.Abs(mx - mister.X), Is.LessThanOrEqualTo(0.6f + 1e-4f), "under the spray");
-
-            w.Environment.GlassFog[SurfaceWater.Front] = 0.9f;
-            Assert.AreEqual(3, TankSounds.CountDrips(w));
-            Assert.AreEqual(TankSounds.DripSource.Glass, TankSounds.FindDrip(w, 0.99f, 0.5f, out _, out _, out float gz));
-            Assert.AreEqual(-w.HalfSizeZ, gz, 1e-4f, "on the front glass");
-
-            var fern = Add(w, PartKind.Fern, 2f, -2f);
-            Assert.AreEqual(3, TankSounds.CountDrips(w), "a dry fern doesn't drip");
-            var env = w.Environment;
-            for (int i = 0; i < env.Wet.Length; i++) env.Wet[i] = 0.8f;
-            Assert.AreEqual(4, TankSounds.CountDrips(w), "a soaked one does");
-            Assert.Less(TankSounds.DripGap(4), TankSounds.DripGap(1), "more drips, closer together");
-            Assert.That(TankSounds.DripGap(1000), Is.GreaterThanOrEqualTo(0.35f), "never a constant rattle");
-        }
-
         [Test]
         public void Room_IsQuieterAtNight()
         {
@@ -163,10 +122,9 @@ namespace FrogTerrarium.Tests
         [Test]
         public void NewSounds_AreMadeAndDiffer()
         {
-            foreach (var kind in new[] { SoundKind.Drip, SoundKind.Rustle, SoundKind.Room })
+            foreach (var kind in new[] { SoundKind.Rustle, SoundKind.Room })
                 CollectionAssert.AreNotEqual(SoundSynth.Make(kind, 1), SoundSynth.Make(kind, 2), kind + " takes differ");
             Assert.Less(SoundSynth.RoughPitch(SoundSynth.Make(SoundKind.Room)), 800f, "the room is muffled through the glass");
-            Assert.Less(SoundSynth.Make(SoundKind.Drip).Length, SoundSynth.SampleRate / 4, "a drip is short");
         }
     }
 }

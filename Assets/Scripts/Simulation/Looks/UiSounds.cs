@@ -2,19 +2,17 @@ using System;
 
 namespace FrogTerrarium.Simulation
 {
-    /// <summary>The menus' own little sounds.</summary>
+    /// <summary>The menus' own little sounds. (Pressing a button is silent: a tap at every press wore thin.)</summary>
     public enum UiSound
     {
-        /// <summary>A soft brush, like a fingertip on paper, when a button is pressed.</summary>
-        Click = 0,
         /// <summary>A bright two-note chime when money comes in.</summary>
-        Coin = 1,
+        Coin = 0,
         /// <summary>A low, gentle "bonk" when something can't be done.</summary>
-        Oops = 2,
+        Oops = 1,
         /// <summary>A small rising pair of notes when something worked.</summary>
-        Done = 3,
+        Done = 2,
         /// <summary>A camera shutter: two quick clicks.</summary>
-        Shutter = 4,
+        Shutter = 3,
     }
 
     /// <summary>
@@ -35,31 +33,9 @@ namespace FrogTerrarium.Simulation
                     return Mix(Tone(220f, 0.12f, 0f, 0.4f, 0.04f, bend: -0.25f), Tone(165f, 0.16f, 0.11f, 0.4f, 0.06f, bend: -0.2f));
                 case UiSound.Done:
                     return Mix(Tone(784f, 0.1f, 0f, 0.25f, 0.03f), Tone(1046.5f, 0.16f, 0.08f, 0.25f, 0.05f));
-                case UiSound.Shutter:
+                default: // the shutter
                     return Mix(Click(0f, 0.55f), Click(0.07f, 0.4f));
-                default:
-                    return Tap();
             }
-        }
-
-        // A fingertip on paper: a quiet puff of low hash (from a fixed formula, not random) that swells
-        // in and out. It has no note, because it plays at every press and a short falling note is a pop.
-        private static float[] Tap()
-        {
-            int n = (int)(0.06f * SoundSynth.SampleRate);
-            var s = new float[n];
-            uint h = 2463534242u;
-            float lp1 = 0f, lp2 = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                h ^= h << 13; h ^= h >> 17; h ^= h << 5;
-                float noise = (h & 0xFFFF) / 32768f - 1f;
-                lp1 += 0.3f * (noise - lp1);
-                lp2 += 0.3f * (lp1 - lp2);
-                float swell = (float)Math.Sin(Math.PI * Math.Sqrt((float)i / n));
-                s[i] = lp2 * swell * swell;
-            }
-            return SoundSynth.Normalise(s, 0.16f);
         }
 
         // A dry mechanical click: a burst of hash (made from a fixed formula, not random) with a very fast decay.
