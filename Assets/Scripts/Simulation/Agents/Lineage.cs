@@ -24,13 +24,33 @@ namespace FrogTerrarium.Simulation
         /// </summary>
         public const float CrossPairChance = 0.3f;
 
+        /// <summary>
+        /// The bit of <see cref="World.DiscoveredHybrids"/> that remembers a pair of species. The 64 bits
+        /// are an 8 by 8 table. Pairs of ids 0 to 7 use the half above its diagonal; pairs of ids 8 to 15
+        /// use the half below it, which is always empty in older saves. Two related species must
+        /// therefore both be in 0 to 7 or both in 8 to 15 (a test checks this).
+        /// </summary>
+        public static int HybridBit(byte a, byte b)
+        {
+            int lo = a < b ? a : b, hi = a < b ? b : a;
+            return lo < 8 ? lo * 8 + (hi & 7) : (hi - 8) * 8 + (lo - 8);
+        }
+
+        /// <summary>The two species a bit of <see cref="World.DiscoveredHybrids"/> stands for, lower id first.</summary>
+        public static void HybridOfBit(int bit, out byte lo, out byte hi)
+        {
+            int row = bit / 8, column = bit % 8;
+            lo = (byte)(row < column ? row : column + 8);
+            hi = (byte)(row < column ? column : row + 8);
+        }
+
         /// <summary>How fertile a frog is because of its hybrid mix: 1 for pure-bred, 0.6 for a half-and-half first cross.</summary>
         public static float HybridFertility(in Genome g) => 1f - 0.8f * g.HybridShare;
 
         /// <summary>
         /// Works out a child's species mix from its parents'. Each parent passes on half of its own
         /// mix. The child's main species is whichever it has most of (the mother's when it is exactly
-        /// half and half). Only two species ever share a genus at the moment; if a third ever appears,
+        /// half and half). Only two species share a genus at the moment; if a third ever appears,
         /// the smallest part is dropped.
         /// </summary>
         public static void ChildAncestry(byte motherSpecies, in Genome mother, byte fatherSpecies, in Genome father,

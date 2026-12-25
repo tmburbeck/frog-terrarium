@@ -457,9 +457,7 @@ namespace FrogTerrarium.Simulation
             }
             if (g.IsHybrid && g.HybridSpecies != a.Species[i])
             {
-                int lo = a.Species[i] < g.HybridSpecies ? a.Species[i] : g.HybridSpecies;
-                int hi = a.Species[i] < g.HybridSpecies ? g.HybridSpecies : a.Species[i];
-                ulong bit = 1UL << (lo * 8 + hi);
+                ulong bit = 1UL << Lineage.HybridBit(a.Species[i], g.HybridSpecies);
                 if ((DiscoveredHybrids & bit) == 0UL)
                 {
                     DiscoveredHybrids |= bit;

@@ -35,6 +35,7 @@ namespace FrogTerrarium.Simulation
         EuropePacific = 26,
         FrontierTown = 27,
         OpenRange = 28,
+        DartFrogs = 29,
     }
 
     public sealed class ResearchInfo
@@ -236,9 +237,9 @@ namespace FrogTerrarium.Simulation
         public static readonly ResearchInfo[] AllResearch =
         {
             new ResearchInfo { Id = Research.TreeFrogs, Name = "Tree frog care", Points = 3, Money = 100f,
-                Description = "Lets you buy red-eyed, White-lipped and Morelet's tree frogs." },
-            new ResearchInfo { Id = Research.Toads, Name = "Toad keeping", Points = 2, Money = 60f,
-                Description = "Lets you buy yellow-bellied toads." },
+                Description = "Lets you buy red-eyed, White-lipped and Morelet's tree frogs, and mossy and pied warty frogs." },
+            new ResearchInfo { Id = Research.Toads, Name = "Toads and horned frogs", Points = 2, Money = 60f,
+                Description = "Lets you buy yellow-bellied toads, and ornate and Cranwell's horned frogs." },
             new ResearchInfo { Id = Research.Carpentry, Name = "Carpentry", Points = 2, Money = 80f,
                 Description = "Branches, pillars, platforms and ramps for the Build menu." },
             new ResearchInfo { Id = Research.Masonry, Name = "Masonry", Points = 2, Money = 60f,
@@ -293,6 +294,8 @@ namespace FrogTerrarium.Simulation
                 Description = "A saloon with swinging doors, a general store and sheriff's office, a water tower, hitching rails along a boardwalk and a little frontier chapel." },
             new ResearchInfo { Id = Research.OpenRange, Name = "Wild West: the open range", Points = 4, Money = 300f,
                 Description = "Saguaro cacti, rolling tumbleweeds, a covered wagon, a mine entrance with an ore cart, a wind pump and trough, a log cabin and a campfire." },
+            new ResearchInfo { Id = Research.DartFrogs, Name = "Dart frogs", Points = 5, Money = 200f,
+                Description = "Lets you buy yellow-banded and blue dart frogs: tiny, bold and about by day." },
         };
 
         public static ResearchInfo InfoOf(Research r) => AllResearch[(int)r];
@@ -479,8 +482,16 @@ namespace FrogTerrarium.Simulation
                 case 1:
                 case 3:
                 case 4:
+                case 8:
+                case 9:
                     return Has(Research.TreeFrogs);
-                case 5: return Has(Research.Toads);
+                case 5:
+                case 10:
+                case 11:
+                    return Has(Research.Toads);
+                case 6:
+                case 7:
+                    return Has(Research.DartFrogs);
                 default: return true;
             }
         }

@@ -74,12 +74,13 @@ namespace FrogTerrarium.Game
                     var sp = frogs[j];
                     BookCard(SpeciesFace(sp.Id, 0, 0f, 0), sp.Name, sp.LatinName,
                         string.Format("{0} in the tank\nLikes {1:0}–{2:0} °C, {3:0}–{4:0}%", counts[sp.Id], sp.MinTemperature, sp.MaxTemperature, sp.MinHumidity, sp.MaxHumidity),
-                        sp.Name + "\nGenus " + sp.Genus + ". It can make hybrids with others of its genus.");
+                        sp.Name + "\nGenus " + sp.Genus + ". It can make hybrids with others of its genus.",
+                        () => { tools.ChooseFrogSpecies(sp.Id); ShowSpeciesBook = false; }, !world.Economy.SpeciesUnlocked(sp.Id));
                 }
                 GUILayout.EndHorizontal();
             }
             GUILayout.Label("Species in the same genus can make hybrids: White's with White-lipped, red-eyed with Morelet's, "
-                + "fire-bellied with yellow-bellied. A female only pairs with another species when none of her own kind is about.", _smallStyle);
+                + "fire-bellied with yellow-bellied, yellow-banded with blue dart, mossy with pied warty, and ornate horned with Cranwell's. A female only pairs with another species when none of her own kind is about.", _smallStyle);
         }
 
         private void DrawBookHybrids(World world)
@@ -91,7 +92,7 @@ namespace FrogTerrarium.Game
             for (int y = x + 1; y < frogs.Length; y++)
             {
                 if (frogs[x].Genus != frogs[y].Genus) continue;
-                bool found = (world.DiscoveredHybrids & (1UL << (x * 8 + y))) != 0UL;
+                bool found = (world.DiscoveredHybrids & (1UL << Lineage.HybridBit(frogs[x].Id, frogs[y].Id))) != 0UL;
                 if (shown > 0 && shown % 2 == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
                 shown++;
                 if (found)
@@ -172,8 +173,11 @@ namespace FrogTerrarium.Game
                     + " generations, it shows up here and you can give it a name.", _smallStyle);
         }
 
-        /// <summary>A pale card with a face on the left and a few lines beside it. Hover for <paramref name="tip"/>.</summary>
-        private void BookCard(Texture2D face, string title, string line1, string line2, string tip)
+        /// <summary>
+        /// A pale card with a face on the left and a few lines beside it. Hover for <paramref name="tip"/>.
+        /// With <paramref name="add"/>, it has an "Add to tank" button (greyed out if <paramref name="locked"/>).
+        /// </summary>
+        private void BookCard(Texture2D face, string title, string line1, string line2, string tip, System.Action add = null, bool locked = false)
         {
             GUILayout.BeginHorizontal(new GUIContent("", tip), _bookCard, GUILayout.Width(BookCardWidth), GUILayout.MinHeight(BookFace + 12f));
             GUILayout.Label(face, GUIStyle.none, GUILayout.Width(BookFace), GUILayout.Height(BookFace));
@@ -182,6 +186,13 @@ namespace FrogTerrarium.Game
             GUILayout.Label(title, _bookTitle);
             if (line1.Length > 0) GUILayout.Label(line1, _bookSmall);
             if (line2.Length > 0) GUILayout.Label(line2, _bookSmall);
+            if (add != null)
+            {
+                bool was = GUI.enabled;
+                GUI.enabled = was && !locked;
+                if (GUILayout.Button(locked ? "Needs research" : "Add to tank", GUILayout.Width(130f))) add();
+                GUI.enabled = was;
+            }
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
         }

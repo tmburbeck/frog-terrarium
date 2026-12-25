@@ -19,6 +19,8 @@ namespace FrogTerrarium.Simulation
     /// <list type="bullet">
     /// <item>Their first defence is to freeze: a still frog is hard to see. After a moment it slips
     /// away into cover; fire-bellied and yellow-bellied toads head for water instead.</item>
+    /// <item>Mossy frogs curl up and play dead for much longer, and horned frogs blow themselves up and
+    /// stand their ground (see <see cref="Defence"/>). Dart frogs, with their warning colours, are hard to scare.</item>
     /// <item>A frozen Bombina toad arches its back and lifts its legs to show
     /// its bright belly (the "unken reflex", a warning that its skin is poisonous). Red-eyed tree
     /// frogs snap their eyes wide open (startle colouration).</item>
@@ -52,6 +54,8 @@ namespace FrogTerrarium.Simulation
         public const float SpreadStrength = 1f;
         /// <summary>A frozen Bombina toad shows its warning belly while it has more than this many seconds of freezing left.</summary>
         public const float UnkenFor = 1f;
+        /// <summary>A frog that plays dead stays frozen this many times longer than others.</summary>
+        public const float PlayDeadLonger = 2.5f;
 
         /// <summary>
         /// How much a disturbance of a given strength, at a given distance, scares this frog: falls off
@@ -64,14 +68,18 @@ namespace FrogTerrarium.Simulation
             float temperament = 1.5f - a.Genes[i].Boldness; // shy frogs 1.5, bold ones 0.5
             float tame = 1f - TameCalm * a.Tame[i];
             float sleepy = a.Goal[i] == Goal.Sleep ? 0.7f : 1f;
-            return strength * near * temperament * tame * sleepy;
+            return strength * near * temperament * tame * sleepy * SpeciesCatalog.FrogOf(a, i).Skittish;
         }
 
         /// <summary>True for the Bombina toads (fire-bellied, yellow-bellied), which flash their bellies and dive into water.</summary>
-        public static bool ShowsBelly(FrogSpecies sp) => sp.Genus == "Bombina";
+        public static bool ShowsBelly(FrogSpecies sp) => sp.Defence == Defence.ShowBelly;
 
         /// <summary>True while a frog is frozen with fright and showing its warning belly (for the renderer).</summary>
         public static bool Unken(AgentStore a, int i) =>
             a.Kind[i] == AgentKind.Frog && a.Goal[i] == Goal.Hide && a.Alarm[i] > UnkenFor && ShowsBelly(SpeciesCatalog.FrogOf(a, i));
+
+        /// <summary>True while a frog is frozen with fright and this is what its kind does about it.</summary>
+        public static bool Showing(AgentStore a, int i, Defence defence) =>
+            a.Kind[i] == AgentKind.Frog && a.Goal[i] == Goal.Hide && a.Alarm[i] > 0f && SpeciesCatalog.FrogOf(a, i).Defence == defence;
     }
 }

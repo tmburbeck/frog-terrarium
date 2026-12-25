@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **73**. |
+| 4 | Format version (int32, little-endian). Currently **74**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -533,6 +533,12 @@ int32: two faction ids, one faction id, or an invention; whatever the card doesn
 in the tank, the card is dropped when the save is loaded. Goals 32 to 46 and choice cards 22 to 29 (Alternative reality,
 stages 3 to 6) are allowed from this version; an older save with one is refused. For goals 35, 37, 40 and 45, the "next
 frog id when it was picked" is what was counted by then instead (words learned, words worked out, inventions, visions).
+
+**Version 74 body:** the same as version 73. Frog species 6 to 11 (yellow-banded dart frog, blue dart frog, Vietnamese
+mossy frog, pied warty frog, ornate horned frog, Cranwell's horned frog) and research 29 (dart frogs) are allowed from
+this version; an older save with such a frog is refused. The discovered hybrids (uint64, since version 6) stay an 8 by 8
+table: a pair of species 0 to 7 is bit `lower * 8 + higher`, and a pair of species 8 to 15 is bit
+`(higher - 8) * 8 + (lower - 8)`, on the other side of the diagonal, which older saves never used.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

@@ -205,7 +205,8 @@ growth, stress, parents' ids, genes and, for a female carrying eggs, the father'
 
 * **Species** (`SpeciesCatalog.Frogs`): White's tree frog, red-eyed tree frog and Oriental
   fire-bellied toad, each with its own comfort zone, size, colour, clutch size and lifespan. Saves
-  store the index, so new species only ever go on the end of the list.
+  store the index, so new species only ever go on the end of the list. There are twelve now; see "More
+  species" below.
 * **Growing up** (`LifecycleSystem`, 1 Hz): growth adds up each second, at full speed only when the
   frog is fed and comfortable (eggs and tadpoles: when the water is warm enough). The stage follows
   from growth: egg, tadpole, froglet, juvenile, adult; an adult becomes an elder by real age and dies
@@ -292,7 +293,7 @@ milliseconds per tick and tick counts. O (or F3, or the Stats button) toggles it
   eggs, up to 4 times more with a stressed mother, twice with hybrid parents, 25 times with the
   sandbox `World.MutationBoost`.
 * **Hybrids** (`Lineage`): each species has one relative in its genus (White's and White-lipped,
-  red-eyed and Morelet's, fire-bellied and yellow-bellied). When a female finds no ready male of her
+  red-eyed and Morelet's, fire-bellied and yellow-bellied, and the pairs under "More species"). When a female finds no ready male of her
   species in call range, there is a 30% chance per try that she accepts a related one. The young's
   mix is worked out from both parents (`Genome.HybridSpecies`, `HybridShare` up to 0.5; the main
   species, `AgentStore.Species`, is whichever it has most of). Hybrids count as their main species for
@@ -1098,13 +1099,31 @@ shower fades as the humidity field dries). Worked out on the spot, so nothing ne
   stress + 0.06 × effect, tameness + 0.1 × effect. A startled frog with effect over 0.5 spreads alarm to
   frogs of its own species within 1.5 m (strength 1, never spread again).
 * **Hide** (`ScoreHide` 1.6 while frozen, 0.5 for 10 s after): frozen still while `Alarm` lasts, then
-  `HideAway`: Bombina toads head for water within 4 m, others for cover within 3 m (`FindCover`, rings
+  `HideAway`: Bombina toads (`Defence.ShowBelly`) head for water within 4 m, others for cover within 3 m (`FindCover`, rings
   nearest first), else stay crouched.
 * **Tameness** (`AgentStore.Tame`, save v55 byte): fades by 1/7200 per second in `NeedsSystem`.
 * **Stress**: `ScoreEat` × `StressAppetite` (1 up to 0.3 stress, 0.3 at full); `FindComfierSpot` adds
   `HideWhenStressed` × stress for covered spots.
 * **Game side**: `FrogMoves.Frozen` and `FrogMoves.Unken` poses (`Alarm.Unken`: a Bombina frozen with more
   than 1 s left), wide-open eyes while frozen, a squeak, card texts and "Used to you: N%".
+
+## More species (dart, mossy and horned frogs)
+
+Species 6 to 11 are three pairs of relatives, each with a few numbers of `FrogSpecies` that older species leave
+at their defaults:
+
+* **Dart frogs** (yellow-banded, blue): out by day, `Skittish` 0.5 to 0.6 (scares count for less), and `LikesFlies`
+  (they go for a fruit fly swarm before crickets). `Contrast` makes their markings stark.
+* **Mossy frogs** (Vietnamese mossy, pied warty): `Defence.PlayDead` freezes them 2.5 times longer, rolled on
+  their backs (`FrogMoves.PlayingDead`).
+* **Horned frogs** (ornate, Cranwell's): `Defence.PuffUp` keeps them where they are (`FrogMoves.PuffedUp`), and
+  `Ambush` makes them keep still for prey within 2 m until hunger reaches 0.6. `Girth` and `Horns` shape the body.
+  They have a sociability of 0, so they never get lonely.
+
+The catalogue has room for 16 species: `FrogFor` packs a species into four bits, and `Lineage.HybridBit` needs two
+relatives to be in the same block of eight ids. Adding a species means an entry in `SpeciesCatalog.Frogs`, a line in
+`Economy.SpeciesUnlocked` (otherwise it is free from the start), a save version, and, if it should turn up in the
+wild, a place in `ExpeditionBoard.Places`. `NewSpeciesTests` checks the rules above.
 
 ## Realistic behaviour: habitat changes (behaviour part 4)
 
