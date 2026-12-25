@@ -69,12 +69,12 @@ namespace FrogTerrarium.Simulation
             {
                 case ContractKind.Species:
                 {
-                    string name = SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant();
+                    string name = Words.InText(SpeciesCatalog.FrogOf(A).Name);
                     return many + (Needed == 1 ? name : name + "s");
                 }
                 case ContractKind.Raised:
                 {
-                    string name = SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant();
+                    string name = Words.InText(SpeciesCatalog.FrogOf(A).Name);
                     return many + (Needed == 1 ? name : name + "s") + " raised in your tank";
                 }
                 case ContractKind.Morph:

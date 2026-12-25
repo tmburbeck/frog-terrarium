@@ -239,7 +239,7 @@ namespace FrogTerrarium.Simulation
             {
                 var below = Find(p.OnPartId);
                 if (below == null || below.Id == p.Id) { why = "The part underneath is gone."; return false; }
-                if (!below.Info.Stackable) { why = "Nothing can stand on a " + below.Info.Name.ToLowerInvariant() + "."; return false; }
+                if (!below.Info.Stackable) { why = "Nothing can stand on " + Words.A(below.Info.Name.ToLowerInvariant()) + "."; return false; }
                 if (!RestsOn(p, below)) { why = "It would fall off the " + below.Info.Name.ToLowerInvariant() + "."; return false; }
             }
             float bottom = BaseHeight(p, terrain), top = bottom + p.SizeY;

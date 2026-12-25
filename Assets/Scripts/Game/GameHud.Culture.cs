@@ -210,7 +210,7 @@ namespace FrogTerrarium.Game
         {
             var work = world.Culture.WorkOf(p.Id);
             if (work == null) { GUILayout.Label("A copy of something frogs once made.", _smallStyle); return; }
-            GUILayout.Label("Made by " + SpeciesCatalog.FrogName(work.Maker) + ", a " + SpeciesCatalog.FrogOf(work.Species).Name.ToLowerInvariant() + ", in " + CultureState.ColourName(work.Hue).ToLowerInvariant() + ".", _smallStyle);
+            GUILayout.Label("Made by " + SpeciesCatalog.FrogName(work.Maker) + ", " + Words.A(Words.InText(SpeciesCatalog.FrogOf(work.Species).Name)) + ", in " + CultureState.ColourName(work.Hue).ToLowerInvariant() + ".", _smallStyle);
             GUILayout.BeginHorizontal();
             if (work.Kept) GUILayout.Label("Kept. The colony copies it.", _smallStyle);
             else if (GUILayout.Button(new GUIContent("Keep it", "It stays for good, and the colony makes more like it."), GUILayout.Width(80f))) world.Culture.Keep(world, p.Id);

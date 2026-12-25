@@ -208,7 +208,7 @@ namespace FrogTerrarium.Simulation
                 case TankGoalKind.KeepForms: return "Keep " + Target + " different kinds of frog-made piece";
                 case TankGoalKind.AwakePhoto: return "Take a 2-star photo of " + AwakeShots.Wanted((AwakeShot)A);
                 case TankGoalKind.TeachStyle:
-                    return "Teach your " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + "s to like " + CultureState.Plural((ArtForm)B) + " best";
+                    return "Teach your " + Words.InText(SpeciesCatalog.FrogOf(A).Name) + "s to like " + CultureState.Plural((ArtForm)B) + " best";
                 case TankGoalKind.ShowStars: return "Win " + Target + (Target == 1 ? " star" : " stars") + " at one fashion show";
                 case TankGoalKind.SparkedFamily: return "Raise " + Target + (Target == 1 ? " froglet" : " froglets") + " with the Spark from new eggs";
                 case TankGoalKind.Gallery: return "Build a gallery: " + Target + " frog-made pieces you keep, all within " + CultureState.GalleryRadius + " m of the middle one";

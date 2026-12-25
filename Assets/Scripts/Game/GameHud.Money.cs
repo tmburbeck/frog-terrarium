@@ -12,7 +12,7 @@ namespace FrogTerrarium.Game
     {
         /// <summary>Whether the Money menu is showing.</summary>
         public bool ShowMoney;
-        private const float MoneyBarWidth = 1100f;
+        private const float MoneyBarWidth = 1130f;
         /// <summary>The bar's width when it is folded into two rows on a narrow screen.</summary>
         private const float FoldedBarWidth = 690f;
         // Panel widths, shared so the top bar and the alerts can keep out of their way.
@@ -70,7 +70,7 @@ namespace FrogTerrarium.Game
                 EndTint(old);
                 IconLabel(UiIcon.Star, eco.Reputation.ToString("0"), Tip("Reputation", "How well known your frog shop is. Happy, healthy, unusual frogs raise it."), _labelStyle, 56f);
                 IconLabel(UiIcon.Visitors, eco.VisitorsPerMinute.ToString("0.0") + "/min", Tip("Visitors", "People coming to look each minute. Each one pays a little."), _labelStyle, 84f);
-                GUILayout.Label(new GUIContent("-" + Economy.Format(eco.CostPerMinute) + "/min", Tip("Running costs", "What the devices and food cost each minute.")), _smallStyle, GUILayout.Width(84f));
+                GUILayout.Label(new GUIContent((eco.CostPerMinute >= 0.5f ? "-" : "") + Economy.Format(eco.CostPerMinute) + "/min", Tip("Running costs", "What the devices and food cost each minute.")), _smallStyle, GUILayout.Width(84f));
                 IconLabel(UiIcon.Research, eco.ResearchPoints.ToString(), Tip("Research points", "Spend them in the Money menu to unlock new things."), _labelStyle, 56f);
             }
             else
@@ -131,7 +131,7 @@ namespace FrogTerrarium.Game
 
             bool storyRunning = world.Story != null && world.Story.Active;
             GUI.enabled = !world.InScenario && !storyRunning; // a scenario or the story decides whether money counts
-            bool on = GUILayout.Toggle(eco.Enabled, " Money mode (off is the sandbox: everything free and unlocked)");
+            bool on = WrapTick(eco.Enabled, " Money mode (off is the sandbox: everything free and unlocked)");
             GUI.enabled = true;
             if (on != eco.Enabled)
             {
@@ -215,10 +215,11 @@ namespace FrogTerrarium.Game
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Sell", GUILayout.Width(60f))) tools.SellFrog(id);
             GUILayout.EndHorizontal();
+            EnsureWrapStyles();
             foreach (var c in world.Economy.Contracts.ToArray())
             {
                 if (!c.Matches(world, i)) continue;
-                if (GUILayout.Button(string.Format("Give to {0}'s order ({1}/{2}, pays {3})", c.Buyer.Replace("A ", "the "), c.Delivered + 1, c.Needed, Economy.Format(world.ContractPay(c)))))
+                if (GUILayout.Button(string.Format("Give to {0}'s order ({1}/{2}, pays {3})", c.Buyer.Replace("A ", "the "), c.Delivered + 1, c.Needed, Economy.Format(world.ContractPay(c))), _wrapButton))
                     tools.DeliverFrog(c.Id, id);
             }
         }

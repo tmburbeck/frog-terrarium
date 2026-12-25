@@ -117,7 +117,7 @@ namespace FrogTerrarium.Game
             var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, 232f));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             if (TitleRow(s.Blur(SpeciesCatalog.FrogName(id)))) tools.SelectedAgentId = 0;
-            GUILayout.Label(s.Blur("Used to be: " + SpeciesCatalog.FrogOf(a, i).Name.ToLowerInvariant()), _cardSmall);
+            GUILayout.Label(s.Blur("Used to be: " + Words.InText(SpeciesCatalog.FrogOf(a, i).Name)), _cardSmall);
             GUILayout.Label(s.Blur("Age: " + Mathf.FloorToInt(a.Age[i] / 60f) + " min, and then it stopped counting"), _cardSmall);
             GUILayout.Label(s.Blur("Weight: 0 g"), _cardSmall);
             GUILayout.Label(s.Blur("Needs: none"), _cardSmall);

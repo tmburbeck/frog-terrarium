@@ -76,7 +76,7 @@ namespace FrogTerrarium.Game
             }
             catch (System.Exception e)
             {
-                message = "Could not take the photo: " + e.Message;
+                message = "Could not take the photo: " + Words.Why(e);
                 Debug.LogWarning(message);
             }
             _hideForPhoto = false;
@@ -246,6 +246,7 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             for (int s = 0; s < SpeciesCatalog.Frogs.Length; s++)
             {
+                if (s > 0 && s % 9 == 0) { GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
                 bool got = (m.SpeciesSeen & (1u << s)) != 0;
                 CollectionFace(got ? SpeciesFace((byte)s, 0, 0f, 0) : UnknownFace(), got ? SpeciesCatalog.Frogs[s].ShortName : "???");
             }
@@ -258,6 +259,7 @@ namespace FrogTerrarium.Game
             GUILayout.BeginHorizontal();
             for (int k = 0; k < Mutations.Count; k++)
             {
+                if (k > 0 && k % 9 == 0) { GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
                 bool got = (world.DiscoveredMutations & (1 << k)) != 0;
                 CollectionFace(got ? SpeciesFace(0, 0, 0f, (ushort)(1 << k)) : UnknownFace(), got ? Mutations.All[k].Name : "???");
             }

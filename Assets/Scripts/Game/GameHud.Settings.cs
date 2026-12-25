@@ -99,6 +99,7 @@ namespace FrogTerrarium.Game
             if (_settingsTab <= 2 && GUILayout.Button("Reset look, camera and sound", GUILayout.Width(220f)))
             {
                 GameSettings.ResetDisplayAndCamera();
+                _uiScaleDraft = -1f; // or the size slider would put the old size straight back
                 GameSettings.Save();
                 _settingsMessage = "Look, camera and sound are back to normal.";
             }
@@ -115,7 +116,9 @@ namespace FrogTerrarium.Game
             GUILayout.Space(4f);
             if (_uiScaleDraft < 0f) _uiScaleDraft = GameSettings.UiScale;
             _uiScaleDraft = SettingSlider("Menu and text size", _uiScaleDraft, GameSettings.MinUiScale, GameSettings.MaxUiScale, 0.05f);
-            if (GUIUtility.hotControl == 0 && !Mathf.Approximately(_uiScaleDraft, GameSettings.UiScale)) GameSettings.UiScale = _uiScaleDraft;
+            // Not in the Layout pass: the screen must not change size between laying out the menus and drawing them.
+            if (Event.current.type != EventType.Layout && GUIUtility.hotControl == 0
+                && !Mathf.Approximately(_uiScaleDraft, GameSettings.UiScale)) GameSettings.UiScale = _uiScaleDraft;
             GameSettings.ColourBlind = GUILayout.Toggle(GameSettings.ColourBlind, " Colour-blind friendly colours");
             GUILayout.Label("Good and bad show as blue and orange instead of green and red, in menus, bars and the heat view.", _smallStyle);
             GameSettings.HighContrast = GUILayout.Toggle(GameSettings.HighContrast, " High-contrast menus");

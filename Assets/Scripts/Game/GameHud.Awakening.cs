@@ -177,7 +177,7 @@ namespace FrogTerrarium.Game
             float ph = 14f + 20f + _smallStyle.CalcHeight(new GUIContent(line), inner) + 16f;
             var r = Panel(new Rect((w - EraMeterWidth) * 0.5f, BelowTopBar, EraMeterWidth, ph));
             AnchorRect("panel:era", r);
-            GUI.Label(new Rect(r.x + 12f, r.y + 6f, inner, 20f), head, _labelStyle);
+            GUI.Label(new Rect(r.x + 12f, r.y + 4f, inner, 23f), head, _labelStyle);
             float lh = _smallStyle.CalcHeight(new GUIContent(line), inner);
             GUI.Label(new Rect(r.x + 12f, r.y + 26f, inner, lh), line, _smallStyle);
 

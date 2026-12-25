@@ -95,6 +95,7 @@ namespace FrogTerrarium.Game
             // The tracker hides while a menu on the left is open, so they don't overlap.
             if (ShowHealth || ShowMoney || ShowRequests || ShowBuild || ShowPopulation || ShowNewGame || ShowFiles || ShowSettings) return;
             float ph = _trackerOpen ? 60f + 22f * info.Goals.Length + (string.IsNullOrEmpty(info.Hint) ? 0f : 44f) : 34f;
+            ph = FitHeight("scenario" + s.Id + _trackerOpen, ph, h - BelowTopBar, out var fit);
             var r = Panel(new Rect(12f, BelowTopBar, 435f, ph));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 5f, r.width - 16f, r.height - 10f));
             GUILayout.BeginHorizontal();
@@ -124,6 +125,7 @@ namespace FrogTerrarium.Game
                 if (info.MaxEscapes >= 0) GUILayout.Label("Escapes: " + s.Escapes + " of " + info.MaxEscapes + " allowed", _smallStyle);
                 if (!string.IsNullOrEmpty(info.Hint)) GUILayout.Label("Tip: " + info.Hint, _smallStyle);
             }
+            EndFit(fit, 10f);
             GUILayout.EndArea();
         }
 

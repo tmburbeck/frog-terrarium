@@ -182,16 +182,17 @@ namespace FrogTerrarium.Game
             // Bottom: the stars it would get, what's in the shot, and how to snap or leave.
             GUI.color = old;
             int stars = _snapPreview != null ? _snapPreview.Stars : 0;
-            float starSize = 30f, sy0 = frame.yMax - 96f;
+            string caption = _snapPreview == null || _snapPreview.Main < 0 ? "No frog in the shot yet. Get closer!" : _snapPreview.Caption;
+            float captionH = Mathf.Max(26f, _snapCaption.CalcHeight(new GUIContent(caption), 600f)); // a long one takes two lines
+            float starSize = 30f, sy0 = frame.yMax - 70f - captionH;
             for (int k = 0; k < 3; k++)
             {
                 GUI.color = k < stars ? old : new Color(old.r, old.g, old.b, 0.3f);
                 GUI.DrawTexture(new Rect(cx - 1.5f * starSize - 6f + k * (starSize + 6f), sy0, starSize, starSize), Icon(UiIcon.Star));
             }
             GUI.color = old;
-            string caption = _snapPreview == null || _snapPreview.Main < 0 ? "No frog in the shot yet. Get closer!" : _snapPreview.Caption;
-            DrawShadowed(new Rect(cx - 300f, sy0 + 34f, 600f, 26f), caption, _snapCaption);
-            DrawShadowed(new Rect(cx - 300f, sy0 + 60f, 600f, 22f),
+            DrawShadowed(new Rect(cx - 300f, sy0 + 34f, 600f, captionH), caption, _snapCaption);
+            DrawShadowed(new Rect(cx - 300f, sy0 + 34f + captionH, 600f, 22f),
                 "Click or press " + GameSettings.KeyFor(GameAction.Photo) + " to snap.   Right mouse turns the camera.   Esc to put the camera away.", _smallStyle, true);
 
             // The white flash after a photo.

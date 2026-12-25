@@ -98,7 +98,7 @@ namespace FrogTerrarium.Game
                         break;
                 }
             }
-            catch (Exception e) { f.Problem = e.Message; }
+            catch (Exception e) { f.Problem = Words.Why(e); }
             return f;
         }
 

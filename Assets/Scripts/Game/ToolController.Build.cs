@@ -339,7 +339,7 @@ namespace FrogTerrarium.Game
             int placed = Runs.Place(world.Parts, world.Terrain, pieces, p =>
             {
                 float cost = Economy.PartCost(p);
-                if (!eco.CanAfford(cost)) { eco.Spend(cost, "a " + name, out poor); return false; }
+                if (!eco.CanAfford(cost)) { eco.Spend(cost, Words.A(name), out poor); return false; }
                 eco.Spend(cost, "", out _);
                 spent += cost;
                 return true;
@@ -400,10 +400,10 @@ namespace FrogTerrarium.Game
                     var eco = world.Economy;
                     if (!eco.PartUnlocked(Ghost.Kind)) { LastAction = Ghost.Info.Name + " needs " + Economy.NeededFor(Ghost.Kind) + " first."; break; }
                     float cost = Economy.PartCost(Ghost);
-                    if (!eco.CanAfford(cost)) { eco.Spend(cost, "a " + Ghost.Info.Name.ToLowerInvariant(), out string poor); LastAction = poor; break; }
+                    if (!eco.CanAfford(cost)) { eco.Spend(cost, Words.A(Ghost.Info.Name.ToLowerInvariant()), out string poor); LastAction = poor; break; }
                     var p = world.Parts.Place(Ghost, world.Terrain, out string why);
                     if (p != null) eco.Spend(cost, "", out _);
-                    LastAction = p != null ? "Placed a " + p.Info.Name.ToLowerInvariant() + (eco.Enabled ? " for " + Economy.Format(cost) : "") : "Can't build there: " + why;
+                    LastAction = p != null ? "Placed " + Words.A(p.Info.Name.ToLowerInvariant()) + (eco.Enabled ? " for " + Economy.Format(cost) : "") : "Can't build there: " + why;
                     break;
                 }
                 case Tool.MovePart:
@@ -424,7 +424,7 @@ namespace FrogTerrarium.Game
                     var eco = world.Economy;
                     float cost = BlueprintCost(bp);
                     foreach (var part in bp.Parts)
-                        if (!eco.PartUnlocked(part.Kind)) { LastAction = "This blueprint uses a " + part.Info.Name.ToLowerInvariant() + ", which needs " + Economy.NeededFor(part.Kind) + " first."; return; }
+                        if (!eco.PartUnlocked(part.Kind)) { LastAction = "This blueprint uses " + Words.A(part.Info.Name.ToLowerInvariant()) + ", which needs " + Economy.NeededFor(part.Kind) + " first."; return; }
                     if (!eco.CanAfford(cost)) { eco.Spend(cost, "This blueprint", out string poor); LastAction = poor; break; }
                     int n = bp.PlaceInto(world.Parts, world.Terrain, _bpX, _bpZ, _bpRotation, out string why);
                     if (n > 0) eco.Spend(cost, "", out _);

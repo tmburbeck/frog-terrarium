@@ -129,7 +129,7 @@ namespace FrogTerrarium.Game
             var trained = board.Find(frog);
             GUILayout.Space(4f);
             string record = trained != null && trained.Races > 0 ? "  (" + trained.Wins + " won of " + trained.Races + ")" : "";
-            GUILayout.Label(SpeciesCatalog.FrogName(frog) + ", " + SpeciesCatalog.FrogOf(world.Agents, i).Name.ToLowerInvariant() + record, _labelStyle);
+            GUILayout.Label(SpeciesCatalog.FrogName(frog) + ", " + Words.InText(SpeciesCatalog.FrogOf(world.Agents, i).Name) + record, _labelStyle);
             for (int s = 0; s < DerbyBoard.Skills; s++)
             {
                 float skill = board.SkillOf(world, frog, (RaceSkill)s), learnt = trained != null ? trained.Learnt[s] : 0f;

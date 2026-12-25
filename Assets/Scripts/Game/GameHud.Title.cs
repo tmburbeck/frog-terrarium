@@ -416,7 +416,7 @@ namespace FrogTerrarium.Game
                 if (sub != null)
                 {
                     GUI.contentColor = C(TitleArt.Cream, 0.7f);
-                    GUI.Label(new Rect(tx + 2f, row + 48f, width, 20f), sub, _titleSub);
+                    GUI.Label(new Rect(tx + 2f, row + 47f, width, 25f), sub, _titleSub);
                     GUI.contentColor = Color.white;
                 }
                 if (live && on && ev.type == EventType.MouseDown && ev.button == 0 && r.Contains(ev.mousePosition))

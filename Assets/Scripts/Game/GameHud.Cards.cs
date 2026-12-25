@@ -67,7 +67,7 @@ namespace FrogTerrarium.Game
             float body = young ? (tab == 0 ? 120f : 200f) : tab == 0 ? 250f : tab == 1 ? 250f + OddsHeight(world, i) : 230f;
             float ph = 210f + body + (young ? 0f : 18f) + (a.Growth[i] < sp.AdultAt ? 24f : 0f) + (world.Economy.Enabled ? 30f + 26f * MatchingContracts(world, i) : 0f) + (star ? 70f : 0f);
             float top = TopRightY(w - pw - 12f);
-            ph = Mathf.Min(ph, Mathf.Max(360f, _buildBarTop - 8f - top));
+            ph = FitHeight("frog" + (young ? "young" : "") + tab, ph, CardRoom(top), out var fit);
             var r = Panel(new Rect(w - pw - 12f, top, pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             if (TitleRow(SpeciesCatalog.FrogName(id))) tools.SelectedAgentId = 0;
@@ -107,11 +107,12 @@ namespace FrogTerrarium.Game
             if (a.Growth[i] < sp.AdultAt)
                 Bar("Growing", a.Growth[i] / sp.AdultAt, false, Mathf.RoundToInt(100f * a.Growth[i] / sp.AdultAt) + "% grown");
 
-            DrawFrogChips(world, i, r.width - 20f, star);
+            DrawFrogChips(world, i, r.width - 26f, star);
             GUILayout.Space(4f);
             tab = GUILayout.Toolbar(tab, tabs);
             _frogTab = tab;
             GUILayout.Space(4f);
+            BeginBody(fit);
 
             if (young)
             {
@@ -126,7 +127,7 @@ namespace FrogTerrarium.Game
             else DrawFrogMind(world, i);
 
             if (star) DrawStarLine(world, record);
-            GUILayout.FlexibleSpace();
+            EndBody(fit);
             GUILayout.BeginHorizontal();
             var orbit = Orbit;
             if (orbit != null)
@@ -138,9 +139,13 @@ namespace FrogTerrarium.Game
             if (GUILayout.Button("Rehome", GUILayout.Width(80f))) tools.RehomeFrog(id);
             GUILayout.EndHorizontal();
             if (world.Economy.Enabled) DrawFrogSales(world, i, id);
+            EndFit(fit, 16f);
             if (GUI.tooltip.Length > 0) _tip = GUI.tooltip;
             GUILayout.EndArea();
         }
+
+        /// <summary>How high a card at the top right may be before it reaches the tool bar.</summary>
+        private float CardRoom(float top) => Mathf.Max(300f, _buildBarTop - 8f - top);
 
         /// <summary>Small labels for what makes this frog itself: sex, age, hybrid, mutations, territory, star.</summary>
         private void DrawFrogChips(World world, int i, float width, bool star)
@@ -254,7 +259,7 @@ namespace FrogTerrarium.Game
             GUILayout.Label(FamilyLine(world, i), _cardSmall);
             if (a.MateId[i] != 0)
                 GUILayout.Label("Carrying eggs (father: " + SpeciesCatalog.FrogName(a.MateId[i])
-                    + (a.MateSpecies[i] != a.Species[i] ? ", a " + SpeciesCatalog.FrogOf(a.MateSpecies[i]).Name.ToLowerInvariant() + ": they will be hybrids" : "") + ")", _cardSmall);
+                    + (a.MateSpecies[i] != a.Species[i] ? ", " + Words.A(Words.InText(SpeciesCatalog.FrogOf(a.MateSpecies[i]).Name)) + ": they will be hybrids" : "") + ")", _cardSmall);
             GUILayout.BeginHorizontal();
             int mother = a.MotherId[i] != 0 ? a.IndexOf(a.MotherId[i]) : -1;
             int father = a.FatherId[i] != 0 ? a.IndexOf(a.FatherId[i]) : -1;

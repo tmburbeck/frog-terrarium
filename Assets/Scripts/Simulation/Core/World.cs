@@ -465,7 +465,7 @@ namespace FrogTerrarium.Simulation
                     DiscoveredHybrids |= bit;
                     Economy.AddResearchPoints(2);
                     RewardDiscovery();
-                    SetNews("First hybrid! " + name + " is a " + SpeciesCatalog.FrogOf(a, i).Name + ".", a.PosX[i], a.PosZ[i]);
+                    SetNews("First hybrid! " + name + " is " + Words.A(SpeciesCatalog.FrogOf(a, i).Name) + ".", a.PosX[i], a.PosZ[i]);
                     Moments.NoteDiscovery(this, i, true, News);
                 }
             }

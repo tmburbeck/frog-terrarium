@@ -190,8 +190,8 @@ namespace FrogTerrarium.Game
                 case Tool.AddFrog:
                 {
                     var sp = SpeciesCatalog.FrogOf(tools.FrogSpecies);
-                    return string.Format("Click to add a {0}. Females and males alternate, so two clicks make a pair. Likes {1:0}–{2:0} °C, {3:0}–{4:0}% humidity.",
-                        sp.Name.ToLowerInvariant(), sp.MinTemperature, sp.MaxTemperature, sp.MinHumidity, sp.MaxHumidity);
+                    return string.Format("Click to add {0}. Females and males alternate, so two clicks make a pair. Likes {1:0}–{2:0} °C, {3:0}–{4:0}% humidity.",
+                        Words.A(Words.InText(sp.Name)), sp.MinTemperature, sp.MaxTemperature, sp.MinHumidity, sp.MaxHumidity);
                 }
                 case Tool.SculptWall:
                 {
@@ -236,7 +236,7 @@ namespace FrogTerrarium.Game
                                                 : world.Terrain.LayerAt(p.x, p.z).ToString());
             var r = new Rect(12f, _readoutY, 560f, 28f);
             GUI.Box(r, GUIContent.none, _panelStyle);
-            GUI.Label(new Rect(r.x + 8f, r.y + 4f, r.width - 16f, r.height - 8f), text, _labelStyle);
+            GUI.Label(new Rect(r.x + 8f, r.y + 2f, r.width - 16f, r.height - 4f), text, _labelStyle);
         }
 
         private void DrawLegend(float w, float h)
@@ -265,10 +265,13 @@ namespace FrogTerrarium.Game
             const float pw = DeviceInspectorWidth;
             float ph = 22f + (d.Kind == DeviceKind.Heater ? 220f : d.Kind == DeviceKind.Mister ? 250f : d.Kind == DeviceKind.Controller ? 230f : 310f);
             var world = runner.Sim.World;
-            var r = Panel(new Rect(w - pw - 12f, TopRightY(w - pw - 12f), pw, ph));
+            float top = TopRightY(w - pw - 12f);
+            ph = FitHeight("device" + d.Kind + d.Mode, ph, CardRoom(top), out var fit);
+            var r = Panel(new Rect(w - pw - 12f, top, pw, ph));
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             if (TitleRow(d.DisplayName)) tools.SelectedDeviceId = 0;
             DeviceHeader(world, d);
+            BeginBody(fit);
 
             switch (d.Kind)
             {
@@ -304,13 +307,14 @@ namespace FrogTerrarium.Game
                     break;
             }
             DeviceStore.ClampSettings(d);
+            EndBody(fit);
 
-            GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
             d.Enabled = GUILayout.Toggle(d.Enabled, d.Enabled ? " On" : " Off", GUILayout.Width(70f));
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Remove", GUILayout.Width(80f))) tools.RemoveDevice(d.Id);
             GUILayout.EndHorizontal();
+            EndFit(fit, 16f);
             GUILayout.EndArea();
         }
 
@@ -340,7 +344,12 @@ namespace FrogTerrarium.Game
             }
             float aw = Mathf.Min(maxW, right - left);
             float x = Mathf.Clamp((w - aw) * 0.5f, left, right - aw);
-            var r = Panel(new Rect(x, y, aw, 14f + shown * 44f));
+            // Each alert is as high as its words, which wrap on a narrow screen.
+            const float alertButton = 90f;
+            float textW = aw - 16f - 8f - 32f - alertButton - 12f;
+            float ah = 16f;
+            for (int k = 0; k < shown; k++) ah += AlertHeight(alerts[k], textW);
+            var r = Panel(new Rect(x, y, aw, ah));
             GUILayout.BeginArea(new Rect(r.x + 8f, r.y + 6f, r.width - 16f, r.height - 10f));
             for (int k = 0; k < shown; k++)
             {
@@ -350,7 +359,7 @@ namespace FrogTerrarium.Game
                 GUILayout.Label(Icon(AlertIcon(al.Level)), GUILayout.Width(28f), GUILayout.Height(28f));
                 var old = GUI.color;
                 TintText(AlertColour(al.Level));
-                GUILayout.BeginVertical();
+                GUILayout.BeginVertical(GUILayout.Width(textW));
                 GUILayout.Label(al.Text, _labelStyle);
                 EndTint(old);
                 if (!string.IsNullOrEmpty(al.Fix)) GUILayout.Label(al.Fix, _smallStyle);
@@ -379,6 +388,14 @@ namespace FrogTerrarium.Game
                 DrawStripe(new Rect(row.x, row.y + 3f, 4f, row.height - 6f), AlertColour(al.Level));
             }
             GUILayout.EndArea();
+        }
+
+        /// <summary>How much of the alert panel one alert takes, with its words wrapped to this width.</summary>
+        private float AlertHeight(Alert al, float textW)
+        {
+            float words = _labelStyle.CalcHeight(new GUIContent(al.Text), textW);
+            if (!string.IsNullOrEmpty(al.Fix)) words += _smallStyle.CalcHeight(new GUIContent(al.Fix), textW) + 4f;
+            return Mathf.Max(32f, words) + 8f;
         }
 
         /// <summary>
@@ -475,7 +492,7 @@ namespace FrogTerrarium.Game
             else if (Mutations.Shows(muts, Mutation.Blue)) words.Add("blue");
             else if (Mutations.Shows(muts, Mutation.Melanistic)) words.Add("black");
             string baseName = Lineage.QuartersOfType(type) > 0
-                ? main.ShortName + "-" + SpeciesCatalog.FrogOf(Lineage.OtherOfType(type)).ShortName.ToLowerInvariant() + " frog"
+                ? main.ShortName + "-" + Words.InText(SpeciesCatalog.FrogOf(Lineage.OtherOfType(type)).ShortName) + " frog"
                 : main.ShortName + " frog";
             if (words.Count > 0) words[0] = char.ToUpperInvariant(words[0][0]) + words[0].Substring(1);
             words.Add(baseName);
@@ -634,7 +651,7 @@ namespace FrogTerrarium.Game
             value = Mathf.Clamp01(value);
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, _labelStyle, GUILayout.Width(84f));
-            var rect = GUILayoutUtility.GetRect(150f, 16f, GUILayout.ExpandWidth(true));
+            var rect = GUILayoutUtility.GetRect(90f, 16f, GUILayout.ExpandWidth(true));
             rect.y += 5f;
             rect.height = 12f;
             float good = fullIsBad ? 1f - value : value;

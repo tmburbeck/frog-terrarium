@@ -233,7 +233,7 @@ namespace FrogTerrarium.Simulation
             }
             if (t.Rarity == 0) return t.Kind == FindKind.Plant ? "seeds and leaves for the museum" : "small things for the museum";
             var part = t.Kind == FindKind.Plant ? to.Plant : to.Curio;
-            return "a " + Parts.Info(part).Name.ToLowerInvariant() + (w.Economy.PartUnlocked(part) ? " (you have this one)" : " (new!)");
+            return Words.A(Parts.Info(part).Name.ToLowerInvariant()) + (w.Economy.PartUnlocked(part) ? " (you have this one)" : " (new!)");
         }
 
         private void MakeTrails(World w)

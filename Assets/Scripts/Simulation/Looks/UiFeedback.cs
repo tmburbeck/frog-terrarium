@@ -56,17 +56,19 @@ namespace FrogTerrarium.Simulation
     public sealed class MoneyTally
     {
         public const double Smallest = 5.0;
+        /// <summary>Spending less than this is saved up until it is worth showing.</summary>
+        public const double SmallestSpend = 1.0;
         /// <summary>Earnings at least this big also chime.</summary>
         public const double ChimeFrom = 20.0;
 
-        private double _last, _pending;
+        private double _last, _pending, _spent;
         private bool _started;
 
         /// <summary>Starts again from this much money, with nothing to show (a new or loaded game).</summary>
         public void Reset(double money)
         {
             _last = money;
-            _pending = 0.0;
+            _pending = _spent = 0.0;
             _started = true;
         }
 
@@ -79,7 +81,15 @@ namespace FrogTerrarium.Simulation
             if (!_started) { Reset(money); return 0.0; }
             double change = money - _last;
             _last = money;
-            if (change < -0.005) return change;
+            if (change < 0.0)
+            {
+                // Power and upkeep trickle out a cent at a time: wait until there's a whole dollar to show.
+                _spent += change;
+                if (_spent > -SmallestSpend) return 0.0;
+                double paid = _spent;
+                _spent = 0.0;
+                return paid;
+            }
             if (change <= 0.005) return 0.0;
             _pending += change;
             if (_pending < Smallest) return 0.0;

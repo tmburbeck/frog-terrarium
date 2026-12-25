@@ -201,15 +201,15 @@ namespace FrogTerrarium.Simulation
             {
                 switch (Kind)
                 {
-                    case ChoiceKind.StrayFrog: return "A stray " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + " is pressed against the glass from outside. Nobody knows where it came from.";
+                    case ChoiceKind.StrayFrog: return "A stray " + Words.InText(SpeciesCatalog.FrogOf(A).Name) + " is pressed against the glass from outside. Nobody knows where it came from.";
                     case ChoiceKind.RivalSpy: return "Someone in a shiny rival-chain jacket is taking notes on your tank.";
                     case ChoiceKind.PowerFlicker: return "The power flickers. It might go out for a bit and let the tank cool down.";
                     case ChoiceKind.TappingKid: return "A delighted kid is tapping on the glass. The parents look ready to tip.";
                     case ChoiceKind.WrongDelivery: return "A van dropped off " + MomentBoard.DeliveryCrickets + " crickets meant for another shop.";
                     case ChoiceKind.SchoolTrip: return "Thirty children are at the door, and all of them want to see the frogs right now.";
                     case ChoiceKind.YogaClass: return "A yoga teacher says nothing is calmer than a frog, and wants to hold a class beside the tank.";
-                    case ChoiceKind.MysteryEggs: return "Someone left a jar of " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + " eggs with a note: \"They're special. Please help.\"";
-                    case ChoiceKind.TravellingBreeder: return "A breeder with a van full of tanks has a young " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + " with rare colour genes hidden inside.";
+                    case ChoiceKind.MysteryEggs: return "Someone left a jar of " + Words.InText(SpeciesCatalog.FrogOf(A).Name) + " eggs with a note: \"They're special. Please help.\"";
+                    case ChoiceKind.TravellingBreeder: return "A breeder with a van full of tanks has a young " + Words.InText(SpeciesCatalog.FrogOf(A).Name) + " with rare colour genes hidden inside.";
                     case ChoiceKind.LoudFrogs: return "The neighbour hasn't slept in a week. Apparently your frogs sing at three in the morning.";
                     case ChoiceKind.FilmCrew: return "A film crew needs a jungle by lunchtime, and yours is the only one in town.";
                     case ChoiceKind.LeakyRoof: return "It is raining, and the roof has started dripping straight into the tank. Some of the frogs look delighted.";
@@ -220,10 +220,10 @@ namespace FrogTerrarium.Simulation
                     case ChoiceKind.Busker: return "A busker with a tiny ukulele offers to play for the frogs.";
                     case ChoiceKind.FrogGift: return "One of the sparked frogs has pushed its very best pebble up against the glass. It is looking straight at you.";
                     case ChoiceKind.MoreSpace:
-                        return "The " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + "s have laid a line of pebbles across the tank. Their side is this side, apparently, and they would like more of it.";
+                        return "The " + Words.InText(SpeciesCatalog.FrogOf(A).Name) + "s have laid a line of pebbles across the tank. Their side is this side, apparently, and they would like more of it.";
                     case ChoiceKind.ArtCollector: return "A collector has been staring at one of the frog-made pieces for an hour, and wants to take it home.";
                     case ChoiceKind.FashionScout:
-                        return "A designer wants to put what the " + SpeciesCatalog.FrogOf(A).Name.ToLowerInvariant() + "s are wearing in every shop in town.";
+                        return "A designer wants to put what the " + Words.InText(SpeciesCatalog.FrogOf(A).Name) + "s are wearing in every shop in town.";
                     case ChoiceKind.BorderDispute:
                         return FirstName + " and " + SecondName + " both say the puddle between them is theirs. Both leaders are looking at you.";
                     case ChoiceKind.BannerPainter:

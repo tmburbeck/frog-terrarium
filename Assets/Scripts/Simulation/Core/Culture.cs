@@ -266,7 +266,7 @@ namespace FrogTerrarium.Simulation
         /// <summary>Asks for a piece of art near a spot. In money mode it is paid for now.</summary>
         public bool OrderArt(World w, ArtForm form, int size, int colour, float x, float z, out string why)
         {
-            if (!CanOrder(w, PriceOf(w, SizeCost[size]), "a " + FormNames[(int)form].ToLowerInvariant(), out why)) return false;
+            if (!CanOrder(w, PriceOf(w, SizeCost[size]), Words.A(FormNames[(int)form].ToLowerInvariant()), out why)) return false;
             var t = w.Terrain;
             Order = new ArtOrder { Form = form, Size = (byte)size, Colour = (byte)colour, X = TerrainGrid.Clamp(x, -t.HalfSizeX, t.HalfSizeX), Z = TerrainGrid.Clamp(z, -t.HalfSizeZ, t.HalfSizeZ) };
             return true;

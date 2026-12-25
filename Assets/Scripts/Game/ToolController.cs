@@ -324,12 +324,12 @@ namespace FrogTerrarium.Game
                     var eco = world.Economy;
                     var buying = SpeciesCatalog.FrogOf(FrogSpecies);
                     if (!eco.SpeciesUnlocked(FrogSpecies)) { LastAction = buying.Name + "s need research first (Money menu)."; break; }
-                    if (!eco.Spend(Economy.FrogCost(FrogSpecies), "a " + buying.Name.ToLowerInvariant(), out string why)) { LastAction = why; break; }
+                    if (!eco.Spend(Economy.FrogCost(FrogSpecies), Words.A(Words.InText(buying.Name)), out string why)) { LastAction = why; break; }
                     int i = world.AddFrog(x, z, FrogSpecies, _nextSex);
                     SelectedAgentId = world.Agents.Id[i];
                     SelectedDeviceId = 0;
                     LastAction = "Added " + SpeciesCatalog.FrogName(SelectedAgentId) + ", a " + (_nextSex == Sex.Female ? "female " : "male ")
-                               + SpeciesCatalog.FrogOf(FrogSpecies).Name.ToLowerInvariant();
+                               + Words.InText(SpeciesCatalog.FrogOf(FrogSpecies).Name);
                     _nextSex = _nextSex == Sex.Female ? Sex.Male : Sex.Female;
                     break;
                 }
