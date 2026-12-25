@@ -50,6 +50,7 @@ namespace FrogTerrarium.Simulation
         public static Score Compose(MusicMood mood, uint seed, MusicColour colour = default)
         {
             if (mood == MusicMood.Title) return ComposeTheme();
+            if (mood == MusicMood.Awakened) return ElectroComposer.Compose(ElectroStyle.DarkElectro, seed);
             var r = new Rng(seed ^ 0xA511E9B3u);
             var s = new Score { Seed = seed, Mood = mood };
             var band = Lineup.Choose(mood, colour, seed);
@@ -527,11 +528,15 @@ namespace FrogTerrarium.Simulation
                 case MusicInstrument.SteelDrums: lo = 55; hi = 88; break;
                 case MusicInstrument.AcousticBass: case MusicInstrument.FingerBass: lo = 28; hi = 55; break;
                 case MusicInstrument.Drums: lo = 35; hi = 81; break;
+                case MusicInstrument.SynthBass: case MusicInstrument.SynthReese: case MusicInstrument.SynthSub: lo = 28; hi = 55; break;
+                case MusicInstrument.SynthPluck: case MusicInstrument.SynthPad: lo = 48; hi = 88; break;
+                case MusicInstrument.SynthLead: lo = 57; hi = 88; break;
+                case MusicInstrument.SynthBell: lo = 60; hi = 96; break;
                 default: lo = 21; hi = 100; break;
             }
         }
 
-        private static void Add(Score s, float start, float length, int pitch, float velocity, float pan, MusicInstrument instrument = MusicInstrument.Piano)
+        internal static void Add(Score s, float start, float length, int pitch, float velocity, float pan, MusicInstrument instrument = MusicInstrument.Piano, float bright = 0f)
         {
             if (instrument != MusicInstrument.Drums)
             {
@@ -548,6 +553,7 @@ namespace FrogTerrarium.Simulation
                 Velocity = Math.Max(0.05f, Math.Min(1f, velocity)),
                 Instrument = instrument,
                 Pan = Math.Max(-1f, Math.Min(1f, pan)),
+                Bright = bright,
             });
         }
 
@@ -803,7 +809,7 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>Small repeatable random numbers (xorshift), the music's own.</summary>
-        private struct Rng
+        internal struct Rng
         {
             private uint _s;
             public Rng(uint seed) { _s = seed == 0 ? 2463534242u : seed; Next(); Next(); }

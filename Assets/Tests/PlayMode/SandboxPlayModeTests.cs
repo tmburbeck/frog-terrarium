@@ -1085,6 +1085,27 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator Music_GoesElectronicWhenTheTankAwakens_AndComesBackIfItsSourceStops()
+        {
+            var boot = Boot(2, 0);
+            yield return null;
+            var source = boot.Music.GetComponent<AudioSource>();
+            if (source.isPlaying) // (a test machine may have no sound at all)
+            {
+                source.Stop(); // what Unity does to every sound when the headphones are unplugged
+                yield return new WaitForSecondsRealtime(1.5f);
+                Assert.IsTrue(source.isPlaying, "the music's mixer starts again");
+            }
+
+            AwakeningState.Start(boot.Runner.Sim.World);
+            float waited = 0f;
+            while (boot.Music.PiecesRendered == 0 && waited < 30f) { yield return null; waited += Time.unscaledDeltaTime; }
+            Assert.AreEqual(1, boot.Music.PiecesRendered, "a piece was made within seconds");
+            Assert.AreEqual(MusicMood.Awakened, boot.Music.NowPlaying.Mood);
+            Assert.AreEqual(ElectroStyle.DarkElectro, boot.Music.NowPlaying.Style);
+        }
+
+        [UnityTest]
         public IEnumerator Music_PlaysAStingForGoodNews()
         {
             // Music plan part 4: good news brings a short flourish, even between pieces.

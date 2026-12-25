@@ -36,6 +36,7 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(ScoreRenderer.SampleRate, bank.Rate);
             foreach (MusicInstrument ins in Enum.GetValues(typeof(MusicInstrument)))
             {
+                if (ElectroRenderer.Plays(ins)) continue; // made in code
                 Assert.IsTrue(bank.Has(ins), ins + " is in the bank");
                 var p = bank.Presets[ins];
                 Assert.Greater(p.Zones.Count, 0);

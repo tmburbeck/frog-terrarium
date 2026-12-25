@@ -558,8 +558,9 @@ format (see `docs/SAVE_FORMAT.md`).
 ## Background music (music plan, part 1)
 
 * `Simulation/Looks/MusicDirector.cs` (engine-free, tested) decides when music plays and its
-  `MusicMood` (Title, Day, Night, Building) from `MusicCues` read each frame. A piece plays, then
-  2 to 6 minutes of quiet (at most 25 s while building); the title theme repeats; leaving the title
+  `MusicMood` (Title, Day, Night, Building, Awakened) from `MusicCues` read each frame. A piece plays, then
+  15 to 40 s of quiet (at most 8 s while building; it was 2 to 6 minutes, which sounded like the
+  music had stopped); the title theme repeats; leaving the title
   fades it and waits 10 s; a playing frog band fades the music out and holds the rest; paused play
   is half as loud. Each piece's seed comes from the tank's map seed and the piece number.
 * `ScoreComposer` writes a `Score` (notes with start, length, pitch, velocity, instrument, pan) from
@@ -570,7 +571,8 @@ format (see `docs/SAVE_FORMAT.md`).
 * `Game/GameMusic` asks the director each frame, renders new pieces with `Task.Run`, and mixes
   tracks itself in `OnAudioFilterRead` (fades, resampling to the output rate). It dips under audible
   frog calls (`FrogAudio.AudibleCalls`). `GameSettings.Music` is the new Music slider (PlayerPrefs).
-  Nothing here changes the save format.
+  Nothing here changes the save format. `GameMusic` keeps its silent source at top priority and starts
+  it again if anything stops it (Unity stops every sound when headphones are plugged in or out).
 
 * Part 2, recorded instruments: `MusicBank` (plain C#) holds 20 instruments cut from the free
   GeneralUser GS SoundFont by `tools/MusicBank` into `Resources/FrogTerrarium/Music/MusicBank.bytes`
@@ -597,7 +599,7 @@ format (see `docs/SAVE_FORMAT.md`).
   per tank with `forLooping` so it has no end fade. Building already has its own mood.
 
 * Part 5, the band: `MusicSynth.Compose` now picks a `BandGenre` (rock, swamp blues, surf rock,
-  reggae, lullaby; techno and drum and bass are kept for the Alternative reality mode) with its own
+  reggae, lullaby; techno and drum and bass once awakened frogs have a dynamo) with its own
   tempo, length (`Song.Bars`: 16 with a verse and chorus, 12 for the blues, 8) and swing.
   `BandScore` writes each part's notes for the genre and `RenderRecorded` plays guitar, bass and
   drums on the music bank, folds the ring-out over the start so the loop is seamless, and makes it
@@ -609,6 +611,13 @@ format (see `docs/SAVE_FORMAT.md`).
   ("Time for Frog": a hopping clarinet melody over a bouncy piano, wood-block tick-tock for the
   title's clock, a flute middle section), exactly `ThemeBars` bars. `ScoreRenderer.RenderLoop` lays
   the ring-out over the start so the title loops seamlessly.
+
+* Alternative reality: an awakened tank's mood is `Awakened`, whatever the time of day.
+  `ElectroComposer` writes the pieces and `ElectroRenderer` makes their sound (synthesizers and a drum
+  machine from maths, echoes, room, and the kick pushing the synths down). `ElectroComposer.PartOf`
+  splits the stages into parts, and a new part changes the music at once: dark electro (stages 0-1);
+  techno, drum and bass and dark electro in turn (2-4); drum and bass and techno (5-6); drifting synths
+  with no drums (7). At night pieces are darker. The tension layer keeps out of the way of the beat.
 
 ## Crash reports and playtest stats (Phase 5, part 5)
 
