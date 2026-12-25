@@ -37,6 +37,19 @@ namespace FrogTerrarium.HudTests
         }
 
         [Test]
+        public void SpeciesBook_PicksTheFrogToAdd()
+        {
+            Open();
+            _g.Hud.ShowSpeciesBook = true;
+            _g.Frame(); _g.Frame();
+            _g.Press("Add to tank");
+            _g.Frame(); _g.Frame();
+            Assert.IsFalse(_g.Hud.ShowSpeciesBook, "the book gets out of the way");
+            Assert.AreEqual(Tool.AddFrog, _g.Hud.tools.CurrentTool);
+            NoErrors();
+        }
+
+        [Test]
         public void LoadingBeforeTheFirstSave_SaysSoPlainly()
         {
             Open();

@@ -539,6 +539,12 @@ frog id when it was picked" is what was counted by then instead (words learned, 
 13 (Cavern). An older save with one is refused. Shared map files and map codes may hold the new biomes too, with no new
 format: an older game says it doesn't have that biome.
 
+**Version 75 body:** the same as version 74. Frog species 6 to 11 (yellow-banded dart frog, blue dart frog, Vietnamese
+mossy frog, pied warty frog, ornate horned frog, Cranwell's horned frog) and research 29 (dart frogs) are allowed from
+this version; an older save with such a frog is refused. The discovered hybrids (uint64, since version 6) stay an 8 by 8
+table: a pair of species 0 to 7 is bit `lower * 8 + higher`, and a pair of species 8 to 15 is bit
+`(higher - 8) * 8 + (lower - 8)`, on the other side of the diagonal, which older saves never used.
+
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:
 the tank's own half-sizes were always saved, so an older game that doesn't know these sizes still

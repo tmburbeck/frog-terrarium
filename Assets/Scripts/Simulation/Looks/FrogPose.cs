@@ -21,6 +21,10 @@ namespace FrogTerrarium.Simulation
         public float Splay;
         /// <summary>How flat the body is pressed down (sleeping), 0 = normal.</summary>
         public float Squash;
+        /// <summary>Rolled over sideways, in degrees (180 = flat on its back).</summary>
+        public float Roll;
+        /// <summary>How far the body is blown up with air, 0 = normal.</summary>
+        public float Puff;
     }
 
     /// <summary>
@@ -91,6 +95,12 @@ namespace FrogTerrarium.Simulation
         /// raised and legs lifted and turned out, so the bright warning colours underneath show.
         /// </summary>
         public static FrogPose Unken => new FrogPose { Pitch = -28f, Reach = 0.85f, Stretch = 0.45f, Splay = 0.7f, Lift = 0.05f, Squash = 0.1f };
+
+        /// <summary>Playing dead, like mossy frogs: rolled over on its back with its legs folded in.</summary>
+        public static FrogPose PlayingDead => new FrogPose { Roll = 165f };
+
+        /// <summary>A horned frog standing its ground: up on its legs and blown up like a balloon.</summary>
+        public static FrogPose PuffedUp => new FrogPose { Pitch = -6f, Lift = 0.04f, Puff = 0.22f };
 
         // ------------------------------------------------------------------ on two legs
 

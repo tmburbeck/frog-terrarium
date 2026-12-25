@@ -174,7 +174,7 @@ namespace FrogTerrarium.Game
             // Which species "Frog" adds; click to switch to the next one.
             string speciesLabel = SpeciesCatalog.FrogOf(tools.FrogSpecies).ShortName
                 + (!eco.SpeciesUnlocked(tools.FrogSpecies) ? " (locked)" : eco.Enabled ? " " + Economy.Format(Economy.FrogCost(tools.FrogSpecies)) : "");
-            if (BigToggle(false, UiIcon.Species, speciesLabel, Tip("Species to add", "Click to switch to the next species."), 128f)) tools.NextFrogSpecies();
+            if (BigToggle(false, UiIcon.Species, speciesLabel, Tip("Species to add", "Click to switch to the next species, or pick one in the species book."), 128f)) tools.NextFrogSpecies();
             ToolButton(UiIcon.Crickets, "Crickets", Tip("10 crickets", "Click to let out ten house crickets for the frogs to hunt."), Tool.AddCrickets);
             EndGroup();
             BeginGroup("Tools");

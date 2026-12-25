@@ -542,6 +542,7 @@ namespace FrogTerrarium.Simulation
                 if (worst < Alarm.StartleAbove) continue;
                 if (worst > 1f) worst = 1f;
                 float freeze = Alarm.FreezeSeconds + Alarm.FreezeExtra * worst;
+                if (SpeciesCatalog.FrogOf(a, i).Defence == Defence.PlayDead) freeze *= Alarm.PlayDeadLonger;
                 if (a.Alarm[i] < freeze) a.Alarm[i] = freeze;
                 if (a.Goal[i] == Goal.Hide && a.GoalTime[i] < Alarm.HideSeconds) continue; // already hiding: just freezes again
                 a.Goal[i] = Goal.Hide;
@@ -560,8 +561,8 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>
         /// A startled frog: frozen still while the alarm lasts, then off to a refuge. Bombina toads
-        /// dive into water if there is some close by; other frogs slip under cover; with neither, it
-        /// stays crouched where it is.
+        /// dive into water if there is some close by; horned frogs stand their ground; other frogs slip
+        /// under cover; with neither, it stays crouched where it is.
         /// </summary>
         private static BtStatus HideAway(AgentContext c)
         {
@@ -570,7 +571,7 @@ namespace FrogTerrarium.Simulation
             if (a.TargetId[i] == 0)
             {
                 bool found = Alarm.ShowsBelly(Sp(c)) && NearestWater(c, 4f);
-                if (!found) found = FindCover(c, 3f);
+                if (!found) found = Sp(c).Defence != Defence.PuffUp && FindCover(c, 3f);
                 a.TargetId[i] = found ? InCover : NoRefuge;
             }
             if (a.TargetId[i] != InCover) { Stop(a, i); return BtStatus.Running; }
@@ -1437,8 +1438,8 @@ namespace FrogTerrarium.Simulation
         {
             var a = c.Agents; int i = c.Index;
             var sp = Sp(c);
-            // Froglets are too small for most crickets: where there are flies about they go for those.
-            if (a.Stage[i] == LifeStage.Froglet && c.World.Environment.AnyFlies && FindFlies(c)) return false;
+            // Froglets (and dart frogs) are too small for most crickets: where there are flies about they go for those.
+            if ((a.Stage[i] == LifeStage.Froglet || sp.LikesFlies) && c.World.Environment.AnyFlies && FindFlies(c)) return false;
             if (a.TargetId[i] != 0)
             {
                 int t = c.IndexOfId(a.TargetId[i]);
@@ -1527,6 +1528,15 @@ namespace FrogTerrarium.Simulation
             return BtStatus.Success;
         }
 
+        /// <summary>An ambusher sits tight for insects within this many metres...</summary>
+        public const float AmbushRange = 2f;
+        /// <summary>...until it is this hungry.</summary>
+        public const float AmbushPatience = 0.6f;
+
+        /// <summary>True when a frog of this kind would keep still and wait for prey this far away.</summary>
+        public static bool Waiting(FrogSpecies sp, float hunger, float distance) =>
+            sp.Ambush && hunger < AmbushPatience && distance < AmbushRange;
+
         private static BtStatus Stalk(AgentContext c)
         {
             var a = c.Agents; int i = c.Index;
@@ -1534,6 +1544,13 @@ namespace FrogTerrarium.Simulation
             if (t < 0) return BtStatus.Failure;
             float d = (float)Math.Sqrt(DistanceSq(a, i, t));
             var sp = Sp(c);
+            // An ambusher turns to face it and lets it come, until it is too hungry to wait.
+            if (Waiting(sp, a.Hunger[i], d))
+            {
+                Stop(a, i);
+                Face(a, i, a.PosX[t], a.PosZ[t]);
+                return BtStatus.Running;
+            }
             // Hop closer while far away, then creep slowly so the cricket does not notice.
             float speed = d > CreepDistance ? sp.HuntSpeed * Small(c) : StealthSpeed * 0.75f;
             if (a.Cooldown[i] > 0f && d <= sp.TongueReach) speed = 0f;

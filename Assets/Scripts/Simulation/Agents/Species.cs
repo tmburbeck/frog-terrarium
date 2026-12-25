@@ -1,5 +1,18 @@
 namespace FrogTerrarium.Simulation
 {
+    /// <summary>What a species does when it is startled (see <see cref="Alarm"/>). Every kind freezes first.</summary>
+    public enum Defence : byte
+    {
+        /// <summary>Keeps still, then slips away under cover (most frogs).</summary>
+        Hide = 0,
+        /// <summary>Shows its bright belly, then dives into water (Bombina toads).</summary>
+        ShowBelly = 1,
+        /// <summary>Curls up and plays dead for a good while, then slips away (mossy frogs).</summary>
+        PlayDead = 2,
+        /// <summary>Blows itself up to look too big to swallow, and stays where it is (horned frogs).</summary>
+        PuffUp = 3,
+    }
+
     /// <summary>
     /// The numbers that make a frog species behave the way it does. Each frog also carries a
     /// <see cref="Genome"/> that nudges some of these numbers, so no two frogs are quite alike.
@@ -50,7 +63,23 @@ namespace FrogTerrarium.Simulation
         /// <summary>How good at climbing the glass when trying to escape (1 = normal).</summary>
         public float ClimbSkill = 1f;
 
+        /// <summary>What it does when startled.</summary>
+        public Defence Defence;
+        /// <summary>How easily it is startled: 1 = like most frogs, less = bolder.</summary>
+        public float Skittish = 1f;
+        /// <summary>
+        /// Sits and waits for food: until it is really hungry it keeps still when an insect is near and
+        /// lets it wander into reach, instead of stalking it (horned frogs).
+        /// </summary>
+        public bool Ambush;
+        /// <summary>Eats fruit flies first when there are any about (dart frogs live on tiny insects).</summary>
+        public bool LikesFlies;
+
         // Looks.
+        /// <summary>How wide the body is: 1 = like most frogs, more = rounder.</summary>
+        public float Girth = 1f;
+        /// <summary>Fleshy horns above the eyes, 0 (none) to 1.</summary>
+        public float Horns;
         /// <summary>Drawn size of a grown adult, in metres.</summary>
         public float AdultSize = 0.25f;
         public float ColourR = 0.35f, ColourG = 0.66f, ColourB = 0.38f;
@@ -71,6 +100,8 @@ namespace FrogTerrarium.Simulation
         public float Bars;
         /// <summary>A pale stripe along the lower lip (white-lipped tree frogs).</summary>
         public float Lip = 0.2f;
+        /// <summary>How strongly the markings stand out: 1 = like most frogs, more = the stark warning colours of dart frogs.</summary>
+        public float Contrast = 1f;
         /// <summary>Warty, bumpy skin: 0 smooth like a tree frog, 1 knobbly like a toad.</summary>
         public float Warts = 0.05f;
         /// <summary>How wet and shiny the skin looks, 0 dry to 1 glistening.</summary>
@@ -199,6 +230,9 @@ namespace FrogTerrarium.Simulation
             s.StrikeCooldown = L(a.StrikeCooldown, b.StrikeCooldown);
             s.CallRange = L(a.CallRange, b.CallRange);
             s.AdultSize = L(a.AdultSize, b.AdultSize);
+            s.Skittish = L(a.Skittish, b.Skittish);
+            s.Girth = L(a.Girth, b.Girth);
+            s.Horns = L(a.Horns, b.Horns);
             s.ColourR = L(a.ColourR, b.ColourR);
             s.ColourG = L(a.ColourG, b.ColourG);
             s.ColourB = L(a.ColourB, b.ColourB);
@@ -215,6 +249,7 @@ namespace FrogTerrarium.Simulation
             s.Blotches = L(a.Blotches, b.Blotches);
             s.Bars = L(a.Bars, b.Bars);
             s.Lip = L(a.Lip, b.Lip);
+            s.Contrast = L(a.Contrast, b.Contrast);
             s.Warts = L(a.Warts, b.Warts);
             s.Gloss = L(a.Gloss, b.Gloss);
             s.ToeR = L(a.ToeR, b.ToeR);
@@ -284,7 +319,7 @@ namespace FrogTerrarium.Simulation
     {
         /// <summary>
         /// The frog species, indexed by the species byte each frog carries. Never reorder this
-        /// list: saves store the index. Add new species to the end.
+        /// list: saves store the index. Add new species to the end (16 at most, see <see cref="FrogFor"/>).
         /// </summary>
         public static readonly FrogSpecies[] Frogs =
         {
@@ -348,6 +383,7 @@ namespace FrogTerrarium.Simulation
                 Sociability = 0.9f,
                 TerritoryRadius = 0f,
                 BellyR = 0.85f, BellyG = 0.2f, BellyB = 0.1f,
+                Defence = Defence.ShowBelly,
             },
 
             // Phase 3: one close relative for each starting species, so every species has a partner
@@ -426,12 +462,210 @@ namespace FrogTerrarium.Simulation
                 AdultSize = 0.16f,
                 ColourR = 0.42f, ColourG = 0.40f, ColourB = 0.30f,
                 BellyR = 0.95f, BellyG = 0.80f, BellyB = 0.15f,
+                Defence = Defence.ShowBelly,
                 // Grey-brown and very warty on top, yellow with dark blotches underneath.
                 MarkR = 0.2f, MarkG = 0.19f, MarkB = 0.16f, Spots = 0.1f, Blotches = 0.6f, Lip = 0f, Warts = 1f, Gloss = 0.4f,
                 ClutchMin = 3, ClutchMax = 5,
                 MinLifespan = 5000f, MaxLifespan = 6000f,
                 Sociability = 0.8f,
                 TerritoryRadius = 0f,
+            },
+
+            // Three more pairs of relatives. Species that share a genus must also share a block of
+            // eight ids (0-7, 8-15), or their hybrid can't be remembered (see Lineage.HybridBit).
+
+            // Yellow-banded dart frog: a tiny day frog from Venezuela and its neighbours, warning-striped
+            // like a bumblebee. Its poison comes from the ants it eats in the wild, so tank frogs are harmless.
+            // Its call is a long, clear trill.
+            new FrogSpecies
+            {
+                Id = 6,
+                Name = "Yellow-banded dart frog",
+                CallPitch = 2300f, CallPulses = 9, CallRate = 11f, CallPurity = 0.9f,
+                LatinName = "Dendrobates leucomelas",
+                ShortName = "Yellow-banded", Value = 90f,
+                Genus = "Dendrobates",
+                Nocturnal = false,
+                LikesFlies = true,
+                Skittish = 0.6f,
+                MinTemperature = 24f, MaxTemperature = 29f,
+                MinHumidity = 65f, MaxHumidity = 95f,
+                HungerPerSecond = 1f / 300f,
+                ThirstPerSecond = 1f / 165f,
+                WanderSpeed = 0.42f, HuntSpeed = 0.95f, TravelSpeed = 0.75f,
+                TongueReach = 0.28f, StrikeCooldown = 0.9f,
+                AdultSize = 0.13f,
+                ColourR = 0.98f, ColourG = 0.80f, ColourB = 0.06f,
+                BellyR = 0.10f, BellyG = 0.09f, BellyB = 0.08f,
+                EyeR = 0.06f, EyeG = 0.05f, EyeB = 0.05f,
+                // Bright yellow broken up by broad black patches, black underneath, smooth and shiny.
+                MarkR = 0.04f, MarkG = 0.04f, MarkB = 0.05f, Spots = 0.2f, Blotches = 1f, Contrast = 2f, Lip = 0f, Warts = 0f, Gloss = 0.9f,
+                ToeR = 0.07f, ToeG = 0.07f, ToeB = 0.08f, ToeTint = 1f,
+                ClutchMin = 2, ClutchMax = 5,
+                MinLifespan = 5000f, MaxLifespan = 6000f,
+                Sociability = 0.6f,
+                TerritoryRadius = 0.8f,
+            },
+
+            // Blue dart frog: the bright blue form of the dyeing dart frog, from forest islands in the
+            // savanna of southern Suriname. Bold, likes it cooler than its yellow cousin, and calls very quietly.
+            new FrogSpecies
+            {
+                Id = 7,
+                Name = "Blue dart frog",
+                CallPitch = 1300f, CallPulses = 2, CallRate = 2.5f, CallPurity = 0.1f, CallRange = 5f,
+                LatinName = "Dendrobates tinctorius",
+                ShortName = "Blue dart", Value = 110f,
+                Genus = "Dendrobates",
+                Nocturnal = false,
+                LikesFlies = true,
+                Skittish = 0.5f,
+                MinTemperature = 21f, MaxTemperature = 26f,
+                MinHumidity = 70f, MaxHumidity = 95f,
+                HungerPerSecond = 1f / 310f,
+                ThirstPerSecond = 1f / 155f,
+                WanderSpeed = 0.38f, HuntSpeed = 0.9f, TravelSpeed = 0.7f,
+                TongueReach = 0.3f, StrikeCooldown = 0.9f,
+                AdultSize = 0.16f,
+                ColourR = 0.10f, ColourG = 0.42f, ColourB = 0.92f,
+                BellyR = 0.08f, BellyG = 0.28f, BellyB = 0.78f,
+                EyeR = 0.06f, EyeG = 0.05f, EyeB = 0.05f,
+                // Sky blue with a scatter of black spots and darker blue legs.
+                MarkR = 0.03f, MarkG = 0.04f, MarkB = 0.12f, Spots = 1f, Blotches = 0.25f, Contrast = 2f, Lip = 0f, Warts = 0.05f, Gloss = 0.85f,
+                ToeR = 0.05f, ToeG = 0.16f, ToeB = 0.62f, ToeTint = 0.8f,
+                ClutchMin = 2, ClutchMax = 5,
+                MinLifespan = 5200f, MaxLifespan = 6200f,
+                Sociability = 0.3f,
+                TerritoryRadius = 1.1f,
+            },
+
+            // Vietnamese mossy frog: looks just like a clump of moss on a wet rock, from cool mountain
+            // forest streams. Frightened, it curls up and plays dead. Males hoot softly at night.
+            new FrogSpecies
+            {
+                Id = 8,
+                Name = "Vietnamese mossy frog",
+                CallPitch = 950f, CallPulses = 1, CallRate = 1.1f, CallPurity = 0.95f,
+                LatinName = "Theloderma corticale",
+                ShortName = "Mossy", Value = 85f,
+                Genus = "Theloderma",
+                Defence = Defence.PlayDead,
+                MinTemperature = 15f, MaxTemperature = 24f,
+                MinHumidity = 65f, MaxHumidity = 95f,
+                HungerPerSecond = 1f / 400f,
+                ThirstPerSecond = 1f / 150f,
+                DrinkPerSecond = 1f / 9f,
+                WanderSpeed = 0.28f, HuntSpeed = 0.8f, TravelSpeed = 0.6f,
+                AdultSize = 0.22f,
+                ColourR = 0.34f, ColourG = 0.44f, ColourB = 0.20f,
+                BellyR = 0.55f, BellyG = 0.56f, BellyB = 0.48f,
+                EyeR = 0.55f, EyeG = 0.47f, EyeB = 0.28f,
+                // Mossy green and bark brown all over, on the knobbliest skin of any tree frog.
+                MarkR = 0.24f, MarkG = 0.13f, MarkB = 0.08f, Spots = 0.35f, Blotches = 0.7f, Lip = 0f, Warts = 1f, Gloss = 0.3f,
+                ToeR = 0.4f, ToeG = 0.42f, ToeB = 0.22f, ToeTint = 0.4f,
+                ClutchMin = 4, ClutchMax = 7,
+                MinLifespan = 5200f, MaxLifespan = 6400f,
+                Sociability = 0.5f,
+                TerritoryRadius = 0.8f,
+            },
+
+            // Pied warty frog: a little cousin of the mossy frog from south-east Asia that hides in plain
+            // sight by looking like a bird dropping. Likes it a little warmer.
+            new FrogSpecies
+            {
+                Id = 9,
+                Name = "Pied warty frog",
+                CallPitch = 1500f, CallPulses = 1, CallRate = 1.4f, CallPurity = 0.85f,
+                LatinName = "Theloderma asperum",
+                ShortName = "Pied warty", Value = 70f,
+                Genus = "Theloderma",
+                Defence = Defence.PlayDead,
+                MinTemperature = 21f, MaxTemperature = 26f,
+                MinHumidity = 60f, MaxHumidity = 90f,
+                HungerPerSecond = 1f / 380f,
+                ThirstPerSecond = 1f / 160f,
+                WanderSpeed = 0.28f, HuntSpeed = 0.8f, TravelSpeed = 0.62f,
+                AdultSize = 0.14f,
+                ColourR = 0.22f, ColourG = 0.15f, ColourB = 0.12f,
+                BellyR = 0.36f, BellyG = 0.35f, BellyB = 0.36f,
+                EyeR = 0.5f, EyeG = 0.08f, EyeB = 0.06f,
+                // Dark brown splashed with creamy white, warty, with dark red eyes.
+                MarkR = 0.92f, MarkG = 0.89f, MarkB = 0.82f, Spots = 0.15f, Blotches = 0.9f, Contrast = 1.4f, Lip = 0f, Warts = 0.85f, Gloss = 0.45f,
+                ToeR = 0.3f, ToeG = 0.22f, ToeB = 0.18f, ToeTint = 0.4f,
+                ClutchMin = 3, ClutchMax = 6,
+                MinLifespan = 4600f, MaxLifespan = 5600f,
+                Sociability = 0.5f,
+                TerritoryRadius = 0.7f,
+            },
+
+            // Ornate horned frog: the "Pacman frog" of the Argentine grasslands, as wide as it is long and
+            // mostly mouth. It half buries itself and waits for dinner to walk past. Lives alone by choice.
+            new FrogSpecies
+            {
+                Id = 10,
+                Name = "Ornate horned frog",
+                CallPitch = 340f, CallPulses = 1, CallRate = 1.1f, CallPurity = 0.05f,
+                LatinName = "Ceratophrys ornata",
+                ShortName = "Ornate horned", Value = 75f,
+                Genus = "Ceratophrys",
+                Defence = Defence.PuffUp,
+                LikesPerches = false,
+                Ambush = true,
+                MinTemperature = 23f, MaxTemperature = 28f,
+                MinHumidity = 60f, MaxHumidity = 85f,
+                HungerPerSecond = 1f / 480f,
+                ThirstPerSecond = 1f / 210f,
+                MealSize = 0.25f,
+                WanderSpeed = 0.18f, HuntSpeed = 0.75f, TravelSpeed = 0.45f,
+                TongueReach = 0.5f, StrikeCooldown = 1.5f,
+                FightBonus = 0.5f, ClimbSkill = 0.4f,
+                AdultSize = 0.30f,
+                Girth = 1.3f, Horns = 0.6f,
+                ColourR = 0.36f, ColourG = 0.62f, ColourB = 0.16f,
+                BellyR = 0.93f, BellyG = 0.89f, BellyB = 0.68f,
+                EyeR = 0.72f, EyeG = 0.6f, EyeB = 0.3f,
+                // Grass green with big dark red-brown patches and grainy skin.
+                MarkR = 0.32f, MarkG = 0.10f, MarkB = 0.06f, Spots = 0.35f, Blotches = 0.9f, Contrast = 1.4f, Lip = 0f, Warts = 0.5f, Gloss = 0.4f,
+                ToeR = 0.6f, ToeG = 0.55f, ToeB = 0.3f, ToeTint = 0.4f,
+                ClutchMin = 5, ClutchMax = 8,
+                MinLifespan = 5000f, MaxLifespan = 6200f,
+                Sociability = 0f,
+                TerritoryRadius = 1.6f,
+            },
+
+            // Cranwell's horned frog: the ornate horned frog's brown cousin from the dry Gran Chaco, with
+            // taller horns. Copes with drier air.
+            new FrogSpecies
+            {
+                Id = 11,
+                Name = "Cranwell's horned frog",
+                CallPitch = 390f, CallPulses = 1, CallRate = 1.3f, CallPurity = 0.05f,
+                LatinName = "Ceratophrys cranwelli",
+                ShortName = "Cranwell's", Value = 65f,
+                Genus = "Ceratophrys",
+                Defence = Defence.PuffUp,
+                LikesPerches = false,
+                Ambush = true,
+                MinTemperature = 23f, MaxTemperature = 30f,
+                MinHumidity = 45f, MaxHumidity = 80f,
+                HungerPerSecond = 1f / 480f,
+                ThirstPerSecond = 1f / 230f,
+                MealSize = 0.25f,
+                WanderSpeed = 0.18f, HuntSpeed = 0.75f, TravelSpeed = 0.45f,
+                TongueReach = 0.5f, StrikeCooldown = 1.5f,
+                FightBonus = 0.4f, ClimbSkill = 0.4f,
+                AdultSize = 0.27f,
+                Girth = 1.28f, Horns = 1f,
+                ColourR = 0.60f, ColourG = 0.42f, ColourB = 0.24f,
+                BellyR = 0.92f, BellyG = 0.86f, BellyB = 0.70f,
+                EyeR = 0.70f, EyeG = 0.5f, EyeB = 0.25f,
+                // Dead-leaf brown with darker patches.
+                MarkR = 0.24f, MarkG = 0.13f, MarkB = 0.07f, Spots = 0.2f, Blotches = 0.8f, Contrast = 1.3f, Lip = 0f, Warts = 0.45f, Gloss = 0.4f,
+                ToeR = 0.6f, ToeG = 0.45f, ToeB = 0.3f, ToeTint = 0.4f,
+                ClutchMin = 5, ClutchMax = 8,
+                MinLifespan = 5000f, MaxLifespan = 6200f,
+                Sociability = 0f,
+                TerritoryRadius = 1.5f,
             },
         };
 

@@ -324,8 +324,7 @@ namespace FrogTerrarium.Simulation
                     var found = new List<int>();
                     for (int bit = 0; bit < 64; bit++) if ((world.DiscoveredHybrids & (1UL << bit)) != 0UL) found.Add(bit);
                     int pick = found[rng.Range(0, found.Count)];
-                    c.A = (byte)(pick / 8);
-                    c.B = (byte)(pick % 8);
+                    Lineage.HybridOfBit(pick, out c.A, out c.B);
                     c.Needed = 1;
                     c.Reward = (float)Math.Round((SpeciesCatalog.FrogOf(c.A).Value + SpeciesCatalog.FrogOf(c.B).Value) * 2.5f);
                     break;

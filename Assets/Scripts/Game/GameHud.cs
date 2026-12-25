@@ -583,6 +583,7 @@ namespace FrogTerrarium.Game
             {
                 case Goal.Eat:
                     if (a.Hunger[i] < 0.35f && Rain.At(world, a.PosX[i], a.PosZ[i]) > 0.5f) return "Out hunting in the rain";
+                    if (a.TargetId[i] > 0 && SpeciesCatalog.FrogOf(a, i).Ambush && a.Hunger[i] < BrainSystem.AmbushPatience) return "Sitting very still, waiting for dinner to walk past";
                     return a.TargetId[i] > 0 ? "Stalking a cricket" : "Looking for insects to eat";
                 case Goal.Drink:
                     if (BrainSystem.IsOverheated(world, a, i) && a.Thirst[i] < 0.3f)
@@ -608,7 +609,9 @@ namespace FrogTerrarium.Game
                 case Goal.Flee: return "Keeping clear of a big frog";
                 case Goal.Play: return PlayActivity(world, i);
                 case Goal.Hide:
-                    if (a.Alarm[i] > 0f) return Alarm.Unken(a, i) ? "Startled: flashing its bright belly as a warning" : "Startled: frozen still";
+                    if (a.Alarm[i] > 0f) return Alarm.Unken(a, i) ? "Startled: flashing its bright belly as a warning"
+                        : Alarm.Showing(a, i, Defence.PlayDead) ? "Startled: rolled over and playing dead"
+                        : Alarm.Showing(a, i, Defence.PuffUp) ? "Startled: puffed up to look too big to swallow" : "Startled: frozen still";
                     return "Hiding after a scare";
                 default: return "Resting";
             }

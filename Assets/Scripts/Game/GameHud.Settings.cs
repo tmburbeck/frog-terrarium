@@ -153,7 +153,7 @@ namespace FrogTerrarium.Game
                 + "Always night is handy for trying out lights in the daytime.", _smallStyle);
             GameSettings.FrogHours = GUILayout.Toggle(GameSettings.FrogHours, " Animals keep day and night hours");
             GUILayout.Label("Like the real animals, most tree frogs and the crickets doze or hide by day and come out at night, "
-                + "while fire-bellied toads are about by day. Pick Always night to watch the night frogs at their busiest.", _smallStyle);
+                + "while fire-bellied toads and dart frogs are about by day. Pick Always night to watch the night frogs at their busiest.", _smallStyle);
         }
 
         /// <summary>How fast the camera turns, moves and zooms.</summary>

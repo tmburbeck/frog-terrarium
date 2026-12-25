@@ -569,6 +569,13 @@ namespace FrogTerrarium.Game
             SetTool(Tool.AddFrog);
         }
 
+        /// <summary>Picks the species the "+ Frog" tool adds, and the tool with it (the species book's button).</summary>
+        public void ChooseFrogSpecies(byte species)
+        {
+            FrogSpecies = species;
+            SetTool(Tool.AddFrog);
+        }
+
         /// <summary>Puts every escaped frog back in the tank (the escape alert's Bring back button).</summary>
         public void BringBackEscapedFrogs()
         {

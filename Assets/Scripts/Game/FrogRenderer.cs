@@ -21,7 +21,7 @@ namespace FrogTerrarium.Game
     /// </summary>
     public sealed class FrogRenderer
     {
-        private enum Part { Body, Ball, Limb, FootTree, FootToad, Tail, FarBody, FarBall, Beam, Count }
+        private enum Part { Body, Ball, Limb, FootTree, FootToad, Tail, FarBody, FarBall, Beam, Horn, Count }
 
         // What the skin shader paints on each piece (its _SkinMark.a).
         private const float SkinBody = 0f, SkinLeg = 1f, SkinFoot = 2f, SkinTadpole = 3f;
@@ -67,6 +67,8 @@ namespace FrogTerrarium.Game
             public float TiltPitch, TiltRoll;
             /// <summary>Alternative reality: how far up on its back legs it is, and how much it is walking (0 to 1, eased).</summary>
             public float Upright, Walk;
+            /// <summary>Rolled over to play dead (degrees), and blown up with air (0 to 1), eased.</summary>
+            public float Roll, Puff;
         }
 
         /// <summary>
@@ -153,6 +155,7 @@ namespace FrogTerrarium.Game
             _meshes[(int)Part.FarBody] = ToMesh(FrogShapes.Body(10, 14), "Frog body (far)");
             _meshes[(int)Part.FarBall] = ToMesh(FrogShapes.Ball(5, 8), "Ball (far)");
             _meshes[(int)Part.Beam] = ToMesh(FrogShapes.Limb(1f, 6, 4), "Beam");
+            _meshes[(int)Part.Horn] = ToMesh(FrogShapes.Limb(0.12f), "Horn");
             for (int k = 0; k < (int)Part.Count; k++) _skin[k] = new SkinBatch { Mesh = _meshes[k] };
             _eyes = new EyeBatch { Mesh = _meshes[(int)Part.Ball] };
         }
@@ -630,12 +633,17 @@ namespace FrogTerrarium.Game
             else if (riding) pose = speed > 2.2f ? FrogMoves.Hop(0.3f) : FrogMoves.Sitting;
             else if (anim.Swimming) pose = FrogMoves.Swim(speed > 0.03f ? anim.Phase : 0f);
             else if (dozing) pose = FrogMoves.Sleeping;
-            else if (goal == Goal.Hide && a.Alarm[i] > 0f) pose = Alarm.Unken(a, i) ? FrogMoves.Unken : FrogMoves.Frozen;
+            else if (goal == Goal.Hide && a.Alarm[i] > 0f) pose = Alarm.Unken(a, i) ? FrogMoves.Unken
+                : Alarm.Showing(a, i, Defence.PlayDead) ? FrogMoves.PlayingDead
+                : Alarm.Showing(a, i, Defence.PuffUp) ? FrogMoves.PuffedUp : FrogMoves.Frozen;
             else if (goal == Goal.Escape && speed < 0.01f) pose = new FrogPose { Pitch = -70f, Reach = 1f, Stretch = 0.3f, Lift = 0.25f + 0.1f * Mathf.Abs(Mathf.Sin(t * 5f + id)) };
             else pose = upright ? FrogMoves.Sitting : FrogMoves.Hop(anim.Phase);
             bool hopping = !riding && !anim.Swimming && !dozing && !upright && !(goal == Goal.Escape && speed < 0.01f);
             anim.Hopping = hopping && speed > 0.03f;
             if (hopping) pose.Lift *= legScale; // long legs fly further, so they fly higher too
+
+            anim.Roll = Mathf.MoveTowards(anim.Roll, pose.Roll, dt * 400f);
+            anim.Puff = SmoothMotion.Ease(anim.Puff, pose.Puff, dt, 6f);
 
             anim.Walk = SmoothMotion.Ease(anim.Walk, speed > 0.03f ? 1f : 0f, dt, 8f);
             if (up > 0f)
@@ -734,12 +742,14 @@ namespace FrogTerrarium.Game
 
             var root = Matrix4x4.TRS(new Vector3(pos.x, y, pos.z), facing, Vector3.one * size)
                 * Matrix4x4.Translate(new Vector3(0f, 0f, -0.35f)) * Matrix4x4.Rotate(Quaternion.Euler(pose.Pitch, 0f, 0f)) * Matrix4x4.Translate(new Vector3(0f, 0f, 0.35f));
+            if (anim.Roll > 0f) // over onto its back, turning about the middle of the body
+                root *= Matrix4x4.Translate(new Vector3(0f, 0.2f, 0f)) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, anim.Roll)) * Matrix4x4.Translate(new Vector3(0f, -0.2f, 0f));
 
             // Body: breathing, plumper when carrying eggs, flatter and wider for toads.
             bool toad = !sp.LikesPerches;
             float breath = FrogMoves.Breath(t, id);
-            float width = breath * (a.MateId[i] != 0 ? 1.15f : 1f) * (toad ? 1.08f : 1f);
-            float height = 0.6f * breath * (1f - pose.Squash) * (a.MateId[i] != 0 ? 1.1f : 1f) * (toad ? 0.88f : 1f);
+            float width = breath * (a.MateId[i] != 0 ? 1.15f : 1f) * (toad ? 1.08f : 1f) * sp.Girth * (1f + anim.Puff);
+            float height = 0.6f * breath * (1f - pose.Squash) * (a.MateId[i] != 0 ? 1.1f : 1f) * (toad ? 0.88f : 1f) * (1f + anim.Puff);
             var bodyCentre = new Vector3(0f, 0.2f * (1f - pose.Squash * 0.5f), 0f);
             // Far away, a frog is a few pixels across: it is drawn with fewer, simpler pieces
             // (500 frogs in full detail cost a laptop 11 ms a frame). Close up, nothing changes.
@@ -777,7 +787,7 @@ namespace FrogTerrarium.Game
             var iris = ToColor(look.Iris);
             float eye = Mutations.Shows(muts, Mutation.GiantEyes) ? 0.36f : 0.24f;
             // A startled frog stares wide-eyed (red-eyed tree frogs flash their eyes open in a fright).
-            float open = goal == Goal.Hide && a.Alarm[i] > 0f ? 1f : dozing ? 0.12f : Mathf.Max(0.12f, FrogMoves.EyesOpen(t, id));
+            float open = pose.Roll > 0f ? 0.12f : goal == Goal.Hide && a.Alarm[i] > 0f ? 1f : dozing ? 0.12f : Mathf.Max(0.12f, FrogMoves.EyesOpen(t, id));
             for (int side = -1; side <= 1; side += 2)
             {
                 var c = OnBody(0.25f * side, 0.27f, 0.3f);
@@ -809,6 +819,12 @@ namespace FrogTerrarium.Game
             }
 
             if (detail == Detail.Tiny) return; // a dot of a frog: body and eyes only
+
+            // Horned frogs: a fleshy point of skin over each eye.
+            if (look.Horns > 0.05f && detail == Detail.Full)
+                for (int side = -1; side <= 1; side += 2)
+                    Skin(Part.Horn, SkinFoot, legSkin, root * Matrix4x4.TRS(OnBody(0.26f * side, 0.27f, 0.29f) + new Vector3(0.02f * side, eye * 0.3f, -0.03f),
+                        Quaternion.Euler(-12f, 0f, -22f * side) * Quaternion.Euler(-90f, 0f, 0f), new Vector3(0.24f, 0.19f, 0.14f + 0.1f * look.Horns)));
 
             // Alternative reality: stripes in its faction's colour (see FactionState). Far away, just the middles.
             // Sheen Pets' racers have ids of their own store, so only the tank's frogs are looked up.
@@ -883,7 +899,7 @@ namespace FrogTerrarium.Game
                 var d2 = Mirror(Vector3.Slerp(ForearmProp, ForearmReach, reach), side);
                 var d3 = Mirror(Vector3.Slerp(HandProp, HandReach, reach), side);
                 float upperArm = (0.12f + 0.07f * up) * legScale, forearm = (0.1f + 0.07f * up) * legScale;
-                if (planted > 0.5f && reach < 0.3f && PlantHand(world, root, shoulder, shoulder + d1 * upperArm + d2 * forearm, upperArm, forearm, side, out var ikElbow, out var ikWrist))
+                if (planted > 0.5f && anim.Roll < 1f && reach < 0.3f && PlantHand(world, root, shoulder, shoulder + d1 * upperArm + d2 * forearm, upperArm, forearm, side, out var ikElbow, out var ikWrist))
                 {
                     // Phase 8 part 6: the hand reaches down (or folds up) to rest on what is under it.
                     d1 = (ikElbow - shoulder).normalized;
