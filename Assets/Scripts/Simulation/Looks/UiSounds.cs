@@ -5,7 +5,7 @@ namespace FrogTerrarium.Simulation
     /// <summary>The menus' own little sounds.</summary>
     public enum UiSound
     {
-        /// <summary>A soft wooden tap when a button is pressed.</summary>
+        /// <summary>A soft brush, like a fingertip on paper, when a button is pressed.</summary>
         Click = 0,
         /// <summary>A bright two-note chime when money comes in.</summary>
         Coin = 1,
@@ -42,21 +42,24 @@ namespace FrogTerrarium.Simulation
             }
         }
 
-        // A short wooden knock: a quickly falling pitch with a fast decay.
+        // A fingertip on paper: a quiet puff of low hash (from a fixed formula, not random) that swells
+        // in and out. It has no note, because it plays at every press and a short falling note is a pop.
         private static float[] Tap()
         {
-            int n = (int)(0.045f * SoundSynth.SampleRate);
+            int n = (int)(0.06f * SoundSynth.SampleRate);
             var s = new float[n];
-            double phase = 0;
+            uint h = 2463534242u;
+            float lp1 = 0f, lp2 = 0f;
             for (int i = 0; i < n; i++)
             {
-                float t = (float)i / SoundSynth.SampleRate;
-                float f = 900f * (float)Math.Exp(-t * 40f) + 380f;
-                phase += 2 * Math.PI * f / SoundSynth.SampleRate;
-                float env = (float)Math.Exp(-t * 110f) * Math.Min(1f, t * 2000f);
-                s[i] = 0.45f * env * (float)(Math.Sin(phase) + 0.3 * Math.Sin(phase * 2.7));
+                h ^= h << 13; h ^= h >> 17; h ^= h << 5;
+                float noise = (h & 0xFFFF) / 32768f - 1f;
+                lp1 += 0.3f * (noise - lp1);
+                lp2 += 0.3f * (lp1 - lp2);
+                float swell = (float)Math.Sin(Math.PI * Math.Sqrt((float)i / n));
+                s[i] = lp2 * swell * swell;
             }
-            return s;
+            return SoundSynth.Normalise(s, 0.16f);
         }
 
         // A dry mechanical click: a burst of hash (made from a fixed formula, not random) with a very fast decay.

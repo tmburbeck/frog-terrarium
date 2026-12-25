@@ -536,7 +536,9 @@ format (see `docs/SAVE_FORMAT.md`).
     `Call(sp, seed, 1)` a single croak. `Call(sp, CallKind, take)` gives the kinds of call a frog
     has (Song with a note more or less per take, a fast rival Trill, a low Chuckle, a single Croak,
     a rising scared Squeak) and the note rate it used; `VoiceOf(id)` gives each frog its own voice
-    (about 7% higher or lower). The tongue and the egg plop are soft wet sounds with takes.
+    (about 7% higher or lower). Sounds that play often must not pop: `Make` starts and ends every
+    clip at silence, and splashes, plops, drips and the menu press swell in instead of starting with
+    a knock or a quick falling or rising note (tests in `LooksTests`). Eating is silent.
 * `Game/FrogRenderer` poses each frog every frame: a uniform-scale root (position, facing, pitch
   about the hips), the stretched body and belly on top, eyes and pupils, three-bone back legs and
   two-bone front legs whose directions are slerped between folded, stretched and kicking poses,
@@ -550,8 +552,9 @@ format (see `docs/SAVE_FORMAT.md`).
   answer more readily for 5 s, a chorus), lets any nearby awake grown or juvenile frog give a single
   short croak or chuckle now and then, sometimes trills when answering a rival, squeaks when
   startled, plays each frog in its own voice, picks a random take of each call or sound so repeats differ, and notices
-  splashes (a frog entering deep water), tongue strikes (strike cooldown jumping up; at most one
-  tongue sound every 0.3 s), new eggs and rides starting.
+  splashes (a frog entering deep water), new eggs and rides starting. A sound is never cut off to
+  make room for another (that clicks): if all 12 sources are busy the new one is left out, and a band
+  part that stops fades out over 0.25 s.
   `ThroatOf(id)` tells the renderer how full a caller's throat is. Volume and Background are new
   settings (PlayerPrefs, not saves). Nothing here changes the save format.
 
@@ -971,7 +974,7 @@ stays one note). `MoneyTally` watches the money and floats "+$25" / "−$60" off
 always, earnings once they add up to $5). Alerts have an icon and a coloured edge. `Panel()` slides a
 menu up 14 px over 0.14 s when it wasn't showing the frame before (recognised by its x, y and width;
 Settings "Menus slide in"). `UiAudio` plays the menu sounds from `UiSounds` (made with maths, like
-`SoundSynth`): a tap when a press lands on a menu control, a chime for earnings of $20 or more, a bonk
+`SoundSynth`): a soft brush when a press lands on a menu control, a chime for earnings of $20 or more, a bonk
 for a problem or a new critical alert, two notes for research and finished contracts (Settings
 "Menu sounds"). None of this is saved.
 

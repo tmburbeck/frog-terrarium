@@ -182,8 +182,8 @@ red, or yellow) belly, eyes that blink, back legs that fold under and kick out w
 front legs that prop them up and reach to land, webbed feet (big sticky toe pads on tree frogs),
 a throat that swells when a male calls, a tongue that flicks out at insects, and tadpoles with
 swishing tails. Frogs swim with a proper frog kick. And the tank has **sound**: every species has
-its own call (hybrids sound in between their parents), with splashes, plops, crickets, tongue
-flicks and a sound for each playground piece. All of it is made in code, so there are no asset
+its own call (hybrids sound in between their parents), with splashes, plops, crickets
+and a sound for each playground piece. All of it is made in code, so there are no asset
 licences to worry about. **Settings** has Volume and Background sliders.
 
 Phase 5 part 5 adds **crash reports** and **opt-in playtest stats**. If something goes wrong in the

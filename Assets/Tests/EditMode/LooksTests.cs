@@ -249,9 +249,9 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
-        public void TongueAndPlop_HaveDifferentTakes()
+        public void SplashAndPlop_HaveDifferentTakes()
         {
-            foreach (var kind in new[] { SoundKind.Gulp, SoundKind.Plop })
+            foreach (var kind in new[] { SoundKind.Splash, SoundKind.Plop })
                 CollectionAssert.AreNotEqual(SoundSynth.Make(kind, 1), SoundSynth.Make(kind, 2), kind + " takes differ");
         }
 
@@ -267,6 +267,40 @@ namespace FrogTerrarium.Tests
             var mix = SpeciesCatalog.FrogFor(a.Id, g);
             Assert.That(mix.CallPitch, Is.InRange(Math.Min(a.CallPitch, b.CallPitch), Math.Max(a.CallPitch, b.CallPitch)));
             Assert.AreNotEqual(a.CallPitch, mix.CallPitch);
+        }
+
+        [Test]
+        public void NoSound_ClicksAsItStartsOrStops()
+        {
+            foreach (SoundKind kind in Enum.GetValues(typeof(SoundKind)))
+                for (uint take = 1; take <= 3; take++)
+                {
+                    var s = SoundSynth.Make(kind, take);
+                    Assert.AreEqual(0f, s[0], kind + " starts at silence");
+                    Assert.AreEqual(0f, s[s.Length - 1], kind + " ends at silence");
+                }
+        }
+
+        [Test]
+        public void EverydaySounds_SwellInRatherThanPop()
+        {
+            // A pop is loudest the moment it starts. These play all the time, so they must not.
+            foreach (var kind in new[] { SoundKind.Splash, SoundKind.Plop, SoundKind.Drip })
+                for (uint take = 1; take <= 3; take++)
+                    AssertSwells(SoundSynth.Make(kind, take), kind + " " + take);
+            AssertSwells(UiSounds.Make(UiSound.Click), "menu press");
+        }
+
+        private static void AssertSwells(float[] s, string name)
+        {
+            float peak = 0f, early = 0f;
+            for (int n = 0; n < s.Length; n++)
+            {
+                float v = Math.Abs(s[n]);
+                peak = Math.Max(peak, v);
+                if (n < SoundSynth.SampleRate / 500) early = Math.Max(early, v); // the first 2 ms
+            }
+            Assert.Less(early, 0.4f * peak, name + " swells in");
         }
 
         [Test]
