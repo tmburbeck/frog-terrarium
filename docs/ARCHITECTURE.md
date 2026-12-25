@@ -398,7 +398,11 @@ into a number with FNV-1a, so "froggy" is the same map everywhere), the tank siz
 (hills, water, plants, 0 to 2). `MapGenerator.Generate(world, settings)` builds the ground from the
 "mapgen" random stream with value noise shaped per biome: classic hills, rainforest pools, desert
 dunes (stretched, folded noise), a riverbank stream (a sine curve dug below the water line), islands
-(the water line cuts the noise, with one guaranteed island) and a volcanic cone. The classic biome
+(the water line cuts the noise, with one guaranteed island) and a volcanic cone. Six more came in save
+version 74: cloud forest (a slope cut into steps by `Terrace`), mangrove (channels where a noise field
+crosses zero), canyon (terraced cliffs either side of a stream running front to back), savanna (a
+waterhole and rock outcrops), snowy peaks (folded noise along the back; the sand layer is painted as
+snow) and cavern (a lake and random stalagmite cones). The classic biome
 with normal sliders is exactly the starter tank of earlier versions, so old seeds are unchanged.
 `World.CreateTank` adds the biome's room conditions, style set, devices (moved onto dry land if
 needed) and starting species. A map code (`FTMAP1:biome:seed:size:hills:water:plants`) rebuilds the
@@ -587,7 +591,8 @@ format (see `docs/SAVE_FORMAT.md`).
   a second lead for the B section, hands, and optional pad, bass, bells and percussion) from the
   mood, then the season (winter bells, spring woodwinds, summer guitar, autumn cello) and the biome
   (rainforest marimba and hand drums, desert guitar and more minor keys, riverbank harp, island
-  steel drums, volcanic low strings and toms). Notes are moved by octaves into each instrument's
+  steel drums, volcanic low strings and toms, cloud forest flute, mangrove clarinet or bassoon, canyon
+  guitar and flute, savanna kalimba and hand drums, snowy bells and harp, cavern drifting pad and cello). Notes are moved by octaves into each instrument's
   range (`RangeOf`); `ScoreRenderer.TrimDb` evens out how loud each recording is. `Score.Lineup`
   names who plays. The title theme ignores colour.
 
