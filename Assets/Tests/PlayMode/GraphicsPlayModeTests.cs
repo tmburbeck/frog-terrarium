@@ -235,7 +235,7 @@ namespace FrogTerrarium.Tests
             var bounds = wall.bounds;
             float glass = boot.Runner.Sim.World.HalfSizeZ + TankVisuals.GlassGap;
             Assert.GreaterOrEqual(bounds.min.z, glass, "the panel stays outside the tank");
-            Assert.Less(bounds.max.y, TankVisuals.WallHeight);
+            Assert.Less(bounds.max.y, TankLooks.GlassHeights[0]);
 
             var orbit = Camera.main.GetComponent<OrbitCamera>();
             orbit.yaw = 0f;
@@ -416,6 +416,43 @@ namespace FrogTerrarium.Tests
             front = GameObject.Find("Glass front").GetComponent<MeshFilter>().sharedMesh;
             Assert.AreEqual(-gz, front.bounds.center.z, 1e-3f, "flat again");
             Assert.AreEqual(0, GameObject.Find("Bowfront Sand").GetComponent<MeshFilter>().sharedMesh.vertexCount);
+        }
+
+        [UnityTest]
+        public IEnumerator RoundTallTank_HasRoundGlassAndGround_AndCanGoBack()
+        {
+            var boot = Boot();
+            yield return null;
+            yield return null;
+            var world = boot.Runner.Sim.World;
+            world.Economy.Money += 5000; // a new game here may be in money mode
+            foreach (var p in world.Parts.All.ToArray()) world.Parts.Remove(p.Id); // (pieces in the corners would be in the way)
+            Assert.IsTrue(TankLooks.SetRound(world, true, out string why), why);
+            Assert.IsTrue(TankLooks.SetGlass(world, 2, out why), why);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(6, boot.Visuals.TankPieces, "four quarters of glass and two rings");
+            float radius = world.HalfSizeX + TankVisuals.GlassGap;
+            var front = GameObject.Find("Glass front").GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreEqual(-radius, front.bounds.min.z, 1e-3f);
+            Assert.AreEqual(TankLooks.GlassHeights[2], front.bounds.max.y, 1e-3f);
+
+            float furthest = 0f;
+            foreach (var filter in boot.Terrain.GetComponentsInChildren<MeshFilter>())
+            {
+                if (filter.sharedMesh == null) continue;
+                var at = filter.transform.position;
+                var verts = filter.sharedMesh.vertices;
+                foreach (int k in filter.sharedMesh.triangles)
+                    furthest = Mathf.Max(furthest, new Vector2(verts[k].x + at.x, verts[k].z + at.z).magnitude);
+            }
+            Assert.LessOrEqual(furthest, radius, "the ground and water stay inside the glass");
+            Assert.Greater(furthest, world.HalfSizeX - 0.01f, "and reach it");
+
+            Assert.IsTrue(TankLooks.SetRound(world, false, out why), why);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(16, boot.Visuals.TankPieces, "a rectangle again");
         }
 
         [UnityTest]

@@ -229,7 +229,7 @@ namespace FrogTerrarium.Simulation
             var zs = new float[4];
             Parts.Corners(p, xs, zs);
             for (int k = 0; k < 4; k++)
-                if (Math.Abs(xs[k]) > terrain.HalfSizeX + 1e-3f || Math.Abs(zs[k]) > terrain.HalfSizeZ + 1e-3f)
+                if (!terrain.Inside(xs[k], zs[k], -1e-3f))
                 {
                     why = "It would stick out of the tank.";
                     return false;
@@ -289,7 +289,8 @@ namespace FrogTerrarium.Simulation
                 }
             }
 
-            if (info.Sockets.Length == 0) return p.OnPartId != 0;
+            // (On a round tank's curved wall two pieces side by side would cut into each other, so they don't snap together.)
+            if (info.Sockets.Length == 0 || (info.OnBackWall && terrain.Round)) return p.OnPartId != 0;
             float myBase = BaseHeight(p, terrain);
             float bestD = Parts.SnapRadius;
             bool snapped = false;
@@ -330,15 +331,25 @@ namespace FrogTerrarium.Simulation
         /// <summary>Turns a climbing wall piece to face out and pushes it back against the back glass.</summary>
         public static void ToBackWall(PlacedPart p, TerrainGrid terrain)
         {
-            p.Rotation = 0f;
             p.OnPartId = 0;
+            if (terrain.Round) { RoundShapes.ToWall(p, terrain.HalfSizeX, (float)Math.Atan2(p.X, p.Z)); return; }
+            p.Rotation = 0f;
             p.Z = terrain.HalfSizeZ - 0.5f * p.SizeZ;
         }
 
         /// <summary>True if a climbing wall piece is facing out with its back against the back glass.</summary>
         public static bool OnTheBackWall(PlacedPart p, TerrainGrid terrain) =>
+            terrain.Round ? OnTheRoundWall(p, terrain) :
             Math.Abs(Parts.NormaliseAngle(p.Rotation + 0.5f) - 0.5f) < 0.01f && p.OnPartId == 0
             && Math.Abs(p.Z + 0.5f * p.SizeZ - terrain.HalfSizeZ) < 0.02f;
+
+        private static bool OnTheRoundWall(PlacedPart p, TerrainGrid terrain)
+        {
+            var there = p.Clone();
+            ToBackWall(there, terrain);
+            return p.OnPartId == 0 && Math.Abs(p.X - there.X) < 0.02f && Math.Abs(p.Z - there.Z) < 0.02f
+                && Math.Abs(Parts.NormaliseAngle(p.Rotation - there.Rotation + 180f) - 180f) < 0.5f;
+        }
 
         /// <summary>How far in from a part's corners it still counts as resting on what is under them.</summary>
         private const float CornerInset = 0.85f;

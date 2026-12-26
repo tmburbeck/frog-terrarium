@@ -99,7 +99,7 @@ namespace FrogTerrarium.Simulation
         internal static float Inset(PlacedPart p) => Math.Min(0.15f, 0.25f * p.SizeX);
 
         internal static bool Inside(World world, float x, float z) =>
-            Math.Abs(x) <= world.HalfSizeX - 0.05f && Math.Abs(z) <= world.HalfSizeZ - 0.05f;
+            world.Terrain.Inside(x, z, 0.05f);
 
         /// <summary>A point in a part's own frame, in metres (already at its size), to tank space.</summary>
         internal static void ToWorld(PlacedPart p, float lx, float lz, out float x, out float z)

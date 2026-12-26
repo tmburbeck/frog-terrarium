@@ -246,7 +246,7 @@ namespace FrogTerrarium.Game
                 side.renderer.shadowCastingMode = fade > 0.999f ? ShadowCastingMode.On : ShadowCastingMode.Off;
             }
             float backGlass = world.HalfSizeZ + TankVisuals.GlassGap;
-            BackWallFade = cam != null ? RoomLooks.BackWallFade(cam.transform.position.z, backGlass) : 1f;
+            BackWallFade = cam != null ? RoomLooks.BackWallFade(cam.transform.position.z, world.Round ? backGlass * 0.6f : backGlass) : 1f; // (a round wall reaches further forward)
             for (int i = 0; i < SectionCount; i++)
             {
                 var section = _sections[i];
@@ -266,6 +266,7 @@ namespace FrogTerrarium.Game
                 h = h * 31 + world.HalfSizeX.GetHashCode();
                 h = h * 31 + world.HalfSizeZ.GetHashCode();
                 h = h * 31 + world.Style;
+                h = h * 31 + world.Glass * 2 + (world.Round ? 1 : 0);
                 h = h * 31 + (world.BackWallDeep ? 1 : 0) + (world.BackWallLiving ? 2 : 0);
                 h = h * 31 + count;
                 h = h * 31 + world.SideWalls;
@@ -285,7 +286,10 @@ namespace FrogTerrarium.Game
             var sculpt = world.WallSculpt.IsFlat ? null : world.WallSculpt;
             int style = world.Style < TankLooks.Styles.Length ? world.Style : 0;
             float gx = world.HalfSizeX + TankVisuals.GlassGap, gz = world.HalfSizeZ + TankVisuals.GlassGap;
-            float fullHeight = TankVisuals.WallHeight - TankVisuals.TopRail;
+            float fullHeight = TankLooks.GlassHeight(world) - TankVisuals.TopRail;
+            // The wall brush's shaping is stretched over a round tank's longer wall and over taller glass.
+            float wallHalf = world.Round ? RoundShapes.WallHalf(gx) : gx;
+            float brushX = world.Round ? world.HalfSizeX / wallHalf : 1f, brushY = WallSculpt.Height / TankLooks.GlassHeight(world);
             for (int i = 0; i < _sections.Length; i++)
             {
                 var section = _sections[i];
@@ -295,13 +299,14 @@ namespace FrogTerrarium.Game
                 if (!on) continue;
                 int kind = TankLooks.BackWallKind(world, i);
                 float height = fullHeight * world.SectionHeights[i] / 100f;
-                TankLooks.SectionSpan(count, i, gx * 2f, out float middle, out float width);
+                TankLooks.SectionSpan(count, i, wallHalf * 2f, out float middle, out float width);
                 // A one-piece wall keeps its usual layout; sections each get their own, so the same theme never repeats.
                 float offset = middle; // the shaping is kept in whole-wall space; the panel's x is from its own middle
                 var data = BackWallShapes.Build(kind, style, width, height, world.BackWallDeep, world.BackWallLiving, count > 1 ? i + 1 : 0,
-                    sculpt == null ? (System.Func<float, float, float>)null : (x, y) => sculpt.At(x + offset, y));
+                    sculpt == null ? (System.Func<float, float, float>)null : (x, y) => sculpt.At((x + offset) * brushX, y * brushY), world.Round);
+                if (world.Round) RoundShapes.Bend(data, middle, gx + 0.02f);
                 section.filter.sharedMesh = PartView.ToNatureMesh(data, "Back wall " + BackWallShapes.Name(kind));
-                section.renderer.transform.localPosition = new Vector3(middle, 0f, gz + 0.02f);
+                section.renderer.transform.localPosition = world.Round ? Vector3.zero : new Vector3(middle, 0f, gz + 0.02f);
                 var c = BackWallShapes.BaseColour(kind, style);
                 section.material.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
                 section.material.SetTexture(PictureId, Picture(kind));
@@ -314,7 +319,7 @@ namespace FrogTerrarium.Game
                 var side = _sides[i];
                 if (side.filter.sharedMesh != null) { Destroy(side.filter.sharedMesh); side.filter.sharedMesh = null; }
                 bool right = i == 1;
-                bool on = count > 0 && (world.SideWalls & (right ? TankLooks.SideWallRight : TankLooks.SideWallLeft)) != 0;
+                bool on = count > 0 && !world.Round && (world.SideWalls & (right ? TankLooks.SideWallRight : TankLooks.SideWallLeft)) != 0;
                 if (side.renderer.gameObject.activeSelf != on) side.renderer.gameObject.SetActive(on);
                 _sideFade[i] = on ? _sideFade[i] : 1f;
                 if (!on) continue;

@@ -141,7 +141,11 @@ namespace FrogTerrarium.Game
             if (deviceView == null || _world == null) return;
             if (HasCursor && IsBrush(CurrentTool))
                 deviceView.DrawRing(_world.Terrain, CursorPoint.x, CursorPoint.z, BrushRadius);
-            if (OnWall) deviceView.DrawWallRing(CursorPoint.x, CursorPoint.y, CursorPoint.z, BrushRadius);
+            if (OnWall)
+            {
+                WallSpot(_world, CursorPoint, out float wallX, out float wallY);
+                deviceView.DrawWallRing(_world, wallX, wallY, BrushRadius);
+            }
             var selPart = _world.Parts.Find(SelectedPartId);
             if (selPart != null && CurrentTool != Tool.MovePart)
                 deviceView.DrawRing(_world.Terrain, selPart.X, selPart.Z, 0.5f * Mathf.Max(selPart.SizeX, selPart.SizeZ) + 0.15f);
@@ -262,12 +266,39 @@ namespace FrogTerrarium.Game
         public static bool WallPoint(World world, Vector3 origin, Vector3 direction, out Vector3 point)
         {
             point = default;
-            float glass = world.HalfSizeZ + TankVisuals.GlassGap;
+            float glass = world.HalfSizeZ + TankVisuals.GlassGap, height = TankLooks.GlassHeight(world);
+            if (world.Round)
+            {
+                // Where the ray leaves the round glass: on its back arc, that is the wall.
+                if (!RoundShapes.LeavesAt(origin.x, origin.z, direction.x, direction.z, glass, out float leaves)) return false;
+                point = origin + direction * leaves;
+                return Mathf.Abs(Mathf.Atan2(point.x, point.z)) <= RoundShapes.WallArc && point.y >= 0f && point.y <= height;
+            }
             if (direction.z <= 1e-4f) return false; // looking away from the back wall
             float t = (glass - origin.z) / direction.z;
             if (t <= 0f) return false;
             point = origin + direction * t;
-            return Mathf.Abs(point.x) <= world.HalfSizeX + TankVisuals.GlassGap && point.y >= 0f && point.y <= TankVisuals.WallHeight;
+            return Mathf.Abs(point.x) <= world.HalfSizeX + TankVisuals.GlassGap && point.y >= 0f && point.y <= height;
+        }
+
+        /// <summary>
+        /// A point on the back wall in the wall brush's own space (see <see cref="WallSculpt"/>), which is
+        /// stretched to cover a round tank's longer wall and taller glass.
+        /// </summary>
+        public static void WallSpot(World world, Vector3 point, out float x, out float y)
+        {
+            x = world.Round ? Mathf.Atan2(point.x, point.z) / RoundShapes.WallArc * world.HalfSizeX : point.x;
+            y = point.y * WallSculpt.Height / TankLooks.GlassHeight(world);
+        }
+
+        /// <summary>The other way round: where a point of the wall brush's space is, just at the back glass.</summary>
+        public static Vector3 WallSpotToTank(World world, float x, float y)
+        {
+            y *= TankLooks.GlassHeight(world) / WallSculpt.Height;
+            float glass = world.HalfSizeZ + TankVisuals.GlassGap;
+            if (!world.Round) return new Vector3(x, y, glass);
+            float angle = x / world.HalfSizeX * RoundShapes.WallArc;
+            return new Vector3(glass * Mathf.Sin(angle), y, glass * Mathf.Cos(angle));
         }
 
         /// <summary>First person: right click removes what the crosshair is on, middle click copies it to the hotbar.</summary>
@@ -403,7 +434,9 @@ namespace FrogTerrarium.Game
             if (!HasCursor) return;
             if (CurrentTool == Tool.SculptWall)
             {
-                if (OnWall) world.WallSculpt.Apply(WallBrushMode, CursorPoint.x, CursorPoint.y, BrushRadius, 1.6f * BrushStrength, Mathf.Min(dt, 0.05f));
+                if (!OnWall) return;
+                WallSpot(world, CursorPoint, out float wallX, out float wallY);
+                world.WallSculpt.Apply(WallBrushMode, wallX, wallY, BrushRadius, 1.6f * BrushStrength, Mathf.Min(dt, 0.05f));
                 return;
             }
             BrushMode mode;

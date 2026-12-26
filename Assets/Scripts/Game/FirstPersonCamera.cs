@@ -66,7 +66,7 @@ namespace FrogTerrarium.Game
                 _world = world;
                 // Start where the orbit camera was looking, facing the same way.
                 var at = _orbit != null ? _orbit.target : Vector3.zero;
-                Body.Ceiling = TankVisuals.WallHeight - 0.15f;
+                Body.Ceiling = TankLooks.GlassHeight(world) - 0.15f;
                 Body.Place(world.Parts, world.Terrain, at.x, at.z);
                 Yaw = _orbit != null ? _orbit.yaw : 0f;
                 Pitch = 10f;

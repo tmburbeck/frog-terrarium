@@ -536,8 +536,9 @@ namespace FrogTerrarium.Simulation
         private bool Gather(World w, Faction f, float x, float z)
         {
             var a = w.Agents;
-            _gatherX = TerrainGrid.Clamp(x, -w.HalfSizeX + 1f, w.HalfSizeX - 1f);
-            _gatherZ = TerrainGrid.Clamp(z, -w.HalfSizeZ + 1f, w.HalfSizeZ - 1f);
+            _gatherX = x;
+            _gatherZ = z;
+            w.Terrain.KeepInside(ref _gatherX, ref _gatherZ, 1f);
             _gather.Clear();
             for (int k = 0; k < GatherMost; k++)
             {

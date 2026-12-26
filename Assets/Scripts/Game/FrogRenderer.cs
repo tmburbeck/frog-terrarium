@@ -345,8 +345,7 @@ namespace FrogTerrarium.Game
             if (watched) return pos;
             var apart = new Vector3(Mathf.Cos(t * 0.35f + own), 0f, Mathf.Sin(t * 0.35f + own)) * (0.18f + size);
             var at = pos + (side == 0 ? apart : -apart);
-            at.x = Mathf.Clamp(at.x, -world.HalfSizeX + 0.1f, world.HalfSizeX - 0.1f);
-            at.z = Mathf.Clamp(at.z, -world.HalfSizeZ + 0.1f, world.HalfSizeZ - 0.1f);
+            world.Terrain.KeepInside(ref at.x, ref at.z, 0.1f);
             return at;
         }
 
@@ -567,7 +566,7 @@ namespace FrogTerrarium.Game
 
         private void Stone(World world, float x, float z, float up, float size, float turn, Color colour)
         {
-            if (Mathf.Abs(x) > world.HalfSizeX - 0.05f || Mathf.Abs(z) > world.HalfSizeZ - 0.05f || world.Terrain.IsWater(x, z)) return;
+            if (!world.Terrain.Inside(x, z, 0.05f) || world.Terrain.IsWater(x, z)) return;
             var at = new Vector3(x, world.Terrain.HeightAt(x, z) + up + 0.25f * size, z);
             if (!ViewCulling.Visible(at, size)) return;
             Add(Part.FarBall, colour, Matrix4x4.TRS(at, Quaternion.Euler(0f, turn, 0f), new Vector3(size, size * 0.65f, size * 0.8f)));
@@ -663,8 +662,7 @@ namespace FrogTerrarium.Game
             {
                 pos.x += anim.LeadX;
                 pos.z += anim.LeadZ;
-                pos.x = Mathf.Clamp(pos.x, -world.HalfSizeX, world.HalfSizeX);
-                pos.z = Mathf.Clamp(pos.z, -world.HalfSizeZ, world.HalfSizeZ);
+                world.Terrain.KeepInside(ref pos.x, ref pos.z);
             }
             // A racer hops over what is on the course, and the derby knows how high.
             bool racer = a != world.Agents || id == world.Derby.RacingId;
@@ -726,7 +724,7 @@ namespace FrogTerrarium.Game
             // Squish: bumping into the glass, or landing from a hop, squashes the body and it springs back.
             anim.SquishCooldown -= dt;
             if (!riding && !anim.Swimming && anim.SquishCooldown <= 0f
-                && FrogBody.AgainstGlass(world.HalfSizeX, world.HalfSizeZ, a.PosX[i], a.PosZ[i], a.VelX[i], a.VelZ[i], size, out float gnx, out float gnz, out float push))
+                && FrogBody.AgainstGlass(world.HalfSizeX, world.HalfSizeZ, a.PosX[i], a.PosZ[i], a.VelX[i], a.VelZ[i], size, out float gnx, out float gnz, out float push, world.Round))
             {
                 anim.SquishAlong = new Vector3(gnx, 0f, gnz);
                 anim.SquishSpeed = Mathf.Min(9f, 3f + 25f * push);

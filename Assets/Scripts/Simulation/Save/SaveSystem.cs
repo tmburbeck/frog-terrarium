@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 78;
+        public const int CurrentVersion = 79;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -530,6 +530,12 @@ namespace FrogTerrarium.Simulation
 
                 // Version 73: the goals and choice cards of stages 3 to 6 are allowed; such a card adds what it is about.
                 if (m.Pending != null && m.Pending.OfLaterStage) { w.Write(m.Pending.First); w.Write(m.Pending.Second); }
+
+                // Version 79: a round tank (its half-sizes are its radius) and how tall the glass is, and whether each is bought.
+                w.Write(world.Round);
+                w.Write(world.Glass);
+                w.Write(world.Economy.RoundOwned);
+                w.Write(world.Economy.TallGlassOwned);
             }
         }
 
@@ -805,6 +811,7 @@ namespace FrogTerrarium.Simulation
                 case 76: return ReadV73(r); // the same layout; the new rooms and tables are allowed (see NoSecondRooms)
                 case 77: return ReadV73(r); // the same layout; the picture back walls are allowed (see NoPictureWalls)
                 case 78: return ReadV73(r); // the same layout; the rope bridge and the gazebo are allowed
+                case 79: return ReadV79(r);
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");
@@ -1261,6 +1268,20 @@ namespace FrogTerrarium.Simulation
             if (sides > TankLooks.SideWallBoth) throw new SaveFormatException("Damaged save: unknown side walls.");
             world.SideWalls = sides;
             world.Economy.SideWallsOwned = ReadFlag(r);
+            return world;
+        }
+
+        /// <summary>Version 79: everything in version 73, then the tank's shape and the height of its glass.</summary>
+        private static World ReadV79(BinaryReader r)
+        {
+            var world = ReadV73(r);
+            bool round = ReadFlag(r);
+            if (round && Math.Abs(world.HalfSizeX - world.HalfSizeZ) > 1e-3f) throw new SaveFormatException("Damaged save: a round tank that is not round.");
+            world.Terrain.Round = round;
+            world.Glass = r.ReadByte();
+            if (world.Glass >= TankLooks.GlassHeights.Length) throw new SaveFormatException("Damaged save: unknown glass.");
+            world.Economy.RoundOwned = ReadFlag(r);
+            world.Economy.TallGlassOwned = ReadFlag(r);
             return world;
         }
 
@@ -2156,8 +2177,9 @@ namespace FrogTerrarium.Simulation
                 float x = r.ReadSingle(), z = r.ReadSingle();
                 if (float.IsNaN(x) || float.IsNaN(z)) throw new SaveFormatException("Damaged save: bad favourite spot.");
                 a.HasHaunt[i] = true;
-                a.HauntX[i] = TerrainGrid.Clamp(x, -world.HalfSizeX, world.HalfSizeX);
-                a.HauntZ[i] = TerrainGrid.Clamp(z, -world.HalfSizeZ, world.HalfSizeZ);
+                a.HauntX[i] = x;
+                a.HauntZ[i] = z;
+                world.Terrain.KeepInside(ref a.HauntX[i], ref a.HauntZ[i]);
             }
             return world;
         }

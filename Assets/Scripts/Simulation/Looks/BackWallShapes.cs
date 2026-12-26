@@ -27,6 +27,8 @@ namespace FrogTerrarium.Simulation
         public const float CarveDepth = 0.8f;
         /// <summary>Distance between the corners of the panel's surface.</summary>
         public const float Step = 0.16f;
+        /// <summary>The most corners the panel's front may have before its grid gets wider.</summary>
+        public const float MostPoints = 20000f;
         /// <summary>How many kinds of panel there are.</summary>
         public const int KindCount = 12;
         public const int RockFace = 0, CorkBark = 1, Sandstone = 2, RiverStones = 3, LavaRock = 4,
@@ -104,16 +106,19 @@ namespace FrogTerrarium.Simulation
         /// <paramref name="variant"/> picks another layout of the same kind (0 is the usual one).
         /// <paramref name="sculpt"/>, if given, is the player's own shaping at a point of the panel
         /// (x, y in the panel's space; -1 carved back by up to <see cref="CarveDepth"/>, 1 pushed out
-        /// to the glass), on top of the theme's relief.
+        /// to the glass), on top of the theme's relief. <paramref name="bend"/> prepares the panel for
+        /// <see cref="RoundShapes.Bend"/>.
         /// </summary>
         public static MeshData Build(int kind, int style, float width, float height, bool deep = false, bool living = false, int variant = 0,
-            Func<float, float, float> sculpt = null)
+            Func<float, float, float> sculpt = null, bool bend = false)
         {
             float depth = deep ? DeepDepth : Depth;
             if (kind < 0 || kind >= KindCount) kind = RockFace;
             var b = new ShapeBuilder();
-            int cols = Math.Max(2, (int)Math.Ceiling(width / Step) + 1);
-            int rows = Math.Max(2, (int)Math.Ceiling(height / Step) + 1);
+            // A very big wall (a huge tank with tall glass) gets a slightly wider grid, to stay quick to draw.
+            float step = Step * Math.Max(1f, (float)Math.Sqrt(width * height / (Step * Step) / MostPoints));
+            int cols = Math.Max(2, (int)Math.Ceiling(width / step) + 1);
+            int rows = Math.Max(2, (int)Math.Ceiling(height / step) + 1);
             var toTank = new V3(0f, 0f, -1f);
             var surface = SurfaceOf(kind);
             bool picture = IsPicture(kind);
@@ -132,10 +137,10 @@ namespace FrogTerrarium.Simulation
             var front = new float[rows, cols];
             for (int i = 0; i < rows; i++)
             {
-                float y = Math.Min(height, i * Step);
+                float y = Math.Min(height, i * step);
                 for (int j = 0; j < cols; j++)
                 {
-                    float x = Math.Min(width, j * Step) - width * 0.5f;
+                    float x = Math.Min(width, j * step) - width * 0.5f;
                     Relief(kind, seed, x, y, out float r, out float shade, width, height);
                     float u = x * uv, v = y * uv;
                     if (picture)
@@ -179,7 +184,7 @@ namespace FrogTerrarium.Simulation
             first = b.Count;
             for (int j = 0; j < cols; j++)
             {
-                float x = Math.Min(width, j * Step) - width * 0.5f;
+                float x = Math.Min(width, j * step) - width * 0.5f;
                 b.Add(new V3(x, height, front[rows - 1, j]), new V3(0f, 1f, 0f), plain, surface, x * uv, 0f, w);
                 b.Add(new V3(x, height, back), new V3(0f, 1f, 0f), plain, surface, x * uv, back * uv, w);
             }
@@ -193,19 +198,22 @@ namespace FrogTerrarium.Simulation
                 first = b.Count;
                 for (int i = 0; i < rows; i++)
                 {
-                    float y = Math.Min(height, i * Step);
+                    float y = Math.Min(height, i * step);
                     b.Add(new V3(x, y, front[i, j]), outward, plain, surface, 0f, y * uv, w);
                     b.Add(new V3(x, y, back), outward, plain, surface, back * uv, y * uv, w);
                 }
                 b.Grid(first, rows, 2);
             }
-            b.Box(new V3(0f, height * 0.5f, back + 0.02f), new V3(width, height, 0.04f), Surface.Stone, new V3(0.5f, 0.5f, 0.5f));
+            // (In short pieces when the panel will be bent round the back of a round tank.)
+            int boards = bend ? Math.Max(1, (int)Math.Ceiling(width)) : 1;
+            for (int k = 0; k < boards; k++)
+                b.Box(new V3(width * ((k + 0.5f) / boards - 0.5f), height * 0.5f, back + 0.02f), new V3(width / boards, height, 0.04f), Surface.Stone, new V3(0.5f, 0.5f, 0.5f));
 
             // Things standing out from the panel.
             float FrontAt(float x, float y)
             {
-                int j = Math.Max(0, Math.Min(cols - 1, (int)Math.Round((x + width * 0.5f) / Step)));
-                int i = Math.Max(0, Math.Min(rows - 1, (int)Math.Round(y / Step)));
+                int j = Math.Max(0, Math.Min(cols - 1, (int)Math.Round((x + width * 0.5f) / step)));
+                int i = Math.Max(0, Math.Min(rows - 1, (int)Math.Round(y / step)));
                 return front[i, j];
             }
             switch (kind)

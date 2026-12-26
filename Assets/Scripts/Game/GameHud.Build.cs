@@ -423,18 +423,20 @@ namespace FrogTerrarium.Game
             var eco = world.Economy;
             var next = TankLooks.NextSize(world);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(string.Format("{0} × {1} m, room for {2} frogs.", 2f * world.HalfSizeX, 2f * world.HalfSizeZ, world.FrogCapacity), _smallStyle, GUILayout.Width(190f));
+            GUILayout.Label((world.Round ? string.Format("{0} m across, room for {1} frogs.", 2f * world.HalfSizeX, world.FrogCapacity)
+                : string.Format("{0} × {1} m, room for {2} frogs.", 2f * world.HalfSizeX, 2f * world.HalfSizeZ, world.FrogCapacity)), _smallStyle, GUILayout.Width(190f));
             if (next != null)
             {
                 string label = "Make it " + next.Name.ToLowerInvariant() + (eco.Enabled ? " (" + Economy.Format(next.Cost) + ")" : "");
                 GUI.enabled = eco.CanAfford(next.Cost);
                 if (WrapButton(label, 140f))
-                    tools.LastAction = TankLooks.Upgrade(world, out string why) ? "The tank is now " + next.Size + "." : why;
+                    tools.LastAction = TankLooks.Upgrade(world, out string why) ? "The tank is now " + (world.Round ? next.RoundSize : next.Size) + "." : why;
                 GUI.enabled = true;
             }
             else GUILayout.Label("The biggest size.", _smallStyle);
             GUILayout.EndHorizontal();
             if (next != null) GUILayout.Label("A bigger tank keeps everything where it is and adds flat ground around it.", _smallStyle);
+            DrawTankShape(world);
 
             GUILayout.Label("Style: " + TankLooks.Styles[world.Style].Name + ". " + TankLooks.Styles[world.Style].Description, _smallStyle);
             for (int k = 0; k < TankLooks.Styles.Length; k += 3)
@@ -457,6 +459,42 @@ namespace FrogTerrarium.Game
 
             // Theme sets: a landmark set's matching ground and back wall in one click.
             DrawThemeSets(world, eco);
+        }
+
+        /// <summary>The tank's shape (rectangle or round) and how tall its glass is.</summary>
+        private void DrawTankShape(World world)
+        {
+            var eco = world.Economy;
+            bool owned = TankLooks.RoundOwned(world);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(owned ? "Shape" : "Shape " + Economy.Format(TankLooks.RoundCost), _smallStyle, GUILayout.Width(92f));
+            for (int n = 0; n < TankLooks.ShapeNames.Length; n++)
+            {
+                bool on = world.Round == (n == 1);
+                GUI.enabled = on || n == 0 || owned || eco.CanAfford(TankLooks.RoundCost);
+                if (GUILayout.Toggle(on, TankLooks.ShapeNames[n], GUI.skin.button, GUILayout.Width(82f)) && !on)
+                    tools.LastAction = TankLooks.SetRound(world, n == 1, out string why)
+                        ? (n == 1 ? "The tank is round now, with the back wall curving round behind." : "The tank is a rectangle again.")
+                        : why;
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+
+            owned = TankLooks.TallGlassOwned(world);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(owned ? "Glass" : "Glass " + Economy.Format(TankLooks.TallGlassCost), _smallStyle, GUILayout.Width(92f));
+            for (int n = 0; n < TankLooks.GlassNames.Length; n++)
+            {
+                bool on = world.Glass == n;
+                GUI.enabled = on || n == 0 || owned || eco.CanAfford(TankLooks.TallGlassCost);
+                if (GUILayout.Toggle(on, TankLooks.GlassNames[n], GUI.skin.button, GUILayout.Width(82f)) && !on)
+                    tools.LastAction = TankLooks.SetGlass(world, n, out string why)
+                        ? (n == 0 ? "The glass is its normal height again."
+                            : "The glass is " + TankLooks.GlassNames[n].ToLowerInvariant() + " now. Climbing frogs enjoy their perches more, and fewer frogs climb out.")
+                        : why;
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
         }
 
         /// <summary>The table the tank stands on, its finish and what stands beside the tank: looks only.</summary>
@@ -579,7 +617,7 @@ namespace FrogTerrarium.Game
                 : "Research Climbing wall (Money menu) for ledges frogs climb.", _smallStyle);
 
             DrawWallBrush(world);
-            DrawFrontGlass(world);
+            if (!world.Round) DrawFrontGlass(world);
         }
 
         /// <summary>The room behind the glass.</summary>
@@ -713,7 +751,7 @@ namespace FrogTerrarium.Game
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
-            DrawSideWalls(world);
+            if (!world.Round) DrawSideWalls(world); // (a round tank's wall already curves round the sides)
             if (sections < 2) return;
             GUILayout.BeginHorizontal();
             GUILayout.Label("Changing", _smallStyle, GUILayout.Width(110f));

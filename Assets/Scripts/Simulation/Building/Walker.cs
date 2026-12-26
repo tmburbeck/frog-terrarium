@@ -135,9 +135,7 @@ namespace FrogTerrarium.Simulation
 
         private void ClampInside(TerrainGrid terrain, ref float x, ref float z)
         {
-            float mx = terrain.HalfSizeX - Body.Radius, mz = terrain.HalfSizeZ - Body.Radius;
-            x = x < -mx ? -mx : (x > mx ? mx : x);
-            z = z < -mz ? -mz : (z > mz ? mz : z);
+            terrain.KeepInside(ref x, ref z, Body.Radius);
         }
 
         /// <summary>

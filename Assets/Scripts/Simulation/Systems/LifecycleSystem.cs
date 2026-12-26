@@ -85,6 +85,7 @@ namespace FrogTerrarium.Simulation
             float dry = 0f;
             for (int i = 0; i < env.Water.Length; i++) dry += 1f - env.Water[i];
             float area = dry * env.CellSize * env.CellSize;
+            if (world.Round) area *= 0.785f; // the corners of the grid are outside a round tank
             return (int)(area * SpeciesCatalog.Insect.CapacityPerSquareMetre);
         }
 

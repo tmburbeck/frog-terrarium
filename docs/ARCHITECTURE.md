@@ -882,6 +882,21 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   `TerrainView` fills the space between the ground's front edge and the glass with a sand and
   pebble bank ("Bowfront Sand") and a soil face behind the glass. Saved from version 40; map format 11.
 
+## Round tanks and tall glass
+
+* `World.Round` (`TerrainGrid.Round`, `TankLooks.SetRound`, $600 once in money mode) makes the tank a circle of radius
+  `HalfSizeX`. The ground is still a square grid, but only points inside the circle count: ask `TerrainGrid.Contains`,
+  `Inside` or `KeepInside` instead of comparing with the half-sizes, and `Area` instead of multiplying them.
+  `TankSize.Radius` gives each size about the floor space of its rectangle.
+* `World.Reshape` changes the shape or size. It refuses, naming a piece, if something would stick out; animals, devices and
+  faction ground move in, and pieces on the back wall move along with it.
+* The back wall reaches 75 degrees round each side of the back (`RoundShapes.WallArc`). It is built flat, then
+  `RoundShapes.Bend` curves it and thins its two ends. Side walls and the bowfront don't apply to a round tank.
+* `World.Glass` (0, 1, 2; `TankLooks.GlassHeights`, `SetGlass`, $350 once) is how tall the glass is. Fewer frogs climb out
+  (`ClimbOutFactor`) and climbing frogs enjoy perches more (`PerchFactor`). The back wall grows with it.
+* `TankVisuals` draws the round glass as four quarters and the frame as two rings; `TerrainView` pulls the outermost ground
+  points in to the circle. Saved from version 79; map format 12.
+
 ## Mastery reward tables
 
 * Tables 5 to 10 (`TankLooks.FirstRewardTable` on) are rewards, one per Mastery school: museum

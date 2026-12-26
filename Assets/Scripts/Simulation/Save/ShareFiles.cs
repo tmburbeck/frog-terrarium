@@ -158,11 +158,14 @@ namespace FrogTerrarium.Simulation
     ///
     /// Format 11 (buildable backdrop part 5) adds the front glass's curve (one byte: 0 flat, 1
     /// bowfront, 2 deep bow) after that. It is only used when the front glass is curved.
+    ///
+    /// Format 12 adds whether the tank is round and how tall its glass is (one byte each) after that. It is
+    /// only used for a round tank or tall glass.
     /// </summary>
     public sealed class MapFile
     {
         public const string TextPrefix = "FTMF1:";
-        public const int FormatVersion = 11;
+        public const int FormatVersion = 12;
 
         public string Name = "Untitled map";
         /// <summary>Who made it (optional, typed by the player).</summary>
@@ -195,6 +198,9 @@ namespace FrogTerrarium.Simulation
         public byte SideWalls;
         /// <summary>The front glass's curve (0 flat, 1 bowfront, 2 deep bow). From format 11.</summary>
         public byte Bowfront;
+        /// <summary>True for a round tank, and the height of the glass (0 normal, 1 tall, 2 extra tall). From format 12.</summary>
+        public bool Round;
+        public byte Glass;
         /// <summary>The table's finish and add-on bits. From format 6.</summary>
         public byte TableFinish, TableAddOns;
         /// <summary>True when the map needs format 6 for its table.</summary>
@@ -241,6 +247,7 @@ namespace FrogTerrarium.Simulation
                 SectionWalls = (byte[])world.SectionWalls.Clone(), SectionHeights = (byte[])world.SectionHeights.Clone(),
                 SideWalls = world.SideWalls,
                 Bowfront = world.Bowfront,
+                Round = world.Round, Glass = world.Glass,
             };
             if (!world.WallSculpt.IsFlat)
             {
@@ -275,7 +282,7 @@ namespace FrogTerrarium.Simulation
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
                 {
-                    int version = Bowfront != 0 ? 11 : SideWalls != 0 ? 10 : WallSculpt != null && !WallSculpt.IsFlat ? 9 : BackWallSections > 1 ? 8 : BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
+                    int version = Round || Glass != 0 ? 12 : Bowfront != 0 ? 11 : SideWalls != 0 ? 10 : WallSculpt != null && !WallSculpt.IsFlat ? 9 : BackWallSections > 1 ? 8 : BackWallLiving ? 7 : HasTableLooks ? 6 : BackWallDeep ? 5 : HasLooks ? 4 : Parts.Exists(PartMaterials.IsCustom) ? 3 : BuildNodes != 0 ? 2 : 1;
                     w.Write(version);
                     w.Write(Name ?? "");
                     w.Write(Author ?? "");
@@ -336,6 +343,7 @@ namespace FrogTerrarium.Simulation
                     }
                     if (version >= 10) w.Write(SideWalls);
                     if (version >= 11) w.Write(Bowfront);
+                    if (version >= 12) { w.Write(Round); w.Write(Glass); }
                 }
                 return ms.ToArray();
             }
@@ -502,6 +510,14 @@ namespace FrogTerrarium.Simulation
                         m.Bowfront = r.ReadByte();
                         if (m.Bowfront >= TankLooks.BowNames.Length) throw new SaveFormatException("The map uses a front glass this game does not have.");
                     }
+                    if (version >= 12)
+                    {
+                        byte round = r.ReadByte();
+                        if (round > 1 || (round == 1 && Math.Abs(m.HalfSizeX - m.HalfSizeZ) > 1e-3f)) throw new SaveFormatException("The map is damaged.");
+                        m.Round = round == 1;
+                        m.Glass = r.ReadByte();
+                        if (m.Glass >= TankLooks.GlassHeights.Length) throw new SaveFormatException("The map uses tank glass this game does not have.");
+                    }
                     return m;
                 }
             }
@@ -515,7 +531,7 @@ namespace FrogTerrarium.Simulation
         public World CreateWorld(int frogs, int insects)
         {
             var world = new World(Settings.Seed, HalfSizeX, HalfSizeZ) { Map = Settings };
-            var t = new TerrainGrid(HalfSizeX, HalfSizeZ, CellSize) { WaterLevel = WaterLevel };
+            var t = new TerrainGrid(HalfSizeX, HalfSizeZ, CellSize) { WaterLevel = WaterLevel, Round = Round };
             Array.Copy(Height, t.Height, t.Height.Length);
             Array.Copy(Layer, t.Layer, t.Layer.Length);
             t.MarkAllChanged();
@@ -549,6 +565,9 @@ namespace FrogTerrarium.Simulation
             if (SideWalls != 0) world.Economy.SideWallsOwned = true;
             world.Bowfront = Bowfront;
             if (Bowfront != 0) world.Economy.BowfrontOwned = true;
+            if (Round) world.Economy.RoundOwned = true;
+            world.Glass = Glass;
+            if (Glass != 0) world.Economy.TallGlassOwned = true;
             // A shaped wall comes with its shaping (and the brush, to keep working on it).
             if (WallSculpt != null && !WallSculpt.IsFlat)
             {

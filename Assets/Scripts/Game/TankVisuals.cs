@@ -22,8 +22,6 @@ namespace FrogTerrarium.Game
     {
         public SimulationRunner runner;
 
-        /// <summary>Height of the glass walls above the bottom of the tank (the ground can rise to 4).</summary>
-        public const float WallHeight = 5.2f;
         /// <summary>Gap between the soil and the glass.</summary>
         public const float GlassGap = 0.03f;
         /// <summary>How tall the frame's top rail is (the back wall panel stops below it).</summary>
@@ -47,6 +45,9 @@ namespace FrogTerrarium.Game
         private float _builtX = -1f, _builtZ = -1f;
         private int _builtStyle = -1;
         private int _builtBow = -1;
+        private bool _builtRound;
+        /// <summary>Height of the glass walls above the bottom of the tank (the ground can rise to 4). See <see cref="TankLooks.GlassHeights"/>.</summary>
+        private float _height;
         private Material _glass, _frame, _stand, _backdrop;
         private Transform _tableRoot;
         private Material _tableMaterial;
@@ -89,8 +90,9 @@ namespace FrogTerrarium.Game
             if (Room != null) Room.runner = runner;
             if (runner == null || runner.Sim == null) return;
             var world = runner.Sim.World;
-            if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Bowfront != _builtBow)
-                BuildTank(world.HalfSizeX, world.HalfSizeZ, world.Bowfront);
+            if (!Mathf.Approximately(world.HalfSizeX, _builtX) || !Mathf.Approximately(world.HalfSizeZ, _builtZ) || world.Bowfront != _builtBow
+                || world.Round != _builtRound || !Mathf.Approximately(TankLooks.GlassHeight(world), _height))
+                BuildTank(world.HalfSizeX, world.HalfSizeZ, world.Bowfront, world.Round, TankLooks.GlassHeight(world));
             int table = world.Table < TankLooks.Tables.Length ? world.Table : 0;
             if (!Mathf.Approximately(world.HalfSizeX, _tableX) || !Mathf.Approximately(world.HalfSizeZ, _tableZ) || table != BuiltTable
                 || world.TableFinish != _tableFinish || world.TableAddOns != _tableAddOns)
@@ -323,7 +325,7 @@ namespace FrogTerrarium.Game
             if (orbit == null) return;
             // Zoom out far enough to see the whole of a big tank (the room tank is 80 units long).
             if (runner != null && runner.Sim != null)
-                orbit.maxDistance = Mathf.Max(60f, runner.Sim.World.HalfSizeX * 1.75f);
+                orbit.maxDistance = Mathf.Max(60f, runner.Sim.World.HalfSizeX * 1.75f, runner.Sim.World.HalfSizeZ * 2.4f);
             if (!_focus.active) return;
             float d = Mathf.Max(0.1f, orbit.distance);
             _focus.focusDistance.value = d;
@@ -366,8 +368,10 @@ namespace FrogTerrarium.Game
         /// <summary>How far the middle of the front glass bows out (0 for a flat front; for tests).</summary>
         public float BowDepth { get; private set; }
 
-        private void BuildTank(float halfX, float halfZ, int bow)
+        private void BuildTank(float halfX, float halfZ, int bow, bool round, float height)
         {
+            _builtRound = round;
+            _height = height;
             _builtX = halfX;
             _builtZ = halfZ;
             _builtBow = bow;
@@ -380,8 +384,16 @@ namespace FrogTerrarium.Game
             }
 
             float gx = halfX + GlassGap, gz = halfZ + GlassGap;
-            float depth = BowShapes.Depth(gx, bow);
+            const float rail = 0.14f, bottomRail = 0.38f, topRail = TopRail;
+            float depth = round ? 0f : BowShapes.Depth(gx, bow);
             BowDepth = depth;
+            if (round)
+            {
+                RoundGlass(gx);
+                RoundRail(0f, bottomRail, gx, rail);
+                RoundRail(_height - topRail, _height, gx, rail);
+                return;
+            }
             if (depth > 0f) CurvedGlass(gx, gz, depth);
             else Glass("Glass front", new Vector3(0f, 0f, -gz), Vector3.back, gx);
             Glass("Glass back", new Vector3(0f, 0f, gz), Vector3.forward, gx);
@@ -390,24 +402,23 @@ namespace FrogTerrarium.Game
 
             // The frame: a deep rail round the bottom (it hides the bottom of the soil), a thin rail
             // round the top and a post at each corner.
-            const float rail = 0.14f, bottomRail = 0.38f, topRail = TopRail;
             for (int k = -1; k <= 1; k += 2)
             {
                 if (k < 0 && depth > 0f)
                 {
                     // A bowfront's front rails follow the curve of the glass.
                     CurvedRail("Frame", 0f, bottomRail, gx, gz, depth, rail);
-                    CurvedRail("Frame", WallHeight - topRail, WallHeight, gx, gz, depth, rail);
+                    CurvedRail("Frame", _height - topRail, _height, gx, gz, depth, rail);
                 }
                 else
                 {
                     Box("Frame", _frame, new Vector3(0f, bottomRail * 0.5f, k * gz), new Vector3(gx * 2f + rail, bottomRail, rail));
-                    Box("Frame", _frame, new Vector3(0f, WallHeight - topRail * 0.5f, k * gz), new Vector3(gx * 2f + rail, topRail, rail));
+                    Box("Frame", _frame, new Vector3(0f, _height - topRail * 0.5f, k * gz), new Vector3(gx * 2f + rail, topRail, rail));
                 }
                 Box("Frame", _frame, new Vector3(k * gx, bottomRail * 0.5f, 0f), new Vector3(rail, bottomRail, gz * 2f + rail));
-                Box("Frame", _frame, new Vector3(k * gx, WallHeight - topRail * 0.5f, 0f), new Vector3(rail, topRail, gz * 2f + rail));
+                Box("Frame", _frame, new Vector3(k * gx, _height - topRail * 0.5f, 0f), new Vector3(rail, topRail, gz * 2f + rail));
                 for (int j = -1; j <= 1; j += 2)
-                    Box("Frame", _frame, new Vector3(k * gx, WallHeight * 0.5f, j * gz), new Vector3(rail, WallHeight, rail));
+                    Box("Frame", _frame, new Vector3(k * gx, _height * 0.5f, j * gz), new Vector3(rail, _height, rail));
             }
         }
 
@@ -496,13 +507,13 @@ namespace FrogTerrarium.Game
             var mesh = new Mesh { name = name };
             mesh.vertices = new[]
             {
-                at - side * halfWidth, at - side * halfWidth + Vector3.up * WallHeight,
-                at + side * halfWidth + Vector3.up * WallHeight, at + side * halfWidth,
+                at - side * halfWidth, at - side * halfWidth + Vector3.up * _height,
+                at + side * halfWidth + Vector3.up * _height, at + side * halfWidth,
             };
             mesh.normals = new[] { outward, outward, outward, outward };
             mesh.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
             // The pane's size, for the glass shader's thick green edges (see Glass.shader).
-            var size = new Vector2(halfWidth * 2f, WallHeight);
+            var size = new Vector2(halfWidth * 2f, _height);
             mesh.uv2 = new[] { size, size, size, size };
             bool flip = Vector3.Dot(Vector3.Cross(Vector3.up, side), outward) < 0f;
             mesh.triangles = flip ? new[] { 0, 2, 1, 0, 3, 2 } : new[] { 0, 1, 2, 0, 2, 3 };
@@ -528,22 +539,60 @@ namespace FrogTerrarium.Game
         private void CurvedGlass(float gx, float gz, float depth)
         {
             const string name = "Glass front";
-            int n = BowShapes.Segments + 1;
+            var along = new Vector3[BowShapes.Segments + 1];
+            var facing = new Vector3[along.Length];
+            for (int i = 0; i < along.Length; i++) along[i] = BowPoint(i, gx, gz, depth, out facing[i]);
+            GlassStrip(name, along, facing, false);
+        }
+
+        /// <summary>Where the round glass is at an angle (0 at the back, a quarter turn to the right).</summary>
+        private static Vector3 RoundPoint(float angle, float radius, out Vector3 outward)
+        {
+            outward = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
+            return outward * radius;
+        }
+
+        /// <summary>A round tank's glass: one curved pane all the way round, drawn as four quarters so each mists up on its own.</summary>
+        private void RoundGlass(float radius)
+        {
+            const int each = RoundShapes.Segments / 4;
+            string[] names = { "Glass back", "Glass right", "Glass front", "Glass left" };
+            for (int quarter = 0; quarter < 4; quarter++)
+            {
+                var along = new Vector3[each + 1];
+                var facing = new Vector3[each + 1];
+                for (int i = 0; i <= each; i++)
+                {
+                    // From left to right as seen from outside, like the other panes.
+                    float angle = (quarter * 90f + 45f - 90f * i / each) * Mathf.Deg2Rad;
+                    along[i] = RoundPoint(angle, radius, out facing[i]);
+                }
+                GlassStrip(names[quarter], along, facing, true);
+            }
+        }
+
+        /// <summary>
+        /// A pane that follows a line of points, given from left to right as seen from outside.
+        /// <paramref name="seamless"/> leaves out the green cut edges at its two ends.
+        /// </summary>
+        private void GlassStrip(string name, Vector3[] along, Vector3[] facing, bool seamless)
+        {
+            int n = along.Length;
             var verts = new Vector3[n * 2];
             var normals = new Vector3[verts.Length];
             var uv = new Vector2[verts.Length];
             for (int i = 0; i < n; i++)
             {
-                var p = BowPoint(i, gx, gz, depth, out var outward);
+                Vector3 p = along[i], outward = facing[i];
                 verts[i * 2] = p;
-                verts[i * 2 + 1] = p + Vector3.up * WallHeight;
+                verts[i * 2 + 1] = p + Vector3.up * _height;
                 normals[i * 2] = normals[i * 2 + 1] = outward;
-                float u = i / (float)BowShapes.Segments;
+                float u = seamless ? 0.5f : i / (float)(n - 1);
                 uv[i * 2] = new Vector2(u, 0f);
                 uv[i * 2 + 1] = new Vector2(u, 1f);
             }
-            var tris = new int[BowShapes.Segments * 6];
-            for (int i = 0, t = 0; i < BowShapes.Segments; i++)
+            var tris = new int[(n - 1) * 6];
+            for (int i = 0, t = 0; i < n - 1; i++)
             {
                 int v = i * 2;
                 // Seen from the front, x runs left to right: bottom left, top left, top right, bottom right.
@@ -552,7 +601,7 @@ namespace FrogTerrarium.Game
             }
             float across = 0f;
             for (int i = 1; i < n; i++) across += Vector3.Distance(verts[i * 2], verts[(i - 1) * 2]);
-            var size = new Vector2(across, WallHeight);
+            var size = new Vector2(across, _height);
             var uv2 = new Vector2[verts.Length];
             for (int i = 0; i < uv2.Length; i++) uv2[i] = size;
             var mesh = new Mesh { name = name, vertices = verts, normals = normals, uv = uv, uv2 = uv2, triangles = tris };
@@ -570,16 +619,34 @@ namespace FrogTerrarium.Game
         /// <summary>A frame rail from height y0 to y1 that follows the bowfront's curve, <paramref name="thick"/> across.</summary>
         private void CurvedRail(string name, float y0, float y1, float gx, float gz, float depth, float thick)
         {
-            int n = BowShapes.Segments + 1;
+            var along = new Vector3[BowShapes.Segments + 1];
+            var facing = new Vector3[along.Length];
+            for (int i = 0; i < along.Length; i++) along[i] = BowPoint(i, gx, gz, depth, out facing[i]);
+            // Reach a little past the corner posts at the ends, like the straight rails do.
+            along[0].x -= thick * 0.5f;
+            along[along.Length - 1].x += thick * 0.5f;
+            RailStrip(name, y0, y1, along, facing, thick);
+        }
+
+        /// <summary>A round tank's frame ring from height y0 to y1.</summary>
+        private void RoundRail(float y0, float y1, float radius, float thick)
+        {
+            var along = new Vector3[RoundShapes.Segments + 1];
+            var facing = new Vector3[along.Length];
+            for (int i = 0; i < along.Length; i++) along[i] = RoundPoint(-2f * Mathf.PI * i / RoundShapes.Segments, radius, out facing[i]);
+            RailStrip("Frame", y0, y1, along, facing, thick);
+        }
+
+        /// <summary>A rail that follows a line of points, given from left to right as seen from outside.</summary>
+        private void RailStrip(string name, float y0, float y1, Vector3[] along, Vector3[] facing, float thick)
+        {
+            int n = along.Length;
             // Four faces (outside, inside, top, bottom), each its own strip so the edges stay sharp.
             var verts = new Vector3[n * 8];
-            var tris = new int[BowShapes.Segments * 24];
+            var tris = new int[(n - 1) * 24];
             for (int i = 0; i < n; i++)
             {
-                var p = BowPoint(i, gx, gz, depth, out var outward);
-                // Reach a little past the corner posts at the ends, like the straight rails do.
-                if (i == 0) p.x -= thick * 0.5f;
-                if (i == n - 1) p.x += thick * 0.5f;
+                Vector3 p = along[i], outward = facing[i];
                 var o = p + outward * (thick * 0.5f);
                 var inn = p - outward * (thick * 0.5f);
                 Vector3 oB = o + Vector3.up * y0, oT = o + Vector3.up * y1, iB = inn + Vector3.up * y0, iT = inn + Vector3.up * y1;
@@ -590,7 +657,7 @@ namespace FrogTerrarium.Game
                 verts[v + 6] = iB; verts[v + 7] = oB;     // bottom
             }
             int t = 0;
-            for (int i = 0; i < BowShapes.Segments; i++)
+            for (int i = 0; i < n - 1; i++)
             {
                 for (int f = 0; f < 4; f++)
                 {

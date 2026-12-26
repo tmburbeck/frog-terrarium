@@ -33,6 +33,13 @@ namespace FrogTerrarium.Simulation
         /// <summary>How far back the camera stands to see the whole tank (18 for the standard one, as the game starts).</summary>
         public static float WholeTankDistance(float halfX) => Math.Max(18f, halfX * 1.8f);
 
+        /// <summary>The same for a tank of any shape: a deep (round) or tall one needs a little more.</summary>
+        public static float WholeTankDistance(float halfX, float halfZ, float glass) =>
+            Math.Max(WholeTankDistance(halfX), halfZ * 2.4f) + Math.Max(0f, glass - TankLooks.GlassHeights[0]) * 1.6f;
+
+        /// <summary>The height the camera looks at to see the whole tank: a little higher in a tall one.</summary>
+        public static float WholeTankHeight(float glass) => 1f + 0.4f * Math.Max(0f, glass - TankLooks.GlassHeights[0]);
+
         /// <summary>Keeps a value between two limits, but never pulls it back from where it already was.</summary>
         private static float Keep(float v, float was, float lo, float hi) => Clamp(v, Math.Min(lo, was), Math.Max(hi, was));
 

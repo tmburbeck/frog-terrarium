@@ -13,6 +13,16 @@ namespace FrogTerrarium.HudTests
             return w;
         }
 
+        /// <summary>Money mode in a round tank with the tallest glass.</summary>
+        public static World RoundAndTall()
+        {
+            var w = Money();
+            w.Economy.Money += 5000;
+            TankLooks.SetRound(w, true, out _);
+            TankLooks.SetGlass(w, 2, out _);
+            return w;
+        }
+
         /// <summary>The sandbox, with one of every device and building part that fits.</summary>
         public static World Full(ulong seed = 5)
         {
@@ -51,7 +61,7 @@ namespace FrogTerrarium.HudTests
 
         public static IEnumerable<string> Names()
         {
-            yield return "money"; yield return "full"; yield return "story";
+            yield return "money"; yield return "round"; yield return "full"; yield return "story";
             for (int k = 0; k <= AwakeningState.LastStage; k++) { yield return "awake-" + k; yield return "awake-" + k + "-money"; }
             foreach (var s in Scenarios.All) yield return "scenario-" + s.Id;
         }
@@ -62,6 +72,7 @@ namespace FrogTerrarium.HudTests
             switch (w[0])
             {
                 case "money": return Money();
+                case "round": return RoundAndTall();
                 case "full": return Full();
                 case "story": return Story.Start(7);
                 case "awake": return Awake(byte.Parse(w[1]), w.Length > 2);

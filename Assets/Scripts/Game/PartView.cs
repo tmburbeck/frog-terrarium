@@ -958,6 +958,7 @@ namespace FrogTerrarium.Game
                     : Vector4.zero;
             }
             var mesh = new Mesh { name = name };
+            if (n > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; // (a very big wall with everything on it)
             mesh.SetVertices(v);
             mesh.SetNormals(nr);
             mesh.SetColors(col);

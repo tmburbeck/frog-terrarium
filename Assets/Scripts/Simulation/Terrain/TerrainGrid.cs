@@ -100,7 +100,38 @@ namespace FrogTerrarium.Simulation
         public float PointX(int px) => MinX + px * CellSize;
         public float PointZ(int pz) => MinZ + pz * CellSize;
 
-        public bool Contains(float x, float z) => x >= -HalfSizeX && x <= HalfSizeX && z >= -HalfSizeZ && z <= HalfSizeZ;
+        /// <summary>
+        /// True for a round tank: only the circle that just fits in the grid (radius <see cref="HalfSizeX"/>) is
+        /// ground. The grid's corners outside it are never drawn and nothing can go there. Saved from version 79.
+        /// </summary>
+        public bool Round { get; set; }
+
+        /// <summary>The floor's area in square metres.</summary>
+        public float Area => Round ? (float)Math.PI * HalfSizeX * HalfSizeX : 4f * HalfSizeX * HalfSizeZ;
+
+        public bool Contains(float x, float z) =>
+            x >= -HalfSizeX && x <= HalfSizeX && z >= -HalfSizeZ && z <= HalfSizeZ && (!Round || InCircle(x, z, HalfSizeX + 1e-3f));
+
+        /// <summary>True if (x, z) is in the tank and at least <paramref name="margin"/> from the glass.</summary>
+        public bool Inside(float x, float z, float margin) =>
+            Math.Abs(x) <= HalfSizeX - margin && Math.Abs(z) <= HalfSizeZ - margin && (!Round || InCircle(x, z, HalfSizeX - margin));
+
+        /// <summary>Moves a spot that is outside the tank, or closer than <paramref name="margin"/> to the glass, to the nearest one that is not.</summary>
+        public void KeepInside(ref float x, ref float z, float margin = 0f)
+        {
+            if (Round)
+            {
+                float most = Math.Max(0f, HalfSizeX - margin);
+                if (InCircle(x, z, most)) return;
+                float k = most / (float)Math.Sqrt(x * x + z * z);
+                x *= k; z *= k;
+                return;
+            }
+            x = Clamp(x, -HalfSizeX + margin, HalfSizeX - margin);
+            z = Clamp(z, -HalfSizeZ + margin, HalfSizeZ - margin);
+        }
+
+        private static bool InCircle(float x, float z, float radius) => x * x + z * z <= radius * radius;
 
         /// <summary>Ground height at any position, smoothly blended between grid points.</summary>
         public float HeightAt(float x, float z)

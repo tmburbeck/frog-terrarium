@@ -57,3 +57,4 @@ sysinfo.txt
 !/tools/SimCoreTests/SimCoreTests.csproj
 !/tools/HudTests/HudTests.csproj
 !/tools/SimProfile/SimProfile.csproj
+!/tools/PartPreview/PartPreview.csproj

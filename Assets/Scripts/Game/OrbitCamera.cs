@@ -61,8 +61,10 @@ namespace FrogTerrarium.Game
         /// <summary>Glides out to see the whole tank.</summary>
         public void GlideToWholeTank()
         {
-            float halfX = runner != null && runner.Sim != null ? runner.Sim.World.HalfSizeX : 10f;
-            GlideTo(new Vector3(0f, 1f, 0f), CameraMoves.WholeTankDistance(halfX));
+            var world = runner != null && runner.Sim != null ? runner.Sim.World : null;
+            float halfX = world != null ? world.HalfSizeX : 10f, halfZ = world != null ? world.HalfSizeZ : 6f;
+            float glass = world != null ? TankLooks.GlassHeight(world) : TankLooks.GlassHeights[0];
+            GlideTo(new Vector3(0f, CameraMoves.WholeTankHeight(glass), 0f), CameraMoves.WholeTankDistance(halfX, halfZ, glass));
         }
 
         /// <summary>The spot in the tank a ray from the camera meets first: a building part, the ground or the back wall.</summary>
@@ -160,7 +162,7 @@ namespace FrogTerrarium.Game
             if (!PointAlong(ray, out var p)) p = ray.GetPoint(distance / Mathf.Max(0.1f, Vector3.Dot(ray.direction, forward)));
             var world = runner.Sim.World;
             CameraMoves.ZoomToward(ref target.x, ref target.y, ref target.z, ref distance, forward.x, forward.y, forward.z,
-                p.x, p.y, p.z, factor, minDistance, maxDistance, world.HalfSizeX, world.HalfSizeZ, TankVisuals.WallHeight);
+                p.x, p.y, p.z, factor, minDistance, maxDistance, world.HalfSizeX, world.HalfSizeZ, TankLooks.GlassHeight(world));
         }
     }
 }
