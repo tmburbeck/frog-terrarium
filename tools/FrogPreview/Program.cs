@@ -73,7 +73,7 @@ public static class Program
         for (int k = 0; k < 3; k++) renderer.Draw(world, time, 0f);
         Graphics.All.Clear();
         renderer.Draw(world, time, 0f);
-        Console.WriteLine($"{Graphics.All.Count} things drawn, {Graphics.All.Sum(d => d.Mesh.vertices.Length)} corners, {clock.ElapsedMilliseconds} ms");
+        Console.WriteLine($"{Graphics.All.Count} things drawn, {Graphics.All.Sum(d => d.Mesh.vertices.Length)} corners (the renderer says {renderer.LastCornerCount}), {clock.ElapsedMilliseconds} ms");
 
         var meshes = Graphics.All.Select(d => d.Mesh).Distinct().ToList();
         using (var w = new BinaryWriter(File.Create(Path.Combine(args[1], "meshes.bin"))))

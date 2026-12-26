@@ -1325,5 +1325,17 @@ namespace FrogTerrarium.Game
                 return n + _eyes.Items.Count;
             }
         }
+
+        /// <summary>How many corners all of those had together: how detailed the last frame's frogs were (for tests).</summary>
+        public int LastCornerCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var b in _batches.Values) if (b.Items.Count > 0) n += b.Items.Count * b.Mesh.vertexCount;
+                foreach (var b in _allSkin) if (b.Items.Count > 0) n += b.Items.Count * b.Mesh.vertexCount;
+                return _eyes.Items.Count > 0 ? n + _eyes.Items.Count * _eyes.Mesh.vertexCount : n;
+            }
+        }
     }
 }

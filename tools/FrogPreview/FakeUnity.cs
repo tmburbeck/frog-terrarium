@@ -184,6 +184,7 @@ namespace UnityEngine
     {
         public Vector3[] vertices, normals;
         public int[] triangles;
+        public int vertexCount => vertices.Length;
         public Bounds bounds;
         public List<Vector4> Extra;
         public void SetUVs(int channel, List<Vector4> uv) => Extra = uv;

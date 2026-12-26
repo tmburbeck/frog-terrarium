@@ -873,7 +873,7 @@ namespace FrogTerrarium.Tests
             for (int i = 0; i < a.Count; i++) if (a.Kind[i] == AgentKind.Frog && a.Stage[i] != LifeStage.Egg && a.Stage[i] != LifeStage.Tadpole) grown++;
             Assert.AreEqual(0, frogs.Skipped, "the whole tank is in view");
             Assert.AreEqual(grown, frogs.Simpler, "every grown frog is far away");
-            int farPieces = frogs.LastInstanceCount;
+            int farCorners = frogs.LastCornerCount;
             Assert.Less(ViewCulling.PixelsAcross(at, 0.3f), FrogRenderer.TinyBelowPixels);
             var insects = boot.Runner.Insects;
             if (insects != null && insects.Ready) Assert.AreEqual(insects.Drawn, insects.Simpler, "far crickets lose their legs");
@@ -884,7 +884,7 @@ namespace FrogTerrarium.Tests
             yield return null;
             Assert.Less(frogs.Simpler, grown, "the frog in front of the camera is drawn in full");
             Assert.Greater(ViewCulling.PixelsAcross(at, 0.3f), FrogRenderer.SimplerBelowPixels);
-            Assert.Greater(frogs.LastInstanceCount, farPieces, "close frogs have more pieces");
+            Assert.Greater(frogs.LastCornerCount, farCorners, "a close frog alone has more corners than all the far ones");
             if (orbit != null) orbit.enabled = true;
             boot.Runner.Sim.TimeScale = 1f;
         }
