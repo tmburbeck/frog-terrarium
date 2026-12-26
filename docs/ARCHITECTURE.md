@@ -780,20 +780,21 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
 * `RoomView` rebuilds the panel when the kind, style, size or height changes. Shared map files are
   format 4 when these (or the table) differ from a new tank's.
 
-## Painted back walls
+## Picture back walls
 
-* Kinds 9 to 12 of `BackWallShapes` are scenes: sunken ship, city skyline, outer space and cartoon meadow
-  (`IsScene`). The panel itself is painted corner by corner (`BackWallScenes.PanelTint`) and stays in the
-  back 0.42 of the depth; `BackWallScenes` adds cut-out pieces in layers in front of it, all in one mesh.
-* A piece's distance back is a share of the depth (0 glass, 1 back), so deep relief spreads the layers apart.
-  `Settle` moves every corner with the wall brush's shaping, the same way as the panel, and trims it to the
-  panel. `ShapeBuilder.BringForward` tells the living wall where the pieces are, so its plants grow in front.
-* `Surface.Paint` (14 in `Nature.shader`) is flat matt colour; its last number is how much it shines by itself, so
-  a painted sky still shows at night. City windows are `NightGlow` lamps: faint by day, bright at night.
-* The biggest tank's deep, living wall must stay under 65000 corners (`RoomLooksTests`), and scenes get
-  close: to add to one, take something away. A shaped wall can go over, so `PartView.ToNatureMesh` switches to
-  big mesh indices when it must.
-* Bought like the others (`TankLooks.BackWalls` 10 to 13), saved from version 77. Look at them without Unity
+* Kinds 9 to 11 of `BackWallShapes` are realistic pictures: sunken ship, city skyline and outer space (`IsPicture`).
+  The pictures are ours, painted by maths: `tools/BackWallPainter` has the recipe for each (`ship.glsl`, `city.glsl`,
+  `space.glsl`) and its README says how to paint them again. They are the game's only image files, in
+  `Resources/FrogTerrarium/Walls`, 8192 by 1024 pixels for 48 by 5 units, and their left edge meets their right edge.
+* `BackWallPictures.Place` says which part of the picture is where on a panel: the middle of a one-piece wall shows the
+  middle, sections carry the picture on from one to the next, and a low wall shrinks it a little and then cuts the top.
+* `BackWallPictures.Near` (written by `depth.py`) is a small map of how near things are. The panel is raised by it, so
+  the hull and the mountains stand out (the city stays flat, or its towers would lean; only its river comes forward), and deep relief, the wall brush and the living wall work as usual.
+* `Surface.Picture` (14 in `Nature.shader`) shows the texture `_Picture`. The picture has its own light and shade, so
+  the room's light falls on it almost as if it were flat; its last number is how much it shines by itself, and its
+  brightest spots (lit windows, stars) glow at night. `RoomView` loads a picture when a wall first needs it and lets it
+  go when none does.
+* Bought like the others (`TankLooks.BackWalls` 10 to 12), saved from version 77. Look at them without Unity
   with `tools/RoomPreview` (the last number of a scene is the wall kind).
 
 ## More tables, finishes and add-ons (room upgrades, tables 2)

@@ -37,8 +37,8 @@ namespace FrogTerrarium.Simulation
         Chitin = 12,
         /// <summary>A thin insect wing: glossy, veined and see-through looking. u across, v along.</summary>
         Wing = 13,
-        /// <summary>Flat matt paint, for painted scenes. w = how much it shines by itself (0 to 1), so a painted sky shows at night.</summary>
-        Paint = 14,
+        /// <summary>A picture (see BackWallPictures). u and v 0 to 1 across and up it, w = how much it shines by itself, so it shows at night.</summary>
+        Picture = 14,
     }
 
     /// <summary>

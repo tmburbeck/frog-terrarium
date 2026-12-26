@@ -587,7 +587,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstLaterTiesVersion) NoLaterTies(world);
                     if (version < FirstNewBiomesVersion) NoNewBiomes(world);
                     if (version < FirstSecondRoomsVersion) NoSecondRooms(world);
-                    if (version < FirstSceneWallsVersion) NoSceneWalls(world);
+                    if (version < FirstPictureWallsVersion) NoPictureWalls(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -651,14 +651,14 @@ namespace FrogTerrarium.Simulation
             OnlyTablesBefore(world, TankLooks.FirstThirdSetTable);
         }
 
-        /// <summary>The version that brought the four painted scenes for the back wall.</summary>
-        private const int FirstSceneWallsVersion = 77;
+        /// <summary>The version that brought the three pictures for the back wall.</summary>
+        private const int FirstPictureWallsVersion = 77;
 
         /// <summary>No game before version 77 could write these, so an older save that has them is damaged.</summary>
-        private static void NoSceneWalls(World world)
+        private static void NoPictureWalls(World world)
         {
-            bool bad = world.Economy.BackWallsOwned >> TankLooks.FirstSceneBackWall != 0;
-            foreach (byte wall in world.SectionWalls) bad |= wall >= TankLooks.FirstSceneBackWall;
+            bool bad = world.Economy.BackWallsOwned >> TankLooks.FirstPictureBackWall != 0;
+            foreach (byte wall in world.SectionWalls) bad |= wall >= TankLooks.FirstPictureBackWall;
             if (bad) throw new SaveFormatException("Damaged save: unknown back wall.");
         }
 
@@ -799,7 +799,7 @@ namespace FrogTerrarium.Simulation
                 case 74: return OnlySpeciesBefore(ReadV73(r), 6); // the same layout; the new biomes and their grounds are allowed (see NoNewBiomes)
                 case 75: return ReadV73(r); // the same layout, with species 6 to 11
                 case 76: return ReadV73(r); // the same layout; the new rooms and tables are allowed (see NoSecondRooms)
-                case 77: return ReadV73(r); // the same layout; the painted back walls are allowed (see NoSceneWalls)
+                case 77: return ReadV73(r); // the same layout; the picture back walls are allowed (see NoPictureWalls)
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");

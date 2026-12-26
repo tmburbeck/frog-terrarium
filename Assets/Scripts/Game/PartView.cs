@@ -958,8 +958,6 @@ namespace FrogTerrarium.Game
                     : Vector4.zero;
             }
             var mesh = new Mesh { name = name };
-            // A long, shaped and planted back wall can pass the 65535 corners a small-index mesh holds.
-            if (n > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(v);
             mesh.SetNormals(nr);
             mesh.SetColors(col);

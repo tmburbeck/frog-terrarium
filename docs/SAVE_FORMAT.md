@@ -550,8 +550,8 @@ ship's cabin, concert hall, diner, space station) or tables 11 to 16 (potting be
 grand piano, giant toadstools, diner counter); an older save with one is refused. Map files already carry both numbers and
 check them against `RoomLooks.RoomNames` and `TankLooks.Tables`, so an older game refuses a map that uses a new one.
 
-**Version 77 body:** the same layout as version 76. It marks saves that may use back walls 10 to 13 of
-`TankLooks.BackWalls` (sunken ship, city skyline, outer space, cartoon meadow), in any section or bought; an older save
+**Version 77 body:** the same layout as version 76. It marks saves that may use back walls 10 to 12 of
+`TankLooks.BackWalls` (sunken ship, city skyline, outer space), in any section or bought; an older save
 with one is refused. Map files already carry the numbers and check them, so an older game refuses a map that uses one.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in

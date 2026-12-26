@@ -5,14 +5,15 @@
 // surface it is (first texture coordinate: x surface, y and z coordinates across it, w sway or moss)
 // and carries a colour multiplier (vertex colour rgb, stored at half strength; alpha 1 = take the
 // part's colour, 0 = the multiplier is the colour itself). The part's own colour is _BaseColor.
-// All detail is made from maths (no textures), and fades out with distance so it never shimmers:
+// All other detail is made from maths (no textures), and fades out with distance so it never shimmers:
 //   stone: grain, dark specks, hairline cracks and pale lichen on the upper faces,
 //   bark: furrows running along the wood, with moss on top of old logs,
 //   cut wood: growth rings and a ring of bark,
 //   leaves: a pale midrib and side veins, a waxy shine, and light glowing through from behind,
 //   fern leaflets: matt, with a midrib,
 //   moss: soft cushions of fine fuzz with yellow-green tips,
-//   paint: flat matt colour, for the painted back walls; it can shine a little by itself.
+//   picture: a realistic picture for the back wall (_Picture, the only texture here), shining a
+//   little by itself; its brightest spots, such as lit windows, glow at night.
 // Leaves and stalks sway a little, as if a fan or the mister were stirring the air.
 // Two materials use it: Nature (solid parts, back faces skipped) and Leaves (both sides drawn).
 Shader "FrogTerrarium/Nature"
@@ -24,6 +25,7 @@ Shader "FrogTerrarium/Nature"
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
         _Fade ("Fade", Range(0, 1)) = 1
         _Wear ("Weathering", Range(0, 1)) = 0
+        [NoScaleOffset] _Picture ("Back wall picture", 2D) = "white" {}
     }
 
     HLSLINCLUDE
@@ -36,6 +38,9 @@ Shader "FrogTerrarium/Nature"
         half _Fade;
         half _Wear;
     CBUFFER_END
+
+    TEXTURE2D(_Picture);
+    SAMPLER(sampler_Picture);
 
     // Set to 1 by the game's Simple graphics (GraphicsSafety): skip the fine detail.
     float _FrogSimple;
@@ -231,6 +236,8 @@ Shader "FrogTerrarium/Nature"
                 float height = 0, smooth = 0.15, occlusion = 1, glow = 0, metal = 0, emit = 0;
                 float paint = i.color.a;
                 float3 up = nGeo;
+                // Measured out here: inside a branch the graphics chip can't tell how big a pixel is.
+                float2 pictureDx = ddx(i.extra.yz), pictureDy = ddy(i.extra.yz);
 
                 if (surface == 0)
                 {
@@ -387,10 +394,13 @@ Shader "FrogTerrarium/Nature"
                 }
                 else if (surface == 14)
                 {
-                    // Matt paint: plain colour with the faintest brush marks. w = how much it shines by itself.
-                    tint *= 0.96 + 0.08 * NatureNoise(p * float3(9.0, 30.0, 9.0)) * fade;
-                    smooth = 0.1;
-                    emit = w;
+                    // A picture. Light and shade are already in it, so the room's light falls on it almost as if it were flat.
+                    float3 picture = SAMPLE_TEXTURE2D_GRAD(_Picture, sampler_Picture, float2(u, v), pictureDx, pictureDy).rgb;
+                    tint *= picture * 0.42; // (it shines a little too, and the camera brightens everything: together it comes out as painted)
+                    nGeo = normalize(lerp(nGeo, TransformObjectToWorldNormal(float3(0, 0, -1)), 0.8));
+                    float bright = smoothstep(0.35, 0.8, max(picture.r, max(picture.g, picture.b)));
+                    emit = w * (1.0 + 3.0 * bright * saturate(_FrogNight));
+                    smooth = 0.05;
                 }
                 else
                 {

@@ -1,4 +1,3 @@
-using System;
 using FrogTerrarium.Simulation;
 using NUnit.Framework;
 
@@ -175,38 +174,42 @@ namespace FrogTerrarium.Tests
         }
 
         [Test]
-        public void PaintedScenes_StandInLayers_InFrontOfTheirPanel()
+        public void PictureWalls_ShowTheirPicture_AndSectionsCarryItOn()
         {
             for (int kind = 0; kind < BackWallShapes.KindCount; kind++)
             {
-                Assert.AreEqual(kind >= TankLooks.FirstSceneBackWall - 1, BackWallShapes.IsScene(kind), BackWallShapes.Name(kind));
-                if (!BackWallShapes.IsScene(kind)) continue;
                 string name = BackWallShapes.Name(kind);
-                int panel = BackWallShapes.Build(BackWallShapes.RockFace, 0, 20f, 5f).Positions.Length; // every panel has the same corners; the pieces come after
-                foreach (bool deep in new[] { false, true })
+                bool picture = BackWallShapes.IsPicture(kind);
+                Assert.AreEqual(kind >= TankLooks.FirstPictureBackWall - 1, picture, name);
+                Assert.AreEqual(picture, BackWallPictures.Resource(kind) != null, name);
+                foreach (float height in new[] { 5f, 2f })
                 {
-                    float depth = deep ? BackWallShapes.DeepDepth : BackWallShapes.Depth;
-                    var m = BackWallShapes.Build(kind, 0, 20f, 5f, deep);
-                    Assert.Greater(m.Positions.Length, panel + 1000, name + " has plenty to look at");
-                    int outside = 0, painted = 0;
-                    var layers = new System.Collections.Generic.HashSet<int>();
-                    for (int k = panel; k < m.Positions.Length; k++)
+                    var m = BackWallShapes.Build(kind, 0, 20f, height);
+                    int corners = 0, outside = 0;
+                    for (int k = 0; k < m.Positions.Length; k++)
                     {
-                        if (m.Positions[k].Z < 0f || m.Positions[k].Z > depth * 0.62f) outside++;
-                        if (m.Paint[k] != 0f) painted++;
-                        layers.Add((int)(m.Positions[k].Z / depth * 20f));
+                        if ((int)m.Extras[k * 4] != (int)Surface.Picture) continue;
+                        corners++;
+                        if (m.Extras[k * 4 + 2] < 0f || m.Extras[k * 4 + 2] > 1f || m.Paint[k] != 0f) outside++;
                     }
-                    Assert.AreEqual(0, outside, name + ": pieces stand between the glass and the panel");
-                    Assert.AreEqual(0, painted, name + " has its own colours, whatever the style");
-                    Assert.Greater(layers.Count, 6, name + " is built up in layers");
+                    if (picture) Assert.Greater(corners, 1000, name + " is painted on the front of its panel");
+                    else Assert.AreEqual(0, corners, name + " has no picture");
+                    Assert.AreEqual(0, outside, name + ": inside the picture, with its own colours");
                 }
-                // Another style changes nothing but the plain edges; another section gets another picture.
-                var a = BackWallShapes.Build(kind, 0, 8f, 5f, false, false, 1);
-                var b = BackWallShapes.Build(kind, 0, 8f, 5f, false, false, 2);
-                bool same = a.Positions.Length == b.Positions.Length;
-                for (int k = 0; same && k < a.Positions.Length; k++) same = Math.Abs(a.Positions[k].X - b.Positions[k].X) < 0.001f && Math.Abs(a.Positions[k].Z - b.Positions[k].Z) < 0.001f;
-                Assert.IsFalse(same, name + ": two sections never look copied");
             }
+            foreach (float height in new[] { 5f, 3f, 2f })
+            {
+                // The right edge of one section and the left edge of the next show the same spot.
+                BackWallPictures.Place(4f, 1.5f, 8f, height, 1, out float u1, out float v1);
+                BackWallPictures.Place(-4f, 1.5f, 8f, height, 2, out float u2, out float v2);
+                Assert.AreEqual(u1, u2, 1e-5f);
+                Assert.AreEqual(v1, v2, 1e-5f);
+                // However low the wall, the line where the soil ends stays put.
+                BackWallPictures.Place(0f, BackWallPictures.Ground, 20f, height, 0, out _, out float v);
+                Assert.AreEqual(BackWallPictures.Ground / BackWallPictures.Height, v, 1e-5f);
+            }
+            // The picture's two ends meet, so a wall longer than it has no jump.
+            Assert.AreEqual(BackWallPictures.Near(BackWallShapes.SunkenShip, 0.0001f, 0.3f), BackWallPictures.Near(BackWallShapes.SunkenShip, 0.9999f, 0.3f), 0.02f);
         }
     }
 }

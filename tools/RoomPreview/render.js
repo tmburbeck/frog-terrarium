@@ -11,10 +11,12 @@
 // Two more numbers are optional: the table under the tank (TankLooks.Tables; left out is a plain
 // stand-in), and how high the camera looks (1.2 is the tank, -8 the middle of the table). A third is
 // the back wall kind (BackWallShapes; left out is the style's own): home:0:6:5:20:0:14:22::2:9.
+// PREVIEW_WIDTH=1920 in front of the command draws bigger scenes.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
+const W = +(process.env.PREVIEW_WIDTH || 960), H = W * 9 / 16; // the size of each scene, in pixels
 const [dataDir, outFile, ...sceneArgs] = process.argv.slice(2);
 const kinds = ['home', 'shop', 'classroom', 'lab', 'museum', 'cabin', 'beach', 'tent', 'greenhouse', 'library', 'ship', 'concert', 'diner', 'space'];
 const homely = ['home', 'cabin', 'beach', 'greenhouse', 'ship'].map(k => kinds.indexOf(k));
@@ -28,6 +30,9 @@ const tables = {};
 for (const t of new Set(scenes.map(s => s.table))) if (t >= 0) tables[t] = fs.readFileSync(path.join(dataDir, `table-${t}.bin`)).toString('base64');
 const walls = {};
 for (const s of new Set(scenes.map(s => s.wall))) walls[s] = fs.readFileSync(path.join(dataDir, `backwall-${s}.bin`)).toString('base64');
+const pictures = {}; // the back walls that are pictures (BackWallPictures.Resource)
+for (const [k, name] of [[9, 'SunkenShip'], [10, 'CitySkyline'], [11, 'OuterSpace']])
+  if (walls['kind-' + k]) pictures['kind-' + k] = fs.readFileSync(path.join(__dirname, `../../Assets/Resources/FrogTerrarium/Walls/${name}.jpg`)).toString('base64');
 
 // The same sums as RoomLooks.For (C#), for the preview only.
 function roomLook(kind, month, day, hour) {
@@ -67,37 +72,37 @@ const styles = [
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage();
   page.on('console', m => console.log('page:', m.text()));
-  await page.setContent('<canvas id="c" width="960" height="540"></canvas>');
+  await page.setContent(`<canvas id="c" width="${W}" height="${H}"></canvas>`);
   const images = [];
   for (const sc of scenes) {
     const look = roomLook(sc.kind, sc.month, sc.day, sc.hour);
-    const png = await page.evaluate(draw, { hlsl, wall: walls[sc.wall], table: tables[sc.table], sc: { ...sc, wallColour: wallColours[sc.kind] }, look, style: styles[sc.style] });
+    const png = await page.evaluate(draw, { hlsl, picture: pictures[sc.wall], wall: walls[sc.wall], table: tables[sc.table], sc: { ...sc, wallColour: wallColours[sc.kind] }, look, style: styles[sc.style] });
     images.push(png);
   }
   // Put the scenes in a grid of two columns.
   const cols = Math.min(2, images.length), rows = Math.ceil(images.length / cols);
-  await page.setContent(`<canvas id="g" width="${960 * cols}" height="${540 * rows}"></canvas>`);
-  const grid = await page.evaluate(async ({ images, cols, labels }) => {
+  await page.setContent(`<canvas id="g" width="${W * cols}" height="${H * rows}"></canvas>`);
+  const grid = await page.evaluate(async ({ images, cols, labels, W, H }) => {
     const g = document.getElementById('g').getContext('2d');
     for (let i = 0; i < images.length; i++) {
       const img = new Image();
       img.src = images[i];
       await img.decode();
-      g.drawImage(img, (i % cols) * 960, Math.floor(i / cols) * 540);
+      g.drawImage(img, (i % cols) * W, Math.floor(i / cols) * H);
       g.fillStyle = 'rgba(0,0,0,0.55)';
-      g.fillRect((i % cols) * 960 + 8, Math.floor(i / cols) * 540 + 8, 360, 30);
+      g.fillRect((i % cols) * W + 8, Math.floor(i / cols) * H + 8, 360, 30);
       g.fillStyle = '#fff';
       g.font = '18px sans-serif';
-      g.fillText(labels[i], (i % cols) * 960 + 16, Math.floor(i / cols) * 540 + 29);
+      g.fillText(labels[i], (i % cols) * W + 16, Math.floor(i / cols) * H + 29);
     }
     return document.getElementById('g').toDataURL('image/png');
-  }, { images, cols, labels: scenes.map(s => s.caption || s.label) });
+  }, { images, cols, W, H, labels: scenes.map(s => s.caption || s.label) });
   fs.writeFileSync(outFile, Buffer.from(grid.split(',')[1], 'base64'));
   await browser.close();
 })();
 
 // Runs in the page: draws one scene and returns it as a PNG data URL.
-function draw({ hlsl, wall, table, sc, look, style }) {
+async function draw({ hlsl, picture, wall, table, sc, look, style }) {
   const canvas = document.getElementById('c');
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: true });
   const lin = c => c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
@@ -147,14 +152,17 @@ void main() {
   vn = n; vc = col;
 }`;
   const meshFs = common + `
-in vec3 vn; in vec3 vc; out vec4 o;
+in vec3 vn; in vec3 vc; out vec4 o; uniform sampler2D pic; uniform float night;
 void main() {
+  bool isPic = dot(vn, vn) > 2.0; vec3 px = texture(pic, vc.xy).rgb;
   if (dot(vn, vn) < 0.01) { o = vec4(Tonemap(vc * 2.2), 1.0); return; } // glowing: drawn unlit
-  vec3 nn = normalize(vn);
+  vec3 nn = normalize(vn); if (isPic) nn = normalize(mix(nn, vec3(0.0, 0.0, -1.0), 0.8)); // as in Nature.shader
   vec3 lamp = vec3(1.0, 0.94, 0.84) * 1.6 * max(dot(nn, normalize(vec3(0.30, 0.85, -0.43))), 0.0);
   vec3 fill = vec3(0.62, 0.73, 0.92) * 0.32 * max(dot(nn, normalize(vec3(-0.44, 0.47, 0.76))), 0.0);
   vec3 amb = mix(vec3(0.16, 0.12, 0.09), vec3(0.35, 0.36, 0.34), nn.y * 0.5 + 0.5);
-  o = vec4(Tonemap(vc * (lamp + fill + amb)), 1.0);
+  vec3 glow = vec3(0.0), c = vc;
+  if (isPic) { c = px * 0.42; glow = px * vc.z * (1.0 + 3.0 * night * smoothstep(0.35, 0.8, max(px.r, max(px.g, px.b)))); }
+  o = vec4(Tonemap(c * (lamp + fill + amb) * mix(1.0, 0.45, night) + glow), 1.0);
 }`;
   function prog(vs, fs) {
     const p = gl.createProgram();
@@ -220,6 +228,17 @@ void main() {
 
   // Meshes: interleaved position, normal, colour.
   setCommon(mesh);
+  gl.uniform1f(gl.getUniformLocation(mesh, 'night'), 1 - look.daylight);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  if (picture) {
+    const bytes = Uint8Array.from(atob(picture), ch => ch.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }), { imageOrientation: 'flipY' });
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
   function drawMesh(verts, idx, offset) {
     const vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, vb);

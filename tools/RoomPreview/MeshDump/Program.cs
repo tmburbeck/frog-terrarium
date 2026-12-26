@@ -62,10 +62,12 @@ public static class Program
             {
                 w.Write(m.Positions[k].X); w.Write(m.Positions[k].Y); w.Write(m.Positions[k].Z);
                 // As for the tables: glowing corners get a zero normal. Unpainted corners keep their own colour.
-                bool glow = (Surface)(int)Math.Round(m.Extras[k * 4]) == Surface.Glow;
-                var n = glow ? new V3(0f, 0f, 0f) : m.Normals[k];
+                // Picture corners get a normal twice as long, and where they are in the picture instead of a colour.
+                var surface = (Surface)(int)Math.Round(m.Extras[k * 4]);
+                var n = surface == Surface.Glow ? new V3(0f, 0f, 0f) : surface == Surface.Picture ? m.Normals[k] * 2f : m.Normals[k];
                 w.Write(n.X); w.Write(n.Y); w.Write(n.Z);
                 float paint = m.Paint[k];
+                if (surface == Surface.Picture) { w.Write(m.Extras[k * 4 + 1]); w.Write(m.Extras[k * 4 + 2]); w.Write(m.Extras[k * 4 + 3]); continue; }
                 w.Write(m.Tints[k].X * (1f + (c.X - 1f) * paint)); w.Write(m.Tints[k].Y * (1f + (c.Y - 1f) * paint)); w.Write(m.Tints[k].Z * (1f + (c.Z - 1f) * paint));
             }
             foreach (int t in m.Triangles) w.Write(t);

@@ -107,39 +107,6 @@ namespace FrogTerrarium.Simulation
             }
         }
 
-        public int TriangleCount => _tri.Count / 3;
-
-        /// <summary>Moves every corner from number <paramref name="first"/> on.</summary>
-        public void MoveFrom(int first, Func<V3, V3> move)
-        {
-            for (int k = first; k < _pos.Count; k++) _pos[k] = move(_pos[k]);
-        }
-
-        /// <summary>
-        /// Lowers a grid of distances back (rows up from y = 0, columns from x = <paramref name="left"/>,
-        /// <paramref name="step"/> apart) wherever a triangle from number <paramref name="first"/> on
-        /// stands in front of it, so what is added next can go in front of those triangles.
-        /// </summary>
-        public void BringForward(float[,] grid, int first, float left, float step)
-        {
-            for (int t = first * 3; t < _tri.Count; t += 3)
-            {
-                V3 a = _pos[_tri[t]], b = _pos[_tri[t + 1]], c = _pos[_tri[t + 2]];
-                float area = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
-                if (Math.Abs(area) < 1e-9f) continue;
-                int j0 = Math.Max(0, (int)Math.Floor((Math.Min(a.X, Math.Min(b.X, c.X)) - left) / step)), j1 = Math.Min(grid.GetLength(1) - 1, (int)Math.Ceiling((Math.Max(a.X, Math.Max(b.X, c.X)) - left) / step));
-                int i0 = Math.Max(0, (int)Math.Floor(Math.Min(a.Y, Math.Min(b.Y, c.Y)) / step)), i1 = Math.Min(grid.GetLength(0) - 1, (int)Math.Ceiling(Math.Max(a.Y, Math.Max(b.Y, c.Y)) / step));
-                for (int i = i0; i <= i1; i++)
-                    for (int j = j0; j <= j1; j++)
-                    {
-                        float x = left + j * step - a.X, y = i * step - a.Y;
-                        float u = (x * (c.Y - a.Y) - (c.X - a.X) * y) / area, v = ((b.X - a.X) * y - x * (b.Y - a.Y)) / area;
-                        if (u < 0f || v < 0f || u + v > 1f) continue;
-                        grid[i, j] = Math.Min(grid[i, j], a.Z + u * (b.Z - a.Z) + v * (c.Z - a.Z));
-                    }
-            }
-        }
-
         public MeshData Build()
         {
             int n = _pos.Count;
