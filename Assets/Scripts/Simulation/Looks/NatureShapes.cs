@@ -39,6 +39,8 @@ namespace FrogTerrarium.Simulation
         Wing = 13,
         /// <summary>A picture (see BackWallPictures). u and v 0 to 1 across and up it, w = how much it shines by itself, so it shows at night.</summary>
         Picture = 14,
+        /// <summary>Twisted rope. u = metres around, v = metres along, w = the rope's radius in metres.</summary>
+        Rope = 15,
     }
 
     /// <summary>

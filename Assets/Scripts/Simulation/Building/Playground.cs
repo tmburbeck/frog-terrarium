@@ -420,6 +420,21 @@ namespace FrogTerrarium.Simulation
                 },
             },
 
+            new PlayInfo
+            {
+                Kind = PartKind.Gazebo, Capacity = 3, Relief = 0.25f, Doing = "Sitting in the gazebo",
+                Route = new[]
+                {
+                    new RidePoint(0f, 0f, -0.85f, 0f),
+                    new RidePoint(0f, MadeShapes.GazeboFloor, -0.55f, 0.8f),           // up the steps
+                    new RidePoint(0f, MadeShapes.GazeboFloor, 0.3f, 0.3f),
+                    new RidePoint(0f, MadeShapes.GazeboBench + 0.01f, 0.56f, 0.6f, 10f), // a hop onto the back bench, in the shade
+                    new RidePoint(0f, MadeShapes.GazeboFloor, 0.25f, 0.6f),
+                    new RidePoint(0f, MadeShapes.GazeboFloor, -0.55f, 0.3f),
+                    new RidePoint(0f, 0f, -1.05f, 1.5f),
+                },
+            },
+
             // Landmarks part 3: the Chinese garden.
             new PlayInfo
             {

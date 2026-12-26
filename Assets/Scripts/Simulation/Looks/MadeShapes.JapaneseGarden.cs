@@ -141,12 +141,12 @@ namespace FrogTerrarium.Simulation
             return MoonEnd + MoonRise * (float)Math.Pow(Math.Sin(Math.PI * t), 0.7);
         }
 
-        /// <summary>The bridges frogs walk over the top of (the stone footbridge and the moon bridge).</summary>
-        public static bool IsBridge(PartKind kind) => kind == PartKind.Bridge || kind == PartKind.MoonBridge || kind == PartKind.ZigzagBridge || kind == PartKind.VenetianBridge;
+        /// <summary>The bridges frogs walk over the top of (the stone footbridge, the moon bridge, the rope bridge...).</summary>
+        public static bool IsBridge(PartKind kind) => kind == PartKind.Bridge || kind == PartKind.MoonBridge || kind == PartKind.ZigzagBridge || kind == PartKind.VenetianBridge || kind == PartKind.RopeBridge;
 
         /// <summary>A bridge's deck height at t along it, at scale 1.</summary>
         public static float DeckAt(PartKind kind, float t)
-            => kind == PartKind.MoonBridge ? MoonDeck(t) : kind == PartKind.ZigzagBridge ? ZigzagDeck : kind == PartKind.VenetianBridge ? VeniceDeck(t) : BridgeDeck(t);
+            => kind == PartKind.MoonBridge ? MoonDeck(t) : kind == PartKind.ZigzagBridge ? ZigzagDeck : kind == PartKind.VenetianBridge ? VeniceDeck(t) : kind == PartKind.RopeBridge ? RopeDeck(t) : BridgeDeck(t);
 
         /// <summary>
         /// A moon bridge (a Japanese drum bridge): a thin wooden deck in a tall round arch, so it and its

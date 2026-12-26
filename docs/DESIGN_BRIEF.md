@@ -79,14 +79,14 @@ bamboo later), and lights (v24: lamp post, path light, string lights, mushroom l
 the clock or Settings, the tank lamp dims, up to 4 small real lights, insects gather at lamps), and walls and steps (v25: tall, retaining, arched and ruined walls,
 steps; a row of retaining walls fills a raised terrace behind it; frogs fit through arches), and
 bricks and structures (v26: brick, column, roof, bridge, well, archway, tower; platforms and roofs
-can span several columns; frogs walk over bridges), and ageing (v27: built pieces grow moss and
+can span several columns; frogs walk over bridges; a rope bridge and a gazebo came in v78), and ageing (v27: built pieces grow moss and
 lichen, and metal rusts, in damp air and by water; clean, age or keep a piece's look in its panel).
 
 - **Pieces:** walls (garden, tall, retaining, arched, ruined), paths (stepping stones, gravel,
   cobble, brick, flagstone, boardwalk, steps), fences and gates (picket, rail, wattle, bamboo,
   wrought iron, living hedge), lights (lamp posts, path lights, string lights), a small
   masonry kit (bricks, arches, columns, roof tiles) and structures (bridges, well, archway,
-  tower).
+  tower, gazebo).
 - **One of a kind (pillar 6):** each piece is a shape plus a material, a pattern, a colour and
   a wear level, laid out in runs that follow the ground. Moss, lichen and rust grow slowly in
   damp spots, so every tank's walls record its own history.

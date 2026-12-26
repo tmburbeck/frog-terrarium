@@ -12,6 +12,7 @@
 //   leaves: a pale midrib and side veins, a waxy shine, and light glowing through from behind,
 //   fern leaflets: matt, with a midrib,
 //   moss: soft cushions of fine fuzz with yellow-green tips,
+//   rope: three twisted strands of fine yarn,
 //   picture: a realistic picture for the back wall (_Picture, the only texture here), shining a
 //   little by itself; its brightest spots, such as lit windows, glow at night.
 // Leaves and stalks sway a little, as if a fan or the mister were stirring the air.
@@ -339,7 +340,8 @@ Shader "FrogTerrarium/Nature"
                     float seam = w > 0.001 ? smoothstep(0.03, 0.0, min(across, 1.0 - across)) : 0.0;
                     tint *= (0.85 + 0.2 * smoothstep(0.2, 0.8, rings)) * (0.9 + 0.2 * NatureHash(float3(board, 3.0, 1.0)));
                     tint *= (1.0 - knot * 0.45) * (1.0 - seam * 0.6);
-                    height = rings * 0.2 * fade - seam * 0.8 - knot * 0.2;
+                    // (up and down again across a ring: a sudden step would draw dashes along the grain)
+                    height = abs(rings * 2.0 - 1.0) * 0.2 * fade - seam * 0.8 - knot * 0.2;
                     smooth = 0.18;
                     occlusion = 1.0 - seam * 0.5;
                 }
@@ -402,6 +404,24 @@ Shader "FrogTerrarium/Nature"
                     emit = w * (1.0 + 3.0 * bright * saturate(_FrogNight));
                     smooth = 0.05;
                 }
+                else if (surface == 15)
+                {
+                    // Twisted rope: three strands winding round it, each made of fine yarns lying the
+                    // other way, with stray fibres and dirt in the grooves. w = the rope's radius.
+                    float radius = max(w, 0.001);
+                    float turn = u / (6.2832 * radius);
+                    float strand = frac(turn * 3.0 + v / (radius * 5.0));
+                    float across = strand * 2.0 - 1.0;
+                    float bulge = sqrt(saturate(1.0 - across * across * 0.96));
+                    float yarn = frac(strand * 4.0 - v / (radius * 1.6));
+                    float yarns = (0.5 + 0.5 * cos((yarn - 0.5) * 6.2832)) * fade;
+                    float fibre = NatureNoise(float3(turn * 60.0 + v * 220.0, v * 900.0, 2.5)) * fade;
+                    float dirt = NatureFbm(p * 12.0 + 3.0);
+                    tint *= lerp(0.38, 1.12, bulge) * (0.82 + 0.25 * yarns) * (0.85 + 0.3 * fibre) * (0.75 + 0.45 * dirt);
+                    height = bulge * radius * 90.0 + yarns * radius * 14.0;
+                    smooth = 0.06;
+                    occlusion = lerp(0.5, 1.0, bulge);
+                }
                 else
                 {
                     // Moss: soft cushions of fuzz, darker in the hollows, the strand tips catching the light.
@@ -422,7 +442,7 @@ Shader "FrogTerrarium/Nature"
                 // Weathering (see Ageing): metal rusts in spreading patches; stone, brick and wood
                 // darken with grime, grow moss on the faces turned up and near the ground, and get
                 // pale lichen crusts on the sides. Glowing lamps, leaves and moss itself are left alone.
-                if (_Wear > 0.001 && (surface == 0 || surface == 8 || surface == 9 || surface == 10))
+                if (_Wear > 0.001 && (surface == 0 || surface == 8 || surface == 9 || surface == 10 || surface == 15))
                 {
                     float wear = _Wear;
                     float blot = NatureFbm(p * 7.0 + 17.0);
