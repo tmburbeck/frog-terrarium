@@ -24,6 +24,12 @@ namespace FrogTerrarium.Simulation
             "Warning: may contain tadpoles.",
             "Ribbit is a lifestyle.",
             "It's always frog o'clock somewhere.",
+            "Now with a gazebo. The frogs insisted.",
+            "Please don't bounce on the rope bridge.",
+            "Round tank. Square frogs not included.",
+            "Tall tanks for frogs with high hopes.",
+            "Toad-ally not a waste of time.",
+            "One small hop for frog.",
         };
 
         /// <summary>True things about frogs, shown one at a time in the corner.</summary>
@@ -36,6 +42,12 @@ namespace FrogTerrarium.Simulation
             "Frogs blink to swallow: their eyes sink down and help push food down.",
             "The smallest frog known is under 8 mm long. It fits on a fingernail.",
             "Some tree frogs glide from tree to tree on big webbed feet.",
+            "A scared mossy frog curls into a ball and plays dead.",
+            "Dart frogs raised in tanks aren't poisonous: the poison comes from wild food.",
+            "Dart frog tadpoles ride to the water on a parent's back.",
+            "Red-eyed tree frog eggs can hatch early to escape a hungry snake.",
+            "Fire-bellied toads show their bright bellies to say: I taste awful.",
+            "White's tree frogs are so good at being plump that people call them dumpy.",
         };
 
         /// <summary>Which line to show: the first on the very first run, then a different one each time.</summary>
@@ -56,10 +68,12 @@ namespace FrogTerrarium.Simulation
         /// <summary>The camera never leaves the room (the room is drawn from inside), so big tanks are framed from as far as fits.</summary>
         public const float MaxDistance = 46f;
 
-        public static Shot ShotFor(float halfX, float halfZ)
+        /// <summary>The shot for a tank of any shape: a deep (round) or tall one is framed from further back, looking a little higher.</summary>
+        public static Shot ShotFor(float halfX, float halfZ, float glass)
         {
-            float d = Math.Max(30f, Math.Min(MaxDistance, halfX * 1.9f + 19f));
-            return new Shot { Yaw = -40f, Pitch = 27f, Distance = d, ShiftX = -0.36f, ShiftY = -0.16f, TargetY = 2f };
+            float tall = Math.Max(0f, glass - TankLooks.GlassHeights[0]), deep = Math.Max(0f, halfZ - halfX * 0.6f);
+            float d = Math.Max(25f, Math.Min(MaxDistance, halfX * 1.9f + 8f + deep * 0.5f + tall * 1.2f));
+            return new Shot { Yaw = -40f, Pitch = 30f, Distance = d, ShiftX = -0.34f, ShiftY = -0.1f, TargetY = 2f + tall * 0.35f };
         }
 
         /// <summary>A slow sway while the title is up (degrees of yaw and pitch at <paramref name="seconds"/>).</summary>

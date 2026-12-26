@@ -14,7 +14,9 @@ set up, an upload to itch.io.
 4. After about 15 minutes the zip is on the repository's **Releases** page, and on itch.io if
    that is set up.
 
-The game shows its version at the bottom of the Settings window, and crash reports include it.
+The game shows its version on the title screen and at the bottom of the Settings window, and crash
+reports include it. Builds from CI that aren't releases are called `0.9.N`, where N counts the commits;
+the `0.9` is `CurrentVersion` in `Assets/Scripts/Editor/BuildScript.cs`.
 
 ## One-time itch.io setup (free)
 

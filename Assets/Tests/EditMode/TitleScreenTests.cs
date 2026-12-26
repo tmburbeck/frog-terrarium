@@ -46,13 +46,62 @@ namespace FrogTerrarium.Tests
         public void TitleCamera_StaysInsideTheRoom_ForEveryTankSize()
         {
             foreach (var size in TankLooks.Sizes)
+            foreach (float glass in TankLooks.GlassHeights)
+            foreach (bool round in new[] { false, true })
             {
-                var shot = TitleArt.ShotFor(size.HalfX, size.HalfZ);
+                float halfX = round ? size.Radius : size.HalfX, halfZ = round ? size.Radius : size.HalfZ;
+                var shot = TitleArt.ShotFor(halfX, halfZ, glass);
                 Assert.LessOrEqual(shot.Distance, TitleArt.MaxDistance);
-                Assert.GreaterOrEqual(shot.Distance, 30f);
+                Assert.GreaterOrEqual(shot.Distance, 25f);
                 // Even with the sideways slide, the camera stays well inside the walls.
                 Assert.Less(shot.Distance * 1.1f, RoomLooks.RoomHalfZ);
             }
+        }
+
+        [Test]
+        public void TitleCamera_KeepsTheTankOnScreen_ForEveryShape_UpToHuge()
+        {
+            // The three longest tanks were always wider than the title can show; the rest fit whole.
+            for (int k = 0; k < 3; k++)
+            foreach (float glass in TankLooks.GlassHeights)
+            foreach (bool round in new[] { false, true })
+            {
+                var size = TankLooks.Sizes[k];
+                float halfX = round ? size.Radius : size.HalfX, halfZ = round ? size.Radius : size.HalfZ;
+                var shot = TitleArt.ShotFor(halfX, halfZ, glass);
+                for (int corner = 0; corner < 16; corner++)
+                {
+                    double a = corner * System.Math.PI / 8;
+                    float x = round ? halfX * (float)System.Math.Cos(a) : (corner & 1) == 0 ? halfX : -halfX;
+                    float z = round ? halfZ * (float)System.Math.Sin(a) : (corner & 2) == 0 ? halfZ : -halfZ;
+                    foreach (float y in new[] { 0f, glass })
+                    {
+                        OnScreen(shot, x, y, z, out float sx, out float sy);
+                        string what = size.Name + (round ? " round" : "") + " glass " + glass + " corner at " + sx + ", " + sy;
+                        Assert.That(sx, Is.InRange(-0.35f, 1f), what); // right of the menu
+                        Assert.That(sy, Is.InRange(-1f, 1f), what);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Where a point is on a 16:9 screen (-1 to 1 each way) through the title camera, 60 degrees high.</summary>
+        private static void OnScreen(TitleArt.Shot s, float x, float y, float z, out float sx, out float sy)
+        {
+            double yaw = s.Yaw * System.Math.PI / 180, pitch = s.Pitch * System.Math.PI / 180, half = System.Math.Tan(System.Math.PI / 6);
+            double fx = System.Math.Sin(yaw) * System.Math.Cos(pitch), fy = -System.Math.Sin(pitch), fz = System.Math.Cos(yaw) * System.Math.Cos(pitch);
+            double rx = System.Math.Cos(yaw), rz = -System.Math.Sin(yaw);
+            double ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx;
+            double py = y - s.TargetY, deep = s.Distance + x * fx + py * fy + z * fz;
+            sx = (float)((x * rx + z * rz - s.ShiftX * s.Distance) / (deep * half * 16 / 9));
+            sy = (float)((x * ux + py * uy + z * uz - s.ShiftY * s.Distance) / (deep * half));
+        }
+
+        [Test]
+        public void Words_FitTheirPlaces()
+        {
+            foreach (string line in TitleArt.Taglines) Assert.LessOrEqual(line.Length, 42, line);
+            foreach (string fact in TitleArt.FrogFacts) Assert.LessOrEqual(fact.Length, 80, fact);
         }
 
         [Test]

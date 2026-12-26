@@ -1081,6 +1081,11 @@ a funny line (`TitleArt.Taglines`, the first on the first run; PlayerPrefs `Titl
 open over the title), Play this tank, Quit. Dust drifts in the light and `TitleArt.FrogFacts` take turns
 in the corner. Play, Continue, Esc or starting a new game calls `LeaveTitle`, which flies the camera back
 to where it was before the title over `TitleArt.FlyInSeconds`. Nothing else is saved.
+The tank behind it is one of the finished tanks in `Simulation/Scenarios/Showcase.cs` (they take turns by
+run; `SimulationRunner.ShowTitleTank`): sandbox tanks built from a fixed map and list of pieces, so "Play
+this tank" opens the one on screen, and New game over the title starts from the ordinary choices instead of
+copying it. `TitleArt.ShotFor` steps back for longer, deeper (round) and taller tanks, and the fly-in lands
+where the whole tank fits (`CameraMoves.WholeTankDistance`). `tools/RoomPreview/title.js` draws them.
 
 Camera (`OrbitCamera`, sums in `Simulation/Looks/CameraMoves.cs`): the wheel zooms toward the pointer.
 The target first slides along the line of sight to the depth of what is under the mouse (nothing moves on

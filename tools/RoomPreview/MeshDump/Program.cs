@@ -13,7 +13,13 @@ public static class Program
     {
         string dir = args.Length > 0 ? args[0] : ".";
         Directory.CreateDirectory(dir);
-        if (args.Length > 1 && args[1] == "scene") { Scene.Write(dir); return; }
+        if (args.Length > 1 && args[1] == "scene")
+        {
+            // Month, day and hour of the day (the room follows the clock): the 26th of December, 4 in the afternoon, unless given.
+            float At(int i, float otherwise) => args.Length > i ? float.Parse(args[i], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
+            Scene.Write(dir, (int)At(2, 12f), (int)At(3, 26f), At(4, 16f));
+            return;
+        }
         float width = (TankLooks.Sizes[0].HalfX + 0.03f) * 2f;
         for (int style = 0; style < TankLooks.Styles.Length; style++)
         {
