@@ -62,7 +62,7 @@ namespace FrogTerrarium.Tests
                 Assert.AreEqual(0f, end[end.Length - 1].Y, part.Name + " ends on the ground");
                 if (part.OnBackWall) Assert.Less(info.Route[0].Z, -0.5f * part.SizeZ, part.Name + " is entered from the front (it hangs on the back wall)");
                 else Assert.AreEqual(-0.5f * part.SizeZ, info.Route[0].Z, 1e-4f, part.Name + " is entered at the back");
-                if (!MadeShapes.IsLandmark(info.Kind)) // landmarks stand alone
+                if (!MadeShapes.IsLandmark(info.Kind) && info.Kind != PartKind.Gazebo) // landmarks and the gazebo stand alone
                     Assert.AreEqual(2, part.Sockets.Length, part.Name + (part.OnBackWall ? " snaps side by side" : " snaps end to end"));
                 if (info.Elevator) continue; // the car carries the frogs: see the elevator test
 

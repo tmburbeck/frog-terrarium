@@ -33,7 +33,8 @@ namespace FrogTerrarium.Simulation
                     PartKind.Wall, PartKind.TallWall, PartKind.RetainingWall, PartKind.ArchedWall, PartKind.RuinedWall,
                     PartKind.Brick, PartKind.Slab, PartKind.Pillar, PartKind.Column } },
                 new BuildTheme { Name = "Decks & buildings", Parts = new[] {
-                    PartKind.Platform, PartKind.Ramp, PartKind.Steps, PartKind.Roof, PartKind.Bridge, PartKind.Archway, PartKind.Well, PartKind.Tower } },
+                    PartKind.Platform, PartKind.Ramp, PartKind.Steps, PartKind.Roof, PartKind.Bridge, PartKind.RopeBridge, PartKind.Archway,
+                    PartKind.Well, PartKind.Gazebo, PartKind.Tower } },
                 new BuildTheme { Name = "Paths & fences", Parts = new[] {
                     PartKind.SteppingStones, PartKind.GravelPath, PartKind.PavedPath, PartKind.Boardwalk,
                     PartKind.PicketFence, PartKind.RailFence, PartKind.IronFence, PartKind.Hedge, PartKind.Gate } },

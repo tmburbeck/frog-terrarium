@@ -50,6 +50,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.RaceFlag:
                 case PartKind.FrogToolStone: case PartKind.FrogHut: case PartKind.FrogForge: case PartKind.FrogWell: case PartKind.FrogDynamo:
                 case PartKind.FrogLamp: case PartKind.FrogComputer: case PartKind.FrogThinker: case PartKind.DreamStone:
+                case PartKind.RopeBridge: case PartKind.Gazebo:
                     return true;
                 default:
                     return false;
@@ -71,6 +72,8 @@ namespace FrogTerrarium.Simulation
                 case PartKind.AirTunnel: return AirTunnel(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Elevator: return Elevator(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Teleporter: return TeleporterBase(i.SizeX);
+                case PartKind.RopeBridge: return RopeBridge(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.Gazebo: return Gazebo(i.SizeX, i.SizeY);
                 case PartKind.RaceFlag: return RaceFlag(i.SizeX, i.SizeY);
                 case PartKind.FrogToolStone: case PartKind.FrogHut: case PartKind.FrogForge: case PartKind.FrogWell: case PartKind.FrogDynamo:
                 case PartKind.FrogLamp: case PartKind.FrogComputer: case PartKind.FrogThinker: case PartKind.DreamStone:

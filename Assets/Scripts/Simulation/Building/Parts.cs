@@ -195,6 +195,9 @@ namespace FrogTerrarium.Simulation
         FrogComputer = 150,
         FrogThinker = 151,
         DreamStone = 152,
+        // The last two pieces of the infrastructure list (from save version 78).
+        RopeBridge = 153,
+        Gazebo = 154,
     }
 
     /// <summary>
@@ -648,6 +651,10 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.62f, SizeY = 0.95f, SizeZ = 0.46f, R = 52, G = 60, B = 72, Sockets = new Socket[0] },
             new PartInfo { Kind = PartKind.DreamStone, Cost = 200f, Name = "Dream stone", Description = "Frog-built. A tall dark stone in a ring of small ones, with a line of light that moves when nobody looks. It shows what could be.",
                 SizeX = 0.62f, SizeY = 0.95f, SizeZ = 0.62f, R = 70, G = 66, B = 96, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.RopeBridge, Cost = 34f, Name = "Rope bridge", Description = "Worn planks lashed to two ropes, slung between log posts. Hang it over a wide stream or a gully: it dips in the middle, and frogs cross it like a path.",
+                SizeX = 0.7f, SizeY = 0.7f, SizeZ = 2.6f, R = 146, G = 118, B = 88, Shade = 0.2f, Path = true, Sockets = Ends(1.3f) },
+            new PartInfo { Kind = PartKind.Gazebo, Cost = 95f, Name = "Gazebo", Description = "An eight-sided garden house of painted wood with a shingled roof, benches round the back and a rose climbing the front. Frogs hop up the steps and sit in the shade. The colour is the paint.",
+                SizeX = 1.7f, SizeY = 1.9f, SizeZ = 1.7f, R = 232, G = 228, B = 216, Shade = 0.7f, Cover = true, Sockets = new Socket[0] },
         };
 
         /// <summary>True for the parts only frogs can make: their art, and what they build in the technology ages.</summary>

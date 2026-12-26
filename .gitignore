@@ -50,6 +50,8 @@ sysinfo.txt
 /tools/SimProfile/obj/
 /tools/UiPreview/SkinDump/bin/
 /tools/UiPreview/SkinDump/obj/
+/tools/PartPreview/bin/
+/tools/PartPreview/obj/
 
 # Unity-generated project files for the test tool are allowed
 !/tools/SimCoreTests/SimCoreTests.csproj

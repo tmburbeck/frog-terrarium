@@ -34,7 +34,7 @@ namespace FrogTerrarium.Tests
         public void Find_PutsNamesFirst_AndLooksInThemesToo()
         {
             var bridges = BuildThemes.Find("Bridges");
-            CollectionAssert.IsSubsetOf(new[] { PartKind.Bridge, PartKind.MoonBridge, PartKind.ZigzagBridge, PartKind.VenetianBridge }, bridges.Take(4));
+            CollectionAssert.IsSubsetOf(new[] { PartKind.Bridge, PartKind.RopeBridge, PartKind.MoonBridge, PartKind.ZigzagBridge, PartKind.VenetianBridge }, bridges.Take(5));
             CollectionAssert.Contains(BuildThemes.Find("japanese"), PartKind.TeaHouse);
             Assert.AreEqual(PartKind.SkeeBall, BuildThemes.Find("skee ball")[0]);
             Assert.AreEqual(PartKind.ToriiGate, BuildThemes.Find("  gate torii ")[0]);
