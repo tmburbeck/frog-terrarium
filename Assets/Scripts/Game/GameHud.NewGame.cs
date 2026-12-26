@@ -33,11 +33,12 @@ namespace FrogTerrarium.Game
             ShowFiles = false;
             if (ShowSettings) OpenSettings(false);
             var world = runner.Sim.World;
-            _newMap = world.Map;
+            // The tank behind the title is only for show, so there the choices start at an ordinary new game.
+            _newMap = ShowTitle ? MapSettings.Classic(12345) : world.Map;
             _seedText = _newMap.Seed.ToString();
             _codeText = _newMap.ToCode();
-            _newMoney = world.Economy.Enabled;
-            _newRules = world.Rules;
+            _newMoney = ShowTitle || world.Economy.Enabled;
+            _newRules = ShowTitle ? SandboxRules.None : world.Rules;
             _newGameMessage = "";
         }
 

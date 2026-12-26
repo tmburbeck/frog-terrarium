@@ -13,7 +13,8 @@ namespace FrogTerrarium.Game
     /// text menu (no icons): Continue, New game, Play this tank, Settings, Quit. The mouse or the
     /// arrow keys and Enter choose. Dust drifts in the lamp light and a frog fact sits in the
     /// corner. Pressing play flies the camera down into the tank while the menu slides away.
-    /// Settings and New game open over the title. It shows once when the game starts (not when tests
+    /// Settings and New game open over the title. The tank behind it is one of the finished
+    /// <see cref="Showcase"/> tanks, a different one each run, which "Play this tank" opens to play. It shows once when the game starts (not when tests
     /// run in batch mode) and is only drawn: nothing is saved but a count of runs (for the line).
     /// </summary>
     public sealed partial class GameHud
@@ -45,7 +46,9 @@ namespace FrogTerrarium.Game
         private void Start()
         {
             // Once per run, and never in automated test runs (they have no one to press Play).
-            if (!_titleShownThisRun && !Application.isBatchMode) OpenTitle(true);
+            if (_titleShownThisRun || Application.isBatchMode) return;
+            runner.ShowTitleTank(Showcase.ForRun(PlayerPrefs.GetInt(TitleRunsKey, 0)));
+            OpenTitle(true);
         }
 
         /// <summary>Opens the title at once, or closes it at once (no fly-in; see <see cref="LeaveTitle"/>).</summary>
@@ -105,6 +108,11 @@ namespace FrogTerrarium.Game
                 _fromDistance = orbit.distance;
                 _fromShift = orbit.frameShift;
                 _fromTarget = orbit.target;
+                // Land where all of the tank fits, whatever its size and shape (a save may be a big or tall one).
+                var world = runner.Sim.World;
+                float glass = TankLooks.GlassHeight(world);
+                _homeDistance = CameraMoves.WholeTankDistance(world.HalfSizeX, world.HalfSizeZ, glass);
+                _homeTarget = new Vector3(0f, CameraMoves.WholeTankHeight(glass), 0f);
             }
             UiAudio.Play(UiSound.Done);
         }
@@ -145,7 +153,7 @@ namespace FrogTerrarium.Game
         {
             var orbit = Orbit;
             if (orbit == null) return;
-            var shot = TitleArt.ShotFor(world.HalfSizeX, world.HalfSizeZ);
+            var shot = TitleArt.ShotFor(world.HalfSizeX, world.HalfSizeZ, TankLooks.GlassHeight(world));
             if (!_titleLeaving)
             {
                 TitleArt.Drift(Time.unscaledTime - _titleOpenedAt, out float dy, out float dp);

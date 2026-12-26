@@ -621,27 +621,7 @@ def journal(p, x0, y0, bg):
     y = section("Moments", [("Snack time", 2, 3), ("Mid-leap", 0, None), ("Fast asleep", 3, 4), ("Two's company", 2, 5)], y)
 
 
-def depth_of_field(scene, depth_png, focus):
-    """A rough stand-in for the game's depth of field: blur grows with distance from the focus."""
-    import numpy as np
-    from PIL import ImageFilter
-    d = np.asarray(Image.open(depth_png).convert("RGB")).astype(np.float32)
-    dist = (d[..., 0] * 256 + d[..., 1]) / 65535.0 * 400.0
-    dist[(d[..., 0] == 255) & (d[..., 1] == 255)] = 400.0
-    coc = np.clip(np.abs(dist - focus) / np.maximum(dist, 1.0) * 13.0, 0, 9)
-    levels = [scene] + [scene.filter(ImageFilter.GaussianBlur(r)) for r in (2, 4.5, 9)]
-    arrs = [np.asarray(l.convert("RGB")).astype(np.float32) for l in levels]
-    marks = [0, 2, 4.5, 9]
-    out = np.zeros_like(arrs[0])
-    for i in range(3):
-        lo, hi = marks[i], marks[i + 1]
-        t = np.clip((coc - lo) / (hi - lo), 0, 1)[..., None]
-        sel = ((coc >= lo) & (coc < hi))[..., None] if i < 2 else (coc >= lo)[..., None]
-        out = np.where(sel, arrs[i] * (1 - t) + arrs[i + 1] * t, out)
-    return Image.fromarray(out.astype(np.uint8)).convert("RGBA")
-
-
-def title_screen(p, W, H):
+def title_screen(p, W, H, line="No more tears, only frog now.", fact="A scared mossy frog curls into a ball and plays dead."):
     """The title screen as GameHud.Title.cs lays it out (positions in menu units at 1920x1080)."""
     import math
     from PIL import ImageFilter
@@ -729,8 +709,8 @@ def title_screen(p, W, H):
     # The line under the name.
     tag = bold(28)
     d = ImageDraw.Draw(c)
-    d.text((lx + 6, logo_bottom + 6 + 3 + 4), "No more tears, only frog now.", font=tag, fill=ink)
-    d.text((lx + 6, logo_bottom + 6 + 4), "No more tears, only frog now.", font=tag, fill=cream)
+    d.text((lx + 6, logo_bottom + 6 + 3 + 4), line, font=tag, fill=ink)
+    d.text((lx + 6, logo_bottom + 6 + 4), line, font=tag, fill=cream)
 
     # The menu.
     item = logo(34)
@@ -754,7 +734,7 @@ def title_screen(p, W, H):
         row += h
 
     # Version, bottom left.
-    d.text((lx, H - 44), "Time for Frog  ·  version 0.6  ·  early build", font=bold(15), fill=cream + (150,))
+    d.text((lx, H - 44), "Time for Frog  ·  version 0.9  ·  early build", font=bold(15), fill=cream + (150,))
     # The frog fact card, bottom right.
     cw, ch = 420, 112
     cx, cy = W - cw - 40, H - ch - 40
@@ -767,7 +747,7 @@ def title_screen(p, W, H):
     d.text((cx + 16 + (124 - d.textlength("FROG FACT", font=tf)) / 2, cy - 12), "FROG FACT", font=tf, fill=cream)
     c.alpha_composite(p.pics[("title", "frog")]["img"].resize((76, 76), Image.LANCZOS), (cx + 12, cy + 22))
     ff = body(18)
-    words, lines, cur = "Glass frogs have see-through bellies. You can watch their hearts beat.".split(), [], ""
+    words, lines, cur = fact.split(), [], ""
     for w_ in words:
         t = (cur + " " + w_).strip()
         if d.textlength(t, font=ff) > cw - 112:
@@ -821,9 +801,9 @@ def main():
     canvas.convert("RGB").save(os.path.join(out, "photo-journal.png"))
     title_bg = os.environ.get("TITLE_BG")
     if title_bg:
-        canvas = depth_of_field(Image.open(title_bg).convert("RGBA").resize((1920, 1080)), title_bg.replace(".png", "-depth.png"), float(os.environ.get("TITLE_FOCUS", "41")))
+        canvas = Image.open(title_bg).convert("RGBA").resize((1920, 1080))
         p = Painter(canvas, pics, pals["1"], "1")
-        title_screen(p, 1920, 1080)
+        title_screen(p, 1920, 1080, *[os.environ[k] for k in ("TITLE_LINE", "TITLE_FACT") if k in os.environ])
         canvas.convert("RGB").save(os.path.join(out, "title-screen.png"))
     # Portrait sheet.
     names = [n for (k, n) in pics if k == "portrait"]

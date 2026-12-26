@@ -40,7 +40,7 @@ namespace FrogTerrarium.HudTests
             Shot("collection", Tanks.Money(), g => { g.Hud.OpenAlbum(true); g.Hud.AlbumTab = 2; });
             Shot("files", Tanks.Money(), g => g.Hud.OpenFiles(true));
             Shot("mastery", Tanks.Money(), g => g.Hud.OpenMastery(true));
-            Shot("title", Tanks.Money(), g => g.Hud.OpenTitle(true));
+            Shot("title", Showcase.Create(Showcase.All[0]), g => g.Hud.OpenTitle(true));
             Shot("menu", Tanks.Money(), g => g.Hud.ShowGameMenu = true);
             Shot("story", Story.Start(7), g => { });
             Shot("quit", Tanks.Money(), g => g.Hud.OpenQuit(true));

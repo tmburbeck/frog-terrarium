@@ -14,6 +14,7 @@ namespace FrogTerrarium.EditorTools
         [MenuItem("Frog Terrarium/Build Windows Player")]
         public static void BuildFromMenu()
         {
+            PlayerSettings.bundleVersion = VersionFor(null);
             Run("Builds/Windows/FrogTerrarium.exe", BuildTarget.StandaloneWindows64, quitWhenDone: false);
         }
 
@@ -26,9 +27,21 @@ namespace FrogTerrarium.EditorTools
             if (!string.IsNullOrEmpty(targetArg) && Enum.TryParse(targetArg, true, out BuildTarget parsed)) target = parsed;
             // GameCI passes the version it worked out (from the git tag for releases); crash reports and
             // the Settings window show it, so a report says exactly which build it came from.
-            string version = GetArg("-buildVersion");
-            if (!string.IsNullOrEmpty(version) && version != "none") PlayerSettings.bundleVersion = version;
+            PlayerSettings.bundleVersion = VersionFor(GetArg("-buildVersion"));
             Run(path, target, quitWhenDone: true);
+        }
+
+        /// <summary>The first two numbers of the version of builds that aren't releases. Raise it when the game reaches a new stage.</summary>
+        public const string CurrentVersion = "0.9";
+
+        /// <summary>
+        /// The version to stamp on a build. With no release tag yet, GameCI counts commits from 0.0
+        /// ("0.0.134"), so that becomes "0.9.134"; a release's own number is kept as it is.
+        /// </summary>
+        public static string VersionFor(string given)
+        {
+            if (string.IsNullOrEmpty(given) || given == "none") return CurrentVersion + ".0";
+            return given.StartsWith("0.0.", StringComparison.Ordinal) ? CurrentVersion + given.Substring(3) : given;
         }
 
         private static void Run(string path, BuildTarget target, bool quitWhenDone)
