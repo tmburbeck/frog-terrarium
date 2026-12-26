@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **76**. |
+| 4 | Format version (int32, little-endian). Currently **77**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -549,6 +549,10 @@ table: a pair of species 0 to 7 is bit `lower * 8 + higher`, and a pair of speci
 ship's cabin, concert hall, diner, space station) or tables 11 to 16 (potting bench, travel trunks, treasure barrels,
 grand piano, giant toadstools, diner counter); an older save with one is refused. Map files already carry both numbers and
 check them against `RoomLooks.RoomNames` and `TankLooks.Tables`, so an older game refuses a map that uses a new one.
+
+**Version 77 body:** the same layout as version 76. It marks saves that may use back walls 10 to 12 of
+`TankLooks.BackWalls` (sunken ship, city skyline, outer space), in any section or bought; an older save
+with one is refused. Map files already carry the numbers and check them, so an older game refuses a map that uses one.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

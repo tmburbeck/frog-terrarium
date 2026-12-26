@@ -128,8 +128,12 @@ namespace FrogTerrarium.Tests
                         Assert.Less(m.Positions.Length, 65000, name + " fits Unity's 16-bit index meshes");
                         Assert.AreEqual(m.Positions.Length, m.Normals.Length, name);
                         Assert.AreEqual(m.Positions.Length * 4, m.Extras.Length, name);
-                        foreach (int t in m.Triangles) Assert.That(t, Is.InRange(0, m.Positions.Length - 1), name);
-                        foreach (var n in m.Normals) Assert.IsFalse(float.IsNaN(n.X + n.Y + n.Z), name + ": no broken normals");
+                        // Counted first and checked once: a check for every corner takes minutes in Unity.
+                        int badCorners = 0, badNormals = 0;
+                        foreach (int t in m.Triangles) if (t < 0 || t >= m.Positions.Length) badCorners++;
+                        foreach (var n in m.Normals) if (float.IsNaN(n.X + n.Y + n.Z)) badNormals++;
+                        Assert.AreEqual(0, badCorners, name + ": every triangle uses real corners");
+                        Assert.AreEqual(0, badNormals, name + ": no broken normals");
                         m.Bounds(out var min, out var max);
                         Assert.AreEqual(-width * 0.5f, min.X, 0.06f, name);
                         Assert.AreEqual(width * 0.5f, max.X, 0.06f, name);
@@ -167,6 +171,45 @@ namespace FrogTerrarium.Tests
             int plain = BackWallShapes.Build(BackWallShapes.RockFace, 0, 20f, 5f).Positions.Length;
             foreach (int kind in new[] { BackWallShapes.JungleRoots, BackWallShapes.MushroomCave, BackWallShapes.WaterfallRock })
                 Assert.Greater(BackWallShapes.Build(kind, 0, 20f, 5f).Positions.Length, plain + 200, BackWallShapes.Name(kind) + " has roots, mushrooms or water in front");
+        }
+
+        [Test]
+        public void PictureWalls_ShowTheirPicture_AndSectionsCarryItOn()
+        {
+            for (int kind = 0; kind < BackWallShapes.KindCount; kind++)
+            {
+                string name = BackWallShapes.Name(kind);
+                bool picture = BackWallShapes.IsPicture(kind);
+                Assert.AreEqual(kind >= TankLooks.FirstPictureBackWall - 1, picture, name);
+                Assert.AreEqual(picture, BackWallPictures.Resource(kind) != null, name);
+                foreach (float height in new[] { 5f, 2f })
+                {
+                    var m = BackWallShapes.Build(kind, 0, 20f, height);
+                    int corners = 0, outside = 0;
+                    for (int k = 0; k < m.Positions.Length; k++)
+                    {
+                        if ((int)m.Extras[k * 4] != (int)Surface.Picture) continue;
+                        corners++;
+                        if (m.Extras[k * 4 + 2] < 0f || m.Extras[k * 4 + 2] > 1f || m.Paint[k] != 0f) outside++;
+                    }
+                    if (picture) Assert.Greater(corners, 1000, name + " is painted on the front of its panel");
+                    else Assert.AreEqual(0, corners, name + " has no picture");
+                    Assert.AreEqual(0, outside, name + ": inside the picture, with its own colours");
+                }
+            }
+            foreach (float height in new[] { 5f, 3f, 2f })
+            {
+                // The right edge of one section and the left edge of the next show the same spot.
+                BackWallPictures.Place(4f, 1.5f, 8f, height, 1, out float u1, out float v1);
+                BackWallPictures.Place(-4f, 1.5f, 8f, height, 2, out float u2, out float v2);
+                Assert.AreEqual(u1, u2, 1e-5f);
+                Assert.AreEqual(v1, v2, 1e-5f);
+                // However low the wall, the line where the soil ends stays put.
+                BackWallPictures.Place(0f, BackWallPictures.Ground, 20f, height, 0, out _, out float v);
+                Assert.AreEqual(BackWallPictures.Ground / BackWallPictures.Height, v, 1e-5f);
+            }
+            // The picture's two ends meet, so a wall longer than it has no jump.
+            Assert.AreEqual(BackWallPictures.Near(BackWallShapes.SunkenShip, 0.0001f, 0.3f), BackWallPictures.Near(BackWallShapes.SunkenShip, 0.9999f, 0.3f), 0.02f);
         }
     }
 }

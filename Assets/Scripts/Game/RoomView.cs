@@ -59,6 +59,8 @@ namespace FrogTerrarium.Game
         /// <summary>How many times the back wall has been rebuilt (for tests).</summary>
         public int WallBuilds { get; private set; }
         private float _nextLook;
+        /// <summary>The back wall pictures in use, by kind.</summary>
+        private readonly Texture2D[] _pictures = new Texture2D[BackWallShapes.KindCount];
 
         // The furniture on the floor round the table (RoomProps): one renderer each, so each can fade on its own when the camera comes close.
         private Material _propMaterial;
@@ -73,6 +75,7 @@ namespace FrogTerrarium.Game
 
         private static readonly int RoomTimeId = Shader.PropertyToID("_RoomTime");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
+        private static readonly int PictureId = Shader.PropertyToID("_Picture");
 
         private void Awake()
         {
@@ -301,6 +304,7 @@ namespace FrogTerrarium.Game
                 section.renderer.transform.localPosition = new Vector3(middle, 0f, gz + 0.02f);
                 var c = BackWallShapes.BaseColour(kind, style);
                 section.material.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
+                section.material.SetTexture(PictureId, Picture(kind));
             }
 
             // The side walls: a panel behind each chosen side glass, as deep as the tank, matching the
@@ -323,6 +327,37 @@ namespace FrogTerrarium.Game
                 side.renderer.transform.localRotation = Quaternion.Euler(0f, right ? 90f : -90f, 0f);
                 var c = BackWallShapes.BaseColour(kind, style);
                 side.material.SetColor(GameMaterials.ColourProperty, new Color(c.X, c.Y, c.Z));
+                side.material.SetTexture(PictureId, Picture(kind));
+            }
+            DropUnusedPictures(world, count);
+        }
+
+        /// <summary>The picture for a kind of back wall (null for the others). Loaded the first time a wall needs it: they are big.</summary>
+        private Texture2D Picture(int kind)
+        {
+            string file = BackWallPictures.Resource(kind);
+            if (file == null) return null;
+            if (_pictures[kind] == null)
+            {
+                _pictures[kind] = Resources.Load<Texture2D>(file);
+                if (_pictures[kind] == null) Debug.LogError($"Frog Terrarium: back wall picture Resources/{file} is missing.");
+            }
+            return _pictures[kind];
+        }
+
+        /// <summary>Lets go of the pictures no wall shows any more (all of them when <paramref name="count"/> is 0).</summary>
+        private void DropUnusedPictures(World world, int count)
+        {
+            for (int kind = 0; kind < _pictures.Length; kind++)
+            {
+                if (_pictures[kind] == null) continue;
+                bool used = false; // (a side wall always matches one of the sections)
+                for (int i = 0; i < count; i++) used |= TankLooks.BackWallKind(world, i) == kind;
+                if (used) continue;
+                foreach (var part in _sections) if (part.material != null && part.material.GetTexture(PictureId) == _pictures[kind]) part.material.SetTexture(PictureId, null);
+                foreach (var part in _sides) if (part.material != null && part.material.GetTexture(PictureId) == _pictures[kind]) part.material.SetTexture(PictureId, null);
+                Resources.UnloadAsset(_pictures[kind]);
+                _pictures[kind] = null;
             }
         }
 

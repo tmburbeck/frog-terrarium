@@ -798,6 +798,36 @@ namespace FrogTerrarium.Tests
         }
 
         [UnityTest]
+        public IEnumerator PictureBackWalls_LoadTheirPictures()
+        {
+            for (int kind = 0; kind < BackWallShapes.KindCount; kind++)
+            {
+                string file = BackWallPictures.Resource(kind);
+                if (file == null) continue;
+                var picture = Resources.Load<Texture2D>(file);
+                Assert.IsNotNull(picture, file);
+                Assert.GreaterOrEqual(picture.width, 4096, file + " stays sharp");
+                Assert.AreEqual(TextureWrapMode.Repeat, picture.wrapModeU, file + " repeats along a long wall");
+                Assert.AreEqual(TextureWrapMode.Clamp, picture.wrapModeV, file);
+                Assert.Greater(picture.mipmapCount, 1, file + " doesn't shimmer from far away");
+            }
+            var boot = Boot(4, 10);
+            yield return null;
+            var room = Object.FindFirstObjectByType<RoomView>();
+            if (room == null || room.BackWall == null) yield break; // no graphics here
+            var world = boot.Runner.Sim.World;
+            world.BackWall = TankLooks.FirstPictureBackWall;
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(room.BackWall.sharedMaterial.GetTexture("_Picture"), "the ship is on the wall");
+            world.BackWall = 0;
+            yield return null;
+            yield return null;
+            Assert.IsNull(room.BackWall.sharedMaterial.GetTexture("_Picture"), "and off it again");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator StoryAndTips_DrawInTheGame()
         {
             // Phase 6 part 4: the story starts from the runner, its chapter card and story panel draw,

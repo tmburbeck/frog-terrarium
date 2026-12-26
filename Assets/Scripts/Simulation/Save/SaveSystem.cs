@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 76;
+        public const int CurrentVersion = 77;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -587,6 +587,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstLaterTiesVersion) NoLaterTies(world);
                     if (version < FirstNewBiomesVersion) NoNewBiomes(world);
                     if (version < FirstSecondRoomsVersion) NoSecondRooms(world);
+                    if (version < FirstPictureWallsVersion) NoPictureWalls(world);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -648,6 +649,17 @@ namespace FrogTerrarium.Simulation
         {
             OnlyRoomsBefore(world, RoomLooks.FirstSecondSetRoom);
             OnlyTablesBefore(world, TankLooks.FirstThirdSetTable);
+        }
+
+        /// <summary>The version that brought the three pictures for the back wall.</summary>
+        private const int FirstPictureWallsVersion = 77;
+
+        /// <summary>No game before version 77 could write these, so an older save that has them is damaged.</summary>
+        private static void NoPictureWalls(World world)
+        {
+            bool bad = world.Economy.BackWallsOwned >> TankLooks.FirstPictureBackWall != 0;
+            foreach (byte wall in world.SectionWalls) bad |= wall >= TankLooks.FirstPictureBackWall;
+            if (bad) throw new SaveFormatException("Damaged save: unknown back wall.");
         }
 
         /// <summary>The version that brought the goals and choice cards of stages 3 to 6 of Alternative reality.</summary>
@@ -787,6 +799,7 @@ namespace FrogTerrarium.Simulation
                 case 74: return OnlySpeciesBefore(ReadV73(r), 6); // the same layout; the new biomes and their grounds are allowed (see NoNewBiomes)
                 case 75: return ReadV73(r); // the same layout, with species 6 to 11
                 case 76: return ReadV73(r); // the same layout; the new rooms and tables are allowed (see NoSecondRooms)
+                case 77: return ReadV73(r); // the same layout; the picture back walls are allowed (see NoPictureWalls)
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");

@@ -246,7 +246,14 @@ namespace FrogTerrarium.Simulation
             new BackWallTheme { Name = "Temple ruins", Kind = BackWallShapes.TempleRuins, Cost = 150f, Description = "Old stone blocks and pillars, with a carved frog face." },
             new BackWallTheme { Name = "Mushroom cave", Kind = BackWallShapes.MushroomCave, Cost = 150f, Description = "A dark cave wall with glowing mushrooms." },
             new BackWallTheme { Name = "Waterfall rock", Kind = BackWallShapes.WaterfallRock, Cost = 150f, Description = "Rock with waterfalls running down worn channels." },
+            // Realistic pictures on a raised panel (save version 77).
+            new BackWallTheme { Name = "Sunken ship", Kind = BackWallShapes.SunkenShip, Cost = 200f, Description = "An old wooden wreck on the sea floor, with sunlight falling through the water." },
+            new BackWallTheme { Name = "City skyline", Kind = BackWallShapes.CitySkyline, Cost = 180f, Description = "Towers across a river at dusk. Their windows glow at night." },
+            new BackWallTheme { Name = "Outer space", Kind = BackWallShapes.OuterSpace, Cost = 200f, Description = "A ringed planet, a blue world and the Milky Way, seen from the surface of a moon." },
         };
+
+        /// <summary>The first picture (sunken ship): saves before version 77 can't hold these.</summary>
+        public const int FirstPictureBackWall = 10;
 
         /// <summary>The back wall's height choices, in percent of the glass.</summary>
         public const int MinBackWallHeight = 40, MaxBackWallHeight = 100;

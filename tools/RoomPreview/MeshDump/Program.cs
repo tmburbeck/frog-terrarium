@@ -6,7 +6,7 @@ using FrogTerrarium.Simulation;
 // Writes backwall-<style>.bin for every style set (its own panel), then backwall-kind-<kind>.bin for
 // every panel kind (coloured for the classic style), for the Standard tank size:
 // int vertexCount, int indexCount, then per vertex x y z nx ny nz r g b (floats), then the indices,
-// then the panel's base colour (3 floats). Also table-<table>.bin for every table, the same way.
+// then three ones (the colours already include the panel's own). Also table-<table>.bin for every table, the same way.
 public static class Program
 {
     public static void Main(string[] args)
@@ -53,18 +53,25 @@ public static class Program
     {
         {
             var m = BackWallShapes.Build(kind, style, width, 5.2f - 0.16f);
+            var srgb = BackWallShapes.BaseColour(kind, style);
+            var c = new V3((float)Math.Pow(srgb.X, 2.2), (float)Math.Pow(srgb.Y, 2.2), (float)Math.Pow(srgb.Z, 2.2));
             using var w = new BinaryWriter(File.Create(Path.Combine(dir, file)));
             w.Write(m.Positions.Length);
             w.Write(m.Triangles.Length);
             for (int k = 0; k < m.Positions.Length; k++)
             {
                 w.Write(m.Positions[k].X); w.Write(m.Positions[k].Y); w.Write(m.Positions[k].Z);
-                w.Write(m.Normals[k].X); w.Write(m.Normals[k].Y); w.Write(m.Normals[k].Z);
-                w.Write(m.Tints[k].X); w.Write(m.Tints[k].Y); w.Write(m.Tints[k].Z);
+                // As for the tables: glowing corners get a zero normal. Unpainted corners keep their own colour.
+                // Picture corners get a normal twice as long, and where they are in the picture instead of a colour.
+                var surface = (Surface)(int)Math.Round(m.Extras[k * 4]);
+                var n = surface == Surface.Glow ? new V3(0f, 0f, 0f) : surface == Surface.Picture ? m.Normals[k] * 2f : m.Normals[k];
+                w.Write(n.X); w.Write(n.Y); w.Write(n.Z);
+                float paint = m.Paint[k];
+                if (surface == Surface.Picture) { w.Write(m.Extras[k * 4 + 1]); w.Write(m.Extras[k * 4 + 2]); w.Write(m.Extras[k * 4 + 3]); continue; }
+                w.Write(m.Tints[k].X * (1f + (c.X - 1f) * paint)); w.Write(m.Tints[k].Y * (1f + (c.Y - 1f) * paint)); w.Write(m.Tints[k].Z * (1f + (c.Z - 1f) * paint));
             }
             foreach (int t in m.Triangles) w.Write(t);
-            var c = BackWallShapes.BaseColour(kind, style);
-            w.Write(c.X); w.Write(c.Y); w.Write(c.Z);
+            w.Write(1f); w.Write(1f); w.Write(1f);
             Console.WriteLine(file + ": " + BackWallShapes.Name(kind) + ", " + m.Positions.Length + " corners");
         }
     }
