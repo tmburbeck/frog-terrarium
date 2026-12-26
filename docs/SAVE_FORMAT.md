@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **79**. |
+| 4 | Format version (int32, little-endian). Currently **80**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -561,6 +561,9 @@ version; an older save with one is refused. Map files and blueprints check part 
 and Z are equal, both its radius), the glass height (0 normal, 1 tall, 2 extra tall; anything above 2 is refused as damaged),
 whether round tanks have been bought and whether tall glass has been bought (0 or 1 each). Older saves load as a rectangle
 with normal glass.
+
+**Version 80 body:** the same layout as version 79. Part kinds 155 (wattle fence) and 156 (bamboo fence) are allowed from this
+version; an older save with one is refused. Map files and blueprints check part kinds, so an older game refuses those too.
 
 Shared map files are format 12 when the tank is round or its glass is taller: format 11 (with the curve byte written even
 when the front is flat), then the round byte and the glass byte. A new game from such a map gets them as bought. Other maps

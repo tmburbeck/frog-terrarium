@@ -10,7 +10,8 @@ namespace FrogTerrarium.Simulation
     public static partial class MadeShapes
     {
         public static bool IsFence(PartKind kind)
-            => kind == PartKind.PicketFence || kind == PartKind.RailFence || kind == PartKind.IronFence || kind == PartKind.Hedge || kind == PartKind.Gate;
+            => kind == PartKind.PicketFence || kind == PartKind.RailFence || kind == PartKind.IronFence || kind == PartKind.Hedge || kind == PartKind.Gate
+            || kind == PartKind.WattleFence || kind == PartKind.BambooFence;
 
         /// <summary>The fence piece for a kind.</summary>
         public static MeshData FencePiece(PartKind kind)
@@ -23,6 +24,8 @@ namespace FrogTerrarium.Simulation
                 case PartKind.IronFence: return IronFence(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Hedge: return Hedge(i.SizeX, i.SizeY, i.SizeZ);
                 case PartKind.Gate: return Gate(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.WattleFence: return WattleFence(i.SizeX, i.SizeY, i.SizeZ);
+                case PartKind.BambooFence: return BambooFence(i.SizeX, i.SizeY, i.SizeZ);
                 default: return null;
             }
         }

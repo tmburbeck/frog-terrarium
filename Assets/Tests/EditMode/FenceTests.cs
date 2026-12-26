@@ -6,7 +6,7 @@ namespace FrogTerrarium.Tests
     /// <summary>Infrastructure part 3: fences, hedges and gates.</summary>
     public class FenceTests
     {
-        private static readonly PartKind[] FenceKinds = { PartKind.PicketFence, PartKind.RailFence, PartKind.IronFence, PartKind.Hedge };
+        private static readonly PartKind[] FenceKinds = { PartKind.PicketFence, PartKind.RailFence, PartKind.IronFence, PartKind.Hedge, PartKind.WattleFence, PartKind.BambooFence };
 
         private static PlacedPart Template(PartKind kind, float scale = 1f)
         {
@@ -44,7 +44,7 @@ namespace FrogTerrarium.Tests
         [Test]
         public void FenceShapes_StayInsideTheirSize()
         {
-            foreach (var kind in new[] { PartKind.PicketFence, PartKind.RailFence, PartKind.IronFence, PartKind.Hedge, PartKind.Gate })
+            foreach (var kind in new[] { PartKind.PicketFence, PartKind.RailFence, PartKind.IronFence, PartKind.Hedge, PartKind.Gate, PartKind.WattleFence, PartKind.BambooFence })
             {
                 var i = Parts.Info(kind);
                 var m = MadeShapes.Part(kind);
@@ -58,6 +58,33 @@ namespace FrogTerrarium.Tests
                     Assert.LessOrEqual(p.Y, i.SizeY + 0.04f, kind + " top");
                     Assert.GreaterOrEqual(p.Y, -0.05f, kind + " bottom");
                 }
+            }
+        }
+
+        [Test]
+        public void WovenFences_AreLightEnoughForLongRuns_AndFillTheirLength()
+        {
+            foreach (var kind in new[] { PartKind.WattleFence, PartKind.BambooFence })
+            {
+                var i = Parts.Info(kind);
+                var m = MadeShapes.Part(kind);
+                Assert.Less(m.Positions.Length, 5500, kind + ": a run can be dozens of pieces long");
+                m.Bounds(out var min, out var max);
+                Assert.AreEqual(-i.SizeX * 0.5f, min.X, 0.01f, kind + " meets the next piece");
+                Assert.AreEqual(i.SizeX * 0.5f, max.X, 0.01f, kind + " meets the next piece");
+                Assert.AreEqual(i.SizeY, max.Y, 0.01f, kind + " top");
+            }
+        }
+
+        [Test]
+        public void MoneyMode_UnlocksTheWovenFencesWithCarpentry()
+        {
+            var w = new World(5);
+            w.Economy.StartMoneyMode();
+            foreach (var kind in new[] { PartKind.WattleFence, PartKind.BambooFence })
+            {
+                Assert.IsFalse(w.Economy.PartUnlocked(kind));
+                Assert.AreEqual(Economy.UnlockedBy(PartKind.RailFence), Economy.UnlockedBy(kind));
             }
         }
 

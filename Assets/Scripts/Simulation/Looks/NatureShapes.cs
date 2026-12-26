@@ -41,6 +41,8 @@ namespace FrogTerrarium.Simulation
         Picture = 14,
         /// <summary>Twisted rope. u = metres around, v = metres along, w = the rope's radius in metres.</summary>
         Rope = 15,
+        /// <summary>Smooth young wood. u = metres around, v = metres along, w = 0 bamboo, 1 a hazel rod.</summary>
+        Cane = 16,
     }
 
     /// <summary>
