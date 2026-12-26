@@ -780,6 +780,22 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
 * `RoomView` rebuilds the panel when the kind, style, size or height changes. Shared map files are
   format 4 when these (or the table) differ from a new tank's.
 
+## Painted back walls
+
+* Kinds 9 to 12 of `BackWallShapes` are scenes: sunken ship, city skyline, outer space and cartoon meadow
+  (`IsScene`). The panel itself is painted corner by corner (`BackWallScenes.PanelTint`) and stays in the
+  back 0.42 of the depth; `BackWallScenes` adds cut-out pieces in layers in front of it, all in one mesh.
+* A piece's distance back is a share of the depth (0 glass, 1 back), so deep relief spreads the layers apart.
+  `Settle` moves every corner with the wall brush's shaping, the same way as the panel, and trims it to the
+  panel. `ShapeBuilder.BringForward` tells the living wall where the pieces are, so its plants grow in front.
+* `Surface.Paint` (14 in `Nature.shader`) is flat matt colour; its last number is how much it shines by itself, so
+  a painted sky still shows at night. City windows are `NightGlow` lamps: faint by day, bright at night.
+* The biggest tank's deep, living wall must stay under 65000 corners (`RoomLooksTests`), and scenes get
+  close: to add to one, take something away. A shaped wall can go over, so `PartView.ToNatureMesh` switches to
+  big mesh indices when it must.
+* Bought like the others (`TankLooks.BackWalls` 10 to 13), saved from version 77. Look at them without Unity
+  with `tools/RoomPreview` (the last number of a scene is the wall kind).
+
 ## More tables, finishes and add-ons (room upgrades, tables 2)
 
 * `TankLooks.Tables` gains the modern white table (glossy slab, black steel legs, a shelf) and the

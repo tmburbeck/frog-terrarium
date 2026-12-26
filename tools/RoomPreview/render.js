@@ -9,7 +9,8 @@
 // kind is one of the names in kinds below.
 // A scene is kind:style:month:day:hour:yaw:pitch:distance, for example home:0:12:10:15:0:20:24.
 // Two more numbers are optional: the table under the tank (TankLooks.Tables; left out is a plain
-// stand-in), and how high the camera looks (1.2 is the tank, -8 the middle of the table).
+// stand-in), and how high the camera looks (1.2 is the tank, -8 the middle of the table). A third is
+// the back wall kind (BackWallShapes; left out is the style's own): home:0:6:5:20:0:14:22::2:9.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -18,15 +19,15 @@ const [dataDir, outFile, ...sceneArgs] = process.argv.slice(2);
 const kinds = ['home', 'shop', 'classroom', 'lab', 'museum', 'cabin', 'beach', 'tent', 'greenhouse', 'library', 'ship', 'concert', 'diner', 'space'];
 const homely = ['home', 'cabin', 'beach', 'greenhouse', 'ship'].map(k => kinds.indexOf(k));
 const scenes = (sceneArgs.length ? sceneArgs : ['home:0:12:10:14:0:22:26']).map(s => {
-  const [kind, style, month, day, hour, yaw, pitch, dist, table, look] = s.split(':');
-  return { kind: Math.max(0, kinds.indexOf(kind)), style: +style, month: +month, day: +day, hour: +hour, yaw: +yaw, pitch: +pitch, dist: +dist, table: table ? +table : -1, lookY: look ? +look : 1.2, label: s };
+  const [kind, style, month, day, hour, yaw, pitch, dist, table, look, wall] = s.split(':');
+  return { kind: Math.max(0, kinds.indexOf(kind)), style: +style, month: +month, day: +day, hour: +hour, yaw: +yaw, pitch: +pitch, dist: +dist, table: table ? +table : -1, lookY: look ? +look : 1.2, wall: wall ? 'kind-' + wall : style, label: s };
 });
 
 const hlsl = fs.readFileSync(path.join(__dirname, '../../Assets/Shaders/RoomBackdrop.hlsl'), 'utf8');
 const tables = {};
 for (const t of new Set(scenes.map(s => s.table))) if (t >= 0) tables[t] = fs.readFileSync(path.join(dataDir, `table-${t}.bin`)).toString('base64');
 const walls = {};
-for (const s of new Set(scenes.map(s => s.style))) walls[s] = fs.readFileSync(path.join(dataDir, `backwall-${s}.bin`)).toString('base64');
+for (const s of new Set(scenes.map(s => s.wall))) walls[s] = fs.readFileSync(path.join(dataDir, `backwall-${s}.bin`)).toString('base64');
 
 // The same sums as RoomLooks.For (C#), for the preview only.
 function roomLook(kind, month, day, hour) {
@@ -70,7 +71,7 @@ const styles = [
   const images = [];
   for (const sc of scenes) {
     const look = roomLook(sc.kind, sc.month, sc.day, sc.hour);
-    const png = await page.evaluate(draw, { hlsl, wall: walls[sc.style], table: tables[sc.table], sc: { ...sc, wallColour: wallColours[sc.kind] }, look, style: styles[sc.style] });
+    const png = await page.evaluate(draw, { hlsl, wall: walls[sc.wall], table: tables[sc.table], sc: { ...sc, wallColour: wallColours[sc.kind] }, look, style: styles[sc.style] });
     images.push(png);
   }
   // Put the scenes in a grid of two columns.

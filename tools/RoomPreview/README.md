@@ -11,6 +11,7 @@ A scene is `kind:style:month:day:hour:yaw:pitch:distance` (kind `home`, `shop`, 
 `museum`, `cabin`, `beach`, `tent`, `greenhouse`, `library`, `ship`, `concert`, `diner` or `space`; style 0 to 5).
 Two more numbers are optional: the table under the tank (its number in `TankLooks.Tables`), and the height the
 camera looks at (1.2 is the tank, -8 the middle of the table), for example `diner:0:6:5:20:25:8:34:16:-7`.
+A third is the back wall kind (its number in `BackWallShapes`), for example `home:0:6:5:20:0:14:22::2:9` (the sunken ship).
 Needs .NET 8 and Node with Playwright.
 
 ## Title screen preview

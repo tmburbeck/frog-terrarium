@@ -4,12 +4,13 @@ namespace FrogTerrarium.Simulation
 {
     /// <summary>
     /// The decorated panel standing behind the back glass of the tank, like the foam rock and cork
-    /// backgrounds real terrarium keepers fit. There are nine kinds (see <see cref="Name"/>):
+    /// backgrounds real terrarium keepers fit. There are thirteen kinds (see <see cref="Name"/>):
     ///   0 rock face with ledges, 1 slabs of cork bark with moss, 2 layered sandstone,
     ///   3 rounded river stones, 4 rough ridged lava rock (each style set has one of these five),
     ///   and, from the room upgrades, 5 jungle roots over dark earth, 6 temple ruins (stone blocks,
-    ///   pillars and a carved frog face), 7 a dark cave with glowing mushrooms, and 8 a rock face
-    ///   with waterfalls running down it.
+    ///   pillars and a carved frog face), 7 a dark cave with glowing mushrooms, 8 a rock face
+    ///   with waterfalls running down it, and four painted scenes with cut-out pieces in front (see
+    ///   <see cref="BackWallScenes"/>): 9 a sunken ship, 10 a city skyline, 11 outer space, 12 a cartoon meadow.
     /// The panel's front is shaped in depth (it is not a flat picture), so it shifts and catches
     /// the light differently as the camera turns. In the shape's own space x runs along the back
     /// glass (centred), y goes up from the bottom of the tank, and z goes back away from the glass
@@ -27,9 +28,13 @@ namespace FrogTerrarium.Simulation
         /// <summary>Distance between the corners of the panel's surface.</summary>
         public const float Step = 0.16f;
         /// <summary>How many kinds of panel there are.</summary>
-        public const int KindCount = 9;
+        public const int KindCount = 13;
         public const int RockFace = 0, CorkBark = 1, Sandstone = 2, RiverStones = 3, LavaRock = 4,
-            JungleRoots = 5, TempleRuins = 6, MushroomCave = 7, WaterfallRock = 8;
+            JungleRoots = 5, TempleRuins = 6, MushroomCave = 7, WaterfallRock = 8,
+            SunkenShip = 9, CitySkyline = 10, OuterSpace = 11, Cartoon = 12;
+
+        /// <summary>Whether a kind is a painted scene: it has all its own colours, and pieces standing in layers in front.</summary>
+        public static bool IsScene(int kind) => kind >= SunkenShip && kind <= Cartoon;
 
         /// <summary>The panel kind each style set comes with (Moonlit and Snowy peaks have the rock face).</summary>
         public static int ForStyle(int style)
@@ -58,6 +63,10 @@ namespace FrogTerrarium.Simulation
                 case TempleRuins: return "Temple ruins";
                 case MushroomCave: return "Mushroom cave";
                 case WaterfallRock: return "Waterfall rock";
+                case SunkenShip: return "Sunken ship";
+                case CitySkyline: return "City skyline";
+                case OuterSpace: return "Outer space";
+                case Cartoon: return "Cartoon meadow";
                 default: return "Rock face";
             }
         }
@@ -74,6 +83,10 @@ namespace FrogTerrarium.Simulation
                 case JungleRoots: return new V3(0.27f, 0.2f, 0.14f);   // dark earth
                 case TempleRuins: return new V3(0.66f, 0.58f, 0.45f);  // weathered sandstone blocks
                 case MushroomCave: return new V3(0.2f, 0.2f, 0.24f);   // dark cave rock
+                case SunkenShip: return new V3(0.16f, 0.36f, 0.42f);   // the scenes paint themselves: this is
+                case CitySkyline: return new V3(0.36f, 0.26f, 0.48f);  // only for the panel's edges and back
+                case OuterSpace: return new V3(0.12f, 0.1f, 0.2f);
+                case Cartoon: return new V3(0.45f, 0.75f, 0.92f);
             }
             var styles = TankLooks.Styles;
             var s = styles[style >= 0 && style < styles.Length ? style : 0];
@@ -85,7 +98,8 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The surface the panel itself is made of.</summary>
         private static Surface SurfaceOf(int kind) =>
-            kind == CorkBark ? Surface.Bark : kind == TempleRuins ? Surface.Blocks : Surface.Stone;
+            kind == CorkBark ? Surface.Bark : kind == TempleRuins ? Surface.Blocks
+            : IsScene(kind) && kind != SunkenShip ? Surface.Paint : Surface.Stone;
 
         /// <summary>
         /// A panel of the given kind, <paramref name="width"/> wide and <paramref name="height"/> tall,
@@ -105,6 +119,7 @@ namespace FrogTerrarium.Simulation
             int rows = Math.Max(2, (int)Math.Ceiling(height / Step) + 1);
             var toTank = new V3(0f, 0f, -1f);
             var surface = SurfaceOf(kind);
+            bool scene = IsScene(kind);
             // The last number: moss (cork), lichen (stone), or the block pattern (temple: running bond, dry stone).
             float w = kind == CorkBark ? 0.55f : kind == Sandstone ? 0.05f : kind == LavaRock ? 0.1f
                 : kind == TempleRuins ? 0f : kind == JungleRoots || kind == MushroomCave ? 0.6f : 0.35f;
@@ -125,7 +140,7 @@ namespace FrogTerrarium.Simulation
                 {
                     float x = Math.Min(width, j * Step) - width * 0.5f;
                     Relief(kind, seed, x, y, out float r, out float shade, width, height);
-                    if (deep)
+                    if (deep && !scene) // (a scene keeps its layers in order: they only spread out)
                     {
                         // Deep relief: stronger shapes, plus big outcrops and hollows across the wall.
                         float big = NatureShapes.Noise3(new V3(x * 0.32f, y * 0.32f, kind * 1.3f), seed + 5) - 0.5f;
@@ -145,13 +160,15 @@ namespace FrogTerrarium.Simulation
                     }
                     front[i, j] = z;
                     var tint = new V3(shade, shade, shade);
+                    if (scene) tint = BackWallScenes.PanelTint(kind, seed, x, y, height, shade);
                     if (kind == Sandstone) tint = new V3(shade * 1.04f, shade, shade * 0.95f);
                     // Damp at the bottom: a little moss (cork) or lichen (stone) low down.
-                    float damp = surface == Surface.Blocks ? w : w * (0.6f + 0.4f * (1f - Math.Min(1f, y / height)));
-                    b.Add(new V3(x, y, z), toTank, tint, surface, x * uv, y * uv, damp);
+                    float damp = surface == Surface.Blocks ? w : scene ? BackWallScenes.PanelLight(kind) : w * (0.6f + 0.4f * (1f - Math.Min(1f, y / height)));
+                    b.Add(new V3(x, y, z), toTank, tint, surface, x * uv, y * uv, damp, scene ? 0f : 1f);
                 }
             }
             b.Grid(first, rows, cols);
+            if (scene) w = 0f;
 
             // The top edge, the two sides and the flat back, so the panel looks solid from any angle.
             float back = depth + (sculpt != null ? CarveDepth : 0f) + 0.05f;
@@ -194,6 +211,13 @@ namespace FrogTerrarium.Simulation
                 case JungleRoots: Roots(b, seed, width, height, FrontAt); break;
                 case MushroomCave: Mushrooms(b, seed, width, height, FrontAt); break;
                 case WaterfallRock: Waterfalls(b, width, height, FrontAt); break;
+            }
+            if (scene)
+            {
+                int triangles = b.TriangleCount;
+                BackWallScenes.Add(b, kind, seed, width, height, depth, sculpt);
+                // The living wall's plants grow in front of the scene's pieces too.
+                if (living) b.BringForward(front, triangles, -width * 0.5f, Step);
             }
             if (living) Living(b, seed, width, height, FrontAt);
             return b.Build();
@@ -530,6 +554,37 @@ namespace FrogTerrarium.Simulation
                     }
                     break;
                 }
+                // The scenes' panels stay in the back 0.42 of the depth, so every cut-out piece fits in front.
+                case SunkenShip:
+                {
+                    // Dim reef rock, far off in the water.
+                    float n = Fbm(x * 0.5f, y * 0.5f, seed, 4);
+                    r = 0.42f * Smooth(0.35f, 0.65f, n);
+                    shade = 0.75f + 0.4f * n;
+                    break;
+                }
+                case CitySkyline:
+                {
+                    // Broad, soft swells (the clouds are painted on: sharp ones would throw black shadows).
+                    r = 0.42f * Smooth(0.3f, 0.7f, Fbm(x * 0.16f, y * 0.32f, seed, 1));
+                    shade = 1f;
+                    break;
+                }
+                case OuterSpace:
+                {
+                    // Billows of gas.
+                    float n = Fbm(x * 0.28f, y * 0.4f, seed, 4);
+                    r = 0.42f * Smooth(0.35f, 0.65f, n);
+                    shade = 0.8f + 0.4f * n;
+                    break;
+                }
+                case Cartoon:
+                {
+                    // Soft waves across the sky, like quilted card.
+                    r = 0.21f + 0.21f * (float)Math.Sin(y * 1.5f + 0.7f * Math.Sin(x * 0.6f + seed));
+                    shade = 1f;
+                    break;
+                }
                 default:
                 {
                     // A rock face: broad lumps broken into ledges.
@@ -545,7 +600,7 @@ namespace FrogTerrarium.Simulation
             r = Math.Max(0f, Math.Min(1f, r));
         }
 
-        private static float Fbm(float x, float y, int seed, int octaves)
+        internal static float Fbm(float x, float y, int seed, int octaves)
         {
             float sum = 0f, amp = 0.5f, total = 0f, f = 1f;
             for (int o = 0; o < octaves; o++)
@@ -558,7 +613,7 @@ namespace FrogTerrarium.Simulation
             return sum / total;
         }
 
-        private static float Smooth(float a, float b, float x)
+        internal static float Smooth(float a, float b, float x)
         {
             float t = Math.Max(0f, Math.Min(1f, (x - a) / (b - a)));
             return t * t * (3f - 2f * t);

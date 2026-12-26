@@ -1,3 +1,4 @@
+using System;
 using FrogTerrarium.Simulation;
 using NUnit.Framework;
 
@@ -128,8 +129,12 @@ namespace FrogTerrarium.Tests
                         Assert.Less(m.Positions.Length, 65000, name + " fits Unity's 16-bit index meshes");
                         Assert.AreEqual(m.Positions.Length, m.Normals.Length, name);
                         Assert.AreEqual(m.Positions.Length * 4, m.Extras.Length, name);
-                        foreach (int t in m.Triangles) Assert.That(t, Is.InRange(0, m.Positions.Length - 1), name);
-                        foreach (var n in m.Normals) Assert.IsFalse(float.IsNaN(n.X + n.Y + n.Z), name + ": no broken normals");
+                        // Counted first and checked once: a check for every corner takes minutes in Unity.
+                        int badCorners = 0, badNormals = 0;
+                        foreach (int t in m.Triangles) if (t < 0 || t >= m.Positions.Length) badCorners++;
+                        foreach (var n in m.Normals) if (float.IsNaN(n.X + n.Y + n.Z)) badNormals++;
+                        Assert.AreEqual(0, badCorners, name + ": every triangle uses real corners");
+                        Assert.AreEqual(0, badNormals, name + ": no broken normals");
                         m.Bounds(out var min, out var max);
                         Assert.AreEqual(-width * 0.5f, min.X, 0.06f, name);
                         Assert.AreEqual(width * 0.5f, max.X, 0.06f, name);
@@ -167,6 +172,41 @@ namespace FrogTerrarium.Tests
             int plain = BackWallShapes.Build(BackWallShapes.RockFace, 0, 20f, 5f).Positions.Length;
             foreach (int kind in new[] { BackWallShapes.JungleRoots, BackWallShapes.MushroomCave, BackWallShapes.WaterfallRock })
                 Assert.Greater(BackWallShapes.Build(kind, 0, 20f, 5f).Positions.Length, plain + 200, BackWallShapes.Name(kind) + " has roots, mushrooms or water in front");
+        }
+
+        [Test]
+        public void PaintedScenes_StandInLayers_InFrontOfTheirPanel()
+        {
+            for (int kind = 0; kind < BackWallShapes.KindCount; kind++)
+            {
+                Assert.AreEqual(kind >= TankLooks.FirstSceneBackWall - 1, BackWallShapes.IsScene(kind), BackWallShapes.Name(kind));
+                if (!BackWallShapes.IsScene(kind)) continue;
+                string name = BackWallShapes.Name(kind);
+                int panel = BackWallShapes.Build(BackWallShapes.RockFace, 0, 20f, 5f).Positions.Length; // every panel has the same corners; the pieces come after
+                foreach (bool deep in new[] { false, true })
+                {
+                    float depth = deep ? BackWallShapes.DeepDepth : BackWallShapes.Depth;
+                    var m = BackWallShapes.Build(kind, 0, 20f, 5f, deep);
+                    Assert.Greater(m.Positions.Length, panel + 1000, name + " has plenty to look at");
+                    int outside = 0, painted = 0;
+                    var layers = new System.Collections.Generic.HashSet<int>();
+                    for (int k = panel; k < m.Positions.Length; k++)
+                    {
+                        if (m.Positions[k].Z < 0f || m.Positions[k].Z > depth * 0.62f) outside++;
+                        if (m.Paint[k] != 0f) painted++;
+                        layers.Add((int)(m.Positions[k].Z / depth * 20f));
+                    }
+                    Assert.AreEqual(0, outside, name + ": pieces stand between the glass and the panel");
+                    Assert.AreEqual(0, painted, name + " has its own colours, whatever the style");
+                    Assert.Greater(layers.Count, 6, name + " is built up in layers");
+                }
+                // Another style changes nothing but the plain edges; another section gets another picture.
+                var a = BackWallShapes.Build(kind, 0, 8f, 5f, false, false, 1);
+                var b = BackWallShapes.Build(kind, 0, 8f, 5f, false, false, 2);
+                bool same = a.Positions.Length == b.Positions.Length;
+                for (int k = 0; same && k < a.Positions.Length; k++) same = Math.Abs(a.Positions[k].X - b.Positions[k].X) < 0.001f && Math.Abs(a.Positions[k].Z - b.Positions[k].Z) < 0.001f;
+                Assert.IsFalse(same, name + ": two sections never look copied");
+            }
         }
     }
 }

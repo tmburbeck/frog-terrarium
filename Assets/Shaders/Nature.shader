@@ -11,7 +11,8 @@
 //   cut wood: growth rings and a ring of bark,
 //   leaves: a pale midrib and side veins, a waxy shine, and light glowing through from behind,
 //   fern leaflets: matt, with a midrib,
-//   moss: soft cushions of fine fuzz with yellow-green tips.
+//   moss: soft cushions of fine fuzz with yellow-green tips,
+//   paint: flat matt colour, for the painted back walls; it can shine a little by itself.
 // Leaves and stalks sway a little, as if a fan or the mister were stirring the air.
 // Two materials use it: Nature (solid parts, back faces skipped) and Leaves (both sides drawn).
 Shader "FrogTerrarium/Nature"
@@ -383,6 +384,13 @@ Shader "FrogTerrarium/Nature"
                     tint *= 1.0 - veins * 0.45;
                     smooth = 0.8;
                     glow = 0.35;
+                }
+                else if (surface == 14)
+                {
+                    // Matt paint: plain colour with the faintest brush marks. w = how much it shines by itself.
+                    tint *= 0.96 + 0.08 * NatureNoise(p * float3(9.0, 30.0, 9.0)) * fade;
+                    smooth = 0.1;
+                    emit = w;
                 }
                 else
                 {
