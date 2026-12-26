@@ -295,7 +295,7 @@ namespace FrogTerrarium.Tests
                         Assert.That(p.Y, Is.InRange(-0.02f, info.SizeY + 0.02f), info.Name);
                     }
                 }
-            for (int k = 1; k <= CultureState.Wearables; k++) Assert.That(FrogOutfits.Of((Wearable)k).Length, Is.InRange(1, 14));
+            for (int k = 1; k <= CultureState.Wearables; k++) Assert.That(FrogOutfits.Of((Wearable)k, 0).Length, Is.InRange(1, 14));
         }
     }
 }

@@ -52,9 +52,12 @@ sysinfo.txt
 /tools/UiPreview/SkinDump/obj/
 /tools/PartPreview/bin/
 /tools/PartPreview/obj/
+/tools/FrogPreview/bin/
+/tools/FrogPreview/obj/
 
 # Unity-generated project files for the test tool are allowed
 !/tools/SimCoreTests/SimCoreTests.csproj
 !/tools/HudTests/HudTests.csproj
 !/tools/SimProfile/SimProfile.csproj
 !/tools/PartPreview/PartPreview.csproj
+!/tools/FrogPreview/FrogPreview.csproj

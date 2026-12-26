@@ -14,7 +14,14 @@ namespace FrogTerrarium.Simulation
         public const int PerStripe = 5;
         private static readonly OutfitPiece[][] Pieces = { new OutfitPiece[0], Make(1), Make(2), Make(3) };
 
-        public static OutfitPiece[] Of(FactionRole role) => Pieces[(int)role];
+        private static readonly OutfitPiece[][] Fitted = new OutfitPiece[4 * FrogBuild.Count][];
+
+        /// <summary>The stripes of a role, lying on the back of a build of frog (in frog units, from the middle of the body).</summary>
+        public static OutfitPiece[] Of(FactionRole role, int build)
+        {
+            int k = build * 4 + (int)role;
+            return Fitted[k] ?? (Fitted[k] = FrogSculpt.Fit(Pieces[(int)role], FrogBuild.At(build), true));
+        }
 
         private static OutfitPiece[] Make(int stripes)
         {
@@ -28,11 +35,10 @@ namespace FrogTerrarium.Simulation
                     // Round the body from the middle of the back to halfway down each side.
                     float turn = k * 0.38f, sin = (float)Math.Sin(turn), cos = (float)Math.Cos(turn);
                     float round = (float)Math.Sqrt(1f - 4f * z * z);
-                    float hump = 0.07f * FrogShapes.Bump(2f * z, -0.45f, 0.22f);
                     all.Add(new OutfitPiece
                     {
-                        At = new V3(0.5f * round * sin * 1.06f, (0.5f + hump) * round * cos, z),
-                        Size = new V3(0.24f, 0.05f, 0.085f),
+                        At = new V3(0.5f * round * sin, 0.5f * round * cos, z),
+                        Size = new V3(0.17f, 0.03f, 0.085f),
                         Along = new V3(0f, 0f, 1f),
                         // Which way the skin faces, with the body being flatter than it is wide.
                         Up = new V3(sin * 0.6f, cos, 0f).Normalised,

@@ -42,7 +42,8 @@ namespace FrogTerrarium.Simulation
         public const float HopLength = 2.6f;
 
         /// <summary>The sitting pose: legs folded, front legs propping the head up a little.</summary>
-        public static FrogPose Sitting => new FrogPose { Pitch = -10f };
+        public static FrogPose Sitting => new FrogPose { Pitch = SittingPitch };
+        private const float SittingPitch = -17f, LandingPitch = 9f;
 
         /// <summary>
         /// One hop: push off with the back legs, fly with them stretched behind and front legs
@@ -58,13 +59,13 @@ namespace FrogTerrarium.Simulation
                 p.Lift = HopHeight * (float)Math.Sin(Math.PI * t);
                 p.Stretch = Rise(t, 0f, 0.25f) * (1f - Rise(t, 0.7f, 1f));
                 p.Reach = Rise(t, 0.35f, 0.85f) * (1f - Rise(t, 0.92f, 1f) * 0.5f);
-                p.Pitch = t < 0.1f ? Lerp(-10f, -25f, Rise(t, 0f, 0.1f)) : Lerp(-25f, 18f, Rise(t, 0.1f, 0.95f));
+                p.Pitch = t < 0.1f ? Lerp(SittingPitch, -28f, Rise(t, 0f, 0.1f)) : Lerp(-28f, LandingPitch, Rise(t, 0.1f, 0.95f));
             }
             else
             {
                 float t = (phase - AirShare) / (1f - AirShare);    // 0..1 settling back down
                 p.Reach = 0.5f * (1f - Rise(t, 0f, 0.6f));
-                p.Pitch = Lerp(18f, -10f, Rise(t, 0f, 0.7f));
+                p.Pitch = Lerp(LandingPitch, SittingPitch, Rise(t, 0f, 0.7f));
             }
             return p;
         }

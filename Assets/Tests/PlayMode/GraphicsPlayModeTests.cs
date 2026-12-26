@@ -504,8 +504,8 @@ namespace FrogTerrarium.Tests
                 yield return null;
                 var frogs = boot.Runner.Frogs;
                 Assert.IsTrue(frogs.Detailed, "frogs should use the skin and eye shaders, not plain colours");
-                // 4 frogs: a body, 6 leg bones, 4 feet and 2 eyes each at the very least.
-                Assert.GreaterOrEqual(frogs.LastInstanceCount, 4 * 13);
+                // 4 frogs: a body, 4 legs and 2 eyes each at the very least.
+                Assert.GreaterOrEqual(frogs.LastInstanceCount, 4 * 7);
                 Assert.AreEqual(0, frogs.Simpler);
             }
             finally { ViewCulling.SimplerFarAway = true; }

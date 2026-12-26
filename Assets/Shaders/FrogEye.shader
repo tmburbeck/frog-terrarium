@@ -38,6 +38,34 @@ Shader "FrogTerrarium/FrogEye"
                     lerp(lerp(EyeHash(i + float3(0, 0, 1)), EyeHash(i + float3(1, 0, 1)), f.x),
                          lerp(EyeHash(i + float3(0, 1, 1)), EyeHash(i + float3(1, 1, 1)), f.x), f.y), f.z);
     }
+
+    // Paints one spot of an eye. d is the direction from its middle, +Z where it looks.
+    float3 PaintEye(float3 d, float4 irisIn, float4 skinIn)
+    {
+        float2 e = d.xy;
+        float r = length(e);
+        float angle = atan2(e.y, e.x);
+        // The pupil: a wide slot with rounded ends, or an upright slit with pointed ones. Its edge is never quite even.
+        float uneven = 1.0 + 0.05 * (EyeNoise(float3(cos(angle) * 4.0, sin(angle) * 4.0, skinIn.a)) - 0.5);
+        float2 size = lerp(float2(0.46, 0.25), float2(0.12, 0.5), irisIn.a) * uneven;
+        float2 u = abs(e) / size;
+        float pupil = pow(pow(u.x, 2.5) + pow(u.y, 2.0), 0.45);
+        // The iris: metallic fibres fanning out from the pupil, a net of fine dark veins, and flecks.
+        float fibres = EyeNoise(float3(cos(angle) * 11.0, sin(angle) * 11.0, r * 5.0 + skinIn.a));
+        float flecks = EyeNoise(float3(e * 34.0, skinIn.a + 1.3));
+        float net = min(abs(EyeNoise(float3(e * 15.0, skinIn.a + 3.7)) - 0.5), abs(EyeNoise(float3(e * 27.0, skinIn.a + 8.1)) - 0.5));
+        float3 iris = irisIn.rgb * (0.55 + 0.5 * fibres + 0.45 * flecks);
+        iris *= lerp(0.45, 1.0, smoothstep(0.0, 0.06, net));
+        // A bright ring round the pupil, and darker towards the rim and across the middle, like a real frog's.
+        iris = lerp(iris, irisIn.rgb * 1.5 + 0.02, 0.75 * smoothstep(1.32, 1.14, pupil));
+        iris *= lerp(1.0, 0.6, smoothstep(0.5, 0.86, r));
+        iris *= lerp(1.0, 0.12, smoothstep(0.86, 0.95, r));
+        float3 colour = lerp(float3(0.004, 0.004, 0.005), iris, smoothstep(0.96, 1.05, pupil));
+        // The back of the ball sits inside the head: give it a dark skin colour.
+        colour = lerp(colour, skinIn.rgb * 0.15, smoothstep(0.3, 0.1, d.z));
+        // The upper lid shades the top of the eye.
+        return colour * lerp(1.0, 0.45, smoothstep(0.3, 0.8, d.y));
+    }
     ENDHLSL
 
     SubShader
@@ -100,25 +128,7 @@ Shader "FrogTerrarium/FrogEye"
                 if (dot(irisIn.rgb, irisIn.rgb) < 1e-6) irisIn.rgb = _BaseColor.rgb;
 
                 float3 d = normalize(i.positionOS);
-                float2 e = d.xy;                  // across the front of the eye
-                float r = length(e);
-                float angle = atan2(e.y, e.x);
-
-                // The iris: radiating fibres, a net of dark veins, darker towards its rim and round the pupil.
-                float fibres = EyeNoise(float3(angle * 7.0, r * 26.0, skinIn.a));
-                float veins = abs(EyeNoise(float3(e * 13.0, skinIn.a + 3.7)) - 0.5);
-                half3 iris = irisIn.rgb * (0.72 + 0.45 * fibres);
-                iris *= lerp(0.55, 1.0, smoothstep(0.0, 0.05, veins));
-                iris *= lerp(1.0, 0.55, smoothstep(0.55, 0.85, r));
-
-                // The pupil: an ellipse, wide and flat or tall and thin.
-                float2 size = lerp(float2(0.4, 0.2), float2(0.13, 0.38), irisIn.a);
-                float pupil = length(e / size);
-                float dark = (1.0 - smoothstep(0.9, 1.0, pupil)) * step(0.0, d.z);
-                iris *= lerp(1.0, 0.7, (1.0 - smoothstep(1.0, 1.35, pupil)) * step(0.0, d.z));
-                half3 colour = lerp(iris, half3(0.01, 0.01, 0.012), dark);
-                // The back of the ball sits inside the head: give it the skin colour.
-                colour = lerp(colour, skinIn.rgb, smoothstep(-0.05, -0.35, d.z));
+                float3 colour = PaintEye(d, irisIn, skinIn);
 
                 float3 n = normalize(i.normalWS);
                 InputData input = (InputData)0;

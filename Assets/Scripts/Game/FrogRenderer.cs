@@ -21,16 +21,22 @@ namespace FrogTerrarium.Game
     /// </summary>
     public sealed class FrogRenderer
     {
-        private enum Part { Body, Ball, Limb, FootTree, FootToad, Tail, FarBody, FarBall, Beam, Horn, Count }
+        private enum Part { Ball, Limb, Tail, FarBall, Beam, Horn, Count }
 
         // What the skin shader paints on each piece (its _SkinMark.a).
-        private const float SkinBody = 0f, SkinLeg = 1f, SkinFoot = 2f, SkinTadpole = 3f;
+        private const float SkinBody = 0f, SkinLeg = 1f, SkinHorn = 2f, SkinTadpole = 3f;
 
         private readonly Mesh[] _meshes = new Mesh[(int)Part.Count];
         private readonly Material _material, _skinMaterial, _eyeMaterial, _lightMaterial, _haloMaterial;
         private readonly Matrix4x4[] _batch = new Matrix4x4[1023];
-        private readonly Dictionary<int, ColourBatch> _batches = new Dictionary<int, ColourBatch>();
+        private readonly Dictionary<(Mesh, int), ColourBatch> _batches = new Dictionary<(Mesh, int), ColourBatch>();
         private readonly SkinBatch[] _skin = new SkinBatch[(int)Part.Count];
+        // The body and legs of each build of frog (see FrogBuild), at each level of detail; made when first needed.
+        private const int Levels = 3, LegKinds = 4;
+        private readonly SkinBatch[] _bodies = new SkinBatch[FrogBuild.Count * Levels], _lids = new SkinBatch[FrogBuild.Count],
+            _legs = new SkinBatch[FrogBuild.Count * Levels * LegKinds];
+        private readonly List<SkinBatch> _allSkin = new List<SkinBatch>();
+        private readonly Dictionary<string, int> _builds = new Dictionary<string, int>();
         private readonly EyeBatch _eyes;
         private readonly bool _linear;
 
@@ -105,12 +111,24 @@ namespace FrogTerrarium.Game
         private static readonly int BackId = Shader.PropertyToID("_SkinBack"), MarkId = Shader.PropertyToID("_SkinMark"),
             BellyId = Shader.PropertyToID("_SkinBelly"), PatternId = Shader.PropertyToID("_SkinPattern"),
             ToeId = Shader.PropertyToID("_SkinToe"), ExtraId = Shader.PropertyToID("_SkinExtra"),
+            KneeId = Shader.PropertyToID("_LegKnee"), AnkleId = Shader.PropertyToID("_LegAnkle"), ToeEndId = Shader.PropertyToID("_LegToe"), LegUpId = Shader.PropertyToID("_LegUp"),
+            EarSpotId = Shader.PropertyToID("_BodyEar"), NoseSpotId = Shader.PropertyToID("_BodyNose"), MouthLineId = Shader.PropertyToID("_BodyMouth"), EyeSpotId = Shader.PropertyToID("_BodyEye"),
             IrisId = Shader.PropertyToID("_EyeIris"), EyeSkinId = Shader.PropertyToID("_EyeSkin");
 
-        /// <summary>One shape drawn with the skin shader: a matrix and six numbers per piece.</summary>
+        /// <summary>The bones a leg is bent along, from where it joins the body (see FrogLimbs.Bend).</summary>
+        private struct LegBones
+        {
+            public Vector4 Knee, Ankle, Toe, Up; // w: thickness, then the way the top of the foot faces
+        }
+
+        /// <summary>One shape drawn with the skin shader: a matrix and six numbers per piece (four more for a leg).</summary>
         private sealed class SkinBatch
         {
             public Mesh Mesh;
+            /// <summary>Where this build has its face, for painting it.</summary>
+            public FrogBuild Build;
+            /// <summary>The bones of each leg (only for legs).</summary>
+            public List<LegBones> Bones;
             public readonly List<Matrix4x4> Items = new List<Matrix4x4>();
             public readonly List<SkinVectors> Looks = new List<SkinVectors>();
             public readonly List<MaterialPropertyBlock> Blocks = new List<MaterialPropertyBlock>();
@@ -128,7 +146,8 @@ namespace FrogTerrarium.Game
 
         // Fixed-length arrays: a property block keeps the length of the first array it was given.
         private readonly Vector4[] _v0 = new Vector4[1023], _v1 = new Vector4[1023], _v2 = new Vector4[1023],
-            _v3 = new Vector4[1023], _v4 = new Vector4[1023], _v5 = new Vector4[1023];
+            _v3 = new Vector4[1023], _v4 = new Vector4[1023], _v5 = new Vector4[1023],
+            _v6 = new Vector4[1023], _v7 = new Vector4[1023], _v8 = new Vector4[1023], _v9 = new Vector4[1023];
 
         /// <param name="material">Plain coloured pieces (URP Lit).</param>
         /// <param name="skin">The FrogSkin material; without it the frogs fall back to plain colours.</param>
@@ -143,20 +162,14 @@ namespace FrogTerrarium.Game
             _lightMaterial = light != null ? light : material;
             _haloMaterial = halo;
             _linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
-            // More rings and segments than before, so the outline stays smooth up close.
-            var body = FrogShapes.Body(26, 40);
-            _meshes[(int)Part.Body] = ToMesh(body, "Frog body");
             _meshes[(int)Part.Ball] = ToMesh(FrogShapes.Ball(), "Ball");
             _meshes[(int)Part.Limb] = ToMesh(FrogShapes.Limb(0.65f), "Frog leg bone");
-            _meshes[(int)Part.FootTree] = ToMesh(FrogShapes.Foot(4, 1.25f), "Tree frog foot");
-            _meshes[(int)Part.FootToad] = ToMesh(FrogShapes.Foot(4, 0.45f), "Toad foot");
             _meshes[(int)Part.Tail] = ToMesh(FrogShapes.TailPiece(), "Tadpole tail");
             // Fewer corners for frogs far away, where the extra smoothness is smaller than a pixel.
-            _meshes[(int)Part.FarBody] = ToMesh(FrogShapes.Body(10, 14), "Frog body (far)");
             _meshes[(int)Part.FarBall] = ToMesh(FrogShapes.Ball(5, 8), "Ball (far)");
             _meshes[(int)Part.Beam] = ToMesh(FrogShapes.Limb(1f, 6, 4), "Beam");
-            _meshes[(int)Part.Horn] = ToMesh(FrogShapes.Limb(0.12f), "Horn");
-            for (int k = 0; k < (int)Part.Count; k++) _skin[k] = new SkinBatch { Mesh = _meshes[k] };
+            _meshes[(int)Part.Horn] = ToMesh(FrogShapes.Horn(), "Horn");
+            for (int k = 0; k < (int)Part.Count; k++) _allSkin.Add(_skin[k] = new SkinBatch { Mesh = _meshes[k] });
             _eyes = new EyeBatch { Mesh = _meshes[(int)Part.Ball] };
         }
 
@@ -176,17 +189,62 @@ namespace FrogTerrarium.Game
                 n[k] = new Vector3(data.Normals[k].X, data.Normals[k].Y, data.Normals[k].Z);
             }
             var mesh = new Mesh { name = name, vertices = v, normals = n, triangles = data.Triangles };
+            // What the skin shader needs to know at each corner (see FrogSculpt); plain shapes are simply in the open.
+            var e = new List<Vector4>(v.Length);
+            for (int k = 0; k < v.Length; k++)
+                e.Add(data.Extras == null ? new Vector4(1f, 0f, 0f, 0f) : new Vector4(data.Extras[4 * k], data.Extras[4 * k + 1], data.Extras[4 * k + 2], data.Extras[4 * k + 3]));
+            mesh.SetUVs(0, e);
             mesh.RecalculateBounds();
             return mesh;
         }
 
-        // Leg bone directions (in the frog's own space, +Z forward, X to its left for side = -1).
+        /// <summary>Which build a species has (hybrids have their genus's).</summary>
+        private int BuildOf(FrogSpecies sp)
+        {
+            if (!_builds.TryGetValue(sp.Genus, out int k)) _builds[sp.Genus] = k = FrogBuild.IndexOf(sp.Genus);
+            return k;
+        }
+
+        private SkinBatch BodyBatch(int build, FrogSculpt.Level level)
+        {
+            int k = build * Levels + (int)level;
+            if (_bodies[k] == null) _bodies[k] = NewBatch(FrogSculpt.Body(FrogBuild.At(build), level), build, "Frog body");
+            return _bodies[k];
+        }
+
+        private SkinBatch LidBatch(int build) => _lids[build] ?? (_lids[build] = NewBatch(FrogSculpt.Blink(FrogBuild.At(build)), build, "Eyelid"));
+
+        private SkinBatch LegBatch(int build, FrogSculpt.Level level, bool front, int side)
+        {
+            int k = (build * Levels + (int)level) * LegKinds + (front ? 2 : 0) + (side > 0 ? 1 : 0);
+            if (_legs[k] == null)
+            {
+                _legs[k] = NewBatch(FrogLimbs.Leg(FrogBuild.At(build), front, side, level), build, "Frog leg");
+                _legs[k].Bones = new List<LegBones>();
+                // The mesh is laid out straight and the shader bends it, so its own box means nothing: give it a
+                // box that holds the leg however it is held (off-screen frogs are skipped before this).
+                _legs[k].Mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 4f);
+            }
+            return _legs[k];
+        }
+
+        private SkinBatch NewBatch(MeshData shape, int build, string name)
+        {
+            var b = new SkinBatch { Mesh = ToMesh(shape, name), Build = FrogBuild.At(build) };
+            _allSkin.Add(b);
+            return b;
+        }
+
+        // Leg bone directions (in the frog's own space, +Z forward, given for the right side) and the way the top of the leg faces.
         // Folded = sitting, Out = stretched behind in a hop, Kick = drawn up and out to the sides when swimming.
-        private static readonly Vector3 ThighFolded = new Vector3(0.6f, -0.15f, 0.78f), ShinFolded = new Vector3(-0.3f, -0.25f, -0.92f), FootFolded = new Vector3(0.45f, -0.08f, 0.9f);
-        private static readonly Vector3 ThighOut = new Vector3(0.25f, -0.25f, -0.93f), ShinOut = new Vector3(0.15f, -0.2f, -0.97f), FootOut = new Vector3(0.1f, -0.15f, -0.98f);
-        private static readonly Vector3 ThighKick = new Vector3(0.88f, 0f, 0.45f), ShinKick = new Vector3(-0.1f, 0f, -0.99f), FootKick = new Vector3(0.9f, 0f, 0.4f);
-        private static readonly Vector3 ArmProp = new Vector3(0.45f, -0.6f, 0.35f), ForearmProp = new Vector3(0.05f, -0.97f, 0.2f), HandProp = new Vector3(0.4f, -0.05f, 0.9f);
-        private static readonly Vector3 ArmReach = new Vector3(0.3f, -0.25f, 0.92f), ForearmReach = new Vector3(0.1f, -0.35f, 0.93f), HandReach = new Vector3(0.15f, -0.3f, 0.94f);
+        private static readonly Vector3 ThighFolded = new Vector3(0.66f, 0.1f, 0.74f), ShinFolded = new Vector3(-0.32f, -0.3f, -0.9f), FootFolded = new Vector3(0.42f, 0f, 0.91f), LegUpFolded = new Vector3(0.3f, 0.9f, -0.3f);
+        private static readonly Vector3 ThighOut = new Vector3(0.25f, -0.25f, -0.93f), ShinOut = new Vector3(0.05f, -0.2f, -0.98f), FootOut = new Vector3(0.1f, -0.15f, -0.98f), LegUpOut = new Vector3(0.3f, 0.95f, 0f);
+        private static readonly Vector3 ThighKick = new Vector3(0.88f, 0f, 0.45f), ShinKick = new Vector3(-0.1f, 0f, -0.99f), FootKick = new Vector3(0.9f, 0f, 0.4f), LegUpKick = Vector3.up;
+        private static readonly Vector3 ArmProp = new Vector3(0.5f, -0.55f, -0.38f), ForearmProp = new Vector3(0.1f, -0.85f, 0.5f), HandProp = new Vector3(-0.12f, 0f, 0.99f), ArmUpProp = new Vector3(0.75f, 0.1f, 0.6f);
+        private static readonly Vector3 ArmReach = new Vector3(0.3f, -0.25f, 0.92f), ForearmReach = new Vector3(0.1f, -0.35f, 0.93f), HandReach = new Vector3(0.1f, -0.2f, 0.97f), ArmUpReach = new Vector3(0.2f, 0.95f, 0.2f);
+
+        /// <summary>Lengths of the bones, in frog units: thigh, shin and foot, and upper arm, forearm and hand.</summary>
+        private const float Thigh = 0.42f, Shin = 0.42f, Foot = 0.46f, UpperArm = 0.2f, Forearm = 0.2f, Hand = 0.2f;
 
         public void Draw(World world, float simSeconds, float simDelta)
         {
@@ -194,7 +252,7 @@ namespace FrogTerrarium.Game
             _frame++;
             var a = world.Agents;
             foreach (var b in _batches.Values) b.Items.Clear();
-            foreach (var b in _skin) { b.Items.Clear(); b.Looks.Clear(); }
+            foreach (var b in _allSkin) { b.Items.Clear(); b.Looks.Clear(); b.Bones?.Clear(); }
             _eyes.Items.Clear(); _eyes.Iris.Clear(); _eyes.Skin.Clear();
             foreach (var b in _glows) if (b != null) b.Items.Clear();
             Skipped = 0;
@@ -214,7 +272,7 @@ namespace FrogTerrarium.Game
             }
             if (Detailed)
             {
-                foreach (var b in _skin) DrawSkin(b);
+                foreach (var b in _allSkin) DrawSkin(b);
                 DrawEyes();
             }
             // Forget frogs that have gone (eaten, sold, escaped, grown up into a new record).
@@ -747,19 +805,19 @@ namespace FrogTerrarium.Game
             bool toad = !sp.LikesPerches;
             float breath = FrogMoves.Breath(t, id);
             float width = breath * (a.MateId[i] != 0 ? 1.15f : 1f) * (toad ? 1.08f : 1f) * sp.Girth * (1f + anim.Puff);
-            float height = 0.6f * breath * (1f - pose.Squash) * (a.MateId[i] != 0 ? 1.1f : 1f) * (toad ? 0.88f : 1f) * (1f + anim.Puff);
+            float height = breath * (1f - pose.Squash) * (a.MateId[i] != 0 ? 1.1f : 1f) * (toad ? 0.88f : 1f) * (1f + anim.Puff);
             var bodyCentre = new Vector3(0f, 0.2f * (1f - pose.Squash * 0.5f), 0f);
             // Far away, a frog is a few pixels across: it is drawn with fewer, simpler pieces
             // (500 frogs in full detail cost a laptop 11 ms a frame). Close up, nothing changes.
             float pixels = ViewCulling.PixelsAcross(new Vector3(pos.x, y, pos.z), size * 1.3f);
             var detail = pixels >= SimplerBelowPixels ? Detail.Full : pixels >= TinyBelowPixels ? Detail.Simple : Detail.Tiny;
             if (detail != Detail.Full) Simpler++;
-            var body = root * Matrix4x4.TRS(bodyCentre, Quaternion.identity, new Vector3(width, height, 1.3f));
+            var body = root * Matrix4x4.TRS(bodyCentre, Quaternion.identity, new Vector3(width, height, 1f));
             if (anim.Squish != 0f)
             {
                 // Squashed along the bump, bulging the other ways (the volume stays about the same).
                 var along = Quaternion.Inverse(facing) * anim.SquishAlong;
-                body = root * Matrix4x4.Translate(bodyCentre) * Squash(along, anim.Squish) * Matrix4x4.Scale(new Vector3(width, height, 1.3f));
+                body = root * Matrix4x4.Translate(bodyCentre) * Squash(along, anim.Squish) * Matrix4x4.Scale(new Vector3(width, height, 1f));
             }
             bool elder = a.Stage[i] == LifeStage.Elder;
             var look = FrogSkin.For(sp, genes, id, elder);
@@ -778,42 +836,47 @@ namespace FrogTerrarium.Game
             var skin = ToColor(look.Back);
             var legSkin = skin * 0.9f;
             var belly = ToColor(look.Belly);
-            Skin(detail == Detail.Full ? Part.Body : Part.FarBody, SkinBody, skin, body);
-            Vector3 OnBody(float bx, float by, float bz) => bodyCentre + new Vector3(bx * width, by * height, bz * 1.3f);
+            int shape = BuildOf(sp);
+            var build = FrogBuild.At(shape);
+            var level = detail != Detail.Full ? FrogSculpt.Level.Far : pixels >= CloseAbovePixels ? FrogSculpt.Level.Close : FrogSculpt.Level.Middle;
+            Skin(BodyBatch(shape, level), SkinBody, skin, body);
+            // A spot given in frog units (see FrogBuild), on the right or the left.
+            Vector3 AtSpot(V3 p, int side) => bodyCentre + new Vector3(p.X * side * width, p.Y * height, p.Z);
 
-            // Eyes: big round eyes on top of the head, looking out to each side.
+            // Eyes: set into the head, looking out to each side, with a rim of skin round them.
             var iris = ToColor(look.Iris);
-            float eye = Mutations.Shows(muts, Mutation.GiantEyes) ? 0.36f : 0.24f;
+            bool giant = Mutations.Shows(muts, Mutation.GiantEyes);
+            float eye = 2f * build.EyeR * (giant ? 1.5f : 1f);
             // A startled frog stares wide-eyed (red-eyed tree frogs flash their eyes open in a fright).
-            float open = pose.Roll > 0f ? 0.12f : goal == Goal.Hide && a.Alarm[i] > 0f ? 1f : dozing ? 0.12f : Mathf.Max(0.12f, FrogMoves.EyesOpen(t, id));
+            float open = pose.Roll > 0f ? 0f : goal == Goal.Hide && a.Alarm[i] > 0f ? 1f : dozing ? 0f : FrogMoves.EyesOpen(t, id);
             for (int side = -1; side <= 1; side += 2)
             {
-                var c = OnBody(0.25f * side, 0.27f, 0.3f);
-                var gaze = new Vector3(0.8f * side, 0.25f, 0.55f).normalized;
+                var c = AtSpot(build.Eye, side);
+                var look2 = FrogSculpt.Gaze(build, side);
+                var gaze = new Vector3(look2.X, look2.Y, look2.Z);
+                if (giant) c += gaze * build.EyeR * 0.3f;
                 if (detail != Detail.Full)
                 {
                     // A dot of eye colour (or skin, shut) is all that shows from far away.
-                    Add(Part.FarBall, open <= 0.5f ? skin : iris, root * Matrix4x4.TRS(c, Quaternion.identity, new Vector3(eye, eye * Mathf.Max(0.3f, open), eye)));
+                    Add(Part.FarBall, open <= 0.5f ? skin : iris, root * Matrix4x4.TRS(c, Quaternion.identity, Vector3.one * eye * 1.08f));
                     continue;
                 }
+                var turned = Quaternion.LookRotation(gaze, Vector3.up);
                 if (Detailed)
                 {
                     // One ball whose +Z looks out; the shader paints the iris, the pupil and the wet glint.
-                    _eyes.Items.Add(root * Matrix4x4.TRS(c, Quaternion.LookRotation(gaze, Vector3.up), new Vector3(eye, eye * open, eye)));
+                    _eyes.Items.Add(root * Matrix4x4.TRS(c, turned, Vector3.one * eye));
                     _eyes.Iris.Add(Linear(iris, look.PupilShape));
                     _eyes.Skin.Add(Linear(skin, look.Seed));
                 }
                 else
                 {
-                    Add(Part.Ball, iris, root * Matrix4x4.TRS(c, Quaternion.identity, new Vector3(eye, eye * open, eye)));
-                    if (open > 0.5f)
-                        Add(Part.Ball, Color.black, root * Matrix4x4.TRS(c + gaze * eye * 0.42f, Quaternion.LookRotation(gaze), new Vector3(eye * 0.55f, eye * 0.28f * open, eye * 0.18f)));
+                    Add(Part.Ball, iris, root * Matrix4x4.TRS(c, Quaternion.identity, Vector3.one * eye));
+                    Add(Part.Ball, Color.black, root * Matrix4x4.TRS(c + gaze * eye * 0.42f, turned, new Vector3(eye * 0.55f, eye * 0.28f, eye * 0.18f)));
                 }
-                if (open <= 0.5f)
-                {
-                    // Shut: a lid of skin over the eye.
-                    Add(Part.Ball, skin, root * Matrix4x4.TRS(c + Vector3.up * eye * 0.05f, Quaternion.identity, new Vector3(eye * 1.04f, eye * 0.3f, eye * 1.04f)));
-                }
+                // The lid wipes up over the eye from below.
+                if (open < 0.98f || giant)
+                    Skin(LidBatch(shape), SkinHorn, skin, root * Matrix4x4.TRS(c, turned * Quaternion.Euler(Mathf.Lerp(80f, 265f, open), 0f, 0f), Vector3.one * (giant ? 1.5f : 1f)));
             }
 
             if (detail == Detail.Tiny) return; // a dot of a frog: body and eyes only
@@ -821,8 +884,8 @@ namespace FrogTerrarium.Game
             // Horned frogs: a fleshy point of skin over each eye.
             if (look.Horns > 0.05f && detail == Detail.Full)
                 for (int side = -1; side <= 1; side += 2)
-                    Skin(Part.Horn, SkinFoot, legSkin, root * Matrix4x4.TRS(OnBody(0.26f * side, 0.27f, 0.29f) + new Vector3(0.02f * side, eye * 0.3f, -0.03f),
-                        Quaternion.Euler(-12f, 0f, -22f * side) * Quaternion.Euler(-90f, 0f, 0f), new Vector3(0.24f, 0.19f, 0.14f + 0.1f * look.Horns)));
+                    Skin(Part.Horn, SkinHorn, legSkin, root * Matrix4x4.TRS(AtSpot(build.Eye, side) + new Vector3(0.004f * side, build.EyeR * 0.72f, -0.012f),
+                        Quaternion.Euler(-14f, 0f, -26f * side) * Quaternion.Euler(-90f, 0f, 0f), new Vector3(0.15f, 0.13f, 0.09f + 0.06f * look.Horns)));
 
             // Alternative reality: stripes in its faction's colour (see FactionState). Far away, just the middles.
             // Sheen Pets' racers have ids of their own store, so only the tank's frogs are looked up.
@@ -830,12 +893,12 @@ namespace FrogTerrarium.Game
             if (faction != null)
             {
                 var paint = GameHud.FactionColour(faction);
-                var marks = FactionMarks.Of(world.Factions.RoleOf(id));
+                var marks = FactionMarks.Of(world.Factions.RoleOf(id), shape);
                 for (int k = 0; k < marks.Length; k += detail == Detail.Full ? 1 : FactionMarks.PerStripe)
                 {
                     var o = marks[k];
                     var turn = Quaternion.LookRotation(new Vector3(o.Along.X, o.Along.Y, o.Along.Z), new Vector3(o.Up.X, o.Up.Y, o.Up.Z));
-                    Add(detail == Detail.Full ? Part.Ball : Part.FarBall, paint, root * Matrix4x4.TRS(OnBody(o.At.X, o.At.Y, o.At.Z), turn, new Vector3(o.Size.X, o.Size.Y, o.Size.Z)));
+                    Add(detail == Detail.Full ? Part.Ball : Part.FarBall, paint, root * Matrix4x4.TRS(AtSpot(o.At, 1), turn, new Vector3(o.Size.X, o.Size.Y, o.Size.Z)));
                 }
             }
 
@@ -843,65 +906,72 @@ namespace FrogTerrarium.Game
             if (world.Culture.Dressed.TryGetValue(id, out var outfit))
             {
                 var dye = new Color(outfit.R / 255f, outfit.G / 255f, outfit.B / 255f);
-                foreach (var o in FrogOutfits.Of(outfit.Wear))
+                foreach (var o in FrogOutfits.Of(outfit.Wear, shape))
                 {
                     var turn = Quaternion.LookRotation(new Vector3(o.Along.X, o.Along.Y, o.Along.Z), new Vector3(o.Up.X, o.Up.Y, o.Up.Z));
                     Add(detail == Detail.Full ? Part.Ball : Part.FarBall, dye * o.Shade,
-                        root * Matrix4x4.TRS(OnBody(o.At.X, o.At.Y, o.At.Z), turn, new Vector3(o.Size.X, o.Size.Y, o.Size.Z)));
+                        root * Matrix4x4.TRS(AtSpot(o.At, 1), turn, new Vector3(o.Size.X, o.Size.Y, o.Size.Z)));
                 }
             }
 
-            // Back legs: thigh, shin and a webbed foot, folding under the body or stretching out.
+            // Back legs: thigh, shin and a webbed foot in one piece, folding beside the body or stretching out.
             bool full = detail == Detail.Full;
-            var footMesh = sp.LikesPerches ? Part.FootTree : Part.FootToad;
             bool claws = Mutations.Shows(muts, Mutation.Claws);
             var clawColour = new Color(0.12f, 0.1f, 0.08f);
+            // On the ground the legs keep level while the body tips back over them.
+            float settled = planted * (1f - pose.Stretch) * (1f - up);
+            var level0 = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(-pose.Pitch, 0f, 0f), settled);
+            float ground = SoleHeight * legThick;
             for (int side = -1; side <= 1; side += 2)
             {
-                var hip = OnBody(0.33f * side, -0.1f, -0.32f);
-                var d1 = LegDirection(ThighFolded, ThighOut, ThighKick, pose, side);
-                var d2 = LegDirection(ShinFolded, ShinOut, ShinKick, pose, side);
-                var d3 = LegDirection(FootFolded, FootOut, FootKick, pose, side);
+                var hip = AtSpot(build.Hip, side);
+                var d1 = level0 * LegDirection(ThighFolded, ThighOut, ThighKick, pose, side);
+                var d2 = level0 * LegDirection(ShinFolded, ShinOut, ShinKick, pose, side);
+                var d3 = level0 * LegDirection(FootFolded, FootOut, FootKick, pose, side);
+                var top = level0 * LegDirection(LegUpFolded, LegUpOut, LegUpKick, pose, side);
+                var footTop = level0 * LegDirection(Vector3.up, LegUpOut, LegUpKick, pose, side);
                 if (up > 0f)
                 {
                     FrogMoves.UprightLeg(anim.Phase, side, anim.Walk, out var thigh, out var shin, out var foot);
                     d1 = Vector3.Slerp(d1, Standing(thigh, side, pose.Pitch), up);
                     d2 = Vector3.Slerp(d2, Standing(shin, side, pose.Pitch), up);
                     d3 = Vector3.Slerp(d3, Standing(foot, side, pose.Pitch), up);
+                    top = Vector3.Slerp(top, Standing(new V3(0.2f, 0.3f, 0.9f), side, pose.Pitch), up);
+                    footTop = Vector3.Slerp(footTop, Standing(new V3(0f, 1f, 0f), side, pose.Pitch), up);
                 }
-                var knee = Leg(root, hip, d1, 0.42f * legScale, 0.2f * legThick, legSkin);
-                var ankle = Leg(root, knee, d2, 0.42f * legScale, 0.14f * legThick, legSkin);
-                if (!full) continue;
-                Skin(footMesh, SkinFoot, legSkin, root * Matrix4x4.TRS(ankle, Turn(d3), new Vector3(0.32f * legThick, 0.6f, 0.38f * legScale)));
-                if (claws) Bone(root, ankle + d3 * 0.38f * legScale, d3, 0.12f, 0.05f, clawColour);
+                if (settled > 0.5f && anim.Roll < 1f)
+                {
+                    // The ankle comes to rest just above the ground, whatever the tilt of the body.
+                    var want = ToGround(hip + d1 * (Thigh * legScale) + d2 * (Shin * legScale), pose.Pitch, ground);
+                    var bend = level0 * new Vector3(0.75f * side, 0.55f, 0.6f);
+                    FrogBody.TwoBone(ToV3(hip), ToV3(want), Thigh * legScale, Shin * legScale, ToV3(bend), out var j, out var e);
+                    d1 = (FromV3(j) - hip).normalized;
+                    d2 = (FromV3(e) - FromV3(j)).normalized;
+                }
+                Leg(LegBatch(shape, level, false, side), root, hip, d1 * (Thigh * legScale), d2 * (Shin * legScale), d3 * (Foot * legScale), top, footTop, legThick, legSkin);
+                if (claws && full) Bone(root, hip + d1 * (Thigh * legScale) + d2 * (Shin * legScale) + d3 * (Foot * 0.93f * legScale), d3, 0.12f, 0.05f, clawColour);
             }
             // Front legs: prop the body up when sitting, reach forward to land.
             float reach = pose.Reach;
             bool behind = anim.Walk < 0.5f && id % 3 == 0; // some stand with their hands behind their backs
             for (int side = -1; side <= 1; side += 2)
             {
-                var shoulder = OnBody(0.3f * side, -0.18f, 0.3f);
-                if (!full)
-                {
-                    // One straight prop from shoulder to the ground (or reaching forward to land).
-                    var prop = Mirror(Vector3.Slerp(Vector3.Slerp(ArmProp, ForearmProp, 0.5f), ArmReach, reach), side);
-                    if (up > 0f)
-                    {
-                        FrogMoves.UprightArm(anim.Phase, side, anim.Walk, behind, out var arm, out _);
-                        prop = Vector3.Slerp(prop, Standing(arm, side, pose.Pitch), up);
-                    }
-                    Leg(root, shoulder, prop, (0.22f + 0.12f * up) * legScale, 0.1f * legThick, legSkin);
-                    continue;
-                }
+                var shoulder = AtSpot(build.Shoulder, side);
                 var d1 = Mirror(Vector3.Slerp(ArmProp, ArmReach, reach), side);
                 var d2 = Mirror(Vector3.Slerp(ForearmProp, ForearmReach, reach), side);
-                var d3 = Mirror(Vector3.Slerp(HandProp, HandReach, reach), side);
-                float upperArm = (0.12f + 0.07f * up) * legScale, forearm = (0.1f + 0.07f * up) * legScale;
-                if (planted > 0.5f && anim.Roll < 1f && reach < 0.3f && PlantHand(world, root, shoulder, shoulder + d1 * upperArm + d2 * forearm, upperArm, forearm, side, out var ikElbow, out var ikWrist))
+                var d3 = level0 * Mirror(Vector3.Slerp(HandProp, HandReach, reach), side);
+                var top = Mirror(Vector3.Slerp(ArmUpProp, ArmUpReach, reach), side);
+                var handTop = level0 * Mirror(Vector3.Slerp(Vector3.up, ArmUpReach, reach), side);
+                float upperArm = UpperArm * legScale, forearm = Forearm * legScale;
+                if (full && planted > 0.5f && anim.Roll < 1f && pose.Splay < 0.3f)
                 {
                     // Phase 8 part 6: the hand reaches down (or folds up) to rest on what is under it.
-                    d1 = (ikElbow - shoulder).normalized;
-                    d2 = (ikWrist - ikElbow).normalized;
+                    var want = ToGround(shoulder + new Vector3(0.09f * side, 0f, 0.05f), pose.Pitch, ground);
+                    if (PlantHand(world, root, shoulder, want, upperArm, forearm, side, ground * size, out var ikElbow, out var ikWrist))
+                    {
+                        d1 = (ikElbow - shoulder).normalized;
+                        d2 = (ikWrist - ikElbow).normalized;
+                    }
                 }
                 if (up > 0f)
                 {
@@ -909,11 +979,11 @@ namespace FrogTerrarium.Game
                     d1 = Vector3.Slerp(d1, Standing(arm, side, pose.Pitch), up);
                     d2 = Vector3.Slerp(d2, Standing(lower, side, pose.Pitch), up);
                     d3 = Vector3.Slerp(d3, d2, up);
+                    top = Vector3.Slerp(top, Standing(new V3(0.4f, 0.1f, 0.9f), side, pose.Pitch), up);
+                    handTop = Vector3.Slerp(handTop, top, up);
                 }
-                var elbow = Leg(root, shoulder, d1, upperArm, 0.11f * legThick, legSkin);
-                var wrist = Leg(root, elbow, d2, forearm, 0.09f * legThick, legSkin);
-                Skin(footMesh, SkinFoot, legSkin, root * Matrix4x4.TRS(wrist, Turn(d3), new Vector3(0.18f * legThick, 0.5f, 0.17f)));
-                if (claws) Bone(root, wrist + d3 * 0.17f, d3, 0.08f, 0.04f, clawColour);
+                Leg(LegBatch(shape, level, true, side), root, shoulder, d1 * upperArm, d2 * forearm, d3 * Hand, top, handTop, legThick, legSkin);
+                if (claws && full) Bone(root, shoulder + d1 * upperArm + d2 * forearm + d3 * Hand * 0.9f, d3, 0.08f, 0.04f, clawColour);
             }
 
             // Teeth: two goofy front teeth over the bottom lip (too small to see from far away).
@@ -921,7 +991,7 @@ namespace FrogTerrarium.Game
             {
                 var white = new Color(0.97f, 0.96f, 0.9f);
                 for (int side = -1; side <= 1; side += 2)
-                    Add(Part.Ball, white, root * Matrix4x4.TRS(OnBody(0.07f * side, -0.18f, 0.47f), Quaternion.identity, new Vector3(0.07f, 0.13f, 0.05f)));
+                    Add(Part.Ball, white, root * Matrix4x4.TRS(AtSpot(new V3(0.04f, build.MouthY - 0.025f, build.SnoutZ - 0.03f), side), Quaternion.identity, new Vector3(0.05f, 0.09f, 0.03f)));
             }
 
             // The throat sac: swells with each note while a male calls (much bigger with the Loud call mutation).
@@ -930,8 +1000,8 @@ namespace FrogTerrarium.Game
             if ((a.Sex[i] == Sex.Male || singing > 0f) && (throat > 0.02f || loud))
             {
                 float s = loud ? 0.3f + 0.45f * throat : 0.12f + 0.3f * throat;
-                var sac = Color.Lerp(belly, Color.white, 0.35f);
-                Add(Part.Ball, sac, root * Matrix4x4.TRS(OnBody(0f, -0.28f, 0.33f), Quaternion.identity, new Vector3(s * 1.1f, s, s)));
+                var sac = Color.Lerp(belly, ToColor(look.Back), 0.18f);
+                Add(Part.Ball, sac, root * Matrix4x4.TRS(AtSpot(new V3(0f, build.HeadY - 0.12f - 0.22f * Mathf.Max(0f, s - 0.3f), 0.36f), 1), Quaternion.identity, new Vector3(s * 1.1f, s, s)));
             }
 
             // The tongue shoots out at an insect, overshoots, sticks and reels back in (Phase 8 part 6).
@@ -941,13 +1011,13 @@ namespace FrogTerrarium.Game
                 if (!anim.HasTongueTarget)
                 {
                     int prey = a.TargetId[i] != 0 ? a.IndexOf(a.TargetId[i]) : -1;
-                    var ahead = root.MultiplyPoint3x4(OnBody(0f, -0.08f, 0.48f) + new Vector3(0f, -0.05f, 1f) * (sp.TongueReach / Mathf.Max(0.01f, size)));
+                    var ahead = root.MultiplyPoint3x4(AtSpot(new V3(0f, build.MouthY - 0.01f, build.SnoutZ - 0.03f), 1) + new Vector3(0f, -0.05f, 1f) * (sp.TongueReach / Mathf.Max(0.01f, size)));
                     anim.TongueTarget = prey >= 0 && a.Kind[prey] == AgentKind.Insect ? new Vector3(a.PosX[prey], a.PosY[prey] + 0.02f, a.PosZ[prey])
                         : a.TargetId[i] == BrainSystem.FlyPatch ? ahead + Vector3.up * 0.06f : ahead; // fruit flies hang in the air
                     anim.HasTongueTarget = true;
                 }
                 float share = FrogBody.TongueOut(sinceStrike);
-                if (share > 0.02f && full) DrawTongue(root, OnBody(0f, -0.08f, 0.48f), root.inverse.MultiplyPoint3x4(anim.TongueTarget), share, Mathf.Sin(t * 40f + id));
+                if (share > 0.02f && full) DrawTongue(root, AtSpot(new V3(0f, build.MouthY - 0.01f, build.SnoutZ - 0.03f), 1), root.inverse.MultiplyPoint3x4(anim.TongueTarget), share, Mathf.Sin(t * 40f + id));
             }
             else anim.HasTongueTarget = false;
         }
@@ -965,7 +1035,7 @@ namespace FrogTerrarium.Game
                 var to = new Vector3(_tongue[k + 1].X, _tongue[k + 1].Y, _tongue[k + 1].Z);
                 float len = (to - from).magnitude;
                 if (len < 1e-4f) continue;
-                Bone(root, from, (to - from) / len, len, 0.08f - 0.02f * k / _tongue.Length, TonguePink);
+                Bone(root, from, (to - from) / len, len * 1.35f, 0.08f - 0.02f * k / _tongue.Length, TonguePink);
             }
             var tip = _tongue[_tongue.Length - 1];
             Add(Part.Ball, TonguePink, root * Matrix4x4.TRS(new Vector3(tip.X, tip.Y, tip.Z), Quaternion.identity, Vector3.one * 0.13f));
@@ -975,16 +1045,16 @@ namespace FrogTerrarium.Game
         /// Two-bone reach for a front leg (Phase 8 part 6): finds the ground (or part) under where the
         /// hand would be and bends the arm so the hand rests on it. False if it is too far to reach.
         /// </summary>
-        private static bool PlantHand(World world, Matrix4x4 root, Vector3 shoulder, Vector3 hand, float upper, float lower, int side,
+        private static bool PlantHand(World world, Matrix4x4 root, Vector3 shoulder, Vector3 hand, float upper, float lower, int side, float above,
                                       out Vector3 elbow, out Vector3 wrist)
         {
             elbow = wrist = Vector3.zero;
             var handWorld = root.MultiplyPoint3x4(hand);
             float ground = MovementSystem.SurfaceHeight(world, handWorld.x, handWorld.z);
-            var target = root.inverse.MultiplyPoint3x4(new Vector3(handWorld.x, ground, handWorld.z));
+            var target = root.inverse.MultiplyPoint3x4(new Vector3(handWorld.x, ground + above, handWorld.z));
             if ((target - hand).sqrMagnitude > (upper + lower) * (upper + lower)) return false;
             // Elbows bend backwards and out, as a frog's do.
-            var hint = new V3(0.6f * side, 0f, -1f);
+            var hint = new V3(0.8f * side, 0.1f, -1f);
             FrogBody.TwoBone(new V3(shoulder.x, shoulder.y, shoulder.z), new V3(target.x, target.y, target.z), upper, lower, hint, out var j, out var e);
             elbow = new Vector3(j.X, j.Y, j.Z);
             wrist = new Vector3(e.X, e.Y, e.Z);
@@ -1031,18 +1101,57 @@ namespace FrogTerrarium.Game
             return from + dir * length;
         }
 
-        /// <summary>A leg bone painted with the skin shader (crossbands, paler underneath).</summary>
-        private Vector3 Leg(Matrix4x4 root, Vector3 from, Vector3 dir, float length, float thickness, Color colour)
+        /// <summary>
+        /// One whole leg painted with the skin shader, which bends it along its three bones (each given as a
+        /// step from the end of the one before). Without the shader it is three plain bones.
+        /// </summary>
+        private void Leg(SkinBatch b, Matrix4x4 root, Vector3 from, Vector3 first, Vector3 second, Vector3 third, Vector3 top, Vector3 footTop, float thickness, Color colour)
         {
-            Skin(Part.Limb, SkinLeg, colour, root * Matrix4x4.TRS(from, Turn(dir), new Vector3(thickness, thickness, length)));
-            return from + dir * length;
+            if (!Detailed)
+            {
+                float wide = 0.13f * thickness;
+                var end = Bone(root, from, first.normalized, first.magnitude, wide, colour);
+                end = Bone(root, end, second.normalized, second.magnitude, wide * 0.7f, colour);
+                Bone(root, end, third.normalized, third.magnitude, wide * 0.5f, colour);
+                return;
+            }
+            Vector3 ankle = first + second, toe = ankle + third;
+            b.Bones.Add(new LegBones
+            {
+                Knee = new Vector4(first.x, first.y, first.z, thickness),
+                Ankle = new Vector4(ankle.x, ankle.y, ankle.z, footTop.x),
+                Toe = new Vector4(toe.x, toe.y, toe.z, footTop.y),
+                Up = new Vector4(top.x, top.y, top.z, footTop.z),
+            });
+            Skin(b, SkinLeg, colour, root * Matrix4x4.Translate(from));
         }
+
+        /// <summary>How high an ankle or wrist is when the foot is flat on the ground, in frog units.</summary>
+        private const float SoleHeight = 0.018f;
+
+        /// <summary>A spot in the space of the tipped body, moved straight down (or up) to a height above the ground.</summary>
+        private static Vector3 ToGround(Vector3 p, float pitch, float height)
+        {
+            var hinge = new Vector3(0f, 0f, -0.35f);
+            var tip = Quaternion.Euler(pitch, 0f, 0f);
+            var flat = tip * (p - hinge) + hinge;
+            flat.y = height;
+            return Quaternion.Inverse(tip) * (flat - hinge) + hinge;
+        }
+
+        private static V3 ToV3(Vector3 v) => new V3(v.x, v.y, v.z);
+        private static Vector3 FromV3(V3 v) => new Vector3(v.X, v.Y, v.Z);
 
         /// <summary>Adds a piece of skin: to the skin shader's batch, or as a plain colour without it.</summary>
         private void Skin(Part part, float what, Color fallback, Matrix4x4 m)
         {
-            if (!Detailed) { Add(part, fallback, m); return; }
-            var b = _skin[(int)part];
+            if (Detailed) Skin(_skin[(int)part], what, fallback, m);
+            else Add(part, fallback, m);
+        }
+
+        private void Skin(SkinBatch b, float what, Color fallback, Matrix4x4 m)
+        {
+            if (!Detailed) { Add(b.Mesh, fallback, m); return; }
             var v = _current;
             v.Mark.w = what;
             b.Items.Add(m);
@@ -1064,9 +1173,26 @@ namespace FrogTerrarium.Game
                 var mpb = Block(b.Blocks, chunk);
                 mpb.SetVectorArray(BackId, _v0); mpb.SetVectorArray(MarkId, _v1); mpb.SetVectorArray(BellyId, _v2);
                 mpb.SetVectorArray(PatternId, _v3); mpb.SetVectorArray(ToeId, _v4); mpb.SetVectorArray(ExtraId, _v5);
+                if (b.Bones != null)
+                {
+                    for (int k = 0; k < n; k++)
+                    {
+                        var g = b.Bones[start + k];
+                        _v6[k] = g.Knee; _v7[k] = g.Ankle; _v8[k] = g.Toe; _v9[k] = g.Up;
+                    }
+                    mpb.SetVectorArray(KneeId, _v6); mpb.SetVectorArray(AnkleId, _v7); mpb.SetVectorArray(ToeEndId, _v8); mpb.SetVectorArray(LegUpId, _v9);
+                }
+                if (b.Build != null)
+                {
+                    var f = b.Build;
+                    mpb.SetVector(EarSpotId, Spot(f.Ear, f.EarR)); mpb.SetVector(NoseSpotId, Spot(f.Nose, 0.011f)); mpb.SetVector(EyeSpotId, Spot(f.Eye, f.EyeR));
+                    mpb.SetVector(MouthLineId, new Vector4(f.MouthY, f.MouthSag, f.SnoutZ, f.MouthEnd));
+                }
                 Graphics.RenderMeshInstanced(new RenderParams(_skinMaterial) { matProps = mpb }, b.Mesh, 0, _batch, n);
             }
         }
+
+        private static Vector4 Spot(V3 at, float size) => new Vector4(at.X, at.Y, at.Z, size);
 
         private void DrawEyes()
         {
@@ -1153,16 +1279,18 @@ namespace FrogTerrarium.Game
             return true;
         }
 
-        private void Add(Part part, Color c, Matrix4x4 m)
+        private void Add(Part part, Color c, Matrix4x4 m) => Add(_meshes[(int)part], c, m);
+
+        private void Add(Mesh mesh, Color c, Matrix4x4 m)
         {
             // Round the colour to 32 steps a channel so look-alike frogs share a batch.
             int r = Mathf.Clamp(Mathf.RoundToInt(c.r * 31f), 0, 31);
             int g = Mathf.Clamp(Mathf.RoundToInt(c.g * 31f), 0, 31);
             int b = Mathf.Clamp(Mathf.RoundToInt(c.b * 31f), 0, 31);
-            int key = (r | (g << 5) | (b << 10)) * (int)Part.Count + (int)part;
+            var key = (mesh, r | (g << 5) | (b << 10));
             if (!_batches.TryGetValue(key, out var batch))
             {
-                batch = new ColourBatch { Colour = new MaterialPropertyBlock(), Mesh = _meshes[(int)part] };
+                batch = new ColourBatch { Colour = new MaterialPropertyBlock(), Mesh = mesh };
                 batch.Colour.SetColor(GameMaterials.ColourProperty, new Color(r / 31f, g / 31f, b / 31f));
                 _batches[key] = batch;
             }
@@ -1173,6 +1301,9 @@ namespace FrogTerrarium.Game
 
         /// <summary>A frog looking smaller than this many pixels long is drawn simpler (no feet, claws or teeth, one bone per front leg).</summary>
         public const float SimplerBelowPixels = 28f;
+
+        /// <summary>A frog looking at least this many pixels long gets the finest shapes; the rest of the close ones make do with fewer corners.</summary>
+        public const float CloseAbovePixels = 110f;
 
         /// <summary>A frog looking smaller than this is drawn as just a body and two eyes.</summary>
         public const float TinyBelowPixels = 10f;
@@ -1190,7 +1321,7 @@ namespace FrogTerrarium.Game
             {
                 int n = 0;
                 foreach (var b in _batches.Values) n += b.Items.Count;
-                foreach (var b in _skin) n += b.Items.Count;
+                foreach (var b in _allSkin) n += b.Items.Count;
                 return n + _eyes.Items.Count;
             }
         }

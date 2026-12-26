@@ -89,16 +89,16 @@ public static class Scene
         // A few frogs: bodies with big eyes, sitting about.
         void Frog(float x, float z, float turn, V3 skin, V3 eye, float size)
         {
-            var body = FrogShapes.Body();
-            float y = h(x, z) + size * 0.32f;
-            Put(Scale(body, size * 1.05f, size * 0.62f, size * 1.25f), 1f, new V3(x, y, z), skin, turn);
+            var build = FrogBuild.At(0);
+            float y = h(x, z) + size * 0.2f;
+            Put(FrogSculpt.Body(build, FrogSculpt.Level.Middle), size, new V3(x, y, z), skin, turn);
             for (int s = -1; s <= 1; s += 2)
             {
-                var ex = s * size * 0.32f; var ez = size * 0.38f;
+                var ex = s * size * build.Eye.X; var ez = size * build.Eye.Z;
                 float c = (float)Math.Cos(turn), sn = (float)Math.Sin(turn);
-                var at = new V3(x + ex * c + ez * sn, y + size * 0.22f, z - ex * sn + ez * c);
-                Put(FrogShapes.Ball(), size * 0.32f, at, eye);
-                Put(FrogShapes.Ball(), size * 0.17f, at + new V3(sn * size * 0.1f, 0.02f, c * size * 0.1f), new V3(0.03f, 0.03f, 0.03f));
+                var at = new V3(x + ex * c + ez * sn, y + size * build.Eye.Y, z - ex * sn + ez * c);
+                Put(FrogShapes.Ball(), size * 2f * build.EyeR, at, eye);
+                Put(FrogShapes.Ball(), size * build.EyeR, at + new V3(s * c * size * 0.055f, 0.01f, -s * sn * size * 0.055f), new V3(0.03f, 0.03f, 0.03f));
             }
         }
         Frog(-1.0f, -1.6f, 0.5f, new V3(0.36f, 0.72f, 0.3f), new V3(0.85f, 0.15f, 0.1f), 0.8f);

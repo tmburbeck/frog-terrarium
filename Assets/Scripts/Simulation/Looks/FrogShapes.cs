@@ -49,73 +49,12 @@ namespace FrogTerrarium.Simulation
     }
 
     /// <summary>
-    /// The frog's body parts, made from numbers rather than downloaded models, so there are no
+    /// The small round pieces of frogs, eggs and tadpoles (the body is in FrogSculpt and the legs in FrogLimbs), made from numbers rather than downloaded models, so there are no
     /// licences to track and every part can later be reshaped by genes. Each part is built once
     /// and drawn many times (GPU instancing); the game poses them every frame (see FrogPose).
-    ///
-    /// Sizes are in "frog units": the body is about 1 wide, 0.6 tall and 1.3 long once the game
-    /// stretches it, matching the old placeholder sphere so nothing else had to move.
     /// </summary>
     public static class FrogShapes
     {
-        /// <summary>
-        /// The body: a sphere pushed into a frog shape. Broad flat head at the front (+Z), a waist,
-        /// wide hips, a little hump over the hips (the sacral hump real frogs have) and a flat belly.
-        /// It fits in a 1 x 1 x 1 box centred on the origin.
-        /// </summary>
-        public static MeshData Body(int rings = 18, int segments = 28)
-        {
-            return Sphere(rings, segments, u =>
-            {
-                float x = u.X * 0.5f, y = u.Y * 0.5f, z = u.Z * 0.5f;
-                float zf = u.Z; // -1 at the back, +1 at the snout
-                // Wider at the hips, a little narrower at the waist, broad again across the head.
-                float width = 1f + 0.10f * Bump(zf, -0.4f, 0.32f) - 0.07f * Bump(zf, 0.15f, 0.22f) + 0.05f * Bump(zf, 0.5f, 0.25f);
-                x *= width;
-                // A flatter head and a blunt snout.
-                if (zf > 0.25f) y *= 1f - 0.22f * Smooth((zf - 0.25f) / 0.75f);
-                if (zf > 0.7f) z -= 0.05f * Smooth((zf - 0.7f) / 0.3f);
-                // The hump over the hips.
-                if (u.Y > 0f) y += 0.07f * Bump(zf, -0.45f, 0.22f) * u.Y;
-                // A flat belly to sit on.
-                if (u.Y < -0.3f) y = -0.15f + (y + 0.15f) * 0.4f;
-                return new V3(x, y, z);
-            });
-        }
-
-        /// <summary>
-        /// The pale underside: the lower part of the body, pushed out a hair so it draws on top. It
-        /// takes the belly colour (white, red for fire-bellied toads, yellow for yellow-bellied).
-        /// </summary>
-        public static MeshData Belly(MeshData body)
-        {
-            const float below = -0.11f, outward = 1.012f;
-            var keep = new List<int>();
-            var t = body.Triangles;
-            for (int k = 0; k < t.Length; k += 3)
-                if (body.Positions[t[k]].Y < below && body.Positions[t[k + 1]].Y < below && body.Positions[t[k + 2]].Y < below)
-                {
-                    keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]);
-                }
-            var map = new Dictionary<int, int>();
-            var pos = new List<V3>();
-            var nrm = new List<V3>();
-            var tri = new int[keep.Count];
-            for (int k = 0; k < keep.Count; k++)
-            {
-                int old = keep[k];
-                if (!map.TryGetValue(old, out int n))
-                {
-                    n = pos.Count;
-                    map[old] = n;
-                    pos.Add(body.Positions[old] * outward);
-                    nrm.Add(body.Normals[old]);
-                }
-                tri[k] = n;
-            }
-            return new MeshData { Positions = pos.ToArray(), Normals = nrm.ToArray(), Triangles = tri };
-        }
-
         /// <summary>A round ball of diameter 1 (eyes, pupils, eggs, the throat sac, toe pads).</summary>
         public static MeshData Ball(int rings = 10, int segments = 14) => Sphere(rings, segments, u => u * 0.5f);
 
@@ -138,26 +77,16 @@ namespace FrogTerrarium.Simulation
         }
 
         /// <summary>
-        /// A webbed foot: a flat palm with four splayed toes ending in round pads (big pads are the
-        /// sticky toes of tree frogs; the game shrinks them for toads). Lies flat, toes towards +Z,
-        /// fits in a 1 x 0.2 x 1 box with the heel at the origin.
+        /// The fleshy point over a horned frog's eye: along +Z from 0 to 1, 1 wide where it grows out of the
+        /// lid, narrowing quickly and then slowly to a soft tip.
         /// </summary>
-        public static MeshData Foot(int toes = 4, float pads = 1f)
+        public static MeshData Horn() => Sphere(14, 14, u =>
         {
-            var parts = new List<(MeshData mesh, V3 offset, float yaw, V3 scale)>();
-            parts.Add((Ball(6, 10), new V3(0f, 0f, 0.25f), 0f, new V3(0.45f, 0.12f, 0.55f)));
-            var limb = Limb(0.6f, 6, 3);
-            var pad = Ball(5, 8);
-            for (int k = 0; k < toes; k++)
-            {
-                float yaw = -0.6f + 1.2f * k / Math.Max(1, toes - 1);
-                float len = 0.75f - 0.12f * Math.Abs(k - (toes - 1) * 0.5f);
-                parts.Add((limb, new V3(0f, 0f, 0.2f), yaw, new V3(0.12f, 0.08f, len)));
-                var tip = new V3((float)Math.Sin(yaw) * (len + 0.2f), 0f, (float)Math.Cos(yaw) * (len + 0.2f) + 0.0f);
-                parts.Add((pad, tip, 0f, new V3(0.17f * pads, 0.1f * pads, 0.17f * pads)));
-            }
-            return Combine(parts);
-        }
+            float z = (u.Z + 1f) * 0.5f, m = (float)Math.Sqrt(Math.Max(0f, 1f - u.Z * u.Z));
+            float r = 0.5f * (0.16f + 0.84f * (1f - z) * (1f - z)) * Math.Min(1f, (1f - z) * 8f);
+            float k = m > 1e-5f ? r / m : 0f;
+            return new V3(u.X * k, u.Y * k, z);
+        });
 
         /// <summary>
         /// A tadpole's tail fin: a flat blade along -Z from 0 to -1, tallest near the body and pointed
@@ -239,19 +168,6 @@ namespace FrogTerrarium.Simulation
                 foreach (int t in mesh.Triangles) tri.Add(start + t);
             }
             return new MeshData { Positions = pos.ToArray(), Normals = nrm.ToArray(), Triangles = tri.ToArray() };
-        }
-
-        /// <summary>1 at the centre, falling smoothly to about 0 at width away.</summary>
-        internal static float Bump(float v, float centre, float width)
-        {
-            float d = (v - centre) / width;
-            return (float)Math.Exp(-d * d * 2.0);
-        }
-
-        private static float Smooth(float t)
-        {
-            t = t < 0f ? 0f : t > 1f ? 1f : t;
-            return t * t * (3f - 2f * t);
         }
     }
 }
