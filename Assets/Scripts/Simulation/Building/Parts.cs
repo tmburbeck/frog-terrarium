@@ -198,6 +198,9 @@ namespace FrogTerrarium.Simulation
         // The last two pieces of the infrastructure list (from save version 78).
         RopeBridge = 153,
         Gazebo = 154,
+        // The two fences the list left for later (from save version 80).
+        WattleFence = 155,
+        BambooFence = 156,
     }
 
     /// <summary>
@@ -655,6 +658,10 @@ namespace FrogTerrarium.Simulation
                 SizeX = 0.7f, SizeY = 0.7f, SizeZ = 2.6f, R = 146, G = 118, B = 88, Shade = 0.2f, Path = true, Sockets = Ends(1.3f) },
             new PartInfo { Kind = PartKind.Gazebo, Cost = 95f, Name = "Gazebo", Description = "An eight-sided garden house of painted wood with a shingled roof, benches round the back and a rose climbing the front. Frogs hop up the steps and sit in the shade. The colour is the paint.",
                 SizeX = 1.7f, SizeY = 1.9f, SizeZ = 1.7f, R = 232, G = 228, B = 216, Shade = 0.7f, Cover = true, Sockets = new Socket[0] },
+            new PartInfo { Kind = PartKind.WattleFence, Cost = 6f, Name = "Wattle fence", Description = "Fence. Hazel rods woven in and out of a row of stakes, the way farm hurdles have been made for thousands of years. Drag to lay a run; a gate goes in where it crosses a path.",
+                SizeX = 1f, SizeY = 0.36f, SizeZ = 0.07f, R = 130, G = 107, B = 82, Fence = true, Perch = true, Sockets = FenceEnds },
+            new PartInfo { Kind = PartKind.BambooFence, Cost = 8f, Name = "Bamboo fence", Description = "Fence. Upright bamboo canes between bamboo rails, tied with dark twine as in a Japanese garden. Drag to lay a run; a gate goes in where it crosses a path.",
+                SizeX = 1f, SizeY = 0.4f, SizeZ = 0.09f, R = 186, G = 150, B = 104, Fence = true, Sockets = FenceEnds },
         };
 
         /// <summary>True for the parts only frogs can make: their art, and what they build in the technology ages.</summary>

@@ -37,7 +37,7 @@ namespace FrogTerrarium.Simulation
                     PartKind.Well, PartKind.Gazebo, PartKind.Tower } },
                 new BuildTheme { Name = "Paths & fences", Parts = new[] {
                     PartKind.SteppingStones, PartKind.GravelPath, PartKind.PavedPath, PartKind.Boardwalk,
-                    PartKind.PicketFence, PartKind.RailFence, PartKind.IronFence, PartKind.Hedge, PartKind.Gate } },
+                    PartKind.PicketFence, PartKind.RailFence, PartKind.WattleFence, PartKind.BambooFence, PartKind.IronFence, PartKind.Hedge, PartKind.Gate } },
                 new BuildTheme { Name = "Lights", Parts = new[] {
                     PartKind.LampPost, PartKind.PathLight, PartKind.StringLights, PartKind.MushroomLamp } },
                 new BuildTheme { Name = "Playground", Parts = new[] {

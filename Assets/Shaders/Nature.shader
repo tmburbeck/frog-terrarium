@@ -13,6 +13,7 @@
 //   fern leaflets: matt, with a midrib,
 //   moss: soft cushions of fine fuzz with yellow-green tips,
 //   rope: three twisted strands of fine yarn,
+//   cane: smooth bamboo with fine fibres and age spots, or a hazel rod with pale flecks in its bark,
 //   picture: a realistic picture for the back wall (_Picture, the only texture here), shining a
 //   little by itself; its brightest spots, such as lit windows, glow at night.
 // Leaves and stalks sway a little, as if a fan or the mister were stirring the air.
@@ -422,6 +423,32 @@ Shader "FrogTerrarium/Nature"
                     smooth = 0.06;
                     occlusion = lerp(0.5, 1.0, bulge);
                 }
+                else if (surface == 16)
+                {
+                    // Smooth young wood: fibres along it, and cloudy patches of age.
+                    float fibre = NatureNoise(float3(u * 420.0, v * 14.0, 0.5)) * fade;
+                    float age = NatureFbm(float3(u * 16.0, v * 7.0, 3.5));
+                    if (w < 0.5)
+                    {
+                        // Bamboo: waxy, bleached in patches, with small dark spots of mildew.
+                        float spots = smoothstep(0.7, 0.82, NatureNoise(float3(u * 130.0, v * 60.0, 6.5))) * smoothstep(0.45, 0.7, age) * fade;
+                        tint *= (0.88 + 0.2 * fibre) * lerp(float3(0.72, 0.7, 0.62), float3(1.14, 1.12, 1.06), smoothstep(0.25, 0.7, age)) * (1.0 - 0.5 * spots);
+                        smooth = 0.46 - 0.2 * age;
+                        height = fibre * 0.12;
+                    }
+                    else
+                    {
+                        // Hazel: thin satiny bark crossed by short pale flecks, worn grey in places.
+                        float2 cell = float2(u * 420.0, v * 130.0);
+                        float2 f = frac(cell) - 0.5;
+                        float fleck = step(0.8, NatureHash(float3(floor(cell), 8.5))) * smoothstep(0.5, 0.15, length(f * float2(1.0, 2.6))) * fade;
+                        tint *= (0.72 + 0.5 * fibre) * (0.5 + 0.95 * age);
+                        tint = lerp(tint, dot(tint, 0.333) * float3(1.1, 1.25, 1.5), 0.45 * smoothstep(0.5, 0.75, age));
+                        tint *= 1.0 + 0.4 * fleck;
+                        smooth = 0.27;
+                        height = fibre * 0.25;
+                    }
+                }
                 else
                 {
                     // Moss: soft cushions of fuzz, darker in the hollows, the strand tips catching the light.
@@ -442,7 +469,7 @@ Shader "FrogTerrarium/Nature"
                 // Weathering (see Ageing): metal rusts in spreading patches; stone, brick and wood
                 // darken with grime, grow moss on the faces turned up and near the ground, and get
                 // pale lichen crusts on the sides. Glowing lamps, leaves and moss itself are left alone.
-                if (_Wear > 0.001 && (surface == 0 || surface == 8 || surface == 9 || surface == 10 || surface == 15))
+                if (_Wear > 0.001 && (surface == 0 || surface == 8 || surface == 9 || surface == 10 || surface >= 15))
                 {
                     float wear = _Wear;
                     float blot = NatureFbm(p * 7.0 + 17.0);
@@ -460,7 +487,9 @@ Shader "FrogTerrarium/Nature"
                         albedo *= 1.0 - 0.22 * wear * (0.6 + 0.4 * blot);
                         // Moss likes the tops and the damp bottom of a piece.
                         float low = 1.0 - saturate(p.y * 3.0);
-                        float wants = saturate(smoothstep(0.25, 0.85, nGeo.y) + low * 0.7) * wear * 1.3;
+                        // (thin rods and canes would only get a green stripe each)
+                        float tops = smoothstep(0.25, 0.85, nGeo.y) * (surface == 16 ? 0.45 : 1.0);
+                        float wants = saturate(tops + low * 0.7) * wear * 1.3;
                         float moss = smoothstep(1.0 - wants, 1.18 - wants, NatureFbm(p * 11.0 + 5.0));
                         float fuzz = NatureNoise(p * 160.0) * fade;
                         float3 mossColour = float3(0.13, 0.24, 0.06) * (0.8 + 0.5 * fuzz) * (0.85 + 0.3 * blot);

@@ -363,6 +363,8 @@ namespace FrogTerrarium.Simulation
                     return Has(Research.Masonry);
                 case PartKind.Boardwalk:
                 case PartKind.RailFence:
+                case PartKind.WattleFence:
+                case PartKind.BambooFence:
                 case PartKind.RopeBridge:
                 case PartKind.Gazebo:
                     return Has(Research.Carpentry);

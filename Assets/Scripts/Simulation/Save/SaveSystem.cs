@@ -23,7 +23,7 @@ namespace FrogTerrarium.Simulation
     /// </summary>
     public static class SaveSystem
     {
-        public const int CurrentVersion = 79;
+        public const int CurrentVersion = 80;
         private static readonly byte[] Magic = { (byte)'F', (byte)'T', (byte)'S', (byte)'V' };
 
         public static void Write(Stream stream, World world)
@@ -595,6 +595,7 @@ namespace FrogTerrarium.Simulation
                     if (version < FirstSecondRoomsVersion) NoSecondRooms(world);
                     if (version < FirstPictureWallsVersion) NoPictureWalls(world);
                     if (version < FirstRopeBridgeVersion) OnlyPartsBefore(world, PartKind.RopeBridge);
+                    if (version < FirstWovenFencesVersion) OnlyPartsBefore(world, PartKind.WattleFence);
                     return version < FirstThemeSetsVersion ? NoThemeSets(world) : world;
                 }
                 catch (EndOfStreamException)
@@ -660,6 +661,9 @@ namespace FrogTerrarium.Simulation
 
         /// <summary>The version that brought the rope bridge and the gazebo: an older save with one is damaged.</summary>
         private const int FirstRopeBridgeVersion = 78;
+
+        /// <summary>The version that brought the wattle and bamboo fences: an older save with one is damaged.</summary>
+        private const int FirstWovenFencesVersion = 80;
 
         /// <summary>The version that brought the three pictures for the back wall.</summary>
         private const int FirstPictureWallsVersion = 77;
@@ -812,6 +816,7 @@ namespace FrogTerrarium.Simulation
                 case 77: return ReadV73(r); // the same layout; the picture back walls are allowed (see NoPictureWalls)
                 case 78: return ReadV73(r); // the same layout; the rope bridge and the gazebo are allowed
                 case 79: return ReadV79(r);
+                case 80: return ReadV79(r); // the same layout; the wattle and bamboo fences are allowed
                 default:
                     if (version > CurrentVersion)
                         throw new SaveFormatException($"Save is version {version}, made by a newer game. This game reads up to version {CurrentVersion}.");

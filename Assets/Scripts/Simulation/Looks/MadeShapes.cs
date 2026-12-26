@@ -28,7 +28,7 @@ namespace FrogTerrarium.Simulation
                 case PartKind.Stage: case PartKind.Microphone: case PartKind.Guitar: case PartKind.BassGuitar: case PartKind.DrumKit:
                 case PartKind.AirHockey: case PartKind.Foosball: case PartKind.PingPong: case PartKind.CupPong: case PartKind.SkeeBall:
                 case PartKind.SteppingStones: case PartKind.GravelPath: case PartKind.PavedPath: case PartKind.Boardwalk:
-                case PartKind.PicketFence: case PartKind.RailFence: case PartKind.IronFence: case PartKind.Hedge: case PartKind.Gate:
+                case PartKind.PicketFence: case PartKind.RailFence: case PartKind.IronFence: case PartKind.Hedge: case PartKind.Gate: case PartKind.WattleFence: case PartKind.BambooFence:
                 case PartKind.LampPost: case PartKind.PathLight: case PartKind.StringLights: case PartKind.MushroomLamp:
                 case PartKind.TallWall: case PartKind.RetainingWall: case PartKind.ArchedWall: case PartKind.RuinedWall: case PartKind.Steps:
                 case PartKind.Brick: case PartKind.Column: case PartKind.Roof: case PartKind.Bridge: case PartKind.Well: case PartKind.Archway: case PartKind.Tower:
@@ -80,7 +80,7 @@ namespace FrogTerrarium.Simulation
                     return FrogBuilt(kind);
                 case PartKind.SteppingStones: case PartKind.GravelPath: case PartKind.PavedPath: case PartKind.Boardwalk:
                     return PathPiece(kind);
-                case PartKind.PicketFence: case PartKind.RailFence: case PartKind.IronFence: case PartKind.Hedge: case PartKind.Gate:
+                case PartKind.PicketFence: case PartKind.RailFence: case PartKind.IronFence: case PartKind.Hedge: case PartKind.Gate: case PartKind.WattleFence: case PartKind.BambooFence:
                     return FencePiece(kind);
                 case PartKind.LampPost: case PartKind.PathLight: case PartKind.StringLights: case PartKind.MushroomLamp:
                     return LightPiece(kind);
