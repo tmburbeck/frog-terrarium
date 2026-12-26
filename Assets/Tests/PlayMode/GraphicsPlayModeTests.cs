@@ -731,11 +731,28 @@ namespace FrogTerrarium.Tests
             GraphicsSafety.Apply(Camera.main);
             Assert.AreEqual(2, urp.msaaSampleCount, "2x edge smoothing on slower chips");
             Assert.AreEqual(2, urp.shadowCascadeCount, "pieces drawn into the shadow map twice, not four times");
-            Assert.IsTrue(GraphicsSafety.SetHalfSizeOcclusion(urp, true), "the corner shading's half-size switch is private to URP: did a Unity update move it?");
             GameSettings.HighDetail = true;
             GraphicsSafety.Apply(Camera.main);
             Assert.AreEqual(4, urp.msaaSampleCount);
             Assert.AreEqual(4, urp.shadowCascadeCount);
+        }
+
+        [Test]
+        public void AmbientOcclusion_CanBeWorkedOutAtHalfSize()
+        {
+            // The game's renderer only gets this feature when the game is built (RenderPipelineSetup), so make
+            // one here. Its class and settings are private to URP: this fails if a Unity update moves them.
+            var type = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
+            Assert.IsNotNull(type, "URP still has its ambient occlusion feature");
+            var feature = (ScriptableRendererFeature)ScriptableObject.CreateInstance(type);
+            try
+            {
+                Assert.IsTrue(GraphicsSafety.SetHalfSize(feature, true), "the half-size switch was found");
+                StringAssert.Contains("\"Downsample\":true", JsonUtility.ToJson(feature));
+                Assert.IsTrue(GraphicsSafety.SetHalfSize(feature, false));
+                StringAssert.Contains("\"Downsample\":false", JsonUtility.ToJson(feature));
+            }
+            finally { Object.DestroyImmediate(feature); }
         }
 
         [Test]
