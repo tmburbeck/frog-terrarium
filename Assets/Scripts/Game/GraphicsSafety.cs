@@ -140,23 +140,22 @@ namespace FrogTerrarium.Game
         internal static void SetAmbientOcclusion(UniversalRenderPipelineAsset urp, bool on)
             => ForOcclusion(urp, feature => feature.SetActive(on));
 
+        /// <summary>Works out the ambient occlusion at half size (a quarter of the pixels) or full size.</summary>
+        internal static void SetHalfSizeOcclusion(UniversalRenderPipelineAsset urp, bool half)
+            => ForOcclusion(urp, feature => SetHalfSize(feature, half));
+
         /// <summary>
-        /// Works out the ambient occlusion at half size (a quarter of the pixels) or full size. True if
-        /// the setting was found; its class is private to URP, so a Unity update could move it.
+        /// Sets one ambient occlusion feature to half or full size. True if the setting was found: it is
+        /// private to URP, so a Unity update could move it (a play-mode test watches for that).
         /// </summary>
-        public static bool SetHalfSizeOcclusion(UniversalRenderPipelineAsset urp, bool half)
+        public static bool SetHalfSize(ScriptableRendererFeature feature, bool half)
         {
-            bool done = false;
-            ForOcclusion(urp, feature =>
-            {
-                const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
-                var settings = feature.GetType().GetField("m_Settings", any)?.GetValue(feature);
-                var downsample = settings?.GetType().GetField("Downsample", any);
-                if (downsample == null || downsample.FieldType != typeof(bool)) return;
-                downsample.SetValue(settings, half);
-                done = true;
-            });
-            return done;
+            const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+            var settings = feature.GetType().GetField("m_Settings", any)?.GetValue(feature);
+            var downsample = settings?.GetType().GetField("Downsample", any);
+            if (downsample == null || downsample.FieldType != typeof(bool)) return false;
+            downsample.SetValue(settings, half);
+            return true;
         }
 
         private static void ForOcclusion(UniversalRenderPipelineAsset urp, Action<ScriptableRendererFeature> change)
