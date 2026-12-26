@@ -78,6 +78,15 @@ Shader "FrogTerrarium/Nature"
         return NatureNoise(p) * 0.5 + NatureNoise(p * 2.03 + 3.1) * 0.3 + NatureNoise(p * 4.1 + 7.7) * 0.2;
     }
 
+    // Fine noise that is only ever used multiplied by (or faded in by) "fade": once a pixel is too
+    // big to show it, it is not worked out at all. Same picture, much less work from further away.
+    float NatureFine(float3 p, float fade)
+    {
+        float n = 0.0;
+        [branch] if (fade > 0.0) n = NatureNoise(p);
+        return n;
+    }
+
     float NatureMod(float x, float n) { return x - n * floor(x / n); }
 
     // Blocks laid in a pattern (0 running bond, 1 stacked, 2 herringbone, 3 basket weave) on a face
@@ -134,10 +143,15 @@ Shader "FrogTerrarium/Nature"
 
     // Fading out (the wall panel behind the tank when the camera swings round behind it): leave
     // out a growing share of the pixels in a fine scattered pattern. 1 = all there.
+    // Only materials with the _FROG_FADES keyword (the walls and furniture, see RoomView) can fade:
+    // a shader that might leave pixels out stops the graphics chip from skipping hidden surfaces
+    // early, so building pieces, plants and crickets must not contain it at all.
     void NatureFadeClip(float4 positionCS)
     {
+        #if defined(_FROG_FADES)
         if (_Fade < 0.999)
             clip(_Fade - NatureHash(float3(floor(positionCS.xy), 0.5)) - 0.001);
+        #endif
     }
 
     // How far a corner of a leaf or stalk moves in the breeze, in world space.
@@ -170,6 +184,7 @@ Shader "FrogTerrarium/Nature"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_local_fragment _ _FROG_FADES
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -245,11 +260,11 @@ Shader "FrogTerrarium/Nature"
                     // Stone.
                     float grain = NatureFbm(p * 14.0);
                     float speck = step(0.9, NatureHash(floor(p * 160.0))) * fade;
-                    float crack = smoothstep(0.03, 0.0, abs(NatureNoise(p * 6.0) - 0.5)) * step(0.45, NatureNoise(p * 2.0 + 4.0)) * fade;
+                    float crack = smoothstep(0.03, 0.0, abs(NatureFine(p * 6.0, fade) - 0.5)) * step(0.45, NatureFine(p * 2.0 + 4.0, fade)) * fade;
                     tint *= (0.85 + 0.3 * grain) * (1.0 - speck * 0.45) * (1.0 - crack * 0.5);
                     // Lichen: pale grey-green crusts on faces turned to the sky, now and then a rusty one.
-                    float lichenSpot = smoothstep(0.55, 0.62, NatureFbm(p * 9.0 + 11.0));
-                    float lichen = w * lichenSpot * smoothstep(0.2, 0.7, up.y);
+                    float lichen = w * smoothstep(0.2, 0.7, up.y);
+                    [branch] if (lichen > 0.0) lichen *= smoothstep(0.55, 0.62, NatureFbm(p * 9.0 + 11.0));
                     float3 lichenColour = NatureHash(floor(p * 4.0) + 3.0) > 0.85 ? float3(1.6, 1.05, 0.45) : float3(1.45, 1.5, 1.2);
                     tint = lerp(tint, tint * lichenColour, lichen * 0.8);
                     height = grain * 0.6 - crack * 0.5 + lichen * 0.15;
@@ -262,11 +277,12 @@ Shader "FrogTerrarium/Nature"
                     float2 q = float2(u * 38.0, v * 7.0);
                     float ridges = NatureNoise(float3(q.x + NatureNoise(float3(0, v * 3.0, 0)) * 3.0, q.y, 0.5));
                     float furrow = smoothstep(0.25, 0.65, ridges);
-                    float fine = NatureNoise(float3(u * 160.0, v * 40.0, 1.5)) * fade;
+                    float fine = NatureFine(float3(u * 160.0, v * 40.0, 1.5), fade) * fade;
                     tint *= lerp(0.45, 1.1, furrow) * (0.9 + 0.2 * fine);
                     // Moss on the upper side of old wood.
-                    float mossy = w * smoothstep(0.45, 0.6, NatureFbm(float3(u * 6.0, v * 3.0, 2.0)));
-                    float fuzz = lerp(0.5, NatureNoise(p * 220.0), fade);
+                    float mossy = w;
+                    [branch] if (w > 0.0) mossy *= smoothstep(0.45, 0.6, NatureFbm(float3(u * 6.0, v * 3.0, 2.0)));
+                    float fuzz = lerp(0.5, NatureFine(p * 220.0, fade), fade);
                     float3 mossColour = float3(0.28, 0.42, 0.12) / max(_BaseColor.rgb, 0.05) * (0.75 + 0.5 * fuzz);
                     tint = lerp(tint, mossColour, mossy);
                     height = furrow * 0.8 + fine * 0.2 + mossy * 0.6;
@@ -298,7 +314,7 @@ Shader "FrogTerrarium/Nature"
                         veins = smoothstep(0.08, 0.0, abs(s - 0.5) - 0.42) * (1.0 - midrib) * fade;
                     }
                     float edge = smoothstep(0.7, 1.0, abs(u));
-                    float blotch = NatureNoise(p * 40.0) * fade;
+                    float blotch = NatureFine(p * 40.0, fade) * fade;
                     tint *= (1.0 + midrib * 0.35 + veins * 0.15) * (1.0 - edge * 0.15) * (0.93 + 0.14 * blotch);
                     tint = lerp(tint, tint * float3(1.1, 1.15, 0.75), midrib * 0.5);
                     height = -midrib * 0.3 - veins * 0.2;
@@ -308,7 +324,7 @@ Shader "FrogTerrarium/Nature"
                 else if (surface == 4)
                 {
                     // A green stalk: fine lines along it and a soft shine.
-                    float streak = NatureNoise(float3(u * 300.0, v * 8.0, 0.5)) * fade;
+                    float streak = NatureFine(float3(u * 300.0, v * 8.0, 0.5), fade) * fade;
                     tint *= 0.92 + 0.16 * streak;
                     smooth = 0.4;
                     glow = 0.2;
@@ -316,13 +332,13 @@ Shader "FrogTerrarium/Nature"
                 else if (surface == 7)
                 {
                     // Plastic: smooth and shiny, with the faintest mottling.
-                    tint *= 0.97 + 0.06 * NatureNoise(p * 30.0) * fade;
+                    tint *= 0.97 + 0.06 * NatureFine(p * 30.0, fade) * fade;
                     smooth = 0.78;
                 }
                 else if (surface == 8)
                 {
                     // Brushed metal: fine streaks along the rail, a little tarnish here and there.
-                    float streak = NatureNoise(float3(u * 400.0, v * 6.0, 0.5)) * fade;
+                    float streak = NatureFine(float3(u * 400.0, v * 6.0, 0.5), fade) * fade;
                     float tarnish = smoothstep(0.55, 0.8, NatureFbm(p * 9.0));
                     tint *= (0.9 + 0.2 * streak) * (1.0 - tarnish * 0.25);
                     metal = 0.85;
@@ -365,7 +381,8 @@ Shader "FrogTerrarium/Nature"
                     float spread = kind > 0.5 && kind < 1.5 ? 0.5 : 0.35;
                     float streak = kind > 2.5 ? NatureNoise(float3(u * 40.0, v * 160.0, shade * 9.0)) : 0.5;
                     tint *= lerp((1.0 - spread * 0.5 + spread * shade) * (0.85 + 0.3 * grain) * (0.8 + 0.4 * streak) * lerp(0.75, 1.0, dome), 0.55, mortar);
-                    float lichen = smoothstep(0.62, 0.7, NatureFbm(p * 7.0 + 5.0)) * (1.0 - mortar) * (kind > 0.5 ? 0.5 : 1.0);
+                    float lichen = (1.0 - mortar) * (kind > 0.5 ? 0.5 : 1.0);
+                    [branch] if (lichen > 0.0) lichen *= smoothstep(0.62, 0.7, NatureFbm(p * 7.0 + 5.0));
                     tint = lerp(tint, tint * float3(1.35, 1.45, 1.1), lichen * 0.6);
                     height = grain * 0.5 + (1.0 - mortar) * 0.8 * lerp(0.5, 1.0, dome);
                     smooth = kind > 2.5 ? 0.3 : 0.12;
@@ -415,7 +432,7 @@ Shader "FrogTerrarium/Nature"
                     float bulge = sqrt(saturate(1.0 - across * across * 0.96));
                     float yarn = frac(strand * 4.0 - v / (radius * 1.6));
                     float yarns = (0.5 + 0.5 * cos((yarn - 0.5) * 6.2832)) * fade;
-                    float fibre = NatureNoise(float3(turn * 60.0 + v * 220.0, v * 900.0, 2.5)) * fade;
+                    float fibre = NatureFine(float3(turn * 60.0 + v * 220.0, v * 900.0, 2.5), fade) * fade;
                     float dirt = NatureFbm(p * 12.0 + 3.0);
                     tint *= lerp(0.38, 1.12, bulge) * (0.82 + 0.25 * yarns) * (0.85 + 0.3 * fibre) * (0.75 + 0.45 * dirt);
                     height = bulge * radius * 90.0 + yarns * radius * 14.0;
@@ -427,7 +444,7 @@ Shader "FrogTerrarium/Nature"
                     // Moss: soft cushions of fuzz, darker in the hollows, the strand tips catching the light.
                     float2 xz = float2(u, v);
                     float cushion = NatureFbm(float3(xz * 18.0, 0.5));
-                    float fuzz = lerp(0.5, NatureNoise(float3(xz * 260.0, 1.5)) * 0.6 + NatureNoise(float3(xz * 90.0, 2.5)) * 0.4, fade);
+                    float fuzz = lerp(0.5, NatureFine(float3(xz * 260.0, 1.5), fade) * 0.6 + NatureFine(float3(xz * 90.0, 2.5), fade) * 0.4, fade);
                     tint *= (0.7 + 0.5 * cushion) * (0.8 + 0.4 * fuzz);
                     tint *= lerp(float3(1, 1, 1), float3(1.2, 1.15, 0.7), saturate((fuzz - 0.55) * 3.0) * cushion);
                     height = cushion * 1.2 + fuzz * 0.5;
@@ -462,7 +479,7 @@ Shader "FrogTerrarium/Nature"
                         float low = 1.0 - saturate(p.y * 3.0);
                         float wants = saturate(smoothstep(0.25, 0.85, nGeo.y) + low * 0.7) * wear * 1.3;
                         float moss = smoothstep(1.0 - wants, 1.18 - wants, NatureFbm(p * 11.0 + 5.0));
-                        float fuzz = NatureNoise(p * 160.0) * fade;
+                        float fuzz = NatureFine(p * 160.0, fade) * fade;
                         float3 mossColour = float3(0.13, 0.24, 0.06) * (0.8 + 0.5 * fuzz) * (0.85 + 0.3 * blot);
                         albedo = lerp(albedo, mossColour, moss);
                         // Lichen: small pale rosettes on the sides.
@@ -506,9 +523,13 @@ Shader "FrogTerrarium/Nature"
                 // Light shining through thin leaves from behind (the lamp above lights their undersides green).
                 if (glow > 0)
                 {
-                    Light light = GetMainLight(input.shadowCoord);
-                    float through = saturate(dot(-nGeo, light.direction));
-                    c.rgb += albedo * light.color * light.shadowAttenuation * through * glow;
+                    // (only leaves with the lamp behind them need the shadow looked up again)
+                    float through = saturate(dot(-nGeo, GetMainLight().direction));
+                    [branch] if (through > 0.0)
+                    {
+                        Light light = GetMainLight(input.shadowCoord);
+                        c.rgb += albedo * light.color * light.shadowAttenuation * through * glow;
+                    }
                 }
                 c.rgb = MixFog(c.rgb, i.fogFactor);
                 return c;
@@ -578,6 +599,7 @@ Shader "FrogTerrarium/Nature"
             #pragma target 3.5
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
+            #pragma multi_compile_local_fragment _ _FROG_FADES
             #pragma multi_compile_instancing
 
             struct Attributes
@@ -607,6 +629,7 @@ Shader "FrogTerrarium/Nature"
             #pragma target 3.5
             #pragma vertex NormalsVert
             #pragma fragment NormalsFrag
+            #pragma multi_compile_local_fragment _ _FROG_FADES
             #pragma multi_compile_instancing
 
             struct Attributes

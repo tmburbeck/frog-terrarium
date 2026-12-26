@@ -158,6 +158,14 @@ paths a little darker). New brushes: `BrushMode.Dig` lowers the middle, heaps ha
 ring just outside and turns dug moss to soil; `BrushMode.Pack` flattens gently and packs the ground
 hard. No randomness. Saved from version 62.
 
+**Keeping pixels cheap.** On the Snapdragon laptop nearly all the time goes on colouring pixels, not on
+shapes or the simulation. `NatureFine` and `TerrainFine` skip fine noise once a pixel is too big to
+show it; `TerrainNearCell` looks in 4 cells instead of 9 for things within 0.65 of a cell centre.
+The nature shader's fade-out (`clip`) exists only with the `_FROG_FADES` keyword, set by `RoomView` for
+walls and furniture: a shader that may drop pixels stops the chip from skipping hidden surfaces early.
+With High detail off, ambient occlusion is worked out at half size (`GraphicsSafety`). The speed test
+also measures the ground's detail (`_FrogPlainGround`) and the painted room (`RoomView.Plain`).
+
 **Macro lens, thick glass and living sound (Phase 8 part 9).** No simulation or save change. The
 numbers live in the engine-free `MacroLens` and `TankSounds` (both tested by `MacroAndSoundTests`).
 `GameSettings.Lens` (Settings, or the M key) picks Normal (no blur: the whole tank is sharp at any zoom), Macro (85 mm)

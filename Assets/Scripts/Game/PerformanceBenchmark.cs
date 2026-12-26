@@ -16,7 +16,8 @@ namespace FrogTerrarium.Game
     /// The result shows in the debug overlay and is saved to benchmark.txt next to the saves.
     ///
     /// Then comes the breakdown: for a few seconds each, one costly thing is switched off (shadows,
-    /// screen effects, ambient occlusion, edge smoothing, lamp lights, the animals, the pieces) or
+    /// screen effects, ambient occlusion, edge smoothing, lamp lights, the animals, the pieces, the
+    /// ground's detail, the painted room) or
     /// the picture is drawn smaller, and the frame time is measured again. The difference is what
     /// that thing costs on this computer, so a slow laptop shows exactly where its time goes.
     ///
@@ -35,7 +36,11 @@ namespace FrogTerrarium.Game
             "shadows off", "screen effects off (glow, focus blur, colour)", "ambient occlusion off", "edge smoothing off",
             "lamp lights off", "frogs and crickets hidden", "pieces hidden", "drawn at 3/4 size", "drawn at 1/2 size",
             "shadows, effects, occlusion and smoothing all off",
+            "ground without its detail", "room behind the tank plain",
         };
+        /// <summary>Which steps switch one thing off (the others draw a smaller picture, or switch several things off at once).</summary>
+        private static bool OneThing(int k) => k < 7 || k > 9;
+        private static readonly int PlainGroundId = Shader.PropertyToID("_FrogPlainGround");
         public const float PhaseSettle = 1f, PhaseSeconds = 3f, BaselineSeconds = 2f;
         /// <summary>Average milliseconds per frame in each breakdown step (0 = not measured).</summary>
         public double[] PhaseMs { get; } = new double[PhaseNames.Length];
@@ -403,6 +408,8 @@ namespace FrogTerrarium.Game
             if (k == 6 && parts != null) parts.enabled = false;
             if (k == 7 && urp != null) urp.renderScale = 0.75f;
             if (k == 8 && urp != null) urp.renderScale = 0.5f;
+            if (k == 10) Shader.SetGlobalFloat(PlainGroundId, 1f);
+            if (k == 11) RoomView.Plain = true;
         }
 
         /// <summary>Puts every graphics setting the breakdown touches back as the game had it.</summary>
@@ -416,6 +423,8 @@ namespace FrogTerrarium.Game
             _scaleOfPicture = -1f;
             GraphicsSafety.Apply(cam); // edge smoothing, screen effects and ambient occlusion, as the graphics level wants them
             NightLights.Off = false;
+            Shader.SetGlobalFloat(PlainGroundId, 0f);
+            RoomView.Plain = false;
             if (runner != null) runner.DrawAnimals = true;
             if (parts != null) parts.enabled = true;
         }
@@ -462,8 +471,8 @@ namespace FrogTerrarium.Game
                     _slowMs[k], _slowAt[k], _slowCode[k] >= 0 ? _slowCode[k].ToString("0") : "?");
             sb.AppendFormat(". {0} frames over 50 ms.", _stutters);
             int biggest = -1;
-            for (int k = 0; k < 7; k++) // the switches, not the smaller pictures
-                if (PhaseMs[k] > 0 && (biggest < 0 || Saves(k) > Saves(biggest))) biggest = k;
+            for (int k = 0; k < PhaseNames.Length; k++)
+                if (OneThing(k) && PhaseMs[k] > 0 && (biggest < 0 || Saves(k) > Saves(biggest))) biggest = k;
             if (biggest >= 0) sb.AppendFormat("\nBiggest single cost: {0} saves {1:0.0} ms a frame.", PhaseNames[biggest], Saves(biggest));
             for (int k = 0; k < PhaseNames.Length; k++)
                 if (PhaseMs[k] > 0) sb.AppendFormat("\n  {0}: {1:0.0} ms a frame ({2:0} FPS, saves {3:0.0} ms)", PhaseNames[k], PhaseMs[k], 1000.0 / PhaseMs[k], Saves(k));
