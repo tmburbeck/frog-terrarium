@@ -75,6 +75,18 @@ namespace FrogTerrarium.Game
 
         private static readonly int RoomTimeId = Shader.PropertyToID("_RoomTime");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
+        /// <summary>
+        /// The nature shader only contains its fade-out for materials with this keyword: having it in
+        /// there stops the graphics chip from skipping hidden surfaces early, so only the walls and the
+        /// furniture ask for it. It stays on for them (a switch mid-game could cause a hitch).
+        /// </summary>
+        public const string FadesKeyword = "_FROG_FADES";
+        private static Material CanFade(Material m) { m.EnableKeyword(FadesKeyword); return m; }
+
+        /// <summary>True while the speed test measures the game with a plain backdrop instead of the painted room.</summary>
+        public static bool Plain;
+        private bool _drawnPlain;
+
         private static readonly int PictureId = Shader.PropertyToID("_Picture");
 
         private void Awake()
@@ -90,7 +102,7 @@ namespace FrogTerrarium.Game
                 {
                     filter = go.AddComponent<MeshFilter>(),
                     renderer = go.AddComponent<MeshRenderer>(),
-                    material = _natureMaterial != null ? new Material(_natureMaterial) { name = "Back wall " + (i + 1) } : null,
+                    material = _natureMaterial != null ? CanFade(new Material(_natureMaterial) { name = "Back wall " + (i + 1) }) : null,
                 };
                 section.renderer.sharedMaterial = section.material;
                 section.renderer.shadowCastingMode = ShadowCastingMode.On;
@@ -105,7 +117,7 @@ namespace FrogTerrarium.Game
                 {
                     filter = go.AddComponent<MeshFilter>(),
                     renderer = go.AddComponent<MeshRenderer>(),
-                    material = _natureMaterial != null ? new Material(_natureMaterial) { name = go.name } : null,
+                    material = _natureMaterial != null ? CanFade(new Material(_natureMaterial) { name = go.name }) : null,
                 };
                 side.renderer.sharedMaterial = side.material;
                 side.renderer.shadowCastingMode = ShadowCastingMode.On;
@@ -116,7 +128,7 @@ namespace FrogTerrarium.Game
             var leaves = GameMaterials.Load("Leaves");
             if (leaves != null && leaves.shader != null && leaves.shader.isSupported)
             {
-                _propMaterial = new Material(leaves) { name = "Room furniture" };
+                _propMaterial = CanFade(new Material(leaves) { name = "Room furniture" });
                 _propMaterial.SetColor(GameMaterials.ColourProperty, Color.white);
             }
             _propRoot = new GameObject("Furniture").transform;
@@ -130,7 +142,7 @@ namespace FrogTerrarium.Game
             var world = runner.Sim.World;
             // The room's clock: wraps every hour, so the animation stays smooth in long sessions.
             Shader.SetGlobalFloat(RoomTimeId, Time.unscaledTime % 3600f);
-            if (Time.unscaledTime >= _nextLook || Kind != RoomLooks.KindFor(world.Room, world.Economy.Enabled))
+            if (Time.unscaledTime >= _nextLook || Plain != _drawnPlain || Kind != RoomLooks.KindFor(world.Room, world.Economy.Enabled))
             {
                 _nextLook = Time.unscaledTime + 5f;
                 ApplyRoom(world);
@@ -198,8 +210,9 @@ namespace FrogTerrarium.Game
         private void ApplyRoom(World world)
         {
             Kind = RoomLooks.KindFor(world.Room, world.Economy.Enabled);
+            _drawnPlain = Plain;
             if (backdrop == null) return;
-            backdrop.SetFloat("_RoomOn", Kind.HasValue ? 1f : 0f);
+            backdrop.SetFloat("_RoomOn", Kind.HasValue && !Plain ? 1f : 0f);
             if (!Kind.HasValue) return;
             var now = DateTime.Now;
             var look = RoomLooks.For(Kind.Value, now.Month, now.Day, NightLights.Hour(now), GameSettings.Decorations);

@@ -111,8 +111,9 @@ namespace FrogTerrarium.Game
             {
                 // Without High detail (the default on Snapdragon laptops): 2x edge smoothing instead
                 // of 4x, and two shadow steps instead of four, so every piece is drawn into the
-                // shadow map twice rather than four times. Edges are a touch more jagged and far
-                // shadows a little softer; both cost the graphics chip much less.
+                // shadow map twice rather than four times. The soft corner shading is worked out at
+                // half size, a quarter of the pixels. Edges are a touch more jagged and far shadows
+                // and corners a little softer; all cost the graphics chip much less.
                 bool light = !GameSettings.HighDetail;
                 urp.msaaSampleCount = level >= NoMsaa ? 1 : light ? 2 : 4;
                 urp.shadowCascadeCount = light ? 2 : 4;
@@ -120,6 +121,7 @@ namespace FrogTerrarium.Game
                 urp.supportsCameraOpaqueTexture = level < Simple;
                 urp.supportsCameraDepthTexture = level < Simple;
                 SetAmbientOcclusion(urp, level < Simple && !AutoSharpness.EffectsOff);
+                SetHalfSizeOcclusion(urp, light);
             }
             if (cam == null) cam = Camera.main;
             if (cam == null) return;
@@ -136,6 +138,28 @@ namespace FrogTerrarium.Game
 
         /// <summary>Turns the ambient occlusion pass on or off (also used by the speed test's breakdown).</summary>
         internal static void SetAmbientOcclusion(UniversalRenderPipelineAsset urp, bool on)
+            => ForOcclusion(urp, feature => feature.SetActive(on));
+
+        /// <summary>
+        /// Works out the ambient occlusion at half size (a quarter of the pixels) or full size. True if
+        /// the setting was found; its class is private to URP, so a Unity update could move it.
+        /// </summary>
+        public static bool SetHalfSizeOcclusion(UniversalRenderPipelineAsset urp, bool half)
+        {
+            bool done = false;
+            ForOcclusion(urp, feature =>
+            {
+                const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+                var settings = feature.GetType().GetField("m_Settings", any)?.GetValue(feature);
+                var downsample = settings?.GetType().GetField("Downsample", any);
+                if (downsample == null || downsample.FieldType != typeof(bool)) return;
+                downsample.SetValue(settings, half);
+                done = true;
+            });
+            return done;
+        }
+
+        private static void ForOcclusion(UniversalRenderPipelineAsset urp, Action<ScriptableRendererFeature> change)
         {
             try
             {
@@ -145,7 +169,7 @@ namespace FrogTerrarium.Game
                 foreach (var item in list)
                     if (item is ScriptableRendererData data)
                         foreach (var feature in data.rendererFeatures)
-                            if (feature != null && feature.GetType().Name == "ScreenSpaceAmbientOcclusion") feature.SetActive(on);
+                            if (feature != null && feature.GetType().Name == "ScreenSpaceAmbientOcclusion") change(feature);
             }
             catch (Exception) { }
         }

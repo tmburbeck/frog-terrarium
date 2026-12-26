@@ -170,6 +170,8 @@ namespace FrogTerrarium.Tests
             Assert.AreEqual(shadowsBefore, data.renderShadows, "shadows are back");
             Assert.AreEqual(effectsBefore, data.renderPostProcessing, "screen effects are back");
             Assert.IsFalse(NightLights.Off);
+            Assert.IsFalse(RoomView.Plain);
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_FrogPlainGround"), "the ground has its detail back");
             Assert.IsTrue(boot.Runner.DrawAnimals);
             Assert.IsTrue(boot.PartView.enabled);
             StringAssert.Contains("sim ", boot.Benchmark.Status);

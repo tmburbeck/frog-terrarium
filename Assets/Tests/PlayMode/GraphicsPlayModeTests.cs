@@ -232,6 +232,9 @@ namespace FrogTerrarium.Tests
             var wall = boot.Visuals.Room.BackWall;
             Assert.IsNotNull(wall, "the back wall panel is on by default");
             Assert.AreEqual("FrogTerrarium/Nature", wall.sharedMaterial.shader.name);
+            Assert.IsTrue(wall.sharedMaterial.IsKeywordEnabled(RoomView.FadesKeyword), "the wall can fade");
+            Assert.IsFalse(GameMaterials.Load("Nature").IsKeywordEnabled(RoomView.FadesKeyword), "the pieces can't, which keeps them quick to draw");
+            Assert.IsFalse(GameMaterials.Load("Leaves").IsKeywordEnabled(RoomView.FadesKeyword));
             var bounds = wall.bounds;
             float glass = boot.Runner.Sim.World.HalfSizeZ + TankVisuals.GlassGap;
             Assert.GreaterOrEqual(bounds.min.z, glass, "the panel stays outside the tank");
@@ -728,6 +731,7 @@ namespace FrogTerrarium.Tests
             GraphicsSafety.Apply(Camera.main);
             Assert.AreEqual(2, urp.msaaSampleCount, "2x edge smoothing on slower chips");
             Assert.AreEqual(2, urp.shadowCascadeCount, "pieces drawn into the shadow map twice, not four times");
+            Assert.IsTrue(GraphicsSafety.SetHalfSizeOcclusion(urp, true), "the corner shading's half-size switch is private to URP: did a Unity update move it?");
             GameSettings.HighDetail = true;
             GraphicsSafety.Apply(Camera.main);
             Assert.AreEqual(4, urp.msaaSampleCount);

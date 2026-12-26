@@ -591,6 +591,8 @@ float3 RoomFairTent(float face, float2 p, float3 c)
 // A leafy plant: leaves fanning out from a point, len long.
 float RoomLeaves(float2 p, float2 at, float len, float spread, float seed)
 {
+    // Out of reach of even the longest leaf (most of the wall): nothing to work out.
+    if (length(p - at) > len * 1.2 + 1.0) return 0.0;
     float m = 0.0;
     for (float k = 0.0; k < 7.0; k += 1.0)
     {
