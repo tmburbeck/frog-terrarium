@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace FrogTerrarium.Simulation
 {
     /// <summary>
@@ -159,6 +161,11 @@ namespace FrogTerrarium.Simulation
         /// space between the old front and the curved glass is a strip of sand and pebbles. Saved from version 40.
         /// </summary>
         public byte Bowfront { get; set; }
+
+        /// <summary>How tall the glass is (see <see cref="TankLooks.GlassHeights"/>): 0 normal, 1 tall, 2 extra tall. Saved from version 79.</summary>
+        public byte Glass { get; set; }
+        /// <summary>True for a round tank (see <see cref="TerrainGrid.Round"/>); changed by <see cref="Reshape"/>.</summary>
+        public bool Round => Terrain.Round;
 
         /// <summary>Puts loaded wall shaping in, lined up by the middle of the wall.</summary>
         public void LoadWallSculpt(WallSculpt loaded)
@@ -326,8 +333,9 @@ namespace FrogTerrarium.Simulation
             {
                 x = rng.Range(minX, maxX);
                 z = rng.Range(minZ, maxZ);
-                if (!Terrain.IsWater(x, z)) return;
+                if (!Terrain.IsWater(x, z) && Terrain.Contains(x, z)) return;
             }
+            if (Round) Terrain.KeepInside(ref x, ref z, 0.2f);
         }
 
         /// <summary>Picks a random spot under water. False if it didn't find any in 60 tries (a dry tank).</summary>
@@ -338,7 +346,7 @@ namespace FrogTerrarium.Simulation
             {
                 x = rng.Range(-HalfSizeX, HalfSizeX);
                 z = rng.Range(-HalfSizeZ, HalfSizeZ);
-                if (Terrain.IsWater(x, z)) return true;
+                if (Terrain.IsWater(x, z) && Terrain.Contains(x, z)) return true;
             }
             return false;
         }
@@ -602,7 +610,7 @@ namespace FrogTerrarium.Simulation
         /// Eggs and tadpoles count too, because they will soon be frogs. Frogs stop breeding when
         /// the tank is full, so populations level off instead of exploding.
         /// </summary>
-        public int FrogCapacity => (int)(4f * HalfSizeX * HalfSizeZ / 15f);
+        public int FrogCapacity => (int)(Terrain.Area / 15f);
 
         // ---------------------------------------------------------------- population controls
 
@@ -866,8 +874,95 @@ namespace FrogTerrarium.Simulation
         public bool ResizeTank(float halfX, float halfZ)
         {
             if (halfX < HalfSizeX - 1e-4f || halfZ < HalfSizeZ - 1e-4f) return false;
+            Rebuild(halfX, halfZ, Round);
+            // Climbing wall pieces stay on the back wall, which has moved back (the new strip behind is empty).
+            foreach (var p in Parts.All)
+                if (p.Info.OnBackWall) PartStore.ToBackWall(p, Terrain);
+            Parts.Changed();
+            return true;
+        }
+
+        /// <summary>
+        /// Gives the tank another shape: round or a rectangle, of any size. The ground keeps its middle and
+        /// gets flat soil where there was none; pieces on the back wall move along with it, and animals and
+        /// devices left outside move in. Refused (false, and why) if other pieces would stick out.
+        /// </summary>
+        public bool Reshape(float halfX, float halfZ, bool round, out string why)
+        {
+            why = "";
+            var next = new TerrainGrid(halfX, halfZ, Terrain.CellSize) { Round = round };
+            var xs = new float[4];
+            var zs = new float[4];
+            var inTheWay = new HashSet<int>();
+            var onWall = new List<KeyValuePair<PlacedPart, PlacedPart>>(); // each piece on the back wall, and where it will hang
+            foreach (var p in Parts.All)
+            {
+                var moved = p;
+                if (p.Info.OnBackWall)
+                {
+                    moved = p.Clone();
+                    RoundShapes.MoveWithWall(moved, Terrain, next);
+                    foreach (var other in onWall)
+                        if (Simulation.Parts.FootprintsOverlap(moved, other.Value) && !Simulation.Parts.FootprintsOverlap(p, other.Key)) inTheWay.Add(p.Id);
+                    onWall.Add(new KeyValuePair<PlacedPart, PlacedPart>(p, moved));
+                }
+                Simulation.Parts.Corners(moved, xs, zs);
+                for (int k = 0; k < 4; k++)
+                    if (!next.Inside(xs[k], zs[k], -1e-3f)) inTheWay.Add(p.Id);
+            }
+            if (inTheWay.Count > 0)
+            {
+                string name = "";
+                foreach (var p in Parts.All) if (inTheWay.Contains(p.Id)) { name = p.Info.Name.ToLowerInvariant(); break; }
+                why = inTheWay.Count == 1
+                    ? "One piece would not fit: the " + name + ". Move it further from the glass first."
+                    : inTheWay.Count + " pieces would not fit (such as the " + name + "). Move them further from the glass first.";
+                return false;
+            }
+            Rebuild(halfX, halfZ, round);
+            foreach (var pair in onWall)
+            {
+                pair.Key.X = pair.Value.X; pair.Key.Z = pair.Value.Z; pair.Key.Rotation = pair.Value.Rotation;
+            }
+            Parts.Changed();
+            MoveEverythingInside();
+            return true;
+        }
+
+        /// <summary>After the tank changed shape: brings in whatever was left outside the glass.</summary>
+        private void MoveEverythingInside()
+        {
+            var t = Terrain;
+            var a = Agents;
+            var rng = Random.Get("Reshape");
+            for (int i = 0; i < a.Count; i++)
+            {
+                t.KeepInside(ref a.HomeX[i], ref a.HomeZ[i], 0.2f);
+                t.KeepInside(ref a.HauntX[i], ref a.HauntZ[i], 0.2f);
+                t.KeepInside(ref a.TargetX[i], ref a.TargetZ[i], 0.2f);
+                if (t.Contains(a.PosX[i], a.PosZ[i])) continue;
+                t.KeepInside(ref a.PosX[i], ref a.PosZ[i], 0.2f);
+                // Eggs and tadpoles need water: to some other water, if their own is gone.
+                if (a.IsAquaticYoung(i) && !t.IsWater(a.PosX[i], a.PosZ[i]) && FindWater(rng, out float x, out float z)) { a.PosX[i] = x; a.PosZ[i] = z; }
+                a.PosY[i] = MovementSystem.SurfaceHeight(this, a.PosX[i], a.PosZ[i]);
+            }
+            a.RememberPositions(); // so nobody is drawn flying across the tank
+            foreach (var d in Devices.All)
+            {
+                float x = d.X, z = d.Z;
+                t.KeepInside(ref x, ref z, 0.4f);
+                d.X = x; d.Z = z;
+            }
+            foreach (var f in Factions.All) t.KeepInside(ref f.X, ref f.Z, 0.1f * HalfSizeZ);
+            t.KeepInside(ref Tech.SpotX, ref Tech.SpotZ, 0.1f * HalfSizeZ);
+            if (Tech.Project != null) t.KeepInside(ref Tech.Project.X, ref Tech.Project.Z, 0.1f * HalfSizeZ);
+        }
+
+        /// <summary>Swaps in ground and air of another size or shape, with the old ones copied into the middle.</summary>
+        private void Rebuild(float halfX, float halfZ, bool round)
+        {
             var old = Terrain;
-            var t = new TerrainGrid(halfX, halfZ, old.CellSize);
+            var t = new TerrainGrid(halfX, halfZ, old.CellSize) { Round = round };
             t.WaterLevel = old.WaterLevel;
             for (int pz = 0; pz < t.PointsZ; pz++)
                 for (int px = 0; px < t.PointsX; px++)
@@ -875,13 +970,26 @@ namespace FrogTerrarium.Simulation
                     // The nearest point of the old grid (the same spacing, so inside it is an exact copy).
                     int ox = (int)System.Math.Round((t.PointX(px) - old.MinX) / old.CellSize);
                     int oz = (int)System.Math.Round((t.PointZ(pz) - old.MinZ) / old.CellSize);
-                    bool inside = ox >= 0 && oz >= 0 && ox < old.PointsX && oz < old.PointsZ;
+                    bool inside = ox >= 0 && oz >= 0 && ox < old.PointsX && oz < old.PointsZ && (!old.Round || old.Contains(t.PointX(px), t.PointZ(pz)));
                     ox = System.Math.Max(0, System.Math.Min(old.PointsX - 1, ox));
                     oz = System.Math.Max(0, System.Math.Min(old.PointsZ - 1, oz));
                     int o = old.Index(ox, oz), n = t.Index(px, pz);
                     t.Height[n] = System.Math.Max(old.Height[o], old.WaterLevel + 0.1f);
                     if (inside) t.Height[n] = old.Height[o];
                     t.Layer[n] = inside ? old.Layer[o] : GroundLayer.Soil;
+                    if (old.Round && !inside)
+                    {
+                        // Beyond the old curved glass: level with the ground at its edge.
+                        float ex = t.PointX(px), ez = t.PointZ(pz);
+                        old.KeepInside(ref ex, ref ez);
+                        t.Height[n] = System.Math.Max(old.HeightAt(ex, ez), old.WaterLevel + 0.1f);
+                    }
+                    if (round && !t.Inside(t.PointX(px), t.PointZ(pz), -2f * t.CellSize))
+                    {
+                        // The grid's corners, outside the new curved glass: plain dry soil, so no hidden pond counts for anything.
+                        t.Height[n] = System.Math.Max(TerrainGrid.DefaultBaseHeight, old.WaterLevel + 0.1f);
+                        t.Layer[n] = GroundLayer.Soil;
+                    }
                 }
             t.MarkAllChanged();
 
@@ -896,7 +1004,7 @@ namespace FrogTerrarium.Simulation
                 for (int cx = 0; cx < e.CellsX; cx++)
                 {
                     float x = e.CellCentreX(cx), z = e.CellCentreZ(cz);
-                    if (System.Math.Abs(x) > oldEnv.HalfSizeX || System.Math.Abs(z) > oldEnv.HalfSizeZ) continue;
+                    if (System.Math.Abs(x) > oldEnv.HalfSizeX || System.Math.Abs(z) > oldEnv.HalfSizeZ || !old.Contains(x, z)) continue;
                     int i = cz * e.CellsX + cx;
                     e.Temperature[i] = oldEnv.TemperatureAt(x, z);
                     e.Humidity[i] = oldEnv.HumidityAt(x, z);
@@ -907,7 +1015,7 @@ namespace FrogTerrarium.Simulation
                 for (int cx = 0; cx < e.CellsX; cx++)
                 {
                     float x = e.CellCentreX(cx), z = e.CellCentreZ(cz);
-                    if (System.Math.Abs(x) > oldEnv.HalfSizeX || System.Math.Abs(z) > oldEnv.HalfSizeZ) continue;
+                    if (System.Math.Abs(x) > oldEnv.HalfSizeX || System.Math.Abs(z) > oldEnv.HalfSizeZ || !old.Contains(x, z)) continue;
                     int i = cz * e.CellsX + cx, o = oldEnv.CellIndex(x, z);
                     e.Springtails[i] = oldEnv.Springtails[o];
                     e.Isopods[i] = oldEnv.Isopods[o];
@@ -924,11 +1032,6 @@ namespace FrogTerrarium.Simulation
             HalfSizeZ = halfZ;
             // The wall's shaping stays where it was, in the middle of the longer wall.
             LoadWallSculpt(WallSculpt);
-            // Climbing wall pieces stay on the back wall, which has moved back (the new strip behind is empty).
-            foreach (var p in Parts.All)
-                if (p.Info.OnBackWall) PartStore.ToBackWall(p, t);
-            Parts.Changed();
-            return true;
         }
 
         /// <summary>Takes a frog out of the tank because it climbed out, remembering it so it can be brought back.</summary>

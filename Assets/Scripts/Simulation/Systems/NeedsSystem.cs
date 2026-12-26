@@ -134,7 +134,7 @@ namespace FrogTerrarium.Simulation
                 }
                 else a.Social[i] = 0f;
                 if (covered) target += shelter;
-                if (sp.LikesPerches && world.Parts.PerchAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) target += PerchBonus;
+                if (sp.LikesPerches && world.Parts.PerchAt(a.PosX[i], a.PosZ[i], world.HalfSizeX, world.HalfSizeZ)) target += PerchBonus * TankLooks.PerchFactor(world);
                 target -= dirt;
 
                 // Play: boredom only builds while there is something to play on; a ride leaves a glow of fun.

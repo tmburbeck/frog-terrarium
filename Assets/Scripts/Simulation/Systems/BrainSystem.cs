@@ -443,8 +443,9 @@ namespace FrogTerrarium.Simulation
             if (!c.Random.Chance(CuriousChance * (0.2f + 1.6f * a.Genes[i].Boldness) * 0.5f)) return;
             var t = c.World.Terrain;
             float ang = c.Random.Range(0f, 2f * (float)Math.PI), r = c.Random.Range(0.3f, 0.55f);
-            a.TargetX[i] = TerrainGrid.Clamp(piece.X + (float)Math.Cos(ang) * r, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
-            a.TargetZ[i] = TerrainGrid.Clamp(piece.Z + (float)Math.Sin(ang) * r, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+            a.TargetX[i] = piece.X + (float)Math.Cos(ang) * r;
+            a.TargetZ[i] = piece.Z + (float)Math.Sin(ang) * r;
+            t.KeepInside(ref a.TargetX[i], ref a.TargetZ[i], 0.2f);
             a.Timer[i] = c.Random.Range(5f, 9f);
             a.TargetId[i] = Exploring;
             Investigations++;
@@ -910,8 +911,7 @@ namespace FrogTerrarium.Simulation
             _circleCount = _circleLeader != 0 ? n - 1 : n;
             _circleR = Math.Min(1.2f, 0.25f + 0.05f * n);
             var t = world.Terrain;
-            _circleX = TerrainGrid.Clamp(_circleX, -t.HalfSizeX + _circleR + 0.2f, t.HalfSizeX - _circleR - 0.2f);
-            _circleZ = TerrainGrid.Clamp(_circleZ, -t.HalfSizeZ + _circleR + 0.2f, t.HalfSizeZ - _circleR - 0.2f);
+            t.KeepInside(ref _circleX, ref _circleZ, _circleR + 0.2f);
             _circle = true;
             if (!_circleWas) world.Moments.Ping(world, HighlightKind.NightCircle, "The sparked frogs are gathering in a circle", _circleX, _circleZ, _circleLeader);
             _circleWas = true;
@@ -982,8 +982,9 @@ namespace FrogTerrarium.Simulation
                     for (int k = 0; k < 8; k++)
                     {
                         float ang = (float)Math.PI * 0.25f * k;
-                        float x = TerrainGrid.Clamp(a.PosX[i] + (float)Math.Cos(ang) * ThinkAhead, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
-                        float z = TerrainGrid.Clamp(a.PosZ[i] + (float)Math.Sin(ang) * ThinkAhead, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                        float x = a.PosX[i] + (float)Math.Cos(ang) * ThinkAhead;
+                        float z = a.PosZ[i] + (float)Math.Sin(ang) * ThinkAhead;
+                        t.KeepInside(ref x, ref z, 0.2f);
                         int n = c.Hash.CountWithin(a, x, z, 1.5f, AgentKind.Insect);
                         if (n > best) { best = n; bx = x; bz = z; }
                     }
@@ -1162,8 +1163,9 @@ namespace FrogTerrarium.Simulation
                 if (len < 1e-3f) { dx = 1f; dz = 0f; len = 1f; }
                 float d = DeviceStore.MisterRadius * Rain.SprayReach + 0.5f;
                 var t = c.World.Terrain;
-                a.TargetX[i] = TerrainGrid.Clamp(spray.X + dx / len * d, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
-                a.TargetZ[i] = TerrainGrid.Clamp(spray.Z + dz / len * d, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                a.TargetX[i] = spray.X + dx / len * d;
+                a.TargetZ[i] = spray.Z + dz / len * d;
+                t.KeepInside(ref a.TargetX[i], ref a.TargetZ[i], 0.2f);
                 if (a.TargetId[i] == InCover) a.TargetId[i] = 0;
                 a.Timer[i] = 1f;
                 MoveToward(a, i, a.TargetX[i], a.TargetZ[i], sp.WanderSpeed);
@@ -1252,7 +1254,7 @@ namespace FrogTerrarium.Simulation
             }
             Face(a, i, wx, wz); // standing at the wall, trying to climb
             if (a.Timer[i] > 0f) return BtStatus.Running;
-            if (c.Random.Chance(ClimbSuccess * Sp(c).ClimbSkill * (c.World.Chaos ? 2f : 1f))) // claws make it much easier; Chaos mode doubles it
+            if (c.Random.Chance(ClimbSuccess * Sp(c).ClimbSkill * (c.World.Chaos ? 2f : 1f) * TankLooks.ClimbOutFactor(c.World))) // claws make it much easier; Chaos mode doubles it
             {
                 c.World.Escape(i, AlertSystem.ProblemWords(c.World, i));
                 c.Removed[i] = true;
@@ -1267,6 +1269,14 @@ namespace FrogTerrarium.Simulation
         public static void NearestWallPoint(World world, float x, float z, out float wx, out float wz)
         {
             const float inset = 0.1f;
+            if (world.Round)
+            {
+                // Straight outwards from the middle.
+                float r = (float)Math.Sqrt(x * x + z * z), to = world.HalfSizeX - inset;
+                wx = r < 1e-3f ? to : x / r * to;
+                wz = r < 1e-3f ? 0f : z / r * to;
+                return;
+            }
             float toLeft = x + world.HalfSizeX, toRight = world.HalfSizeX - x;
             float toBack = z + world.HalfSizeZ, toFront = world.HalfSizeZ - z;
             float best = toLeft; wx = -world.HalfSizeX + inset; wz = z;
@@ -1376,8 +1386,9 @@ namespace FrogTerrarium.Simulation
             if (len < 1e-3f) { float ang = c.Random.Range(0f, 2f * (float)Math.PI); dx = (float)Math.Cos(ang); dz = (float)Math.Sin(ang); len = 1f; }
             float d = sp.TerritoryRadius + 0.8f;
             var t = c.World.Terrain;
-            a.TargetX[loser] = TerrainGrid.Clamp(hx + dx / len * d, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
-            a.TargetZ[loser] = TerrainGrid.Clamp(hz + dz / len * d, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+            a.TargetX[loser] = hx + dx / len * d;
+            a.TargetZ[loser] = hz + dz / len * d;
+            t.KeepInside(ref a.TargetX[loser], ref a.TargetZ[loser], 0.2f);
             // Switch straight to backing off, keeping the spot picked above.
             a.Goal[loser] = Goal.Retreat;
             a.GoalTime[loser] = 0f;
@@ -1402,8 +1413,9 @@ namespace FrogTerrarium.Simulation
             float len = (float)Math.Sqrt(dx * dx + dz * dz);
             if (len < 1e-4f) { dx = 1f; dz = 0f; len = 1f; }
             var t = c.World.Terrain;
-            float x = TerrainGrid.Clamp(a.PosX[i] + dx / len, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
-            float z = TerrainGrid.Clamp(a.PosZ[i] + dz / len, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+            float x = a.PosX[i] + dx / len;
+            float z = a.PosZ[i] + dz / len;
+            t.KeepInside(ref x, ref z, 0.2f);
             a.TargetX[i] = x; a.TargetZ[i] = z;
             MoveToward(a, i, x, z, Sp(c).TravelSpeed * Small(c));
             return BtStatus.Running;
@@ -1662,7 +1674,7 @@ namespace FrogTerrarium.Simulation
             if (world.Parts.Count == 0) return 0f;
             float bonus = 0f;
             if (world.Parts.CoverAt(x, z, world.HalfSizeX, world.HalfSizeZ)) bonus += NeedsSystem.CoverBonus;
-            if (sp.LikesPerches && world.Parts.PerchAt(x, z, world.HalfSizeX, world.HalfSizeZ)) bonus += NeedsSystem.PerchBonus;
+            if (sp.LikesPerches && world.Parts.PerchAt(x, z, world.HalfSizeX, world.HalfSizeZ)) bonus += NeedsSystem.PerchBonus * TankLooks.PerchFactor(world);
             return bonus;
         }
 
@@ -1758,8 +1770,9 @@ namespace FrogTerrarium.Simulation
                 {
                     float r = Math.Min(0.6f, 0.4f * light.Info.LightRange * light.Scale);
                     float ang = rng.Range(0f, 2f * (float)Math.PI), dist = rng.Range(0.12f, Math.Max(0.15f, r));
-                    a.TargetX[i] = TerrainGrid.Clamp(light.X + (float)Math.Cos(ang) * dist, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
-                    a.TargetZ[i] = TerrainGrid.Clamp(light.Z + (float)Math.Sin(ang) * dist, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                    a.TargetX[i] = light.X + (float)Math.Cos(ang) * dist;
+                    a.TargetZ[i] = light.Z + (float)Math.Sin(ang) * dist;
+                    t.KeepInside(ref a.TargetX[i], ref a.TargetZ[i], 0.2f);
                 }
                 else if (rng.Chance(pauseChance))
                 {
@@ -1790,15 +1803,15 @@ namespace FrogTerrarium.Simulation
                     {
                         var path = PathNear(c.World.Parts, cx, cz, reach, rng.Range(0, paths));
                         Parts.ToWorld(path, 0f, rng.Range(-0.45f, 0.45f) * path.Info.SizeZ, out float px, out float pz);
-                        a.TargetX[i] = TerrainGrid.Clamp(px, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
-                        a.TargetZ[i] = TerrainGrid.Clamp(pz, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                        a.TargetX[i] = px;
+                        a.TargetZ[i] = pz;
+                        t.KeepInside(ref a.TargetX[i], ref a.TargetZ[i], 0.2f);
                     }
                     else for (int attempt = 0; attempt < 4; attempt++)
                     {
                         float ang = rng.Range(0f, 2f * (float)Math.PI), dist = rng.Range(minDist, maxDist);
                         float x = cx + (float)Math.Cos(ang) * dist, z = cz + (float)Math.Sin(ang) * dist;
-                        x = TerrainGrid.Clamp(x, -t.HalfSizeX + 0.2f, t.HalfSizeX - 0.2f);
-                        z = TerrainGrid.Clamp(z, -t.HalfSizeZ + 0.2f, t.HalfSizeZ - 0.2f);
+                        t.KeepInside(ref x, ref z, 0.2f);
                         a.TargetX[i] = x;
                         a.TargetZ[i] = z;
                         if (!t.IsWater(x, z)) break;

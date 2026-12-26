@@ -37,7 +37,7 @@ namespace FrogTerrarium.Game
     public sealed class DeviceView : MonoBehaviour
     {
         public void DrawRing(TerrainGrid t, float x, float z, float r) { }
-        public void DrawWallRing(float x, float y, float z, float r) { }
+        public void DrawWallRing(World world, float x, float y, float r) { }
     }
 
     public sealed class PartView : MonoBehaviour { public int PartsSkipped; }

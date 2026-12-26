@@ -231,6 +231,7 @@ namespace FrogTerrarium.Simulation
             float rx = Math.Min(4f, w.HalfSizeX - 0.6f), rz = Math.Min(3f, w.HalfSizeZ - 0.6f);
             x = TerrainGrid.Clamp(x, rx + 0.5f - w.HalfSizeX, w.HalfSizeX - rx - 0.5f);
             z = TerrainGrid.Clamp(z, rz + 0.5f - w.HalfSizeZ, w.HalfSizeZ - rz - 0.5f);
+            if (w.Round) w.Terrain.KeepInside(ref x, ref z, rx + 0.5f);
             for (int turn = 0; turn < 12; turn++)
             {
                 var placed = new List<PlacedPart>();
@@ -655,8 +656,7 @@ namespace FrogTerrarium.Simulation
             int i = r.FrogId != 0 ? a.IndexOf(r.FrogId) : r.Index;
             Track.PointAt(along, out _, out _, out float dx, out float dz);
             SpotOf(r, along, out float x, out float z);
-            x = TerrainGrid.Clamp(x, -w.HalfSizeX, w.HalfSizeX);
-            z = TerrainGrid.Clamp(z, -w.HalfSizeZ, w.HalfSizeZ);
+            w.Terrain.KeepInside(ref x, ref z);
             // Round a corner a frog runs across to its new lane instead of jumping there.
             float mx = x - a.PosX[i], mz = z - a.PosZ[i], move = (float)Math.Sqrt(mx * mx + mz * mz), most = Math.Max(speed * 1.6f, 0.8f) * dt;
             if (dt > 0f && move > most) { x = a.PosX[i] + mx / move * most; z = a.PosZ[i] + mz / move * most; }

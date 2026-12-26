@@ -1321,14 +1321,16 @@ namespace FrogTerrarium.Simulation
             if (a.RideTime[i] >= path.Duration)
             {
                 path.Sample(path.Duration, out float lx, out _, out float lz, out _, out _, out _);
-                a.PosX[i] = Clamp(lx, -world.HalfSizeX, world.HalfSizeX);
-                a.PosZ[i] = Clamp(lz, -world.HalfSizeZ, world.HalfSizeZ);
+                a.PosX[i] = lx;
+                a.PosZ[i] = lz;
+                world.Terrain.KeepInside(ref a.PosX[i], ref a.PosZ[i]);
                 Land(world, i, p);
                 return;
             }
             path.Sample(a.RideTime[i], out float x, out float y, out float z, out float dx, out float dz, out float speed);
-            a.PosX[i] = Clamp(x, -world.HalfSizeX, world.HalfSizeX);
-            a.PosZ[i] = Clamp(z, -world.HalfSizeZ, world.HalfSizeZ);
+            a.PosX[i] = x;
+            a.PosZ[i] = z;
+            world.Terrain.KeepInside(ref a.PosX[i], ref a.PosZ[i]);
             a.PosY[i] = y;
             // The velocity only points the frog the right way for drawing; MovementSystem leaves riders alone.
             float s = speed > 0.01f ? speed : 0.01f;
@@ -1347,8 +1349,9 @@ namespace FrogTerrarium.Simulation
             if (a.RideTime[i] > LiftCycle * 0.5f && DoorsOpen(phase))
             {
                 Landing(world.Parts, p, out float lx, out float lz);
-                a.PosX[i] = Clamp(lx, -world.HalfSizeX, world.HalfSizeX);
-                a.PosZ[i] = Clamp(lz, -world.HalfSizeZ, world.HalfSizeZ);
+                a.PosX[i] = lx;
+                a.PosZ[i] = lz;
+                world.Terrain.KeepInside(ref a.PosX[i], ref a.PosZ[i]);
                 Land(world, i, p);
                 return;
             }
@@ -1588,8 +1591,7 @@ namespace FrogTerrarium.Simulation
             int k = SpotOf(world, i, p);
             var spot = info.Spots[k];
             Parts.ToWorld(p, spot.X, spot.Z, out float x, out float z);
-            x = Clamp(x, -world.HalfSizeX, world.HalfSizeX);
-            z = Clamp(z, -world.HalfSizeZ, world.HalfSizeZ);
+            world.Terrain.KeepInside(ref x, ref z);
             a.PosY[i] = world.Parts.BaseHeight(p, world.Terrain) + spot.Y * p.Scale;
             float dx = x - a.PosX[i], dz = z - a.PosZ[i];
             float d = (float)Math.Sqrt(dx * dx + dz * dz), step = HopSpeed * dt;

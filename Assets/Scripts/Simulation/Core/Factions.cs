@@ -508,7 +508,7 @@ namespace FrogTerrarium.Simulation
             for (int tries = 0; tries < 48; tries++)
             {
                 float x = rng.Range(-0.85f, 0.85f) * w.HalfSizeX, z = rng.Range(-0.8f, 0.8f) * w.HalfSizeZ;
-                if (w.Terrain.IsWater(x, z)) continue;
+                if (w.Terrain.IsWater(x, z) || !w.Terrain.Inside(x, z, 0.1f * w.HalfSizeZ)) continue;
                 float score = -0.3f * Distance(x, z, mx, mz);
                 foreach (var o in All)
                     if (o != f && o.Known) score -= 2f * Math.Max(0f, Radius(w, f) + Radius(w, o) + 0.5f - Distance(x, z, o.X, o.Z));
@@ -525,6 +525,7 @@ namespace FrogTerrarium.Simulation
             why = "";
             x = TerrainGrid.Clamp(x, -0.9f * w.HalfSizeX, 0.9f * w.HalfSizeX);
             z = TerrainGrid.Clamp(z, -0.9f * w.HalfSizeZ, 0.9f * w.HalfSizeZ);
+            if (w.Round) w.Terrain.KeepInside(ref x, ref z, 0.1f * w.HalfSizeX);
             if (w.Terrain.IsWater(x, z)) { why = "They want dry ground. Look at another spot."; return false; }
             f.X = x; f.Z = z;
             return true;
@@ -705,7 +706,7 @@ namespace FrogTerrarium.Simulation
                     for (int s = 0; s < 2 * DelegatesEach && ok; s++)
                     {
                         Stand(m, s < DelegatesEach, s % DelegatesEach, out float px, out float pz);
-                        ok = Math.Abs(px) < w.HalfSizeX - 0.2f && Math.Abs(pz) < w.HalfSizeZ - 0.2f && !w.Terrain.IsWater(px, pz);
+                        ok = w.Terrain.Inside(px, pz, 0.2f) && !w.Terrain.IsWater(px, pz);
                     }
                     if (ok) return true;
                 }

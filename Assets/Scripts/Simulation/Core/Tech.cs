@@ -172,6 +172,7 @@ namespace FrogTerrarium.Simulation
             why = "";
             x = TerrainGrid.Clamp(x, -0.9f * w.HalfSizeX, 0.9f * w.HalfSizeX);
             z = TerrainGrid.Clamp(z, -0.9f * w.HalfSizeZ, 0.9f * w.HalfSizeZ);
+            if (w.Round) w.Terrain.KeepInside(ref x, ref z, 0.1f * w.HalfSizeX);
             if (w.Terrain.IsWater(x, z)) { why = "They build on dry ground. Look at another spot."; return false; }
             SpotSet = true; SpotX = x; SpotZ = z;
             return true;
@@ -318,7 +319,7 @@ namespace FrogTerrarium.Simulation
                 for (int k = 0; k < BuildersMost && ok; k++)
                 {
                     Stand(p, k, out float sx, out float sz);
-                    ok = Math.Abs(sx) < w.HalfSizeX - 0.1f && Math.Abs(sz) < w.HalfSizeZ - 0.1f && !w.Terrain.IsWater(sx, sz);
+                    ok = w.Terrain.Inside(sx, sz, 0.1f) && !w.Terrain.IsWater(sx, sz);
                 }
                 if (ok) return true;
             }

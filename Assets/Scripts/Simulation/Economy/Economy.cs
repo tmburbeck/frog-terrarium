@@ -90,6 +90,8 @@ namespace FrogTerrarium.Simulation
         public bool SideWallsOwned;
         /// <summary>True once the bowfront glass has been bought (see <see cref="TankLooks.SetBowfront"/>). Saved from version 40.</summary>
         public bool BowfrontOwned;
+        /// <summary>True once the round tank and the tall glass have been bought (see <see cref="TankLooks.SetRound"/> and <see cref="TankLooks.SetGlass"/>). Saved from version 79.</summary>
+        public bool RoundOwned, TallGlassOwned;
         /// <summary>
         /// The plants and curios expeditions have found, one bit per kind from <see cref="ExpeditionBoard.FirstFind"/>.
         /// They are never for sale: the sandbox has to find them too. Saved from version 67.

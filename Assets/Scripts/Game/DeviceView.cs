@@ -176,8 +176,8 @@ namespace FrogTerrarium.Game
         }
 
         /// <summary>A circle of small markers sitting on the ground, used for selection and brush outlines.</summary>
-        /// <summary>Draws the wall brush's ring standing up on the back glass, around (x, y), at depth z.</summary>
-        public void DrawWallRing(float x, float y, float z, float radius)
+        /// <summary>Draws the wall brush's ring standing up on the back glass, around (x, y) in the brush's space (see <see cref="ToolController.WallSpot"/>).</summary>
+        public void DrawWallRing(World world, float x, float y, float radius)
         {
             if (_ring == null || _cube == null) return;
             int n = _ringBatch.Length;
@@ -185,7 +185,7 @@ namespace FrogTerrarium.Game
             for (int i = 0; i < n; i++)
             {
                 float a = i * Mathf.PI * 2f / n;
-                _ringBatch[i] = Matrix4x4.TRS(new Vector3(x + Mathf.Cos(a) * radius, y + Mathf.Sin(a) * radius, z), Quaternion.identity, Vector3.one * size);
+                _ringBatch[i] = Matrix4x4.TRS(ToolController.WallSpotToTank(world, x + Mathf.Cos(a) * radius, y + Mathf.Sin(a) * radius), Quaternion.identity, Vector3.one * size);
             }
             Graphics.RenderMeshInstanced(new RenderParams(_ring), _cube, 0, _ringBatch, n);
         }

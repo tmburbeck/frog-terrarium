@@ -54,8 +54,22 @@ namespace FrogTerrarium.Simulation
                 float slow = a.Kind[i] == AgentKind.Frog && terrain.IsWater(a.PosX[i], a.PosZ[i]) ? 0.5f : 1f;
                 float x = a.PosX[i] + a.VelX[i] * slow * dt;
                 float z = a.PosZ[i] + a.VelZ[i] * slow * dt;
-                if (x < -world.HalfSizeX || x > world.HalfSizeX) { a.VelX[i] = -a.VelX[i]; x = Clamp(x, -world.HalfSizeX, world.HalfSizeX); }
-                if (z < -world.HalfSizeZ || z > world.HalfSizeZ) { a.VelZ[i] = -a.VelZ[i]; z = Clamp(z, -world.HalfSizeZ, world.HalfSizeZ); }
+                if (terrain.Round)
+                {
+                    if (!terrain.Contains(x, z))
+                    {
+                        // Bounce off the curved glass: turn back the part of the movement that goes outwards.
+                        float len = (float)System.Math.Sqrt(x * x + z * z), nx = x / len, nz = z / len;
+                        float outward = a.VelX[i] * nx + a.VelZ[i] * nz;
+                        if (outward > 0f) { a.VelX[i] -= 2f * outward * nx; a.VelZ[i] -= 2f * outward * nz; }
+                        terrain.KeepInside(ref x, ref z);
+                    }
+                }
+                else
+                {
+                    if (x < -world.HalfSizeX || x > world.HalfSizeX) { a.VelX[i] = -a.VelX[i]; x = Clamp(x, -world.HalfSizeX, world.HalfSizeX); }
+                    if (z < -world.HalfSizeZ || z > world.HalfSizeZ) { a.VelZ[i] = -a.VelZ[i]; z = Clamp(z, -world.HalfSizeZ, world.HalfSizeZ); }
+                }
                 bool wasWet = terrain.IsWater(a.PosX[i], a.PosZ[i]), nowWet = terrain.IsWater(x, z) && world.Parts.BridgeTop(terrain, x, z) == float.MinValue;
                 bool turnBack = a.Kind[i] == AgentKind.Insect ? nowWet && !wasWet  // crickets stay out of the water
                               : a.IsAquaticYoung(i) && wasWet && !nowWet;          // tadpoles stay in it

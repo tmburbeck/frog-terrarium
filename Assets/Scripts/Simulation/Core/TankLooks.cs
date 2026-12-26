@@ -9,9 +9,12 @@ namespace FrogTerrarium.Simulation
         public string Name;
         /// <summary>Half the width and depth in metres (the tank runs from -HalfX to +HalfX).</summary>
         public float HalfX, HalfZ;
+        /// <summary>Half the width of the round tank of this size: about the same floor, and as wide as the rectangle is long in the smaller ones.</summary>
+        public float Radius;
         /// <summary>Price in money mode.</summary>
         public float Cost;
         public string Size => (2f * HalfX).ToString("0") + " × " + (2f * HalfZ).ToString("0") + " m";
+        public string RoundSize => (2f * Radius).ToString("0") + " m across";
     }
 
     /// <summary>
@@ -68,14 +71,14 @@ namespace FrogTerrarium.Simulation
         /// <summary>The sizes, smallest first. A new tank is the first one.</summary>
         public static readonly TankSize[] Sizes =
         {
-            new TankSize { Name = "Standard", HalfX = 10f, HalfZ = 6f, Cost = 0f },
-            new TankSize { Name = "Large", HalfX = 13f, HalfZ = 8f, Cost = 500f },
-            new TankSize { Name = "Huge", HalfX = 16f, HalfZ = 10f, Cost = 1200f },
+            new TankSize { Name = "Standard", HalfX = 10f, HalfZ = 6f, Radius = 10f, Cost = 0f },
+            new TankSize { Name = "Large", HalfX = 13f, HalfZ = 8f, Radius = 13f, Cost = 500f },
+            new TankSize { Name = "Huge", HalfX = 16f, HalfZ = 10f, Radius = 16f, Cost = 1200f },
             // Room upgrades, bigger tanks 1: tanks that fill more of the room (about 2 m and 2.9 m long).
-            new TankSize { Name = "Grand", HalfX = 22f, HalfZ = 12f, Cost = 2500f },
-            new TankSize { Name = "Wall-length", HalfX = 32f, HalfZ = 14f, Cost = 5000f },
+            new TankSize { Name = "Grand", HalfX = 22f, HalfZ = 12f, Radius = 20f, Cost = 2500f },
+            new TankSize { Name = "Wall-length", HalfX = 32f, HalfZ = 14f, Radius = 25f, Cost = 5000f },
             // Room upgrades, the room tank: about 3.6 m long, as big as the room allows with space to walk round.
-            new TankSize { Name = "Room tank", HalfX = 40f, HalfZ = 18f, Cost = 10000f },
+            new TankSize { Name = "Room tank", HalfX = 40f, HalfZ = 18f, Radius = 30f, Cost = 10000f },
         };
 
         /// <summary>The style sets. Never reorder: saves store the number. Add new ones to the end.</summary>
@@ -346,6 +349,64 @@ namespace FrogTerrarium.Simulation
             return true;
         }
 
+        /// <summary>The tank shapes for the menus (see <see cref="World.Round"/>).</summary>
+        public static readonly string[] ShapeNames = { "Rectangle", "Round" };
+        /// <summary>What a round tank costs in money mode, once (then the tank can change back and forth, at every size).</summary>
+        public const float RoundCost = 600f;
+
+        public static bool RoundOwned(World w) => !w.Economy.Enabled || w.Economy.RoundOwned;
+
+        /// <summary>
+        /// Makes the tank round, or a rectangle again, at the size it is now (see <see cref="TankSize.Radius"/>),
+        /// buying the round glass first in money mode if needed. False (and why) if pieces near the glass
+        /// would not fit, or there is not enough money; nothing changes then.
+        /// </summary>
+        public static bool SetRound(World w, bool round, out string why)
+        {
+            why = "";
+            if (round == w.Round) return true;
+            if (round && !RoundOwned(w) && !w.Economy.CanAfford(RoundCost)) return w.Economy.Spend(RoundCost, "A round tank", out why);
+            var size = Sizes[SizeIndex(w)];
+            if (!w.Reshape(round ? size.Radius : size.HalfX, round ? size.Radius : size.HalfZ, round, out why)) return false;
+            if (round && !RoundOwned(w))
+            {
+                w.Economy.Spend(RoundCost, "A round tank", out _);
+                w.Economy.RoundOwned = true;
+            }
+            return true;
+        }
+
+        /// <summary>The glass height choices for the menus (see <see cref="World.Glass"/>), and how tall each is in units.</summary>
+        public static readonly string[] GlassNames = { "Normal", "Tall", "Extra tall" };
+        public static readonly float[] GlassHeights = { 5.2f, 7.8f, 10.4f };
+        /// <summary>What tall glass costs in money mode, once (then either height).</summary>
+        public const float TallGlassCost = 350f;
+
+        public static bool TallGlassOwned(World w) => !w.Economy.Enabled || w.Economy.TallGlassOwned;
+
+        /// <summary>The height of the tank's glass above the bottom of the tank.</summary>
+        public static float GlassHeight(World w) => GlassHeights[w.Glass < GlassHeights.Length ? w.Glass : 0];
+
+        /// <summary>Changes how tall the glass is (0 normal, 1 tall, 2 extra tall), buying tall glass first in money mode if needed.</summary>
+        public static bool SetGlass(World w, int glass, out string why)
+        {
+            why = "";
+            if (glass < 0 || glass >= GlassNames.Length) { why = "No such glass."; return false; }
+            if (glass != 0 && !TallGlassOwned(w))
+            {
+                if (!w.Economy.Spend(TallGlassCost, "Tall glass", out why)) return false;
+                w.Economy.TallGlassOwned = true;
+            }
+            w.Glass = (byte)glass;
+            return true;
+        }
+
+        /// <summary>How likely a climb out of the tank is compared to normal glass: taller glass is harder to get over.</summary>
+        public static float ClimbOutFactor(World w) => w.Glass == 0 ? 1f : w.Glass == 1 ? 0.5f : 0.25f;
+
+        /// <summary>How much climbing frogs enjoy a perch compared to a normal tank: more with room above their heads.</summary>
+        public static float PerchFactor(World w) => w.Glass == 0 ? 1f : w.Glass == 1 ? 1.25f : 1.5f;
+
         /// <summary>The back wall section a side wall matches: the left-most for the left side, the right-most for the right.</summary>
         public static int SideWallSection(World w, bool right) => right ? SectionCount(w) - 1 : 0;
 
@@ -460,7 +521,7 @@ namespace FrogTerrarium.Simulation
         {
             int best = 0;
             for (int k = 0; k < Sizes.Length; k++)
-                if (w.HalfSizeX >= Sizes[k].HalfX - 1e-3f && w.HalfSizeZ >= Sizes[k].HalfZ - 1e-3f) best = k;
+                if (w.Round ? w.HalfSizeX >= Sizes[k].Radius - 1e-3f : w.HalfSizeX >= Sizes[k].HalfX - 1e-3f && w.HalfSizeZ >= Sizes[k].HalfZ - 1e-3f) best = k;
             return best;
         }
 
@@ -468,7 +529,7 @@ namespace FrogTerrarium.Simulation
         public static TankSize NextSize(World w)
         {
             foreach (var s in Sizes)
-                if (s.HalfX > w.HalfSizeX + 1e-3f && s.HalfZ > w.HalfSizeZ + 1e-3f) return s;
+                if (w.Round ? s.Radius > w.HalfSizeX + 1e-3f : s.HalfX > w.HalfSizeX + 1e-3f && s.HalfZ > w.HalfSizeZ + 1e-3f) return s;
             return null;
         }
 
@@ -483,7 +544,8 @@ namespace FrogTerrarium.Simulation
             var next = NextSize(w);
             if (next == null) { why = "This is already the biggest tank."; return false; }
             if (!w.Economy.Spend(next.Cost, "A " + next.Name.ToLowerInvariant() + " tank", out why)) return false;
-            w.ResizeTank(next.HalfX, next.HalfZ);
+            if (w.Round) w.ResizeTank(next.Radius, next.Radius);
+            else w.ResizeTank(next.HalfX, next.HalfZ);
             return true;
         }
 

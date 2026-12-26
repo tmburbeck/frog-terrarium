@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FrogTerrarium.Simulation;
 using UnityEngine;
 
@@ -185,7 +186,7 @@ namespace FrogTerrarium.Game
 
             var waterFilter = MakeChild("Water", _waterMaterial, false);
             waterFilter.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            waterFilter.sharedMesh = MakeQuad(t.HalfSizeX, t.HalfSizeZ);
+            waterFilter.sharedMesh = t.Round ? MakeDisc(t.HalfSizeX) : MakeQuad(t.HalfSizeX, t.HalfSizeZ);
             _water = waterFilter.transform;
             _water.position = new Vector3(0f, t.WaterLevel, 0f);
         }
@@ -239,7 +240,14 @@ namespace FrogTerrarium.Game
                     int px = px0 + x, pz = pz0 + z;
                     int v = z * w + x;
                     float height = t.Height[t.Index(px, pz)];
-                    _verts[v] = new Vector3(t.PointX(px), height, t.PointZ(pz));
+                    float vx = t.PointX(px), vz = t.PointZ(pz);
+                    if (t.Round && !t.Contains(vx, vz))
+                    {
+                        // Just outside a round tank: pulled in to the glass, so the ground ends in a smooth circle.
+                        t.KeepInside(ref vx, ref vz);
+                        height = t.HeightAt(vx, vz);
+                    }
+                    _verts[v] = new Vector3(vx, height, vz);
                     _normals[v] = NormalAt(t, px, pz);
                     _colours[v] = ColourAt(t, px, pz, height);
                     _layers[v] = LayersAt(t, px, pz);
@@ -254,7 +262,7 @@ namespace FrogTerrarium.Game
                 mesh.SetNormals(_normals, 0, n);
                 mesh.SetColors(_colours, 0, n);
                 mesh.SetUVs(0, _layers, 0, n);
-                mesh.SetTriangles(GridTriangles(w, h), 0);
+                mesh.SetTriangles(t.Round ? RoundTriangles(t, px0, pz0, w, h) : GridTriangles(w, h), 0);
             }
             else
             {
@@ -366,7 +374,8 @@ namespace FrogTerrarium.Game
         private void BuildSides()
         {
             var t = _world.Terrain;
-            int perimeter = 2 * (t.CellsX + t.CellsZ);
+            int round = t.Round ? 4 * t.CellsX : 0; // straight pieces round a round tank
+            int perimeter = t.Round ? round : 2 * (t.CellsX + t.CellsZ);
             var verts = new Vector3[perimeter * 4];
             var normals = new Vector3[verts.Length];
             var colours = new Color[verts.Length];
@@ -377,10 +386,19 @@ namespace FrogTerrarium.Game
             Color side = _soil * 0.7f;
             side.a = 0f;
 
-            void Quad(int pxA, int pzA, int pxB, int pzB, Vector3 normal)
+            void Quad(int pxA, int pzA, int pxB, int pzB, Vector3 normal) => Face(
+                new Vector3(t.PointX(pxA), t.Height[t.Index(pxA, pzA)], t.PointZ(pzA)),
+                new Vector3(t.PointX(pxB), t.Height[t.Index(pxB, pzB)], t.PointZ(pzB)), normal);
+
+            Vector3 Rim(int k)
             {
-                var a = new Vector3(t.PointX(pxA), t.Height[t.Index(pxA, pzA)], t.PointZ(pzA));
-                var b = new Vector3(t.PointX(pxB), t.Height[t.Index(pxB, pzB)], t.PointZ(pzB));
+                float angle = 2f * Mathf.PI * k / round;
+                float x = Mathf.Sin(angle) * t.HalfSizeX, z = Mathf.Cos(angle) * t.HalfSizeX;
+                return new Vector3(x, t.HeightAt(x, z), z);
+            }
+
+            void Face(Vector3 a, Vector3 b, Vector3 normal)
+            {
                 int v = q * 4;
                 verts[v] = new Vector3(a.x, 0f, a.z);
                 verts[v + 1] = a;
@@ -395,12 +413,17 @@ namespace FrogTerrarium.Game
                 q++;
             }
 
-            for (int px = 0; px < t.CellsX; px++)
+            for (int k = 0; k < round; k++)
+            {
+                Vector3 a = Rim(k), b = Rim(k + 1);
+                Face(a, b, new Vector3(a.x + b.x, 0f, a.z + b.z).normalized);
+            }
+            for (int px = 0; px < t.CellsX && !t.Round; px++)
             {
                 Quad(px, 0, px + 1, 0, Vector3.back);
                 Quad(px, t.CellsZ, px + 1, t.CellsZ, Vector3.forward);
             }
-            for (int pz = 0; pz < t.CellsZ; pz++)
+            for (int pz = 0; pz < t.CellsZ && !t.Round; pz++)
             {
                 Quad(0, pz, 0, pz + 1, Vector3.left);
                 Quad(t.CellsX, pz, t.CellsX, pz + 1, Vector3.right);
@@ -433,7 +456,7 @@ namespace FrogTerrarium.Game
             var mesh = _bowSand.sharedMesh;
             mesh.Clear();
             float gx = t.HalfSizeX + TankVisuals.GlassGap;
-            float depth = BowShapes.Depth(gx, _world.Bowfront);
+            float depth = t.Round ? 0f : BowShapes.Depth(gx, _world.Bowfront); // (a round tank is curved all round already)
             BowSandDepth = depth;
             if (depth <= 0f) return;
 
@@ -514,6 +537,44 @@ namespace FrogTerrarium.Game
                 }
             }
             return tris;
+        }
+
+        /// <summary>A round tank's ground: only the triangles that reach into the circle (their outer corners are pulled in to it).</summary>
+        private static int[] RoundTriangles(TerrainGrid t, int px0, int pz0, int w, int h)
+        {
+            var tris = new List<int>();
+            bool In(int x, int z) => t.Inside(t.PointX(px0 + x), t.PointZ(pz0 + z), 1e-3f);
+            for (int z = 0; z < h - 1; z++)
+            {
+                for (int x = 0; x < w - 1; x++)
+                {
+                    int v = z * w + x;
+                    bool a = In(x, z), b = In(x + 1, z), c = In(x, z + 1), d = In(x + 1, z + 1);
+                    if (a || b || c) { tris.Add(v); tris.Add(v + w); tris.Add(v + 1); }
+                    if (b || c || d) { tris.Add(v + 1); tris.Add(v + w); tris.Add(v + w + 1); }
+                }
+            }
+            return tris.ToArray();
+        }
+
+        /// <summary>The water surface of a round tank.</summary>
+        private static Mesh MakeDisc(float radius)
+        {
+            const int n = RoundShapes.Segments;
+            var verts = new Vector3[n + 1];
+            var normals = new Vector3[n + 1];
+            var tris = new int[n * 3];
+            normals[n] = Vector3.up; // the last corner is the middle
+            for (int k = 0; k < n; k++)
+            {
+                float angle = 2f * Mathf.PI * k / n;
+                verts[k] = new Vector3(Mathf.Sin(angle) * radius, 0f, Mathf.Cos(angle) * radius);
+                normals[k] = Vector3.up;
+                tris[k * 3] = n; tris[k * 3 + 1] = k; tris[k * 3 + 2] = (k + 1) % n;
+            }
+            var mesh = new Mesh { name = "Water Surface", vertices = verts, normals = normals, triangles = tris };
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private static Mesh MakeQuad(float halfX, float halfZ)

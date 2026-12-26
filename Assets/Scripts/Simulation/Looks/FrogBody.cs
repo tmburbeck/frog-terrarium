@@ -128,10 +128,18 @@ namespace FrogTerrarium.Simulation
         /// wall's outward direction and how hard it pushes (its speed into the wall).
         /// </summary>
         public static bool AgainstGlass(float halfX, float halfZ, float x, float z, float vx, float vz, float size,
-                                        out float nx, out float nz, out float push)
+                                        out float nx, out float nz, out float push, bool round = false)
         {
             nx = nz = push = 0f;
             float near = size * 0.7f;
+            if (round)
+            {
+                float r = (float)Math.Sqrt(x * x + z * z);
+                if (r < 1e-3f || r <= halfX - near) return false;
+                nx = x / r; nz = z / r;
+                push = Math.Max(0f, vx * nx + vz * nz);
+                return push > 0.02f;
+            }
             if (x > halfX - near && vx > 0f) { nx = 1f; push = vx; }
             else if (x < -halfX + near && vx < 0f) { nx = -1f; push = -vx; }
             if (z > halfZ - near && vz > push) { nx = 0f; nz = 1f; push = vz; }

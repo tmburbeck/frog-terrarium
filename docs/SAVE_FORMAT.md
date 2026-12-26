@@ -5,7 +5,7 @@ Saves are small binary files (`.ftsv`), written by `SaveSystem`.
 | Bytes | Content |
 | --- | --- |
 | 4 | Magic `FTSV` |
-| 4 | Format version (int32, little-endian). Currently **78**. |
+| 4 | Format version (int32, little-endian). Currently **79**. |
 | rest | Body for that version |
 
 **Version 1 body:** world seed, tank half-size X and Z, simulated time, every random
@@ -556,6 +556,15 @@ with one is refused. Map files already carry the numbers and check them, so an o
 
 **Version 78 body:** the same layout as version 77. Part kinds 153 (rope bridge) and 154 (gazebo) are allowed from this
 version; an older save with one is refused. Map files and blueprints check part kinds, so an older game refuses those too.
+
+**Version 79 body:** everything in version 78, then four bytes: whether the tank is round (0 or 1; a round tank's half-size X
+and Z are equal, both its radius), the glass height (0 normal, 1 tall, 2 extra tall; anything above 2 is refused as damaged),
+whether round tanks have been bought and whether tall glass has been bought (0 or 1 each). Older saves load as a rectangle
+with normal glass.
+
+Shared map files are format 12 when the tank is round or its glass is taller: format 11 (with the curve byte written even
+when the front is flat), then the round byte and the glass byte. A new game from such a map gets them as bought. Other maps
+keep the older formats, so older games can still open them.
 
 Since the room upgrades' bigger tanks, the map settings' tank size byte (version 11 onwards, and in
 map files) may also be 3 (grand, 44 × 24), 4 (wall-length, 64 × 28) or 5 (room tank, 80 × 36). This needed no new version:

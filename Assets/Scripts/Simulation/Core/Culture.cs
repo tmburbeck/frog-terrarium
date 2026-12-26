@@ -268,7 +268,8 @@ namespace FrogTerrarium.Simulation
         {
             if (!CanOrder(w, PriceOf(w, SizeCost[size]), Words.A(FormNames[(int)form].ToLowerInvariant()), out why)) return false;
             var t = w.Terrain;
-            Order = new ArtOrder { Form = form, Size = (byte)size, Colour = (byte)colour, X = TerrainGrid.Clamp(x, -t.HalfSizeX, t.HalfSizeX), Z = TerrainGrid.Clamp(z, -t.HalfSizeZ, t.HalfSizeZ) };
+            t.KeepInside(ref x, ref z);
+            Order = new ArtOrder { Form = form, Size = (byte)size, Colour = (byte)colour, X = x, Z = z };
             return true;
         }
 
@@ -419,7 +420,7 @@ namespace FrogTerrarium.Simulation
                 if (len < 0.01f) { dx = 0f; dz = 1f; len = 1f; }
                 float off = 0.5f * p.SizeX + 0.15f;
                 float sx = p.X + dx / len * off, sz = p.Z + dz / len * off;
-                if (Math.Abs(sx) > t.HalfSizeX - 0.05f || Math.Abs(sz) > t.HalfSizeZ - 0.05f || t.IsWater(sx, sz)) continue;
+                if (!t.Inside(sx, sz, 0.05f) || t.IsWater(sx, sz)) continue;
                 Job = new ArtJob { Frog = a.Id[maker], Form = form, Scale = scale, Rotation = p.Rotation, X = p.X, Z = p.Z, StandX = sx, StandZ = sz, Left = GiveUpSeconds, Ordered = ordered };
                 return true;
             }
@@ -742,7 +743,7 @@ namespace FrogTerrarium.Simulation
                     for (int m = 0; m < Models && ok; m++)
                     {
                         float px = cx + PlaceOffset(m);
-                        ok = Math.Abs(px) < t.HalfSizeX - 0.2f && Math.Abs(cz) < t.HalfSizeZ - 0.3f && !t.IsWater(px, cz);
+                        ok = Math.Abs(px) < t.HalfSizeX - 0.2f && Math.Abs(cz) < t.HalfSizeZ - 0.3f && t.Inside(px, cz, 0.2f) && !t.IsWater(px, cz);
                     }
                     if (!ok) continue;
                     x = cx; z = cz;

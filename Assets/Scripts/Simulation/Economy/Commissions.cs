@@ -527,7 +527,7 @@ namespace FrogTerrarium.Simulation
                 for (float dz = -ExhibitRadius; dz <= ExhibitRadius; dz += 0.5f)
                 {
                     if (dx * dx + dz * dz > ExhibitRadius * ExhibitRadius) continue;
-                    if (Math.Abs(x + dx) < w.HalfSizeX && Math.Abs(z + dz) < w.HalfSizeZ && w.Terrain.IsWater(x + dx, z + dz)) return true;
+                    if (Math.Abs(x + dx) < w.HalfSizeX && Math.Abs(z + dz) < w.HalfSizeZ && w.Terrain.Contains(x + dx, z + dz) && w.Terrain.IsWater(x + dx, z + dz)) return true;
                 }
             return false;
         }
