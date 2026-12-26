@@ -84,6 +84,15 @@ namespace FrogTerrarium.Game
             Sim = SimulationFactory.CreateDefault(world);
         }
 
+        /// <summary>Puts one of the finished tanks behind the title screen ("Play this tank" carries on with it).</summary>
+        public void ShowTitleTank(ShowcaseInfo info)
+        {
+            var world = Showcase.Create(info);
+            LeaveTank();
+            Sim = SimulationFactory.CreateDefault(world);
+            LastMessage = info.Name;
+        }
+
         /// <summary>
         /// Starts a new game on a generated map (see the New game window). Money mode starts with the
         /// usual money; the sandbox has everything free and the chosen sandbox switches.

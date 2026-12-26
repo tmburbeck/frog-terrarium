@@ -17,11 +17,15 @@ Needs .NET 8 and Node with Playwright.
 
 ## Title screen preview
 
-`title.js` draws the room with its furniture (`RoomProps`), the basic table and a stand-in planted
-tank from the title camera, plus a depth picture; `tools/UiPreview/compose.py` blurs it by depth and
-lays the title screen over it (set `TITLE_BG` to the picture).
+`title.js` draws the title's own tanks (`Showcase.All`, numbered from 0) from the title camera, in their
+rooms with the furniture, using the surface code of the game's `Nature.shader` and `Terrain.shader`
+(`title_shader.py` cuts it out). The light is close to the game's but not exact, and there are no
+animals. `scene` takes an optional month, day and hour. `tools/UiPreview/compose.py` lays the title
+screen over the picture (set `TITLE_BG` to it, and `TITLE_LINE` and `TITLE_FACT` to choose the words).
 
-    dotnet run --project tools/RoomPreview/MeshDump -- /tmp/roomprev
+    apt-get install glslang-tools spirv-cross
     dotnet run --project tools/RoomPreview/MeshDump -- /tmp/roomprev scene
-    node tools/RoomPreview/title.js /tmp/roomprev /tmp/title -40 27 38 0 2 0 -0.36 -0.16
+    python3 tools/RoomPreview/title_shader.py /tmp/roomprev
+    node tools/RoomPreview/title.js /tmp/roomprev 0 /tmp/title.png
+    dotnet run --project tools/UiPreview/SkinDump -- /tmp/uiprev
     TITLE_BG=/tmp/title.png python3 tools/UiPreview/compose.py /tmp/uiprev bg.png /tmp/uiout

@@ -37,6 +37,26 @@ namespace FrogTerrarium.HudTests
         }
 
         [Test]
+        public void TitleTank_IsPlayedAsItIs_ButANewGameStartsOrdinary()
+        {
+            Open();
+            _g.Runner.ShowTitleTank(Showcase.ForRun(1));
+            _g.Hud.OpenTitle(true);
+            _g.Frame(); _g.Frame();
+            Assert.IsFalse(_g.World.Economy.Enabled);
+            Assert.IsTrue(_g.World.Round);
+            _g.Hud.OpenNewGame(true);
+            _g.Frame(); _g.Frame();
+            _g.Press("Start");
+            for (int k = 0; k < 200; k++) _g.Frame();
+            Assert.IsFalse(_g.Hud.ShowTitle);
+            Assert.IsTrue(_g.World.Economy.Enabled, "a new game is a money game");
+            Assert.IsFalse(_g.World.Round);
+            Assert.AreEqual(MapSettings.Classic(12345).ToCode(), _g.World.Map.ToCode());
+            NoErrors();
+        }
+
+        [Test]
         public void SpeciesBook_PicksTheFrogToAdd()
         {
             Open();
