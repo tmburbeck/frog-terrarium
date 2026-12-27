@@ -531,10 +531,11 @@ format (see `docs/SAVE_FORMAT.md`).
 
 * Everything is made from code, so there are no downloaded assets to license, and genes can
   reshape it later. The engine-free parts live in `Simulation/Looks` and are tested with plain .NET:
-  * `FrogShapes` builds the meshes as `MeshData` (positions, smooth normals, triangles): the body (a
-    sphere pushed into a frog shape: broad head, waist, wide hips, sacral hump, flat belly), the
-    belly patch (the body's underside pushed out 1.2%), a ball, a tapered leg bone along +Z, a
-    webbed foot with toe pads, and a tadpole tail piece.
+  * `FrogBuild` holds the proportions of each genus (snout, eyes, waist, legs, toe pads), and
+    `FrogSculpt` models the body from them like clay: soft lumps melted together, with eye sockets
+    and lid rims, turned into a mesh by casting rays from the spine. `FrogLimbs` makes each leg as
+    one piece, laid out straight. Both come in three levels (close, middle, far), are made the first
+    time they are needed, and are kept. `FrogShapes` still has the ball, horn and tadpole tail.
   * `FrogMoves` gives `FrogPose` (back-leg stretch, front-leg reach, lift, pitch, splay, squash) for a
     hop, a swimming kick, sitting and sleeping, plus breathing, blinking, the calling throat and the
     tadpole tail swish. Every move is a smooth function of a phase from 0 to 1.
@@ -552,9 +553,10 @@ format (see `docs/SAVE_FORMAT.md`).
     clip at silence (tested in `LooksTests`). Splashing, eating, laying eggs, dripping water and
     pressing a button are silent, because short wet sounds and taps are heard as pops.
 * `Game/FrogRenderer` poses each frog every frame: a uniform-scale root (position, facing, pitch
-  about the hips), the stretched body and belly on top, eyes and pupils, three-bone back legs and
-  two-bone front legs whose directions are slerped between folded, stretched and kicking poses,
-  feet, teeth, claws, the throat sac and the tongue. The hop phase advances by distance covered,
+  about the hips), the body, eyes with lids that blink, and legs whose three bones are slerped
+  between folded, stretched and kicking poses, with hands and feet planted on the ground. The
+  shader bends the one-piece leg along those bones (`FrogLegBend`, copied in C# as
+  `FrogLimbs.Bend` for tests). Then teeth, claws, the throat sac and the tongue. The hop phase advances by distance covered,
   so faster frogs hop more often. Drawn with GPU instancing in batches of one shape and one colour.
 * `Game/FrogAudio` turns the sounds into clips once (a species' calls are worked out on a helper
   thread by `PrepareVoice` as soon as one of its frogs, or a new hybrid or mutant, is first seen, and
@@ -686,16 +688,17 @@ The game draws with Unity's **Universal Render Pipeline (URP)** in linear colour
   same frog always gets the same look.
 * `Shaders/FrogSkin` paints the body, leg bones, feet and tadpoles from those numbers, which
   arrive per instance (`_SkinBack`, `_SkinMark`, `_SkinBelly`, `_SkinPattern`, `_SkinToe`,
-  `_SkinExtra`; `_SkinMark.a` says which piece: 0 body, 1 leg, 2 foot, 3 tadpole). It draws the
-  pale belly, lip stripe, eardrums, nostrils, back ridges, leg crossbands, toe colour, spots
-  and blotches (noise in the frog's own space, moved by the seed), bump-mapped warts, a wet
-  highlight on top of URP's lighting and a little light through thin skin.
+  `_SkinExtra`; `_SkinMark.a` says which piece: 0 body, 1 leg, 2 eyelid or horn, 3 tadpole). It
+  draws the mouth line, pale belly, lip stripe, eardrums, nostrils, leg crossbands, toe colour,
+  spots and blotches (noise in the frog's own space, moved by the seed), bump-mapped warts, a fine
+  grain that fades out with distance, a wet highlight on top of URP's lighting and a little light through thin skin.
 * `Shaders/FrogEye` paints a whole eyeball whose +Z looks outwards: an iris with fibres and
   veins, a wide or slit pupil (`_EyeIris.a`), a very shiny wet surface and the lamp's glint.
 * `Game/FrogRenderer` keeps one skin batch per shape and one eye batch, and sends the numbers
   with `MaterialPropertyBlock.SetVectorArray` in chunks of up to 1023. Per-instance arrays are
   not colour-converted by Unity, so it turns colours linear itself. If the skin materials are
   missing it falls back to the old plain colours.
+* `tools/FrogPreview` draws frogs with this same code without opening Unity (see its README).
 
 ## Smooth motion (graphics part 5)
 

@@ -224,18 +224,57 @@ public static class Scene
             var mark = Lin(new V3(look.Mark.R, look.Mark.G, look.Mark.B));
             var toe = Lin(new V3(look.Toe.R, look.Toe.G, look.Toe.B));
             var ball = FrogShapes.Ball();
-            Put(FrogShapes.Body(26, 40), new V3(size * sp.Girth, 0.6f * size, 1.3f * size), In(0f, 0.24f, 0f), back, turn);
+            var build = FrogBuild.At(FrogBuild.IndexOf(sp.Genus));
+            Put(Tipped(FrogSculpt.Body(build, FrogSculpt.Level.Middle)), One(size), In(0f, Rise, 0f), back, turn);
             if (look.Spots + look.Blotches + look.Bars > 0.1f)
-                for (int k = 0; k < 5; k++) Put(ball, new V3(0.36f, 0.12f, 0.24f) * size, In((k % 2 * 2 - 1) * 0.16f, 0.5f - 0.04f * Math.Abs(k - 2), 0.42f - 0.24f * k), mark, turn);
+                for (int k = 0; k < 5; k++) Put(ball, new V3(0.3f, 0.06f, 0.18f) * size, In((k % 2 * 2 - 1) * 0.1f, Rise + 0.12f + 0.05f * (2 - k), 0.12f - 0.13f * k), mark, turn);
             for (int side = -1; side <= 1; side += 2)
             {
-                Put(ball, One(0.24f * size), In(0.25f * side, 0.42f, 0.38f), Lin(new V3(look.Iris.R, look.Iris.G, look.Iris.B)));
-                Put(ball, new V3(0.1f, 0.13f, 0.1f) * size, In(0.34f * side, 0.45f, 0.44f), One(0.005f));
-                Put(ball, new V3(0.3f, 0.3f, 0.62f) * size, In(0.48f * side, 0.17f, -0.2f), back * 0.9f, turn + side * 0.5f);
-                Put(FrogShapes.Foot(4, 1.25f), new V3(0.32f, 0.6f, 0.38f) * size, In(0.5f * side, 0.04f, 0.05f), toe, turn + side * 0.5f);
-                Put(ball, new V3(0.13f, 0.34f, 0.13f) * size, In(0.32f * side, 0.14f, 0.4f), back * 0.9f, turn);
-                Put(FrogShapes.Foot(4, 1.25f), new V3(0.2f, 0.5f, 0.2f) * size, In(0.36f * side, 0.03f, 0.42f), toe, turn + side * 0.3f);
+                V3 Mirrored(V3 p) => new V3(p.X * side, p.Y, p.Z);
+                var eye = Tip(Mirrored(build.Eye)) + new V3(0f, Rise, 0f);
+                var look1 = Tip(Mirrored(build.Gaze)) * (build.EyeR * 0.75f);
+                Put(ball, One(2f * build.EyeR * size), In(eye.X, eye.Y, eye.Z), Lin(new V3(look.Iris.R, look.Iris.G, look.Iris.B)));
+                Put(ball, One(0.9f * build.EyeR * size), In(eye.X + look1.X, eye.Y + look1.Y, eye.Z + look1.Z), One(0.005f));
+                foreach (bool front in new[] { false, true })
+                {
+                    // Bent the way the game's shader does it, with the sole on the ground.
+                    var top = Tip(Mirrored(front ? build.Shoulder : build.Hip)) + new V3(0f, Rise, 0f);
+                    float upper = front ? 0.2f : 0.42f;
+                    var down = new V3(top.X + (front ? 0.09f : 0.1f) * side, 0.02f, top.Z + (front ? 0.05f : -0.02f));
+                    FrogBody.TwoBone(top, down, upper, upper, front ? new V3(0.7f * side, 0f, -0.7f) : new V3(0.75f * side, 0.55f, 0.6f), out var knee, out var ankle);
+                    knee = knee - top; ankle = ankle - top;
+                    var toes = ankle + new V3((front ? -0.02f : 0.19f) * side, 0f, front ? 0.2f : 0.41f);
+                    var upwards = new V3(0.3f * side, 0.9f, -0.3f);
+                    var leg = FrogLimbs.Leg(build, front, side, FrogSculpt.Level.Middle);
+                    var m = Moved(leg, p => FrogLimbs.Bend(p, knee, ankle, toes, upwards, new V3(0f, 1f, 0f), 1f));
+                    Put(m, One(size), In(top.X, top.Y, top.Z), back * 0.95f, turn);
+                    if (look.ToeTint > 0.5f) Put(ball, new V3(0.12f, 0.03f, 0.2f) * size, In(top.X + toes.X, 0.03f, top.Z + toes.Z - 0.1f), toe, turn);
+                }
             }
         }
+    }
+
+    // A sitting frog holds its body up, with its nose raised (see FrogMoves.Sitting).
+    private const float Rise = 0.24f, Pitch = 17f * (float)Math.PI / 180f;
+
+    private static V3 Tip(V3 p) =>
+        new V3(p.X, p.Y * (float)Math.Cos(Pitch) + p.Z * (float)Math.Sin(Pitch), p.Z * (float)Math.Cos(Pitch) - p.Y * (float)Math.Sin(Pitch));
+
+    private static MeshData Tipped(MeshData m) => Moved(m, Tip);
+
+    /// <summary>A mesh with every corner moved, and its normals worked out again from the way it moved.</summary>
+    private static MeshData Moved(MeshData m, Func<V3, V3> move)
+    {
+        var o = new MeshData { Positions = new V3[m.Positions.Length], Normals = new V3[m.Positions.Length], Triangles = m.Triangles };
+        for (int k = 0; k < m.Positions.Length; k++)
+        {
+            var p = m.Positions[k]; var n = m.Normals[k];
+            var across = V3.Cross(Math.Abs(n.Y) < 0.9f ? new V3(0f, 1f, 0f) : new V3(1f, 0f, 0f), n).Normalised;
+            var along = V3.Cross(n, across);
+            const float e = 0.002f;
+            o.Positions[k] = move(p);
+            o.Normals[k] = V3.Cross(move(p + across * e) - o.Positions[k], move(p + along * e) - o.Positions[k]).Normalised;
+        }
+        return o;
     }
 }

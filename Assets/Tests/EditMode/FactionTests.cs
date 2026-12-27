@@ -284,22 +284,14 @@ namespace FrogTerrarium.Tests
         [Test]
         public void TheStripes_ShowTheRole_AndSitOnTheBack()
         {
-            Assert.AreEqual(0, FactionMarks.Of(FactionRole.None).Length);
-            Assert.AreEqual(FactionMarks.PerStripe, FactionMarks.Of(FactionRole.Member).Length);
-            Assert.AreEqual(2 * FactionMarks.PerStripe, FactionMarks.Of(FactionRole.Elder).Length);
-            Assert.AreEqual(3 * FactionMarks.PerStripe, FactionMarks.Of(FactionRole.Leader).Length);
-            // The middle of each piece lies on the body's skin: not buried, not floating.
-            var body = FrogShapes.Body(60, 90).Positions;
-            foreach (var p in FactionMarks.Of(FactionRole.Leader))
-            {
-                float best = 1f;
-                foreach (var q in body)
-                {
-                    float dx = p.At.X - q.X, dy = p.At.Y - q.Y, dz = p.At.Z - q.Z;
-                    best = System.Math.Min(best, dx * dx + dy * dy + dz * dz);
-                }
-                Assert.Less(System.Math.Sqrt(best), 0.035);
-            }
+            Assert.AreEqual(0, FactionMarks.Of(FactionRole.None, 0).Length);
+            Assert.AreEqual(FactionMarks.PerStripe, FactionMarks.Of(FactionRole.Member, 0).Length);
+            Assert.AreEqual(2 * FactionMarks.PerStripe, FactionMarks.Of(FactionRole.Elder, 0).Length);
+            Assert.AreEqual(3 * FactionMarks.PerStripe, FactionMarks.Of(FactionRole.Leader, 0).Length);
+            // The middle of each piece lies on the skin of every build of frog: not buried, not floating.
+            for (int build = 0; build < FrogBuild.Count; build++)
+                foreach (var p in FactionMarks.Of(FactionRole.Leader, build))
+                    Assert.Less(System.Math.Abs(FrogSculpt.Clay(FrogBuild.At(build), p.At)), 0.01f, FrogBuild.At(build).Genus);
         }
     }
 }

@@ -25,8 +25,14 @@ namespace FrogTerrarium.Simulation
     {
         private static readonly OutfitPiece[][] Pieces = Make();
 
-        /// <summary>The pieces of an outfit (none for <see cref="Wearable.None"/>).</summary>
-        public static OutfitPiece[] Of(Wearable w) => Pieces[(int)w];
+        private static readonly OutfitPiece[][] Fitted = new OutfitPiece[(CultureState.Wearables + 1) * FrogBuild.Count][];
+
+        /// <summary>The pieces of an outfit (none for <see cref="Wearable.None"/>), cut to fit a build of frog (in frog units, from the middle of the body).</summary>
+        public static OutfitPiece[] Of(Wearable w, int build)
+        {
+            int k = build * (CultureState.Wearables + 1) + (int)w;
+            return Fitted[k] ?? (Fitted[k] = FrogSculpt.Fit(Pieces[(int)w], FrogBuild.At(build), false));
+        }
 
         private static OutfitPiece P(V3 at, V3 size, V3 along, V3 up, float shade) =>
             new OutfitPiece { At = at, Size = size, Along = along.Normalised, Up = up.Normalised, Shade = shade };

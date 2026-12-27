@@ -29,41 +29,12 @@ namespace FrogTerrarium.Tests
         [Test]
         public void Shapes_AreWellFormed()
         {
-            var body = FrogShapes.Body();
-            AssertSound(body, "body");
-            AssertSound(FrogShapes.Belly(body), "belly");
             AssertSound(FrogShapes.Ball(), "ball");
             AssertSound(FrogShapes.Limb(), "limb");
-            AssertSound(FrogShapes.Foot(), "foot");
+            AssertSound(FrogShapes.Horn(), "horn");
             AssertSound(FrogShapes.TailPiece(), "tail");
-            AssertOutward(body, new V3(0f, 0f, 0f), "body");
             AssertOutward(FrogShapes.Ball(), new V3(0f, 0f, 0f), "ball");
             AssertOutward(FrogShapes.Limb(), new V3(0f, 0f, 0.5f), "limb");
-        }
-
-        [Test]
-        public void Body_IsFrogShaped()
-        {
-            var body = FrogShapes.Body();
-            body.Bounds(out var min, out var max);
-            Assert.That(max.X - min.X, Is.InRange(0.95f, 1.15f), "about 1 wide");
-            Assert.That(max.Z - min.Z, Is.InRange(0.9f, 1.05f), "about 1 long before stretching");
-            Assert.Less(max.Y - min.Y, 0.9f, "flatter than a ball");
-            Assert.Greater(-min.Y, 0.15f);
-            Assert.Less(-min.Y, max.Y, "a flat belly: more above the middle than below");
-
-            // Wider across the hips than across the waist.
-            float Width(float zFrom, float zTo)
-            {
-                float w = 0f;
-                foreach (var p in body.Positions) if (p.Z > zFrom && p.Z < zTo) w = Math.Max(w, Math.Abs(p.X));
-                return w;
-            }
-            Assert.Greater(Width(-0.25f, -0.15f), Width(0.05f, 0.12f));
-
-            var belly = FrogShapes.Belly(body);
-            belly.Bounds(out var bmin, out var bmax);
-            Assert.Less(bmax.Y, -0.05f, "the belly is only the underside");
         }
 
         [Test]

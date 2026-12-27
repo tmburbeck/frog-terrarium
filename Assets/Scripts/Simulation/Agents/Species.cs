@@ -82,7 +82,7 @@ namespace FrogTerrarium.Simulation
         public float Horns;
         /// <summary>Drawn size of a grown adult, in metres.</summary>
         public float AdultSize = 0.25f;
-        public float ColourR = 0.35f, ColourG = 0.66f, ColourB = 0.38f;
+        public float ColourR = 0.36f, ColourG = 0.60f, ColourB = 0.30f;
         /// <summary>Belly colour: the underside, blended into the back colour along the sides.</summary>
         public float BellyR = 0.92f, BellyG = 0.92f, BellyB = 0.85f;
         /// <summary>Eye colour.</summary>
@@ -343,7 +343,7 @@ namespace FrogTerrarium.Simulation
                 ThirstPerSecond = 1f / 160f,
                 WanderSpeed = 0.4f, HuntSpeed = 1.0f, TravelSpeed = 0.75f,
                 AdultSize = 0.19f,
-                ColourR = 0.30f, ColourG = 0.82f, ColourB = 0.22f,
+                ColourR = 0.30f, ColourG = 0.70f, ColourB = 0.16f,
                 EyeR = 0.9f, EyeG = 0.1f, EyeB = 0.08f,
                 // Blue flanks with cream bars, orange toes, smooth wet skin and upright pupils.
                 MarkR = 0.14f, MarkG = 0.3f, MarkB = 0.78f, Spots = 0.08f, Bars = 1f, Lip = 0f, Warts = 0f, Gloss = 0.85f,
