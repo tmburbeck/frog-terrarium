@@ -412,11 +412,14 @@ namespace FrogTerrarium.Game
                 counts[a.Species[i], col]++;
             }
 
-            const float pw = 400f, ph = 470f;
-            var r = Panel(new Rect(12f, Mathf.Max(BelowTopBar, (h - ph) * 0.5f - 60f), pw, ph));
+            // As tall as its words need: a tank with every species in it has a long list, which scrolls.
+            const float pw = 400f;
+            float ph = FitHeight("population", 470f, AboveBuildBar(h) - BelowTopBar - 10f, out var fit);
+            var r = Panel(new Rect(12f, Mathf.Max(BelowTopBar, Mathf.Min((h - ph) * 0.5f - 60f, AboveBuildBar(h) - ph - 10f)), pw, ph));
             AnchorRect("panel:frogs", r);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
             if (TitleRow("Frogs in the tank")) ShowPopulation = false;
+            BeginBody(fit);
             for (int s = 0; s < n; s++)
             {
                 int total = counts[s, 0] + counts[s, 1] + counts[s, 2] + counts[s, 3];
@@ -466,8 +469,8 @@ namespace FrogTerrarium.Game
                 + "You can also rehome one frog from its inspector.", _smallStyle);
             GUILayout.Label(string.Format("So far: {0} frogs rehomed, {1} eggs collected.", world.Rehomed, world.EggsCollected), _smallStyle);
             if (!string.IsNullOrEmpty(tools.LastAction)) GUILayout.Label(tools.LastAction, _smallStyle);
-
-            GUILayout.FlexibleSpace();
+            EndBody(fit);
+            EndFit(fit, 16f);
             GUILayout.EndArea();
         }
 
@@ -587,8 +590,8 @@ namespace FrogTerrarium.Game
                     return a.TargetId[i] > 0 ? "Stalking a cricket" : "Looking for insects to eat";
                 case Goal.Drink:
                     if (BrainSystem.IsOverheated(world, a, i) && a.Thirst[i] < 0.3f)
-                        return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Too hot: cooling off in the water" : "Too hot: heading for water to cool off";
-                    return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Soaking in the water (frogs drink through their skin)" : "Heading for water";
+                        return MovementSystem.ReachesWater(world, i) ? "Too hot: cooling off in the water" : "Too hot: heading for water to cool off";
+                    return MovementSystem.ReachesWater(world, i) ? "Soaking in the water (frogs drink through their skin)" : "Heading for water";
                 case Goal.Sleep:
                     if (a.HasHaunt[i] && a.VelX[i] * a.VelX[i] + a.VelZ[i] * a.VelZ[i] > 0.001f) return "Heading back to its favourite resting spot";
                     if (BrainSystem.IsTorpid(world, a, i)) return "Torpid: too cold to move until it warms up";
@@ -600,7 +603,7 @@ namespace FrogTerrarium.Game
                     if (WallWalks.IsWalking(world, i)) return "Walking along the top of a wall";
                     if (a.TargetId[i] > 0) return "Off to climb a wall";
                     return a.TargetId[i] == BrainSystem.Exploring ? "Checking out something new in the tank" : "Exploring";
-                case Goal.LayEggs: return world.Terrain.IsWater(a.PosX[i], a.PosZ[i]) ? "Laying eggs" : "Heading for water to lay eggs";
+                case Goal.LayEggs: return MovementSystem.ReachesWater(world, i) ? "Laying eggs" : "Heading for water to lay eggs";
                 case Goal.Disperse: return "Moving away from the crowd to find space of its own";
                 case Goal.Escape: return "Trying to climb out of the tank!";
                 case Goal.Socialise: return "Lonely: going to find others of its kind";

@@ -1700,7 +1700,7 @@ namespace FrogTerrarium.Simulation
             _count = 0;
             Duration = 0f;
             Parts.ToWorld(p, route[0].X, route[0].Z, out float ex, out float ez);
-            Add(ex, MovementSystem.SurfaceHeight(world.Terrain, ex, ez), ez, 0f, 0f);
+            Add(ex, MovementSystem.SurfaceHeight(world, ex, ez), ez, 0f, 0f);
             AddRoute(world, p, route);
             if (info.ExitRoute != null)
             {
@@ -1708,7 +1708,7 @@ namespace FrogTerrarium.Simulation
                 if (partner != null) AddRoute(world, partner, info.ExitRoute);
             }
             float lx = _x[_count - 1], lz = _z[_count - 1];
-            Add(lx, MovementSystem.SurfaceHeight(world.Terrain, lx, lz), lz, Playground.HopSpeed, 0f);
+            Add(lx, MovementSystem.SurfaceHeight(world, lx, lz), lz, Playground.HopSpeed, 0f);
         }
 
         private void AddRoute(World world, PlacedPart p, RidePoint[] route)

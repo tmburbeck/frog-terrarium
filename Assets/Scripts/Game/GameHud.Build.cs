@@ -698,12 +698,8 @@ namespace FrogTerrarium.Game
                 }
                 else tools.LastAction = why;
             }
-            if (on)
-            {
-                int mode = GUILayout.SelectionGrid((int)tools.WallBrushMode, WallBrushNames, 4, GUILayout.Width(330f));
-                tools.WallBrushMode = (WallBrush)mode;
-            }
             GUILayout.EndHorizontal();
+            if (on) tools.WallBrushMode = (WallBrush)GUILayout.SelectionGrid((int)tools.WallBrushMode, WallBrushNames, 4, GUILayout.Width(330f));
             if (!on && world.WallSculpt.IsFlat) return;
             GUILayout.BeginHorizontal();
             if (on)
@@ -712,6 +708,8 @@ namespace FrogTerrarium.Game
                 tools.BrushRadius = GUILayout.HorizontalSlider(tools.BrushRadius, ToolController.MinBrushRadius, ToolController.MaxBrushRadius, GUILayout.Width(90f));
                 GUILayout.Label("Strength", _smallStyle, GUILayout.Width(60f));
                 tools.BrushStrength = GUILayout.HorizontalSlider(tools.BrushStrength, 0.1f, 1f, GUILayout.Width(90f));
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
             }
             GUI.enabled = !world.WallSculpt.IsFlat;
             if (GUILayout.Button("Clear shaping", GUILayout.Width(110f)))
@@ -753,8 +751,8 @@ namespace FrogTerrarium.Game
             GUILayout.EndHorizontal();
             if (!world.Round) DrawSideWalls(world); // (a round tank's wall already curves round the sides)
             if (sections < 2) return;
+            GUILayout.Label("Changing", _smallStyle);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Changing", _smallStyle, GUILayout.Width(110f));
             for (int i = 0; i < sections; i++)
                 if (GUILayout.Toggle(_wallSection == i, TankLooks.SectionName(sections, i), GUI.skin.button, GUILayout.Width(sections > 3 ? 82f : 100f)))
                     _wallSection = i;

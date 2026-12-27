@@ -51,7 +51,9 @@ namespace FrogTerrarium.Simulation
                     Playground.Advance(world, i, dt, _ride);
                     continue;
                 }
-                float slow = a.Kind[i] == AgentKind.Frog && terrain.IsWater(a.PosX[i], a.PosZ[i]) ? 0.5f : 1f;
+                bool young = a.IsAquaticYoung(i); // (these swim under bridges, everyone else goes over them)
+                bool wet = young ? terrain.IsWater(a.PosX[i], a.PosZ[i]) : InWater(world, a.PosX[i], a.PosZ[i]);
+                float slow = a.Kind[i] == AgentKind.Frog && wet ? 0.5f : 1f;
                 float x = a.PosX[i] + a.VelX[i] * slow * dt;
                 float z = a.PosZ[i] + a.VelZ[i] * slow * dt;
                 if (terrain.Round)
@@ -70,9 +72,8 @@ namespace FrogTerrarium.Simulation
                     if (x < -world.HalfSizeX || x > world.HalfSizeX) { a.VelX[i] = -a.VelX[i]; x = Clamp(x, -world.HalfSizeX, world.HalfSizeX); }
                     if (z < -world.HalfSizeZ || z > world.HalfSizeZ) { a.VelZ[i] = -a.VelZ[i]; z = Clamp(z, -world.HalfSizeZ, world.HalfSizeZ); }
                 }
-                bool wasWet = terrain.IsWater(a.PosX[i], a.PosZ[i]), nowWet = terrain.IsWater(x, z) && world.Parts.BridgeTop(terrain, x, z) == float.MinValue;
-                bool turnBack = a.Kind[i] == AgentKind.Insect ? nowWet && !wasWet  // crickets stay out of the water
-                              : a.IsAquaticYoung(i) && wasWet && !nowWet;          // tadpoles stay in it
+                bool turnBack = a.Kind[i] == AgentKind.Insect ? !wet && InWater(world, x, z) // crickets stay out of the water, and on a bridge
+                              : young && wet && !terrain.IsWater(x, z);                      // tadpoles stay in it
                 if (turnBack)
                 {
                     // Turn back at the shore.
@@ -83,7 +84,7 @@ namespace FrogTerrarium.Simulation
                 }
                 a.PosX[i] = x;
                 a.PosZ[i] = z;
-                a.PosY[i] = SurfaceHeight(world, x, z);
+                a.PosY[i] = young ? SurfaceHeight(terrain, x, z) : SurfaceHeight(world, x, z);
             }
         }
 
@@ -100,6 +101,24 @@ namespace FrogTerrarium.Simulation
             float h = SurfaceHeight(world.Terrain, x, z);
             float deck = world.Parts.BridgeTop(world.Terrain, x, z);
             return deck > h ? deck : h;
+        }
+
+        /// <summary>True if an animal here is in the water: over a pool, and not up on a bridge or boardwalk.</summary>
+        public static bool InWater(World world, float x, float z)
+            => world.Terrain.IsWater(x, z) && world.Parts.BridgeTop(world.Terrain, x, z) <= world.Terrain.WaterLevel;
+
+        /// <summary>How deep the water is that an animal here is in: 0 on dry ground, and up on a bridge or boardwalk.</summary>
+        public static float WaterDepth(World world, float x, float z) => InWater(world, x, z) ? world.Terrain.WaterDepthAt(x, z) : 0f;
+
+        /// <summary>
+        /// True if a frog can drink from a pool or lay eggs in it: it is in the water, or it stopped on a
+        /// deck to reach down (it does that only when bridges cover all the water, see BrainSystem).
+        /// </summary>
+        public static bool ReachesWater(World world, int i)
+        {
+            var a = world.Agents;
+            float x = a.PosX[i], z = a.PosZ[i];
+            return InWater(world, x, z) || (a.Goal[i] == Goal.Drink || a.Goal[i] == Goal.LayEggs) && a.VelX[i] == 0f && a.VelZ[i] == 0f && world.Terrain.IsWater(x, z);
         }
 
         private static float Clamp(float v, float min, float max) => v < min ? min : (v > max ? max : v);

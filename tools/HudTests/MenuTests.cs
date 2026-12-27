@@ -159,5 +159,51 @@ namespace FrogTerrarium.HudTests
                 Assert.IsFalse(GuiLog.Items.Any(i => i.Text == "−$0" || i.Text == "-$0" || i.Text == "+$0"));
             }
         }
+
+        [Test]
+        public void FrogsInTheTank_HasRoomForEverySpecies()
+        {
+            var w = World.CreateStarterTank(5, 0, 10);
+            for (int k = 0; k < SpeciesCatalog.Frogs.Length; k++) w.AddFrog(0.4f * k - 2f, 1f, (byte)k, Sex.Female);
+            Open(w);
+            _g.Hud.ShowPopulation = true;
+            for (int k = 0; k < 4; k++) _g.Frame();
+            Assert.IsEmpty(GuiLog.TooBig);
+            Assert.IsTrue(Shows("Frogs in the tank"));
+            NoErrors();
+        }
+
+        [Test]
+        public void TheWallBrush_FitsInTheTankPage()
+        {
+            var w = World.CreateStarterTank(5, 2, 10);
+            Open(w);
+            _g.Hud.OpenBuildMenu(true);
+            _g.Frame(); _g.Frame();
+            foreach (string b in new[] { "Tank", "Walls", " Wall brush" })
+            {
+                _g.Press(b);
+                _g.Frame(); _g.Frame();
+            }
+            Assert.AreEqual(Tool.SculptWall, _g.Tools.CurrentTool);
+            Assert.IsNotNull(_g.Find("Carve"));
+            Assert.IsEmpty(GuiLog.TooBig);
+            foreach (string sections in new[] { "3", "4" })
+            {
+                _g.Press(sections);
+                _g.Frame(); _g.Frame();
+                Assert.IsEmpty(GuiLog.TooBig, "the names of " + sections + " sections fit");
+            }
+            NoErrors();
+        }
+
+        [Test]
+        public void AwakeningATank_SaysSoShortly()
+        {
+            Open();
+            Assert.IsTrue(_g.Runner.AwakenThisTank());
+            Assert.IsFalse(_g.Runner.LastMessage.Contains(".ftsv"), "a file's full name does not fit in the menus");
+            NoErrors();
+        }
     }
 }

@@ -86,7 +86,7 @@ namespace FrogTerrarium.Game
             string speaker = SpeakerLabel(beat.Speaker);
             float ph = 16f + 30f + (speaker.Length > 0 ? 22f : 0f) + _smallStyle.CalcHeight(new GUIContent(text), inner) + 8f;
             foreach (var g in beat.Goals) ph += _smallStyle.CalcHeight(new GUIContent("○ " + Story.Describe(world, g)), inner) + 4f;
-            if (beat.Hint.Length > 0) ph += _smallStyle.CalcHeight(new GUIContent(beat.Hint), inner) + 6f;
+            if (beat.Hint.Length > 0) ph += _smallStyle.CalcHeight(new GUIContent("Tip: " + beat.Hint), inner) + 6f;
             if (beat.Choice != null)
                 for (int k = 0; k < 2; k++) ph += 30f + _smallStyle.CalcHeight(new GUIContent(beat.Choice.Hints[k]), inner) + 4f;
             ph += 30f;

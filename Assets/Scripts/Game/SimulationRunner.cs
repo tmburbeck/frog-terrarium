@@ -163,7 +163,8 @@ namespace FrogTerrarium.Game
             }
             AwakeningState.Start(Sim.World);
             Sim.World.Awakening.KeptAs = name;
-            LastMessage = "The tank as it was is kept in " + ShopSavePath + ". This one is waking up.";
+            LastMessage = "The tank as it was is kept in its own save. This one is waking up.";
+            Debug.Log("Kept the tank as it was in " + ShopSavePath); // (the file's full name is too long for the menus)
             return true;
         }
 

@@ -25,6 +25,8 @@ namespace FrogTerrarium.Simulation
         public Func<int, int> IndexOfId;
         /// <summary>Centres of the water cells, for frogs looking for a drink.</summary>
         public List<float> WaterPointsX, WaterPointsZ;
+        /// <summary>True when bridges cover all the water there is, so frogs reach down from the deck.</summary>
+        public bool AllWaterCovered;
     }
 
     /// <summary>
