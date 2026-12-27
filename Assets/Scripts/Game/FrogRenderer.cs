@@ -668,7 +668,7 @@ namespace FrogTerrarium.Game
             bool climbing = onWall && speed < 1f && a.PosY[i] - a.PrevY[i] > 0.7f * speed / MovementSystem.Rate && speed > 0.03f;
 
             var anim = AnimOf(id);
-            float depth = world.Terrain.WaterDepthAt(pos.x, pos.z);
+            float depth = MovementSystem.WaterDepth(world, pos.x, pos.z); // 0 up on a bridge
             anim.Swimming = !riding && depth > size * 0.3f;
 
             // Alternative reality: some frogs walk on their back legs (see TechState). Getting up and down is eased.

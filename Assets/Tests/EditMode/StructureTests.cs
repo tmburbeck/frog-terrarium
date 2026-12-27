@@ -123,6 +123,106 @@ namespace FrogTerrarium.Tests
             Assert.IsFalse(walker.Swimming);
         }
 
+        private static readonly PartKind[] Decks = { PartKind.Bridge, PartKind.MoonBridge, PartKind.ZigzagBridge, PartKind.VenetianBridge, PartKind.RopeBridge, PartKind.Boardwalk };
+
+        [Test]
+        public void OverWater_FrogsAreUpOnTheDeck_NotSwimmingUnderIt()
+        {
+            foreach (var kind in Decks)
+            {
+                var w = Stream();
+                Add(w, kind, 0f, 0f, rotation: 90f);
+                Assert.IsTrue(w.Terrain.IsWater(0f, 0f));
+                Assert.IsFalse(MovementSystem.InWater(w, 0f, 0f), kind.ToString());
+                Assert.AreEqual(0f, MovementSystem.WaterDepth(w, 0f, 0f), kind.ToString());
+                Assert.Greater(MovementSystem.SurfaceHeight(w, 0f, 0f), w.Terrain.WaterLevel + 0.01f, kind + ": on the planks");
+                Assert.IsTrue(MovementSystem.InWater(w, 0f, 1.5f), kind + ": beside it, it swims");
+                Assert.Greater(MovementSystem.WaterDepth(w, 0f, 1.5f), 0.1f, kind.ToString());
+            }
+        }
+
+        [Test]
+        public void Decks_AreFoundAtEveryAngle_RightToTheirEdges()
+        {
+            for (int angle = 0; angle < 180; angle += 15)
+            {
+                var w = Stream();
+                var bridge = Add(w, PartKind.RopeBridge, 0.13f, 0.21f, rotation: angle);
+                for (int k = 0; k <= 20; k++)
+                    for (int side = -1; side <= 1; side++)
+                    {
+                        Parts.ToWorld(bridge, side * 0.499f * bridge.Info.SizeX, (k / 20f - 0.5f) * 0.998f * bridge.Info.SizeZ, out float x, out float z);
+                        Assert.Greater(w.Parts.BridgeTop(w.Terrain, x, z), float.MinValue, "turned " + angle + ", " + k + " along");
+                    }
+            }
+        }
+
+        [Test]
+        public void AFrogCrossesABridge_AtFullSpeed()
+        {
+            var w = Stream();
+            Add(w, PartKind.Bridge, 0f, 0f, rotation: 90f);
+            var movement = new MovementSystem();
+            int on = w.AddFrog(-0.2f, 0f), beside = w.AddFrog(-0.2f, 1.5f);
+            w.Agents.VelX[on] = w.Agents.VelX[beside] = 0.6f;
+            for (int k = 0; k < 10; k++) movement.Tick(w, 1f / 30f);
+            Assert.AreEqual(0f, w.Agents.PosX[on], 0.01f, "as fast as on land");
+            Assert.AreEqual(-0.1f, w.Agents.PosX[beside], 0.01f, "swimming is half as fast");
+        }
+
+        [Test]
+        public void TadpolesSwimUnderABridge_AndCricketsStayOnIt()
+        {
+            var w = Stream();
+            Add(w, PartKind.Bridge, 0f, 0f, rotation: 90f);
+            var a = w.Agents;
+            var movement = new MovementSystem();
+            int tadpole = w.AddFrog(0f, -1f);
+            a.Stage[tadpole] = LifeStage.Tadpole;
+            a.VelZ[tadpole] = 1f;
+            int cricket = w.AddInsect(0f, 0f, w.Random.Get("test"));
+            a.PosX[cricket] = 0f; a.PosZ[cricket] = 0f;
+            a.VelX[cricket] = 0f; a.VelZ[cricket] = 0.7f;
+            for (int k = 0; k < 120; k++)
+            {
+                movement.Tick(w, 1f / 30f);
+                Assert.AreEqual(w.Terrain.WaterLevel, a.PosY[tadpole], 1e-4f, "it stays down in the water");
+                Assert.IsFalse(MovementSystem.InWater(w, a.PosX[cricket], a.PosZ[cricket]), "it turns back at the edge of the deck");
+            }
+            Assert.Greater(a.PosZ[tadpole], 0.9f, "it came out on the other side");
+        }
+
+        [Test]
+        public void AThirstyFrogOnABridge_GoesDownToTheWater()
+        {
+            foreach (bool allCovered in new[] { false, true })
+            {
+                var w = Stream();
+                if (allCovered)
+                {
+                    // Boardwalk from glass to glass: no open water is left, so it reaches down from the deck.
+                    for (float z = -3.5f; z < 4f; z += 1f) Add(w, PartKind.Boardwalk, 0f, z);
+                    for (float z = -3.5f; z < 4f; z += 1f)
+                        for (int side = -1; side <= 1; side += 2) Add(w, PartKind.Boardwalk, side * (Parts.Info(PartKind.Boardwalk).SizeX + 0.001f), z);
+                }
+                else Add(w, PartKind.Bridge, 0f, 0f, rotation: 90f);
+                int i = w.AddFrog(0f, 0f);
+                int id = w.Agents.Id[i];
+                w.Agents.Thirst[i] = 0.95f;
+                w.Agents.Hunger[i] = 0f;
+                float least = 1f;
+                var loop = SimulationFactory.CreateDefault(w);
+                for (int k = 0; k < 400; k++)
+                {
+                    loop.Advance(0.1);
+                    i = w.Agents.IndexOf(id);
+                    Assert.GreaterOrEqual(i, 0);
+                    least = System.Math.Min(least, w.Agents.Thirst[i]);
+                }
+                Assert.Less(least, 0.4f, allCovered ? "it drinks from the deck" : "it had its drink");
+            }
+        }
+
         [Test]
         public void TheBuilder_WalksThroughAnArchway_ButNotThroughATower()
         {

@@ -125,7 +125,7 @@ namespace FrogTerrarium.Simulation
                 case Goal.Idle: case Goal.Wander: case Goal.SeekComfort: case Goal.Socialise: case Goal.Play: case Goal.Disperse: break;
                 default: return false;
             }
-            return w.Terrain.WaterDepthAt(a.PosX[i], a.PosZ[i]) < 0.02f;
+            return MovementSystem.WaterDepth(w, a.PosX[i], a.PosZ[i]) < 0.02f;
         }
 
         /// <summary>

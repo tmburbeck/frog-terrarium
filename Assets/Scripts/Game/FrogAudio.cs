@@ -277,7 +277,7 @@ namespace FrogTerrarium.Game
                 var sp = SpeciesCatalog.FrogOf(a, i);
                 if (fresh) PrepareVoice(sp); // its calls are ready by the time it first calls
                 float size = sp.AdultSize * sp.SizeFraction(a.Growth[i]) * a.Genes[i].Size;
-                bool water = a.RidePart[i] == 0 && world.Terrain.WaterDepthAt(pos.x, pos.z) > size * 0.3f;
+                bool water = a.RidePart[i] == 0 && MovementSystem.WaterDepth(world, pos.x, pos.z) > size * 0.3f;
                 int ride = a.RidePart[i];
                 if (!fresh && near && ride != 0 && heard.Ride != ride)
                 {

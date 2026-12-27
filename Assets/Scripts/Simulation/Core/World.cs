@@ -944,7 +944,7 @@ namespace FrogTerrarium.Simulation
                 t.KeepInside(ref a.PosX[i], ref a.PosZ[i], 0.2f);
                 // Eggs and tadpoles need water: to some other water, if their own is gone.
                 if (a.IsAquaticYoung(i) && !t.IsWater(a.PosX[i], a.PosZ[i]) && FindWater(rng, out float x, out float z)) { a.PosX[i] = x; a.PosZ[i] = z; }
-                a.PosY[i] = MovementSystem.SurfaceHeight(this, a.PosX[i], a.PosZ[i]);
+                a.PosY[i] = a.IsAquaticYoung(i) ? MovementSystem.SurfaceHeight(t, a.PosX[i], a.PosZ[i]) : MovementSystem.SurfaceHeight(this, a.PosX[i], a.PosZ[i]);
             }
             a.RememberPositions(); // so nobody is drawn flying across the tank
             foreach (var d in Devices.All)

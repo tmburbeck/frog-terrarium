@@ -116,7 +116,7 @@ namespace FrogTerrarium.Game
             if (frogs != null && frogs.IsAirborne(a.Id[i])) return ShotMoment.Leaping;
             if (goal == Goal.Defend) return ShotMoment.Chase;
             if (goal == Goal.Eat && a.TargetId[i] > 0) return ShotMoment.Eating;
-            if (world.Terrain.WaterDepthAt(a.PosX[i], a.PosZ[i]) > size * 0.3f) return ShotMoment.Swimming;
+            if (MovementSystem.WaterDepth(world, a.PosX[i], a.PosZ[i]) > size * 0.3f) return ShotMoment.Swimming;
             if (goal == Goal.Play) return ShotMoment.Playing;
             if (byLight) return ShotMoment.NightLights;
             return ShotMoment.Portrait;

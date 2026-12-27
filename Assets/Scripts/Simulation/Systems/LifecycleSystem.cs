@@ -244,7 +244,7 @@ namespace FrogTerrarium.Simulation
                 if (a.MateId[i] != 0)
                 {
                     a.Gravid[i] += dt;
-                    if (world.Terrain.IsWater(a.PosX[i], a.PosZ[i]))
+                    if (MovementSystem.ReachesWater(world, i))
                     {
                         // She already set aside room for a clutch when she paired up.
                         int laid = LayEggs(world, i, sp, room + Reserve, rng);

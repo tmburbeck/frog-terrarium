@@ -26,8 +26,9 @@ namespace FrogTerrarium.Game
             else if (_choiceResult.Length > 0 && Time.unscaledTime - _choiceResultTime < 8f)
             {
                 const float pw = 520f;
-                var r = Panel(new Rect((w - pw) * 0.5f, 130f, pw, 40f));
-                GUI.Label(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, 24f), _choiceResult, _smallStyle);
+                float th = _smallStyle.CalcHeight(new GUIContent(_choiceResult), pw - 24f);
+                var r = Panel(new Rect((w - pw) * 0.5f, 130f, pw, th + 20f));
+                GUI.Label(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, th), _choiceResult, _smallStyle);
             }
 
             // Highlight pings, bottom left above the build bar (out of the way of the side panels).

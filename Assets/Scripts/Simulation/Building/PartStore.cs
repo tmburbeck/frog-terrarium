@@ -391,22 +391,47 @@ namespace FrogTerrarium.Simulation
 
         private readonly List<PlacedPart> _bridges = new List<PlacedPart>();
         private int _bridgeVersion = -1;
+        private bool[] _deckMap = new bool[0];
+        private int _deckW, _deckH;
+        private float _deckHalfX, _deckHalfZ;
+
+        /// <summary>The pieces animals cross water on: the bridges and the boardwalk.</summary>
+        public static bool IsDeck(PartKind kind) => kind == PartKind.Boardwalk || MadeShapes.IsBridge(kind);
+
+        /// <summary>Lists the decks, and marks the map cells near one (a long boardwalk is many pieces, and this is asked for every animal).</summary>
+        private void FindDecks(TerrainGrid terrain)
+        {
+            _bridges.Clear();
+            foreach (var p in _parts) if (IsDeck(p.Kind)) _bridges.Add(p);
+            _bridgeVersion = Version;
+            _deckHalfX = terrain.HalfSizeX; _deckHalfZ = terrain.HalfSizeZ;
+            _deckW = (int)(2f * _deckHalfX / MapCell) + 1;
+            _deckH = (int)(2f * _deckHalfZ / MapCell) + 1;
+            if (_deckMap.Length != _deckW * _deckH) _deckMap = new bool[_deckW * _deckH];
+            else Array.Clear(_deckMap, 0, _deckMap.Length);
+            foreach (var p in _bridges)
+            {
+                float reach = 0.5f * (float)Math.Sqrt(p.SizeX * p.SizeX + p.SizeZ * p.SizeZ);
+                int x0 = DeckCell(p.X - reach, _deckHalfX, _deckW), x1 = DeckCell(p.X + reach, _deckHalfX, _deckW);
+                int z0 = DeckCell(p.Z - reach, _deckHalfZ, _deckH), z1 = DeckCell(p.Z + reach, _deckHalfZ, _deckH);
+                for (int cz = z0; cz <= z1; cz++)
+                    for (int cx = x0; cx <= x1; cx++) _deckMap[cz * _deckW + cx] = true;
+            }
+        }
+
+        private static int DeckCell(float x, float half, int cells) => Math.Max(0, Math.Min(cells - 1, (int)((x + half) / MapCell)));
 
         /// <summary>
-        /// The height of the bridge deck under (x, z), or float.MinValue if no bridge is there. Frogs
-        /// and insects walking over a bridge stand on its deck.
+        /// The height of the deck (of a bridge or a boardwalk) under (x, z), or float.MinValue if none
+        /// is there. Frogs and insects walking over a bridge stand on its deck.
         /// </summary>
         public float BridgeTop(TerrainGrid terrain, float x, float z)
         {
             lock (_bridges)
             {
-                if (_bridgeVersion != Version)
-                {
-                    _bridges.Clear();
-                    foreach (var p in _parts) if (MadeShapes.IsBridge(p.Kind)) _bridges.Add(p);
-                    _bridgeVersion = Version;
-                }
+                if (_bridgeVersion != Version || _deckHalfX != terrain.HalfSizeX || _deckHalfZ != terrain.HalfSizeZ) FindDecks(terrain);
                 float best = float.MinValue;
+                if (_bridges.Count == 0 || !_deckMap[DeckCell(z, _deckHalfZ, _deckH) * _deckW + DeckCell(x, _deckHalfX, _deckW)]) return best;
                 foreach (var p in _bridges)
                 {
                     // Quick test first: outside the circle round the bridge, it cannot be under (x, z).

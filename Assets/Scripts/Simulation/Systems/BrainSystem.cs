@@ -90,7 +90,7 @@ namespace FrogTerrarium.Simulation
         private readonly AgentContext _ctx = new AgentContext();
         private readonly Dictionary<int, int> _indexOfId = new Dictionary<int, int>();
         private readonly List<float> _waterX = new List<float>(), _waterZ = new List<float>();
-        private int _waterTerrainVersion = -1;
+        private int _waterTerrainVersion = -1, _waterPartsVersion = -1;
         private World _waterWorld;
         private bool[] _removed = new bool[0];
 
@@ -274,22 +274,26 @@ namespace FrogTerrarium.Simulation
 
         private void RefreshWaterPoints(World world)
         {
-            if (world == _waterWorld && world.Terrain.Version == _waterTerrainVersion) return;
+            if (world == _waterWorld && world.Terrain.Version == _waterTerrainVersion && world.Parts.Version == _waterPartsVersion) return;
             _waterWorld = world;
             _waterTerrainVersion = world.Terrain.Version;
+            _waterPartsVersion = world.Parts.Version;
             _waterX.Clear();
             _waterZ.Clear();
             var t = world.Terrain;
             // Sample every other terrain point: plenty for finding the nearest pool. Prefer spots a
             // little way in from the shore, so a frog that stops just short still ends up in the water.
-            for (int pass = 0; pass < 2 && _waterX.Count == 0; pass++)
+            // Water under a bridge or boardwalk is out of reach from the deck, so it only counts (the last
+            // two passes) when there is no other water.
+            for (int pass = 0; pass < 4 && _waterX.Count == 0; pass++)
             {
-                float minDepth = pass == 0 ? 0.1f : 0.02f;
+                float minDepth = pass % 2 == 0 ? 0.1f : 0.02f;
+                _ctx.AllWaterCovered = pass >= 2;
                 for (int pz = 0; pz <= t.CellsZ; pz += 2)
                     for (int px = 0; px <= t.CellsX; px += 2)
                     {
                         float x = t.PointX(px), z = t.PointZ(pz);
-                        if (t.WaterDepthAt(x, z) > minDepth) { _waterX.Add(x); _waterZ.Add(z); }
+                        if (t.WaterDepthAt(x, z) > minDepth && (pass >= 2 || MovementSystem.InWater(world, x, z))) { _waterX.Add(x); _waterZ.Add(z); }
                     }
             }
         }
@@ -1229,7 +1233,11 @@ namespace FrogTerrarium.Simulation
             return 0.5f + 0.5f * Sp(c).SizeFraction(a.Growth[i]);
         }
 
-        private static bool InWater(AgentContext c) => c.World.Terrain.IsWater(c.Agents.PosX[c.Index], c.Agents.PosZ[c.Index]);
+        private static bool InWater(AgentContext c)
+        {
+            float x = c.Agents.PosX[c.Index], z = c.Agents.PosZ[c.Index];
+            return c.AllWaterCovered ? c.World.Terrain.IsWater(x, z) : MovementSystem.InWater(c.World, x, z);
+        }
 
         private static BtStatus SitStill(AgentContext c)
         {
@@ -1574,7 +1582,7 @@ namespace FrogTerrarium.Simulation
         {
             var w = c.World;
             float x = c.Agents.PosX[c.Index], z = c.Agents.PosZ[c.Index];
-            return w.Terrain.IsWater(x, z) || w.Parts.DrinkAt(x, z, w.HalfSizeX, w.HalfSizeZ);
+            return InWater(c) || w.Parts.DrinkAt(x, z, w.HalfSizeX, w.HalfSizeZ);
         }
 
         private static readonly List<float> DrinkX = new List<float>(), DrinkZ = new List<float>();
